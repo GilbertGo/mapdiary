@@ -3840,9 +3840,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.11.29-403-tripphotos';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.11.29-404-pinview';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "여행 중 찍은 사진이 기록에 저절로 들어가요 · 날이 넘어갈 때와 기록 중 30분마다 그 시간 사진을 넣어요 · 열흘 안 여행은 앱을 켤 때 빠진 사진을 채워요";
+const UI_NOTES = "첫 화면 지도를 밀거나 키우면 그곳을 지나는 기록의 사진이 올라와요";
 window.MPD_VER = UI_VER;
 // 판 -296 (사용자 'MPD는 좀 불안해, 가끔씩 딴 화면으로 바뀌고 사진도 바뀌고'): 화면을 한 번이라도 만졌으면 앱이 저절로 다시 불러오지 않아요
 var MD_TOUCHED = false;
@@ -18296,7 +18296,19 @@ function mhMap(trip) {   // trip: 지금 여행 중인 계획이면 오늘 일�
     //   위치 없는 사진도 그 기록 길 위(가장 먼 곳)에 사진으로, 사진이 아예 없을 때만 작은 점 핀(탈것 그림 없이)
     let pins = recent.filter(r => r.cover || r.first).slice(0, 12), withPh = pins.length > 0;
     if (!pins.length) pins = recent.slice(0, 8);
-    const items = pins.map(r => ({ r, at: r.cover ? [r.cover.lat, r.cover.lng] : (q => [q[0], q[1]])(farPoint(r.tr)) }));
+    const itAt = r => ({ r, at: r.cover ? [r.cover.lat, r.cover.lng] : (q => [q[0], q[1]])(farPoint(r.tr)) });
+    const items = pins.map(itAt);
+    box._items = items;   // 시험용
+    // 판 -404 (사용자 첫 화면 2018년 아스투리아스 길 캡처 '이때 찍은 사진이 왜 안 보이지?' → '그렇게 해'): 최근 기록 12개 사진만 핀이었음 →
+    //   지도를 밀거나 키우고 멈추면 지금 보이는 곳을 지나는 기록(80개 안, 최근 것부터 12개)의 대표 사진도 핀으로 더해요
+    const bbOf = r => r.bb || (r.bb = (() => { let a = 90, b = 180, c = -90, d = -180; for (const q of r.tr) { if (q[0] < a) a = q[0]; if (q[0] > c) c = q[0]; if (q[1] < b) b = q[1]; if (q[1] > d) d = q[1]; } return L.latLngBounds([a, b], [c, d]); })());
+    let visBusy = false;
+    const addVisible = async () => { if (visBusy || !m) return; visBusy = true;
+      try { const vb = m.getBounds(), have = new Set(items.filter(i => i.r.cover || i.r.first).map(i => i.r.t));
+        const vis = recs.filter(r => !have.has(r.t) && vb.intersects(bbOf(r))).slice(0, 12); if (!vis.length) return;
+        await Promise.all(vis.map(cPhotos)); let add = 0;
+        for (const r of vis) if (r.cover || r.first) { const k = items.findIndex(i => i.r.t === r.t); if (k >= 0) items.splice(k, 1); items.push(itAt(r)); add++; }
+        if (add && drawPins) drawPins(want && want.t); } catch {} finally { visBusy = false; } };
     // 처음 보이는 곳: 가장 최근에 다닌 곳 둘레(800km 안 핀만) — 나라를 오가도 지도가 너무 작아지지 않게. 밀거나 줄이면 다른 곳도 보여요
     let tb = null;
     if (trip && !live) { try { const its = tripIts.all || [];
@@ -18308,11 +18320,12 @@ function mhMap(trip) {   // trip: 지금 여행 중인 계획이면 오늘 일�
     if (bb && bb.isValid()) m.fitBounds(bb.pad(.12), Object.assign(pad(), { maxZoom: 14, animate: false }));
     const lay = L.layerGroup().addTo(m);
     drawPins = on => { lay.clearLayers(); cCluster(m, items, 58).forEach(g => { const it = g.list[0], isOn = g.list.some(x => x.r.t === on);
-      L.marker(it.at, { icon: cPinIcon(withPh ? (it.r.cover || it.r.first).thumb : null, { k: 'pin', sm: !withPh, n: g.list.length, on: isOn }), keyboard: false, title: it.r.name, zIndexOffset: isOn ? 1000 : 0 })
+      const th = it.r.cover || it.r.first;   // 판 -404: 핀마다(지도를 밀어 더한 사진 핀이 섞여요)
+      L.marker(it.at, { icon: cPinIcon(th ? th.thumb : null, { k: 'pin', sm: !th, n: g.list.length, on: isOn }), keyboard: false, title: it.r.name, zIndexOffset: isOn ? 1000 : 0 })
         .on('click', e => { L.DomEvent.stopPropagation(e);
           if (g.list.length > 1) { const b2 = L.latLngBounds(g.list.map(x => x.at)); m.flyToBounds(b2.pad(.3), Object.assign(pad(), { maxZoom: Math.min(18, m.getZoom() + 3), animate: !reduce, duration: .5 })); return; }   // 묶음은 눌러서 벌려 보기(지도 앱처럼)
           location.href = `./?my=1&t=${encodeURIComponent(it.r.t)}`; }).addTo(lay); }); };
-    drawPins(want && want.t); m.on('zoomend', () => drawPins(want && want.t));
+    drawPins(want && want.t); m.on('zoomend', () => drawPins(want && want.t)); m.on('moveend', () => setTimeout(addVisible, 250)); setTimeout(addVisible, 600);
     if (want) box.focus(want);
   }, 0);
   return box;
