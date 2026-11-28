@@ -1864,6 +1864,7 @@ function albumRoll(id, now) {
   a.days.push(nid); a.last = now; albumSave(a); ls.set('walkAlbum:' + nid, a.id); ls.set('trackName:' + nid, `${a.name} ${albumDayN(a)}일차`);
   ls.set('walkNow', nid); ls.set('walkAt', nw.length ? Math.min(nw[0][2], now) : m);
   (async () => { try { for (const p of await photoList(id)) if (p.ts >= m) await photoPut(Object.assign({}, p, { t: nid })); } catch {}
+    try { await galleryOffer([id]); } catch {}   // 판 -403: 저절로 다음 날로 넘어간 날도 '끝내기'처럼 그 시간 사진을 넣어요
     try { syncPush(); } catch {} try { cloudSync(true); } catch {} })();
   return nid;
 }
@@ -3839,9 +3840,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.11.28-402-mapslow';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.11.29-403-tripphotos';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "인터넷이 느려도 선명한 지도가 그림 지도로 바뀌지 않게 고쳤어요 · 중국 지명도 느린 인터넷에서 우리 한자 읽기로 바뀌어요 · 여행 그림을 비행기 대신 여행 가방으로 바꿨어요";
+const UI_NOTES = "여행 중 찍은 사진이 기록에 저절로 들어가요 · 날이 넘어갈 때와 기록 중 30분마다 그 시간 사진을 넣어요 · 열흘 안 여행은 앱을 켤 때 빠진 사진을 채워요";
 window.MPD_VER = UI_VER;
 // 판 -296 (사용자 'MPD는 좀 불안해, 가끔씩 딴 화면으로 바뀌고 사진도 바뀌고'): 화면을 한 번이라도 만졌으면 앱이 저절로 다시 불러오지 않아요
 var MD_TOUCHED = false;
@@ -15491,6 +15492,20 @@ async function gapAuto() {
     if (n || np) { toast([n ? `끊긴 길 ${n}곳을 채웠어요` : '', np ? `사진 찍은 곳 ${np}곳을 길에 넣었어요` : ''].filter(Boolean).join(' · ')); dispatchEvent(new Event('track-changed')); }
   } finally { gapAutoBusy = false; }
 }
+// 판 -403 (사용자 장가계 다녀와서 '사진 안 보여' — 여행 5일 동안 기록에 사진이 한 장도 없었음): 그 시간 사진 넣기(galleryOffer)가 '끝내기' 때만 돌아서
+//   날이 저절로 넘어가는 여행은 한 번도 안 넣었어요 → ① 날이 넘어갈 때(albumRoll) ② 기록 중엔 30분마다·화면 켤 때 오늘 기록 ③ 앱을 켤 때 열흘 안 여행은 하루 한 번 모든 날.
+//   이미 넣은 사진(찍은 시각 ±3초)·지운 사진은 다시 안 넣어요(galleryOffer 그대로), 앱(mdNativePhotos)에서만
+let photoLiveBusy = false;
+async function photoLive(all) {
+  if (GV || LAB_QUIET || !window.mdNativePhotos || photoLiveBusy) return; photoLiveBusy = true;
+  try {
+    const w = ls.get('walkNow', null); if (w) await galleryOffer([w]);
+    if (all) { const td = new Date().toDateString(), done = ls.get('galAutoDay', {}) || {};
+      for (const a of albumsLoad()) { if (!a || !a.days || !a.days.length || Date.now() - (a.last || 0) > 10 * 864e5 || done[a.id] === td) continue;
+        await galleryOffer(a.days.filter(d => d !== w)); done[a.id] = td; ls.set('galAutoDay', done); } }
+  } catch {} finally { photoLiveBusy = false; }
+}
+if (!LAB_QUIET) { setTimeout(() => photoLive(true), 15000); setInterval(() => photoLive(false), 30 * 60000); document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(() => photoLive(false), 9000); }); }
 // 판 -395: 기록 중에 보낸 '들어와서 보기' 링크는 기록 중 10분마다(화면 켤 때도) 바뀐 것만 같은 링크에 다시 올려요(오늘 기록과 그 여행)
 function guestLive() { if (GV || LAB_QUIET) return; const w = ls.get('walkNow', null); if (!w) return; const aid = ls.get('walkAlbum:' + w, null); for (const t of [w, aid]) if (t) try { guestAuto(t); } catch {} }
 if (!LAB_QUIET) { setInterval(guestLive, 10 * 60000); document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(guestLive, 6000); }); }
