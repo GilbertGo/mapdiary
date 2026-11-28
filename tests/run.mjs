@@ -10,7 +10,7 @@ import { chromium } from 'playwright';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const LEAF = path.join(ROOT, 'tests/node_modules/leaflet/dist');
-const EXPOSE = ['photoReplace', 'photoPlace', 'modeGrid', 'crewGet', 'photoLive', 'icoSvg', 'mateAdd', 'mateList', 'mateDel', 'mateBig', 'origFind', 'origGet', 'origCfg', 'sealRaw', 'openRaw', 'albumDayN', 'dayNameFix', 'albumPlan', 'spotMarkers', 'nmDeclutter', 'gapFill', 'gapUndo', 'trackGaps', 'hzKind', 'planRealSegs', 'tripAutoEnsure', 'albumRoll', 'planPast', 'mapHzArgs', 'destFx', 'cardDistStats', 'trackStats', 'recApply', 'permSheet', 'koNameInfo', 'koPlaceCC', 'koHanjaLoad', 'expWho', 'planAskName', 'permOf', 'permIsV', 'trSet', 'planPhotos', 'filmTripRange', 'filmInset', 'filmAutoStyle', 'photoPut', 'photoDel', 'photoList', 'planSave', 'planDel', 'planAll', 'planMerge', 'errSheet', 'trackAdd', 'trackLoad', 'trackStats', 'trackModes', 'flyFlags', 'planCopy', 'planPack', 'planUnpack', 'backupMake', 'backupLoad', 'goneMark', 'recMerge', 'trRoom', 'trSet', 'autoFix', 'autoSt', 'expCalc', 'expGuess', 'decoSync', 'planHeroAll', 'planHeroTake', 'tripMeSync', 'trLocOne', 'trLoginNeed', 'permIsV0', 'ptMake', 'ptOpen', 'ptWallTs', 'ptRoute', 'cRecordSheet', 'filmSplitSel', 'filmSplitAt', 'filmDirector', 'filmPhotoPlace', 'filmAt', 'FILM_STYLES', 'filmAiHero', 'vtGet', 'koHanjaWire', 'filmPath', 'filmCoverG', 'stepDayFeed', 'guestLink', 'guestDrop', 'shrinkImage', 'mapTiles', 'showPhoto', 'galleryOffer', 'stepSample', 'stepShake', 'gapAuto', 'photoPtsFill'];
+const EXPOSE = ['planSeenT', 'planDone', 'tripLocEnd', 'photoReplace', 'photoPlace', 'modeGrid', 'crewGet', 'photoLive', 'icoSvg', 'mateAdd', 'mateList', 'mateDel', 'mateBig', 'origFind', 'origGet', 'origCfg', 'sealRaw', 'openRaw', 'albumDayN', 'dayNameFix', 'albumPlan', 'spotMarkers', 'nmDeclutter', 'gapFill', 'gapUndo', 'trackGaps', 'hzKind', 'planRealSegs', 'tripAutoEnsure', 'albumRoll', 'planPast', 'mapHzArgs', 'destFx', 'cardDistStats', 'trackStats', 'recApply', 'permSheet', 'koNameInfo', 'koPlaceCC', 'koHanjaLoad', 'expWho', 'planAskName', 'permOf', 'permIsV', 'trSet', 'planPhotos', 'filmTripRange', 'filmInset', 'filmAutoStyle', 'photoPut', 'photoDel', 'photoList', 'planSave', 'planDel', 'planAll', 'planMerge', 'errSheet', 'trackAdd', 'trackLoad', 'trackStats', 'trackModes', 'flyFlags', 'planCopy', 'planPack', 'planUnpack', 'backupMake', 'backupLoad', 'goneMark', 'recMerge', 'trRoom', 'trSet', 'autoFix', 'autoSt', 'expCalc', 'expGuess', 'decoSync', 'planHeroAll', 'planHeroTake', 'tripMeSync', 'trLocOne', 'trLoginNeed', 'permIsV0', 'ptMake', 'ptOpen', 'ptWallTs', 'ptRoute', 'cRecordSheet', 'filmSplitSel', 'filmSplitAt', 'filmDirector', 'filmPhotoPlace', 'filmAt', 'FILM_STYLES', 'filmAiHero', 'vtGet', 'koHanjaWire', 'filmPath', 'filmCoverG', 'stepDayFeed', 'guestLink', 'guestDrop', 'shrinkImage', 'mapTiles', 'showPhoto', 'galleryOffer', 'stepSample', 'stepShake', 'gapAuto', 'photoPtsFill'];
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.json': 'application/json', '.webmanifest': 'application/json', '.txt': 'text/plain; charset=utf-8' };
 
 // 저장소를 /mapdiary/ 주소로 띄움 (GitHub Pages와 같은 모양)
@@ -1930,6 +1930,43 @@ await test('받은 링크 · 이름 붙은 곳만 짧게 · 같은 이름은 한
   ok(/cardOpts\.gv = which === 'mine' && !room \?/.test(src), '기록 중에 보낸 링크가 다시 요약 화면이 돼요(판 -395)');
   ok(/function guestLive\(\)/.test(src), '기록 중 들어와서 보기 링크를 새로 올리는 guestLive가 없어요');
   noErr(page, '받은 링크 화면');
+});
+
+// ─── 판 -408: 끝난 여행 계획은 실제 중심 (사용자 '이 계획을 실제와 비교할까? 아니면 … 실제만 업데이트할까?' → 해) ───
+await test('끝난 여행 계획 · 지나간 곳 ✓(계획 자료는 그대로) · 안 간 곳 회색 · 위치 공유 저절로 끔 · 몽골 글자 빼기 (판 -408)', async page => {
+  await page.goto(BASE + '?my=1'); await sleep(600);
+  const r = await page.evaluate(async () => {
+    const D = 864e5, d0 = new Date(Date.now() - 6 * D); d0.setHours(0, 0, 0, 0);
+    const ymd = `${d0.getFullYear()}-${String(d0.getMonth() + 1).padStart(2, '0')}-${String(d0.getDate()).padStart(2, '0')}`;
+    const p = { id: 'pl_done1', name: '장가계 시험', start: ymd, nd: 3, room: { code: 'tdone' }, it: [
+      { id: 'a', d: 0, t: '10:00', n: '천문산', k: 'spot', lat: 29.35, lng: 110.43 },
+      { id: 'b', d: 1, t: '10:00', n: '안 간 곳', k: 'spot', lat: 29.6, lng: 110.8 },
+      { id: 'c', d: 1, t: '20:00', n: '호텔', k: 'stay', lat: 29.7, lng: 110.9 }] };
+    __T.planSave(p);
+    const t0 = +d0 + 9 * 3600e3; localStorage.setItem('track:walk_done1', JSON.stringify([[29.349, 110.429, t0], [29.3501, 110.4301, t0 + 600e3], [29.36, 110.44, t0 + 3600e3]]));
+    localStorage.setItem('walkAlbum:walk_done1', JSON.stringify('album_done1')); localStorage.setItem('planAlbum:pl_done1', JSON.stringify('album_done1'));
+    localStorage.setItem('albums', JSON.stringify([{ id: 'album_done1', name: '장가계 시험', days: ['walk_done1'], last: t0 }]));
+    const P = __T.planAll().find(x => x.id === 'pl_done1'), A = P.it.find(x => x.id === 'a'), B = P.it.find(x => x.id === 'b'), C = P.it.find(x => x.id === 'c');
+    const R = await __T.trRoom('tdone'); localStorage.setItem('tripLoc:' + R.rid, 'true');
+    const off1 = await __T.tripLocEnd(), loc1 = JSON.parse(localStorage.getItem('tripLoc:' + R.rid));
+    localStorage.setItem('tripLoc:' + R.rid, 'true'); localStorage.setItem('tripLocOnAt:' + R.rid, String(Date.now()));
+    const off2 = await __T.tripLocEnd(), loc2 = JSON.parse(localStorage.getItem('tripLoc:' + R.rid));
+    localStorage.removeItem('tripLoc:' + R.rid);
+    const T = await __T.koHanjaLoad(), nm = __T.koNameInfo(T, { name: '包头市 ᠪᠣᠭᠣᠲᠣ ᠬᠣᠲᠠ', 'name:en': 'Baotou' }, 'cn');
+    const saved = __T.planAll().find(x => x.id === 'pl_done1');
+    return { done: __T.planDone(P), seenA: __T.planSeenT(P, A) > 0, seenB: __T.planSeenT(P, B), pastA: __T.planPast(P, 0, A), pastB: __T.planPast(P, 1, B), pastC: __T.planPast(P, 1, C),
+      okSaved: saved.it.some(x => x.ok), off1: off1.length, loc1, off2: off2.length, loc2, nm: nm && nm.on, off: nm && nm.off };
+  });
+  ok(r.done && r.seenA && !r.seenB, '끝난 여행은 기록한 길이 지나간 곳만 다녀옴: ' + JSON.stringify(r));
+  ok(!r.pastA && r.pastB && !r.pastC, '안 간 곳만 회색, 간 곳·숙소는 그날 색: ' + JSON.stringify(r));
+  ok(!r.okSaved, '계획 자료(다녀옴 표시)를 앱이 저절로 바꾸면 안 돼요');
+  ok(r.off1 === 1 && r.loc1 === false, '여행이 끝나면 내 위치 공유를 꺼야 해요: ' + JSON.stringify(r));
+  ok(r.off2 === 0 && r.loc2 === true, '여행이 끝난 뒤 다시 켠 건 그대로 둬야 해요: ' + JSON.stringify(r));
+  ok(r.nm && !/[\u1800-\u18AF]/.test(r.nm) && /包头市/.test(r.nm) && !/[\u1800-\u18AF]/.test(r.off || ''), '지도 이름에 몽골 글자가 남았어요: ' + JSON.stringify(r.nm));
+  await page.goto(BASE + '?plan=1&p=pl_done1'); await sleep(1500);
+  const st = await page.evaluate(() => (document.querySelector('.tv-stat') || {}).textContent || '');
+  ok(/1다녀옴/.test(st.replace(/\s/g, '')), '계획 머리 숫자에 지나간 곳이 다녀옴으로 세어져야 해요: ' + st);
+  noErr(page, '끝난 여행 계획');
 });
 
 // ─── 판 -407: 길과 사진 잇기 (사용자 '길과 사진 연결이 가장 중요해') ───
