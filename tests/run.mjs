@@ -10,7 +10,7 @@ import { chromium } from 'playwright';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const LEAF = path.join(ROOT, 'tests/node_modules/leaflet/dist');
-const EXPOSE = ['photoLive', 'icoSvg', 'mateAdd', 'mateList', 'mateDel', 'mateBig', 'origFind', 'origGet', 'origCfg', 'sealRaw', 'openRaw', 'albumDayN', 'dayNameFix', 'albumPlan', 'spotMarkers', 'nmDeclutter', 'gapFill', 'gapUndo', 'trackGaps', 'hzKind', 'planRealSegs', 'tripAutoEnsure', 'albumRoll', 'planPast', 'mapHzArgs', 'destFx', 'cardDistStats', 'trackStats', 'recApply', 'permSheet', 'koNameInfo', 'koPlaceCC', 'koHanjaLoad', 'expWho', 'planAskName', 'permOf', 'permIsV', 'trSet', 'planPhotos', 'filmTripRange', 'filmInset', 'filmAutoStyle', 'photoPut', 'photoDel', 'photoList', 'planSave', 'planDel', 'planAll', 'planMerge', 'errSheet', 'trackAdd', 'trackLoad', 'trackStats', 'trackModes', 'flyFlags', 'planCopy', 'planPack', 'planUnpack', 'backupMake', 'backupLoad', 'goneMark', 'recMerge', 'trRoom', 'trSet', 'autoFix', 'autoSt', 'expCalc', 'expGuess', 'decoSync', 'planHeroAll', 'planHeroTake', 'tripMeSync', 'trLocOne', 'trLoginNeed', 'permIsV0', 'ptMake', 'ptOpen', 'ptWallTs', 'ptRoute', 'cRecordSheet', 'filmSplitSel', 'filmSplitAt', 'filmDirector', 'filmPhotoPlace', 'filmAt', 'FILM_STYLES', 'filmAiHero', 'vtGet', 'koHanjaWire', 'filmPath', 'filmCoverG', 'stepDayFeed', 'guestLink', 'guestDrop', 'shrinkImage', 'mapTiles', 'showPhoto', 'galleryOffer', 'stepSample', 'stepShake', 'gapAuto', 'photoPtsFill'];
+const EXPOSE = ['modeGrid', 'crewGet', 'photoLive', 'icoSvg', 'mateAdd', 'mateList', 'mateDel', 'mateBig', 'origFind', 'origGet', 'origCfg', 'sealRaw', 'openRaw', 'albumDayN', 'dayNameFix', 'albumPlan', 'spotMarkers', 'nmDeclutter', 'gapFill', 'gapUndo', 'trackGaps', 'hzKind', 'planRealSegs', 'tripAutoEnsure', 'albumRoll', 'planPast', 'mapHzArgs', 'destFx', 'cardDistStats', 'trackStats', 'recApply', 'permSheet', 'koNameInfo', 'koPlaceCC', 'koHanjaLoad', 'expWho', 'planAskName', 'permOf', 'permIsV', 'trSet', 'planPhotos', 'filmTripRange', 'filmInset', 'filmAutoStyle', 'photoPut', 'photoDel', 'photoList', 'planSave', 'planDel', 'planAll', 'planMerge', 'errSheet', 'trackAdd', 'trackLoad', 'trackStats', 'trackModes', 'flyFlags', 'planCopy', 'planPack', 'planUnpack', 'backupMake', 'backupLoad', 'goneMark', 'recMerge', 'trRoom', 'trSet', 'autoFix', 'autoSt', 'expCalc', 'expGuess', 'decoSync', 'planHeroAll', 'planHeroTake', 'tripMeSync', 'trLocOne', 'trLoginNeed', 'permIsV0', 'ptMake', 'ptOpen', 'ptWallTs', 'ptRoute', 'cRecordSheet', 'filmSplitSel', 'filmSplitAt', 'filmDirector', 'filmPhotoPlace', 'filmAt', 'FILM_STYLES', 'filmAiHero', 'vtGet', 'koHanjaWire', 'filmPath', 'filmCoverG', 'stepDayFeed', 'guestLink', 'guestDrop', 'shrinkImage', 'mapTiles', 'showPhoto', 'galleryOffer', 'stepSample', 'stepShake', 'gapAuto', 'photoPtsFill'];
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.json': 'application/json', '.webmanifest': 'application/json', '.txt': 'text/plain; charset=utf-8' };
 
 // 저장소를 /mapdiary/ 주소로 띄움 (GitHub Pages와 같은 모양)
@@ -1014,7 +1014,7 @@ await test('기록 고르기 · 덜 쓰는 모드는 더보기 안 (판 -306)', 
     return { n0, n1 };
   });
   ok(r.n0 && r.n0.length === 8 && !r.n0.some(x => /파크골프|캠핑|백패킹/.test(x)) && /더보기/.test(r.n0[7]), '처음 화면 모드가 이상해요 ' + JSON.stringify(r));
-  ok(r.n1.length === 10 && r.n1.some(x => /파크골프/.test(x)), '더보기를 눌러도 다 안 나와요 ' + JSON.stringify(r.n1));
+  ok(r.n1.length === 9 && r.n1.some(x => /캠핑/.test(x)) && !r.n1.some(x => /파크골프/.test(x)), '더보기를 눌러도 다 안 나와요(파크골프는 판 -406에 뺌) ' + JSON.stringify(r.n1));
   noErr(page, '기록 고르기');
 });
 
@@ -1901,6 +1901,30 @@ await test('받은 링크 · 이름 붙은 곳만 짧게 · 같은 이름은 한
   ok(/cardOpts\.gv = which === 'mine' && !room \?/.test(src), '기록 중에 보낸 링크가 다시 요약 화면이 돼요(판 -395)');
   ok(/function guestLive\(\)/.test(src), '기록 중 들어와서 보기 링크를 새로 올리는 guestLive가 없어요');
   noErr(page, '받은 링크 화면');
+});
+
+// ─── 판 -406 덜어내기: 사용자가 고른 '모임방·같이 달리기', '파크골프·게임'을 화면에서 뺌 (자료는 남김) ───
+await test('덜어내기 · 파크골프는 새 기록 고르기에 없음 · 예전 파크골프 기록은 그대로 · 같이 달리기·밥값 내기 안 보임 (판 -406)', async page => {
+  await page.goto(BASE + '?my=1'); await sleep(500);
+  const r = await page.evaluate(() => {
+    const ks = g => [...g.querySelectorAll('button.mode')].map(b => b.textContent);
+    const a = __T.modeGrid(null, () => {}); a.querySelector('.mode.more').click();
+    localStorage.setItem('runCrew', JSON.stringify({ code: 'x', pretty: 'x' }));
+    return { open: ks(a), sel: ks(__T.modeGrid('pgolf', () => {})), crew: __T.crewGet() };
+  });
+  ok(!r.open.some(t => t.includes('파크골프')) && r.open.some(t => t.includes('캠핑')), '새 기록 고르기에 파크골프가 보여요: ' + JSON.stringify(r.open));
+  ok(r.sel.some(t => t.includes('파크골프')), '예전 파크골프 기록의 모드가 안 보여요');
+  ok(r.crew === null, '같이 달리기가 꺼지지 않았어요');
+  await page.evaluate(() => localStorage.setItem('lastMode', 'pgolf'));
+  await page.goto(BASE + '?walk=1'); await sleep(900);
+  const w = await page.evaluate(() => ({ txt: document.body.innerText, on: (document.querySelector('.modes .mode.on') || {}).textContent || '' }));
+  ok(!w.txt.includes('같이 달리기'), '기록 화면에 같이 달리기가 보여요');
+  ok(!w.on.includes('파크골프'), '지난번이 파크골프여도 새 기록은 파크골프로 고르면 안 돼요: ' + w.on);
+  await page.goto(BASE + '?walk=1&mode=run'); await sleep(900);
+  ok(!(await page.evaluate(() => document.body.innerText)).includes('같이 달리기'), '러닝 첫 화면에 같이 달리기가 보여요');
+  await page.goto(BASE); await sleep(900);
+  ok(!(await page.evaluate(() => document.body.innerText)).includes('밥값 내기'), '첫 화면에 밥값 내기가 보여요');
+  noErr(page, '덜어내기');
 });
 
 // ─── 판 -393: 지도 이름표가 겹겹이 쌓이지 않게 ───
