@@ -10,7 +10,7 @@ import { chromium } from 'playwright';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const LEAF = path.join(ROOT, 'tests/node_modules/leaflet/dist');
-const EXPOSE = ['modeGrid', 'crewGet', 'photoLive', 'icoSvg', 'mateAdd', 'mateList', 'mateDel', 'mateBig', 'origFind', 'origGet', 'origCfg', 'sealRaw', 'openRaw', 'albumDayN', 'dayNameFix', 'albumPlan', 'spotMarkers', 'nmDeclutter', 'gapFill', 'gapUndo', 'trackGaps', 'hzKind', 'planRealSegs', 'tripAutoEnsure', 'albumRoll', 'planPast', 'mapHzArgs', 'destFx', 'cardDistStats', 'trackStats', 'recApply', 'permSheet', 'koNameInfo', 'koPlaceCC', 'koHanjaLoad', 'expWho', 'planAskName', 'permOf', 'permIsV', 'trSet', 'planPhotos', 'filmTripRange', 'filmInset', 'filmAutoStyle', 'photoPut', 'photoDel', 'photoList', 'planSave', 'planDel', 'planAll', 'planMerge', 'errSheet', 'trackAdd', 'trackLoad', 'trackStats', 'trackModes', 'flyFlags', 'planCopy', 'planPack', 'planUnpack', 'backupMake', 'backupLoad', 'goneMark', 'recMerge', 'trRoom', 'trSet', 'autoFix', 'autoSt', 'expCalc', 'expGuess', 'decoSync', 'planHeroAll', 'planHeroTake', 'tripMeSync', 'trLocOne', 'trLoginNeed', 'permIsV0', 'ptMake', 'ptOpen', 'ptWallTs', 'ptRoute', 'cRecordSheet', 'filmSplitSel', 'filmSplitAt', 'filmDirector', 'filmPhotoPlace', 'filmAt', 'FILM_STYLES', 'filmAiHero', 'vtGet', 'koHanjaWire', 'filmPath', 'filmCoverG', 'stepDayFeed', 'guestLink', 'guestDrop', 'shrinkImage', 'mapTiles', 'showPhoto', 'galleryOffer', 'stepSample', 'stepShake', 'gapAuto', 'photoPtsFill'];
+const EXPOSE = ['photoReplace', 'photoPlace', 'modeGrid', 'crewGet', 'photoLive', 'icoSvg', 'mateAdd', 'mateList', 'mateDel', 'mateBig', 'origFind', 'origGet', 'origCfg', 'sealRaw', 'openRaw', 'albumDayN', 'dayNameFix', 'albumPlan', 'spotMarkers', 'nmDeclutter', 'gapFill', 'gapUndo', 'trackGaps', 'hzKind', 'planRealSegs', 'tripAutoEnsure', 'albumRoll', 'planPast', 'mapHzArgs', 'destFx', 'cardDistStats', 'trackStats', 'recApply', 'permSheet', 'koNameInfo', 'koPlaceCC', 'koHanjaLoad', 'expWho', 'planAskName', 'permOf', 'permIsV', 'trSet', 'planPhotos', 'filmTripRange', 'filmInset', 'filmAutoStyle', 'photoPut', 'photoDel', 'photoList', 'planSave', 'planDel', 'planAll', 'planMerge', 'errSheet', 'trackAdd', 'trackLoad', 'trackStats', 'trackModes', 'flyFlags', 'planCopy', 'planPack', 'planUnpack', 'backupMake', 'backupLoad', 'goneMark', 'recMerge', 'trRoom', 'trSet', 'autoFix', 'autoSt', 'expCalc', 'expGuess', 'decoSync', 'planHeroAll', 'planHeroTake', 'tripMeSync', 'trLocOne', 'trLoginNeed', 'permIsV0', 'ptMake', 'ptOpen', 'ptWallTs', 'ptRoute', 'cRecordSheet', 'filmSplitSel', 'filmSplitAt', 'filmDirector', 'filmPhotoPlace', 'filmAt', 'FILM_STYLES', 'filmAiHero', 'vtGet', 'koHanjaWire', 'filmPath', 'filmCoverG', 'stepDayFeed', 'guestLink', 'guestDrop', 'shrinkImage', 'mapTiles', 'showPhoto', 'galleryOffer', 'stepSample', 'stepShake', 'gapAuto', 'photoPtsFill'];
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.json': 'application/json', '.webmanifest': 'application/json', '.txt': 'text/plain; charset=utf-8' };
 
 // 저장소를 /mapdiary/ 주소로 띄움 (GitHub Pages와 같은 모양)
@@ -1901,6 +1901,44 @@ await test('받은 링크 · 이름 붙은 곳만 짧게 · 같은 이름은 한
   ok(/cardOpts\.gv = which === 'mine' && !room \?/.test(src), '기록 중에 보낸 링크가 다시 요약 화면이 돼요(판 -395)');
   ok(/function guestLive\(\)/.test(src), '기록 중 들어와서 보기 링크를 새로 올리는 guestLive가 없어요');
   noErr(page, '받은 링크 화면');
+});
+
+// ─── 판 -407: 길과 사진 잇기 (사용자 '길과 사진 연결이 가장 중요해') ───
+await test('길과 사진 · 끊긴 길 사이 사진도 길 위에 · 진짜 위치는 길에 넣고 · 길이 채워지면 짐작한 사진도 새 길로 · 손으로 옮긴 건 그대로 (판 -407)', async page => {
+  await page.goto(BASE + '?my=1'); await sleep(600);
+  const r = await page.evaluate(async () => {
+    const id = 'walk_link1', t0 = Date.now() - 5 * 864e5, M = 60e3, set = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+    // 09:00~09:30 걸음 → 기록이 끊김(90분) → 11:00~11:30. 5일 전이라 예전(3일)엔 저절로 안 채웠음
+    set('track:' + id, [[29.300, 110.400, t0, 0, 1], [29.302, 110.402, t0 + 30 * M, 0, 1], [29.330, 110.402, t0 + 120 * M, 0, 1], [29.332, 110.404, t0 + 150 * M, 0, 1]]);
+    set('walkMode:' + id, 'travel'); localStorage.removeItem('gapTried'); localStorage.removeItem('phPtsAt:' + id);
+    const cv = document.createElement('canvas'); cv.width = 64; cv.height = 48; cv.getContext('2d').fillRect(0, 0, 64, 48);
+    const jpg = await new Promise(z => cv.toBlob(z, 'image/jpeg', .9));
+    // A: 끊긴 사이 진짜 위치(곧은 줄에서 동쪽으로 약 1km), B: 끊긴 사이 위치 없음, C: 걸을 때 위치 없음
+    const G = [{ uri: 'a', ts: t0 + 75 * M, lat: 29.316, lng: 110.412 }, { uri: 'b', ts: t0 + 100 * M, lat: null, lng: null }, { uri: 'c', ts: t0 + 10 * M, lat: null, lng: null }].map(x => ({ ...x, name: x.uri + '.jpg' }));
+    window.mdNativePhotos = { range: async (a, b) => ({ items: G.filter(x => x.ts >= a && x.ts <= b) }), blob: async () => jpg, between: async () => [] };
+    await __T.galleryOffer([id]);
+    const get = async () => Object.fromEntries((await __T.photoList(id)).map(p => [p.ts === G[0].ts ? 'a' : p.ts === G[1].ts ? 'b' : 'c', p]));
+    const P1 = await get();
+    await __T.gapAuto();
+    const P2 = await get(), tr = JSON.parse(localStorage.getItem('track:' + id));
+    // 손으로 옮긴 사진은 길이 바뀌어도 그대로
+    await __T.photoPut({ ...P2.c, lat: 29.0, lng: 110.0, mv: 1 }); await __T.photoReplace(id); const P3 = await get();
+    delete window.mdNativePhotos;
+    const near = (p, la, ln) => Math.hypot((p.lat - la) * 111e3, (p.lng - ln) * 97e3);
+    const onTrack = p => Math.min(...tr.map(q => Math.hypot((q[0] - p.lat) * 111e3, (q[1] - p.lng) * 97e3)));
+    return { n: Object.keys(P1).length, aReal: P1.a && P1.a.lat === 29.316 && !P1.a.gs, b1: P1.b && P1.b.lat, bGs: P1.b && P1.b.gs, cGs: P1.c && P1.c.gs,
+      cOk: P1.c && near(P1.c, 29.3007, 110.4007) < 60, aInTrack: tr.some(q => Math.abs(q[0] - 29.316) < 1e-5 && Math.abs(q[1] - 110.412) < 1e-5),
+      bMoved: P1.b && P2.b && near(P1.b, P2.b.lat, P2.b.lng), bOn: P2.b && onTrack(P2.b), mvKept: P3.c.lat === 29.0 };
+  });
+  ok(r.n === 3, '그 시간 사진 셋이 다 들어와야 해요: ' + JSON.stringify(r));
+  ok(r.aReal, '진짜 위치가 있는 사진은 그 자리 그대로(짐작 표시 없이): ' + JSON.stringify(r));
+  ok(r.b1 != null && r.bGs === 1, '기록이 끊긴 사이에 찍은 위치 없는 사진도 길 위에 놓여야 해요(예전엔 지도에서 빠짐): ' + JSON.stringify(r));
+  ok(r.cOk && r.cGs === 1, '위치 없는 사진은 그 시각 앞뒤 점 사이 자리로: ' + JSON.stringify(r));
+  ok(r.aInTrack, '5일 전 여행 날도 사진 찍은 곳이 길에 들어가야 해요: ' + JSON.stringify(r));
+  ok(r.bMoved > 100 && r.bOn < 80, '길이 바뀌면 짐작한 사진도 새 길 위로 옮겨야 해요: ' + JSON.stringify(r));
+  ok(r.mvKept, '손으로 옮긴 사진은 그대로 둬야 해요');
+  { const src = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8'); ok((src.match(/\.\.\.\(ph\.gs \? \{ gs: 1 \} : \{\}\)/g) || []).length >= 5, '짐작 표시(gs)가 백업·클라우드·앱끼리 넘기기에서 빠지면 다른 휴대폰에서 짐작이 길이 돼요'); }
+  noErr(page, '길과 사진');
 });
 
 // ─── 판 -406 덜어내기: 사용자가 고른 '모임방·같이 달리기', '파크골프·게임'을 화면에서 뺌 (자료는 남김) ───

@@ -1992,11 +1992,25 @@ async function galBetween(a, b) {
   if (G.range) try { const r = await G.range(a, b); return (r.items || []).map(x => ({ ...x, lat: Number.isFinite(x.lat) && x.lat !== 0 ? +x.lat : null, lng: Number.isFinite(x.lng) && x.lng !== 0 ? +x.lng : null })); } catch {}
   return await G.between(a, b);
 }
+// 판 -407 (사용자 '길과 사진 연결이 가장 중요해'): 가장 가까운 점 대신 그 시각에 있었을 길 위 자리(앞뒤 점 사이)로. 길이 끊긴 사이에 찍은 사진도
+//   길 위에 놓이고(예전엔 30분 넘게 빈 곳이면 위치 없음 → 지도에 안 나옴), 길이 채워지면 photoReplace가 다시 놓아요
 function photoPlace(t, ts, now) {
   if (now && Math.abs(now.ts - ts) < 3 * 60000) return [now.lat, now.lng];
   const tr = trackLoad(t); if (!tr.length) return null;
-  let best = tr[0]; for (const q of tr) if (Math.abs(q[2] - ts) < Math.abs(best[2] - ts)) best = q;
-  return Math.abs(best[2] - ts) < 30 * 60000 ? [best[0], best[1]] : null;
+  if (ts < tr[0][2] - 30 * 60000 || ts > tr[tr.length - 1][2] + 30 * 60000) return null;
+  const at = ptPlace(tr, ts); return [at[0], at[1]];
+}
+// 판 -407: 길을 만들 때(gapFill·photoPtsFill)는 짐작한 자리(gs)를 안 써요(짐작이 길이 되면 안 되니까). 앱이 짐작해서 놓은 사진(gs:1)과 위치 없는 사진을 지금 길 위 그 시각 자리로 다시 놓아요. 진짜 위치(사진 속·사진첩)·손으로 옮긴 사진(mv)은 그대로
+async function photoReplace(t) {
+  let n = 0;
+  for (const p of await photoList(t)) {
+    if (p.mv || !(p.gs || !Number.isFinite(p.lat))) continue;
+    const at = photoPlace(t, p.ts, null); if (!at) continue;
+    if (Number.isFinite(p.lat) && dist(p.lat, p.lng, at[0], at[1]) < 30) continue;
+    try { await photoPut({ ...p, lat: +(+at[0]).toFixed(6), lng: +(+at[1]).toFixed(6), gs: 1 }); n++; } catch {}
+  }
+  if (n) dispatchEvent(new Event('photo-changed'));
+  return n;
 }
 // 넣은 사진 기록 목록을 돌려줘요. later=true(내 MPD에서 나중에 더할 때)면 사진 파일의 날짜를 그대로 써서 그때 있던 곳을 찾아요
 async function addPhotos(t, files, now, later) {
@@ -2007,15 +2021,16 @@ async function addPhotos(t, files, now, later) {
       const ex = later ? await photoTsOf(f) : {};
       const ts = ex.ts || (f.lastModified && (later || Math.abs(Date.now() - f.lastModified) < 7 * 864e5) ? f.lastModified : Date.now());
       const at = f.mdLL ? f.mdLL : ex.lat != null ? [ex.lat, ex.lng] : photoPlace(t, ts, now);   // 판 -385: 사진첩에서 받은 진짜 위치(mdLL)를 먼저
+      const gs = !f.mdLL && ex.lat == null && !(now && Math.abs(now.ts - ts) < 3 * 60000) ? { gs: 1 } : {};   // 판 -407: 길에서 짐작한 자리(길이 바뀌면 다시 놓음)
       let rec;
       if (/^video\//.test(f.type || '') || /\.(mp4|mov|webm|m4v|3gp)$/i.test(f.name || '')) {   // 동영상: 원본 그대로 + 첫 장면 그림
         if (f.size > VID_MAX) { toast(`동영상이 너무 커요(${Math.round(f.size / 1048576)}MB) · 300MB 아래로 잘라서 넣어 주세요`); continue; }
         const po = await videoPoster(f, 320);
-        rec = { id: rid(10), t, ts, lat: at ? at[0] : null, lng: at ? at[1] : null, blob: f.type ? f : new Blob([f], { type: 'video/mp4' }), thumb: po.url, v: 1, dur: Number.isFinite(po.dur) ? Math.round(po.dur) : 0 };
+        rec = { id: rid(10), t, ts, lat: at ? at[0] : null, lng: at ? at[1] : null, ...gs, blob: f.type ? f : new Blob([f], { type: 'video/mp4' }), thumb: po.url, v: 1, dur: Number.isFinite(po.dur) ? Math.round(po.dur) : 0 };
       } else {   // 판 -123: 한 번만 풀어서 큰 것·작은 것을 만듦(예전엔 두 번 풀어 느리고 큰 사진에서 실패)
         const bmp = await imgDecode(f), big = imgCanvas(bmp, 1280); try { bmp.close && bmp.close(); } catch {}
         const blob = await new Promise(r => big.toBlob(r, 'image/jpeg', 0.82)); if (!blob) throw new Error('decode');
-        rec = { id: rid(10), t, ts, lat: at ? at[0] : null, lng: at ? at[1] : null, blob, thumb: imgCanvas(big, 160).toDataURL('image/jpeg', 0.7) };
+        rec = { id: rid(10), t, ts, lat: at ? at[0] : null, lng: at ? at[1] : null, ...gs, blob, thumb: imgCanvas(big, 160).toDataURL('image/jpeg', 0.7) };
       }
       await photoPut(rec); out.push(rec);
     } catch (e) { out.fail = out.fail || []; out.fail.push(e && e.message === 'heic' ? 'heic' : e && /quota|space/i.test(String(e.name) + e.message) ? 'full' : 'decode'); }
@@ -2091,7 +2106,7 @@ function pickPhotoPlace(rec) {
       el('div', { class: 'row' }, el('button', { class: 'btn line small grow', text: '닫기', onclick: () => close(null) }),
         el('button', { class: 'btn primary small grow', text: '이 위치로 저장', onclick: async () => {
           if (!at) return toast('지도에서 사진을 찍은 곳을 눌러 주세요');
-          rec.lat = +at[0].toFixed(6); rec.lng = +at[1].toFixed(6); rec.mv = 1;   // 판 -385: 손으로 옮긴 사진은 진짜 위치로 다시 옮기지 않아요
+          rec.lat = +at[0].toFixed(6); rec.lng = +at[1].toFixed(6); rec.mv = 1; delete rec.gs;   // 판 -385: 손으로 옮긴 사진은 진짜 위치로 다시 옮기지 않아요
           try { await photoPut(rec); } catch {} dispatchEvent(new Event('photo-changed')); toast('사진 위치를 바꿨어요'); close(at);
         } }))));
     document.body.append(sb);
@@ -3847,9 +3862,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.11.29-406-slim';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.11.29-407-phpath';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "화면을 가볍게 덜었어요 · 같이 달리기와 밥값 내기를 뺐어요 · 새 기록 고르기에서 파크골프를 뺐어요(예전 파크골프 기록은 그대로 보여요)";
+const UI_NOTES = "위치가 없는 사진도 찍은 시각에 있던 길 위에 놓여요 · 길이 끊겨 나중에 채워지면 사진 자리도 새 길에 맞춰져요 · 지난 열흘 안 여행은 끊긴 길과 사진 찍은 곳을 저절로 이어요";
 window.MPD_VER = UI_VER;
 // 판 -296 (사용자 'MPD는 좀 불안해, 가끔씩 딴 화면으로 바뀌고 사진도 바뀌고'): 화면을 한 번이라도 만졌으면 앱이 저절로 다시 불러오지 않아요
 var MD_TOUCHED = false;
@@ -5555,7 +5570,7 @@ async function cloudSync(quiet) {
       for (const pid of Array.isArray(d.ph) ? d.ph : []) {
         if (havePh.has(pid) || phIsGone(pid)) continue;
         try { const s = await cGet(`ph/${pid}`); if (!s) continue; const ph = JSON.parse(s); if (typeof ph.blob !== 'string' || !ph.blob.startsWith('data:image/')) continue;
-          await photoPut({ id: pid, t: id, ts: +ph.ts || 0, lat: num(ph.lat), lng: num(ph.lng), m: typeof ph.m === 'string' ? ph.m.slice(0, 80) : undefined, thumb: String(ph.thumb || ''), blob: await (await fetch(ph.blob)).blob() });
+          await photoPut({ id: pid, t: id, ts: +ph.ts || 0, lat: num(ph.lat), lng: num(ph.lng), ...(ph.gs ? { gs: 1 } : {}), ...(ph.mv ? { mv: 1 } : {}), m: typeof ph.m === 'string' ? ph.m.slice(0, 80) : undefined, thumb: String(ph.thumb || ''), blob: await (await fetch(ph.blob)).blob() });
           phSent[pid] = 1; phDown++; cloudProgSet(`맞추는 중… 받는 중 ${k}/${remote.size} · 사진 ${phDown}장`); } catch {}
       }
       sig[id] = d.sig; local.add(id); down++;
@@ -5571,7 +5586,7 @@ async function cloudSync(quiet) {
       if (!pack['track:']) continue;
       for (const ph of phs) { if (phSent[ph.id]) continue;
         cloudProgSet(`맞추는 중… ${n}/${total} · 사진 ${phUp + 1}장째`);
-        try { await cPut(`ph/${ph.id}`, JSON.stringify({ t: id, ts: ph.ts, lat: ph.lat, lng: ph.lng, m: ph.m, thumb: ph.thumb, blob: await blobUrl(ph.blob) })); phSent[ph.id] = 1; phUp++; } catch {} }
+        try { await cPut(`ph/${ph.id}`, JSON.stringify({ t: id, ts: ph.ts, lat: ph.lat, lng: ph.lng, ...(ph.gs ? { gs: 1 } : {}), ...(ph.mv ? { mv: 1 } : {}), m: ph.m, thumb: ph.thumb, blob: await blobUrl(ph.blob) })); phSent[ph.id] = 1; phUp++; } catch {} }
       // 기록 하나가 안 올라가도(너무 크거나 잠깐 끊김) 나머지는 계속해요
       try { await cPut(`recs/${id}`, JSON.stringify({ ls: pack, ph: phIds, sig: s, kv: MD_KEYS })); sig[id] = s; up++; } catch (e) { bad++; why = why || String(e && e.message || e); }
       ls.set('cloudSig', sig); ls.set('cloudPh', phSent);
@@ -14944,7 +14959,7 @@ function backupLs(ids) {
   return out;
 }
 const backupPh = async ph => ph.v && ph.blob && ph.blob.size > 60 * 1048576 ? null   // 60MB 넘는 동영상은 백업 파일에서 빼요(파일이 너무 커져서)
-  : ({ id: ph.id, t: ph.t, ts: ph.ts, lat: ph.lat, lng: ph.lng, m: ph.m, thumb: ph.thumb, blob: await blobUrl(ph.blob), ...(ph.v ? { v: 1, dur: ph.dur || 0 } : {}) });
+  : ({ id: ph.id, t: ph.t, ts: ph.ts, lat: ph.lat, lng: ph.lng, ...(ph.gs ? { gs: 1 } : {}), ...(ph.mv ? { mv: 1 } : {}), m: ph.m, thumb: ph.thumb, blob: await blobUrl(ph.blob), ...(ph.v ? { v: 1, dur: ph.dur || 0 } : {}) });
 async function backupMake() {
   const ids = backupIds();
   const data = { app: 'mapdiary', v: 1, at: Date.now(), ls: backupLs(ids), photos: [] };
@@ -15199,7 +15214,8 @@ async function galleryOffer(days, manual) {
     const old = await photoList(d), have = old.map(p => p.ts).concat(phGoneTsOf(d));   // 판 -236: 지운 사진(찍은 시각 ±3초)은 다시 안 넣어요
     // 판 -385: 이미 넣은 사진이 짐작한 자리(진짜 위치와 300m 넘게 다름)에 있으면 진짜 찍은 위치로 옮겨요(예전 자리는 ll0에 남김)
     for (const x of items) { if (x.lat == null) continue; const p = old.find(q => Math.abs(q.ts - x.ts) < 3000 && !q.v); if (!p || p.mv) continue;
-      if (!Number.isFinite(p.lat) || dist(p.lat, p.lng, x.lat, x.lng) > 300) { try { await photoPut({ ...p, ll0: [p.lat, p.lng], lat: x.lat, lng: x.lng }); found.fixed = (found.fixed || 0) + 1; } catch {} } }
+      const far = !Number.isFinite(p.lat) || dist(p.lat, p.lng, x.lat, x.lng) > 300;   // 판 -407: 짐작한 자리(gs)는 가까워도 진짜 위치로 바꾸고 짐작 표시를 뗌
+      if (far || p.gs) { const q = { ...p, ll0: [p.lat, p.lng], lat: x.lat, lng: x.lng }; delete q.gs; try { await photoPut(q); if (far) found.fixed = (found.fixed || 0) + 1; } catch {} } }
     for (const x of items) if (x && x.uri && !have.some(h => Math.abs(h - x.ts) < 3000)) found.push({ ...x, day: d });
   }
   if (found.fixed) { dispatchEvent(new Event('photo-changed')); toast(`사진 ${found.fixed}장을 진짜 찍은 위치로 옮겼어요`); }
@@ -15212,6 +15228,7 @@ async function galleryOffer(days, manual) {
     try { const b = await G.blob(x.uri), f = new File([b], x.name || 'photo.jpg', { type: b.type || x.type || 'image/jpeg', lastModified: x.ts }); if (x.lat != null) f.mdLL = [x.lat, x.lng];
       recs.push(...await addPhotos(x.day, [f], null, true)); } catch {}
   }
+  for (const d of new Set(found.map(x => x.day))) try { await photoReplace(d); } catch {}   // 판 -407: 위치 모르는 사진도 길 위에
   dispatchEvent(new Event('photo-changed'));
   toast(recs.length ? `그 시간에 찍은 사진 ${recs.length}장을 기록에 넣었어요 · 사진첩 원본은 그대로예요` : '사진을 넣지 못했어요');
   return recs;
@@ -15267,7 +15284,7 @@ async function backupLoad(file) {
   for (const ph of Array.isArray(data.photos) ? data.photos : []) {
     try { if (!ph || typeof ph.blob !== 'string' || !/^data:(image|video)\//.test(ph.blob) || phIsGone(ph.id)) continue;
       const vid = ph.blob.startsWith('data:video/');
-      await photoPut({ id: String(ph.id), t: String(ph.t), ts: +ph.ts || 0, lat: num(ph.lat), lng: num(ph.lng), m: typeof ph.m === 'string' ? ph.m.slice(0, 80) : undefined, thumb: String(ph.thumb || ''), blob: await (await fetch(ph.blob)).blob(), ...(vid ? { v: 1, dur: +ph.dur || 0 } : {}) }); nPh++; } catch {}
+      await photoPut({ id: String(ph.id), t: String(ph.t), ts: +ph.ts || 0, lat: num(ph.lat), lng: num(ph.lng), ...(ph.gs ? { gs: 1 } : {}), ...(ph.mv ? { mv: 1 } : {}), m: typeof ph.m === 'string' ? ph.m.slice(0, 80) : undefined, thumb: String(ph.thumb || ''), blob: await (await fetch(ph.blob)).blob(), ...(vid ? { v: 1, dur: +ph.dur || 0 } : {}) }); nPh++; } catch {}
   }
   toastLater(`백업을 불러왔어요 · 새 기록 ${nRec}개, 사진·동영상 ${nPh}개`); location.reload();
 }
@@ -15326,7 +15343,7 @@ async function syncPull() {
         try { if (!ph || String(ph.t) !== it.id || typeof ph.blob !== 'string' || !/^data:(image|video)\//.test(ph.blob) || phIsGone(ph.id)) continue;
           phIds.push(String(ph.id)); if (same && have.has(String(ph.id))) continue;
           const vid = ph.blob.startsWith('data:video/');
-          await photoPut({ id: String(ph.id), t: it.id, ts: +ph.ts || 0, lat: num(ph.lat), lng: num(ph.lng), m: typeof ph.m === 'string' ? ph.m.slice(0, 80) : undefined, thumb: String(ph.thumb || ''), blob: await (await fetch(ph.blob)).blob(), ...(vid ? { v: 1, dur: +ph.dur || 0 } : {}) });
+          await photoPut({ id: String(ph.id), t: it.id, ts: +ph.ts || 0, lat: num(ph.lat), lng: num(ph.lng), ...(ph.gs ? { gs: 1 } : {}), ...(ph.mv ? { mv: 1 } : {}), m: typeof ph.m === 'string' ? ph.m.slice(0, 80) : undefined, thumb: String(ph.thumb || ''), blob: await (await fetch(ph.blob)).blob(), ...(vid ? { v: 1, dur: +ph.dur || 0 } : {}) });
           if (!have.has(String(ph.id))) phNew++; } catch {}
       }
       const miss = await recVerify(it.id, want, phIds);
@@ -15433,7 +15450,7 @@ function trackGaps(tr) {
 }
 async function gapFill(t, prog = () => {}) {
   const tr = trackLoad(t), gaps = trackGaps(tr); if (!gaps.length) return { n: 0 };
-  let ph = []; try { ph = (await photoList(t)).filter(r => Number.isFinite(r.lat) && Number.isFinite(r.lng) && !isVid(r)).map(r => ({ lat: r.lat, lng: r.lng, ts: r.ts })); } catch {}
+  let ph = []; try { ph = (await photoList(t)).filter(r => Number.isFinite(r.lat) && Number.isFinite(r.lng) && !isVid(r) && !r.gs).map(r => ({ lat: r.lat, lng: r.lng, ts: r.ts })); } catch {}
   const st = {}, ins = []; let used = 0;
   for (const i of gaps) { const a = tr[i - 1], b = tr[i];
     let mid = ph.filter(x => x.ts > a[2] && x.ts < b[2]);
@@ -15463,7 +15480,7 @@ function ptSegM(p, a, b) { const kx = Math.cos(p[0] * Math.PI / 180) * 111320, k
   const t = L ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / L)) : 0; return Math.hypot(ax + t * dx, ay + t * dy); }
 async function photoPtsFill(t) {
   const tr = trackLoad(t); if (tr.length < 2) return 0;
-  let ph = []; try { ph = (await photoList(t)).filter(r => Number.isFinite(r.lat) && Number.isFinite(r.lng) && !isVid(r) && !r.mv).map(r => ({ lat: r.lat, lng: r.lng, ts: r.ts })); } catch {}
+  let ph = []; try { ph = (await photoList(t)).filter(r => Number.isFinite(r.lat) && Number.isFinite(r.lng) && !isVid(r) && !r.mv && !r.gs).map(r => ({ lat: r.lat, lng: r.lng, ts: r.ts })); } catch {}
   const since = ls.get('phPtsAt:' + t, 0), endT = tr[tr.length - 1][2]; ls.set('phPtsAt:' + t, endT);   // 사진첩은 지난번 본 뒤(10분 앞부터)만 다시 읽어요
   if (endT > since) try { ph = ph.concat((await galBetween(Math.max(tr[0][2], since - 600000), endT)).filter(x => x.lat != null).map(x => ({ lat: x.lat, lng: x.lng, ts: x.ts }))); } catch {}
   const add = []; let j = 1;
@@ -15489,7 +15506,7 @@ async function gapAuto() {
   try {
     const now = Date.now(), cur = ls.get('walkNow', null), ids = new Set(cur ? [cur] : []);
     for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (!k || !k.startsWith('track:')) continue; const t = k.slice(6); if (ids.has(t)) continue;
-      try { const tr = ls.get(k, []); if (tr.length && now - tr[tr.length - 1][2] < 3 * 864e5) ids.add(t); } catch {} }
+      try { const tr = ls.get(k, []); if (tr.length && now - tr[tr.length - 1][2] < 10 * 864e5) ids.add(t); } catch {} }   // 판 -407: 3일 → 10일(5일 여행 첫날도, 사진 넣기 photoLive와 같게)
     const tried = ls.get('gapTried', {}); let n = 0, np = 0;
     for (const t of ids) {
       if (ls.get('gapAutoOff:' + t, false) || isGone(t)) continue;
@@ -15498,6 +15515,7 @@ async function gapAuto() {
       tried[t] = (tried[t] || []).concat(gs.map(i => tr[i - 1][2])).slice(-60); ls.set('gapTried', tried);
       try { const r = await gapFill(t); n += r.n || 0; } catch {}
     }
+    for (const t of ids) if (!isGone(t)) try { await photoReplace(t); } catch {}   // 판 -407: 길이 채워졌으면 짐작한 사진 자리도 새 길 위로
     if (n || np) { toast([n ? `끊긴 길 ${n}곳을 채웠어요` : '', np ? `사진 찍은 곳 ${np}곳을 길에 넣었어요` : ''].filter(Boolean).join(' · ')); dispatchEvent(new Event('track-changed')); }
   } finally { gapAutoBusy = false; }
 }
