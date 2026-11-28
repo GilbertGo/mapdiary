@@ -471,6 +471,37 @@ await test('사진 찍은 곳을 길에 넣기', async page => {
   ok(r.c === 3, '되돌리면 빠져요: ' + JSON.stringify(r));
 });
 
+// 판 -404: 첫 화면 지도는 최근 12개 말고도 지금 보이는 곳을 지나는 기록의 사진을 핀으로 더해요
+await test('첫 화면 지도: 보이는 곳 기록 사진 핀', async page => {
+  await page.goto(BASE); await sleep(500);
+  await page.evaluate(async () => {
+    const cv = document.createElement('canvas'); cv.width = 8; cv.height = 8; const b = await new Promise(r => cv.toBlob(r, 'image/jpeg'));
+    const set = (k, v) => localStorage.setItem(k, JSON.stringify(v)), now = Date.now();
+    for (let i = 0; i < 14; i++) { const id = 'walk_pv' + String(i).padStart(2, '0'), t0 = now - (i + 1) * 864e5, la = 37.5 + i * 0.01, ln = 127 + i * 0.01;
+      set('track:' + id, [[la, ln, t0], [la + 0.003, ln + 0.003, t0 + 3600e3]]); set('walkMode:' + id, 'walk'); set('trackName:' + id, i === 13 ? 'OLDPIN' : 'R' + i);
+      await __T.photoPut({ id: 'pvp' + i, t: id, ts: t0 + 600e3, lat: la + 0.001, lng: ln + 0.001, blob: b, thumb: cv.toDataURL() }); }
+    set('homeStyle', 'map'); set('homeMapNew', true);
+  });
+  await page.goto(BASE); await sleep(4500);
+  const r = await page.evaluate(() => { const it = (document.querySelector('.mh-map') || {})._items || []; return it.map(i => i.r.name); });
+  ok(r.includes('OLDPIN'), '13번째(오래된) 기록도 보이는 곳이면 사진 핀: ' + JSON.stringify(r));
+});
+
+await test('첫 화면 지도: 보기 기간 고르기', async page => {
+  await page.goto(BASE); await sleep(500);
+  await page.evaluate(() => { const set = (k, v) => localStorage.setItem(k, JSON.stringify(v)), now = Date.now(), t18 = new Date('2018-10-05T08:00:00+02:00').getTime();
+    set('track:walk_sp18', [[43.36, -5.85, t18], [43.37, -5.86, t18 + 3600e3]]); set('walkMode:walk_sp18', 'walk'); set('trackName:walk_sp18', 'Y2018');
+    set('track:walk_spnow', [[37.5, 127, now - 864e5], [37.51, 127.01, now - 864e5 + 3600e3]]); set('walkMode:walk_spnow', 'walk'); set('trackName:walk_spnow', 'YNOW');
+    set('homeStyle', 'map'); set('homeMapNew', true); });
+  await page.goto(BASE); await sleep(2500);
+  await page.click('.mh-sum'); await sleep(400);
+  const ops = await page.$$eval('.mh-span-op b', e => e.map(x => x.textContent));
+  ok(ops.includes('2018년') && ops.includes('전체') && ops[0] === '최근', '기간 목록: ' + JSON.stringify(ops));
+  await page.click('.mh-span-op:has-text("2018년")'); await sleep(3000);
+  const r = await page.evaluate(() => ({ s: document.querySelector('.mh-sum b').textContent, it: ((document.querySelector('.mh-map') || {})._items || []).map(i => i.r.name), c: (() => { const m = document.querySelector('.mh-map'); return m && m._leaflet_id; })() }));
+  ok(/^2018년/.test(r.s) && r.it.includes('Y2018') && !r.it.includes('YNOW'), '2018년을 고르면 그해 기록만: ' + JSON.stringify(r));
+});
+
 // 판 -335: 여러 날 여행 날짜·n박 m일도 그 여행 시간대로(마드리드 밤 11시는 서울로 다음 날 아침이라 예전엔 하루가 더 셈)
 await test('여러 날 여행 n박 m일은 현지 날짜로', async page => {
   await page.goto(BASE + '?my=1');
