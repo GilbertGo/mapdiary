@@ -3862,9 +3862,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.11.29-407-phpath';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.11.29-408-tripfit';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "위치가 없는 사진도 찍은 시각에 있던 길 위에 놓여요 · 길이 끊겨 나중에 채워지면 사진 자리도 새 길에 맞춰져요 · 지난 열흘 안 여행은 끊긴 길과 사진 찍은 곳을 저절로 이어요";
+const UI_NOTES = "여행을 다녀온 뒤 첫 화면 지도가 마지막 날 골목 대신 그 여행 전체를 한눈에 보여 줘요";
 window.MPD_VER = UI_VER;
 // 판 -296 (사용자 'MPD는 좀 불안해, 가끔씩 딴 화면으로 바뀌고 사진도 바뀌고'): 화면을 한 번이라도 만졌으면 앱이 저절로 다시 불러오지 않아요
 var MD_TOUCHED = false;
@@ -18342,7 +18342,14 @@ function mhMap(trip) {   // trip: 지금 여행 중인 계획이면 오늘 일�
       its.forEach((x, i) => L.marker([+x.lat, +x.lng], { keyboard: false, title: x.n, icon: L.divIcon({ className: '', iconSize: [26, 26], iconAnchor: [13, 13], html: `<b class="mh-num${planPast(trip, planToday(trip), x) ? ' ok' : ''}">${i + 1}</b>` }) })
         .on('click', () => { location.href = './?plan=1&p=' + encodeURIComponent(trip.id); }).addTo(m));
       const nr = tripIts.near && tripIts.near.length ? tripIts.near : its; if (nr.length) tb = L.latLngBounds(nr.map(x => [+x.lat, +x.lng])); } catch {} }   // 판 -366: 인천공항과 장가계를 한 번에 맞추면 그 사이(우한)만 보여서, 다음 일정 둘레만
-    const bb = span ? (recs.length ? recs.reduce((b, r) => b.extend(bbOf(r)), L.latLngBounds(bbOf(recs[0]).getSouthWest(), bbOf(recs[0]).getNorthEast())) : null) : live ? live.getBounds() : tb ? tb : (() => { const a = items[0] && items[0].at; if (!a) return null;
+    const bbAll = rs => rs.reduce((b, r) => b.extend(bbOf(r)), L.latLngBounds(bbOf(rs[0]).getSouthWest(), bbOf(rs[0]).getNorthEast()));
+    // 판 -408 (사용자 장가계 다녀온 뒤 첫 화면 '이게 첫 화면인가?' → '당연히'): 가장 최근 기록이 끝난 여행의 하루면 그 여행 전체(모든 날 길)에 맞춰요 — 예전엔 마지막 날 호텔 앞 골목만 크게
+    const tripFit = () => { try { const r0 = recs[0]; if (!r0) return null; const al = albumsLoad().find(a => (a.days || []).includes(r0.t)); if (!al) return null;
+      const ds = new Set(al.days), c0 = bbOf(r0).getCenter();   // 비행기로 간 날(인천→장가계)은 마지막 날 둘레 800km 안 점만 — 둘 다 맞추면 그 사이만 보여요(판 -366과 같은 까닭)
+      const bs = recs.filter(r => ds.has(r.t)).map(r => r.tr.filter(q => dist(c0.lat, c0.lng, q[0], q[1]) < 8e5)).filter(tr => tr.length).map(tr => L.latLngBounds(tr.map(q => [q[0], q[1]])));
+      return bs.length > 1 ? bs.reduce((b, x) => b.extend(x), L.latLngBounds(bs[0].getSouthWest(), bs[0].getNorthEast())) : null; } catch { return null; } };
+    box._tripFit = tripFit;   // 시험용
+    const bb = span ? (recs.length ? bbAll(recs) : null) : live ? live.getBounds() : tb ? tb : tripFit() || (() => { const a = items[0] && items[0].at; if (!a) return null;
       const near = items.filter(i => dist(a[0], a[1], i.at[0], i.at[1]) < 8e5); return L.latLngBounds(near.map(i => i.at)); })();
     if (bb && bb.isValid()) m.fitBounds(bb.pad(.12), Object.assign(pad(), { maxZoom: 14, animate: false }));
     const lay = L.layerGroup().addTo(m);

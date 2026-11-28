@@ -487,6 +487,19 @@ await test('첫 화면 지도: 보이는 곳 기록 사진 핀', async page => {
   ok(r.includes('OLDPIN'), '13번째(오래된) 기록도 보이는 곳이면 사진 핀: ' + JSON.stringify(r));
 });
 
+// 판 -408: 끝난 여행의 마지막 날이 가장 최근 기록이면 첫 화면 지도는 그 여행 모든 날에 맞춰요(마지막 날 골목만 크게 X)
+await test('첫 화면 지도: 다녀온 여행은 전체가 한눈에', async page => {
+  await page.goto(BASE); await sleep(500);
+  await page.evaluate(() => { const set = (k, v) => localStorage.setItem(k, JSON.stringify(v)), now = Date.now(), ids = [];
+    [[29.12, 110.48], [29.33, 110.55], [29.35, 110.54]].forEach(([la, ln], i) => { const id = 'walk_tf' + i /* 첫날은 인천공항에서 날아감 */, t0 = now - (4 - i) * 864e5; ids.push(id);
+      set('track:' + id, (i ? [] : [[37.46, 126.44, t0 - 4 * 3600e3]]).concat([[la, ln, t0], [la + 0.002, ln + 0.002, t0 + 3600e3]]));   set('walkMode:' + id, 'travel'); set('trackName:' + id, '장가계 ' + (i + 1) + '일차'); });
+    set('albums', [{ id: 'album_tf', name: '장가계', mode: 'travel', days: ids, at: now - 5 * 864e5 }]); set('walkMode:album_tf', 'travel');
+    set('homeStyle', 'map'); set('homeMapNew', true); });
+  await page.goto(BASE); await sleep(2500);
+  const r = await page.evaluate(() => { const m = document.querySelector('.mh-map'), b = m && m._tripFit && m._tripFit(); return b ? { s: b.getSouth(), n: b.getNorth() } : null; });
+  ok(r && r.s < 29.13 && r.n > 29.35 && r.n < 30, '여행 첫날부터 마지막 날까지(인천공항은 빼고): ' + JSON.stringify(r));
+});
+
 await test('첫 화면 지도: 보기 기간 고르기', async page => {
   await page.goto(BASE); await sleep(500);
   await page.evaluate(() => { const set = (k, v) => localStorage.setItem(k, JSON.stringify(v)), now = Date.now(), t18 = new Date('2018-10-05T08:00:00+02:00').getTime();
