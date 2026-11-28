@@ -1221,6 +1221,11 @@ html.mh-on #app>.mh-sp{pointer-events:none}
 .mh-sum{display:flex;align-items:baseline;gap:8px;padding:0 2px}
 .mh-sum b{font:700 22px Pretendard,sans-serif;letter-spacing:-.02em;color:#14253B}
 .mh-sum span{font:500 14.5px Pretendard,sans-serif;color:#61758B}
+.mh-sum{cursor:pointer;-webkit-tap-highlight-color:transparent}
+.mh-dn{font-style:normal;font-weight:600;font-size:16px;color:#8B95A1;margin-left:3px;position:relative;top:-3px}
+.mh-span-op{display:flex;align-items:baseline;justify-content:space-between;gap:10px;width:100%;padding:14px 16px;border:1px solid #E5E8EB;border-radius:14px;background:#fff;font:inherit;text-align:left;cursor:pointer}
+.mh-span-op b{font:600 16.5px Pretendard,sans-serif;color:#191F28}.mh-span-op small{font-size:13px;color:#8B95A1}
+.mh-span-op.on{border-color:#1D9EC0;background:#EEF8FB}.mh-span-op.on b{color:#0E7C99}
 .mh-steps{margin-left:auto;font:600 14.5px Pretendard,sans-serif;font-style:normal;color:#1D9EC0;white-space:nowrap}
 .mh-go{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;height:56px;border:none;border-radius:16px;background:#191F28;color:#fff;font:600 17px Pretendard,sans-serif;text-decoration:none;cursor:pointer;box-shadow:0 4px 14px rgba(25,31,40,.18)}
 .mh-go .pl{font-size:26px;font-weight:300;line-height:1;margin-top:-2px}
@@ -3840,9 +3845,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.11.29-404-pinview';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.11.29-405-span';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "첫 화면 지도를 밀거나 키우면 그곳을 지나는 기록의 사진이 올라와요";
+const UI_NOTES = "첫 화면 지도를 밀거나 키우면 그곳을 지나는 기록의 사진이 올라와요 · 첫 화면 판 맨 위 '11월' 줄을 누르면 지도에 보일 기간을 골라요(최근, 해마다, 전체)";
 window.MPD_VER = UI_VER;
 // 판 -296 (사용자 'MPD는 좀 불안해, 가끔씩 딴 화면으로 바뀌고 사진도 바뀌고'): 화면을 한 번이라도 만졌으면 앱이 저절로 다시 불러오지 않아요
 var MD_TOUCHED = false;
@@ -18282,7 +18287,7 @@ function mhMap(trip) {   // trip: 지금 여행 중인 계획이면 오늘 일�
     m.flyToBounds(bb.pad(.15), Object.assign(pad(), { maxZoom: 15, animate: !reduce, duration: .6 }));
     if (drawPins) drawPins(r.t); };
   setTimeout(async () => {
-    const recs = cRecs(80);
+    const span = mhSpan(), recs = span ? cRecs(0).filter(r => mhInSpan(span, r.a)) : cRecs(80);   // 판 -405 보기 기간(최근 · 해마다 · 전체)
     m = L.map(box, { zoomControl: false, attributionControl: true, scrollWheelZoom: false, tap: false, worldCopyJump: true });
     mdTileLayer({ keep: true, ko: true }).addTo(m);   // 판 -367 (사용자 '첫화면지도는 그냥 한글만 나와도 될듯한데? 깔끔하게' → '첫화면은 한글로만 보여줘'): 한자 설정과 상관없이 한글만, 漢 단추 없음 · 판 -364: 선명한 지도가 늦게 오거나 못 와도 그림 지도가 밑에 남아 빈 바탕이 안 보이게
     m.setView([36.4, 127.8], 6);   // 기록을 읽기 전·기록이 없을 때(우리나라)
@@ -18311,11 +18316,11 @@ function mhMap(trip) {   // trip: 지금 여행 중인 계획이면 오늘 일�
         if (add && drawPins) drawPins(want && want.t); } catch {} finally { visBusy = false; } };
     // 처음 보이는 곳: 가장 최근에 다닌 곳 둘레(800km 안 핀만) — 나라를 오가도 지도가 너무 작아지지 않게. 밀거나 줄이면 다른 곳도 보여요
     let tb = null;
-    if (trip && !live) { try { const its = tripIts.all || [];
+    if (trip && !live && !span) { try { const its = tripIts.all || [];
       its.forEach((x, i) => L.marker([+x.lat, +x.lng], { keyboard: false, title: x.n, icon: L.divIcon({ className: '', iconSize: [26, 26], iconAnchor: [13, 13], html: `<b class="mh-num${planPast(trip, planToday(trip), x) ? ' ok' : ''}">${i + 1}</b>` }) })
         .on('click', () => { location.href = './?plan=1&p=' + encodeURIComponent(trip.id); }).addTo(m));
       const nr = tripIts.near && tripIts.near.length ? tripIts.near : its; if (nr.length) tb = L.latLngBounds(nr.map(x => [+x.lat, +x.lng])); } catch {} }   // 판 -366: 인천공항과 장가계를 한 번에 맞추면 그 사이(우한)만 보여서, 다음 일정 둘레만
-    const bb = live ? live.getBounds() : tb ? tb : (() => { const a = items[0] && items[0].at; if (!a) return null;
+    const bb = span ? (recs.length ? recs.reduce((b, r) => b.extend(bbOf(r)), L.latLngBounds(bbOf(recs[0]).getSouthWest(), bbOf(recs[0]).getNorthEast())) : null) : live ? live.getBounds() : tb ? tb : (() => { const a = items[0] && items[0].at; if (!a) return null;
       const near = items.filter(i => dist(a[0], a[1], i.at[0], i.at[1]) < 8e5); return L.latLngBounds(near.map(i => i.at)); })();
     if (bb && bb.isValid()) m.fitBounds(bb.pad(.12), Object.assign(pad(), { maxZoom: 14, animate: false }));
     const lay = L.layerGroup().addTo(m);
@@ -18329,6 +18334,21 @@ function mhMap(trip) {   // trip: 지금 여행 중인 계획이면 오늘 일�
     if (want) box.focus(want);
   }, 0);
   return box;
+}
+// 판 -405 (사용자 '보기 기간을 선택하게 하자'): 첫 화면 지도의 보기 기간 — 판 맨 위 '11월 · 기록 n번' 줄을 누르면 고름(새 단추 없음).
+//   null = 최근(예전대로) · 'y2018' = 그해 · 'all' = 전체. 앱을 켜 둔 동안만 기억(sessionStorage), 다시 켜면 최근
+function mhSpan() { try { const v = sessionStorage.getItem('homeSpan'); return v === 'all' || /^y\d{4}$/.test(v || '') ? v : null; } catch { return null; } }
+function mhInSpan(sp, ts) { if (!sp) return true; if (sp === 'all') return true; return new Date(ts).getFullYear() === +sp.slice(1); }
+function mhSpanSheet(after) {
+  const ys = new Map(); try { pastTrips().filter(x => !x.album).forEach(x => { const y = new Date(x.info.startAt).getFullYear(); if (y > 1990) ys.set(y, (ys.get(y) || 0) + 1); }); } catch {}
+  const cur = mhSpan(), now = new Date();
+  const op = (k, nm, sub) => el('button', { class: 'mh-span-op' + ((k || null) === cur ? ' on' : ''), type: 'button', onclick: () => {
+    try { if (k) sessionStorage.setItem('homeSpan', k); else sessionStorage.removeItem('homeSpan'); } catch {} bg.remove(); after(); } }, el('b', { text: nm }), sub ? el('small', { text: sub }) : null);
+  const bg = labSheet('지도에 보일 기간',
+    op(null, '최근', `최근 기록 · ${now.getMonth() + 1}월 숫자`),
+    ...[...ys.keys()].sort((a, b) => b - a).map(y => op('y' + y, `${y}년`, `기록 ${ys.get(y)}번`)),
+    op('all', '전체', `기록 ${[...ys.values()].reduce((a, b) => a + b, 0)}번`));
+  return bg;
 }
 function mhTrip(p) {   // 여행 중이거나 30일 안에 떠나는 여행: 사진 카드 하나(누르면 그 여행)
   const k = planToday(p), on = k != null && k >= 0 && k < p.nd, w = (ls.get('planWx:' + p.id, null) || {}).days || [], h = ls.get('planHero:' + p.id, null);
@@ -18348,9 +18368,10 @@ function viewLandingMap(memSlot) {
   const wNow = ls.get('walkNow', null), now = new Date();
   document.documentElement.classList.add('mh-on');
   let cur = null; try { cur = wNow ? null : planCur(); } catch {}
-  const map = mhMap(cur && planToday(cur) >= 0 ? cur : null);
+  const map = mhMap(cur && planToday(cur) >= 0 ? cur : null), span = mhSpan();
   let n = 0, walk = 0;
-  try { pastTrips().filter(x => !x.album).forEach(x => { const d = new Date(x.info.startAt); if (d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth()) { n++; walk += trackStats(trackLoad(x.t), modeOfT(x.t).car).walk; } }); } catch {}
+  try { pastTrips().filter(x => !x.album).forEach(x => { const d = new Date(x.info.startAt); if (span ? mhInSpan(span, x.info.startAt) : d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth()) { n++; walk += trackStats(trackLoad(x.t), modeOfT(x.t).car).walk; } }); } catch {}
+  const spanNm = span === 'all' ? '전체' : span ? `${span.slice(1)}년` : `${now.getMonth() + 1}월`;
   let go;
   if (wNow) { const b = el('b'), s = el('span'); go = el('a', { class: 'mh-go live', href: '?walk=1', 'aria-label': '기록 중 · 이어서' }, el('i', { class: 'c-lv-dot' }), b, s);
     cLiveTick(go, () => { b.textContent = `기록 중 · ${cLiveName(wNow)}`; s.textContent = `${cLiveTime(wNow)} · 이어서 ›`; }); }
@@ -18361,7 +18382,8 @@ function viewLandingMap(memSlot) {
   stepPaint(stepToday()); addEventListener('md-steps', e => stepPaint(e.detail));
   const peekEl = el('div', { class: 'mh-peek' },
     el('i', { class: 'mh-grab', 'aria-hidden': 'true' }),
-    el('div', { class: 'mh-sum' }, el('b', { text: `${now.getMonth() + 1}월` }), el('span', { text: n ? `기록 ${n}번${walk >= 50 ? ` · ${fmtDist(walk)}` : ''}` : '이번 달 기록이 아직 없어요' }), stepEl),
+    el('div', { class: 'mh-sum', role: 'button', tabindex: '0', 'aria-label': '지도에 보일 기간 고르기', onclick: e => { if (e.target === stepEl) return; mhSpanSheet(() => viewLandingMap(memSlot)); } },
+      el('b', { text: spanNm }, el('i', { class: 'mh-dn', 'aria-hidden': 'true', text: '⌄' })), el('span', { text: n ? `기록 ${n}번${walk >= 50 ? ` · ${fmtDist(walk)}` : ''}` : '이번 달 기록이 아직 없어요' }), stepEl),
     sr ? staleBox(sr, 'mh-stale') : null,
     cur ? mhTrip(cur) : null,
     go);
