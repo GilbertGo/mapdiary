@@ -500,6 +500,22 @@ await test('첫 화면 지도: 다녀온 여행은 전체가 한눈에', async p
   ok(r && r.s < 29.13 && r.n > 29.35 && r.n < 30, '여행 첫날부터 마지막 날까지(인천공항은 빼고): ' + JSON.stringify(r));
 });
 
+// 판 -409: 첫 화면 지도는 지금 위치(파란 점)를 늘 보이고, 처음 보일 곳도 내 둘레부터(최근 기록이 먼 장가계여도)
+await test('첫 화면 지도: 지금 내 위치가 늘 보임', async page => {
+  await page.context().grantPermissions(['geolocation']); await page.context().setGeolocation({ latitude: 37.5665, longitude: 126.978, accuracy: 20 });
+  await page.goto(BASE); await sleep(500);
+  await page.evaluate(() => { const set = (k, v) => localStorage.setItem(k, JSON.stringify(v)), now = Date.now();
+    set('track:walk_me1', [[29.33, 110.55, now - 864e5], [29.34, 110.56, now - 864e5 + 3600e3]]); set('walkMode:walk_me1', 'travel'); set('trackName:walk_me1', 'FAR');
+    set('homeStyle', 'map'); set('homeMapNew', true); });
+  await page.goto(BASE); await sleep(3500);
+  const r = await page.evaluate(() => { const b = document.querySelector('.mh-map'), m = b && b._m && b._m(), c = m && m.getCenter(); return { dot: !!document.querySelector('.mh-map .c-me'), me: b && b._me && b._me(), c: c && [c.lat, c.lng], inView: !!(m && m.getBounds().contains([37.5665, 126.978])), z: m && m.getZoom() }; });
+  ok(r.dot && r.me && Math.abs(r.me.lat - 37.5665) < 1e-3, '파란 점: ' + JSON.stringify(r));
+  ok(r.inView && r.z >= 11, '처음 보일 곳은 내 둘레: ' + JSON.stringify(r));
+  await page.goto(BASE); await sleep(1500);
+  const r2 = await page.evaluate(() => !!document.querySelector('.mh-map .c-me'));
+  ok(r2, '다시 켜면 지난 위치로 바로 점: ' + r2);
+});
+
 await test('첫 화면 지도: 보기 기간 고르기', async page => {
   await page.goto(BASE); await sleep(500);
   await page.evaluate(() => { const set = (k, v) => localStorage.setItem(k, JSON.stringify(v)), now = Date.now(), t18 = new Date('2018-10-05T08:00:00+02:00').getTime();

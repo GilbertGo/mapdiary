@@ -3862,9 +3862,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.11.29-408-tripfit';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.11.29-409-me';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "여행을 다녀온 뒤 첫 화면 지도가 마지막 날 골목 대신 그 여행 전체를 한눈에 보여 줘요";
+const UI_NOTES = "첫 화면 지도에 지금 내 위치가 파란 점으로 늘 보이고 지도도 내 둘레부터 보여요";
 window.MPD_VER = UI_VER;
 // 판 -296 (사용자 'MPD는 좀 불안해, 가끔씩 딴 화면으로 바뀌고 사진도 바뀌고'): 화면을 한 번이라도 만졌으면 앱이 저절로 다시 불러오지 않아요
 var MD_TOUCHED = false;
@@ -18065,7 +18065,7 @@ function cHomeHero() {
   box.append(mapEl, el('div', { class: 'c-slogan' }, el('h1', {}, '일상을 발견하고,', el('br'), '행복을 넓히다.'), swoosh), note, rec);
   let m = null, focusLay = null, want = null, pinsById = {}, drawPins = null;
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  box.focus = r => { want = r; if (!m || !r) return;
+  box.focus = r => { want = r; box._moved = true; if (!m || !r) return;
     focusLay.clearLayers();
     cSegs(r).forEach(s => { L.polyline(s, { color: '#fff', weight: 7, opacity: .95, interactive: false }).addTo(focusLay); L.polyline(s, { color: '#1D9EC0', weight: 4, opacity: 1, interactive: false }).addTo(focusLay); });
     const bb = L.latLngBounds(r.tr.map(q => [q[0], q[1]])); if (r.cover) bb.extend([r.cover.lat, r.cover.lng]);
@@ -18302,7 +18302,7 @@ function mhMap(trip) {   // trip: 지금 여행 중인 계획이면 오늘 일�
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const pad = () => ({ paddingTopLeft: [36, 96], paddingBottomRight: [36, peek + 24] });
   box.setPeek = v => { peek = v; };
-  box.focus = r => { want = r; if (!m || !r) return;
+  box.focus = r => { want = r; box._moved = true; if (!m || !r) return;
     focusLay.clearLayers();
     cSegs(r).forEach(s => { L.polyline(s, { color: '#fff', weight: 8, opacity: .95, interactive: false }).addTo(focusLay); L.polyline(s, { color: '#1D9EC0', weight: 4.5, opacity: 1, interactive: false }).addTo(focusLay); });
     const bb = L.latLngBounds(r.tr.map(q => [q[0], q[1]])); if (r.cover) bb.extend([r.cover.lat, r.cover.lng]);
@@ -18349,9 +18349,29 @@ function mhMap(trip) {   // trip: 지금 여행 중인 계획이면 오늘 일�
       const bs = recs.filter(r => ds.has(r.t)).map(r => r.tr.filter(q => dist(c0.lat, c0.lng, q[0], q[1]) < 8e5)).filter(tr => tr.length).map(tr => L.latLngBounds(tr.map(q => [q[0], q[1]])));
       return bs.length > 1 ? bs.reduce((b, x) => b.extend(x), L.latLngBounds(bs[0].getSouthWest(), bs[0].getNorthEast())) : null; } catch { return null; } };
     box._tripFit = tripFit;   // 시험용
-    const bb = span ? (recs.length ? bbAll(recs) : null) : live ? live.getBounds() : tb ? tb : tripFit() || (() => { const a = items[0] && items[0].at; if (!a) return null;
-      const near = items.filter(i => dist(a[0], a[1], i.at[0], i.at[1]) < 8e5); return L.latLngBounds(near.map(i => i.at)); })();
-    if (bb && bb.isValid()) m.fitBounds(bb.pad(.12), Object.assign(pad(), { maxZoom: 14, animate: false }));
+    // 판 -409 (사용자 '첫화면에는 항상 나의 현위치가 지도에서 보여야지'): 파란 점(지금 위치)을 늘 그리고, 처음 보일 곳도 지금 위치부터 —
+    //   여행 중 일정·기록 중 길이 50km 안이면 같이, 아니면 내 둘레 20km 안 사진 핀과 같이. 보기 기간을 고른 때만 그 기간에 맞춤(점은 그대로).
+    //   지난번 위치(homeMe, 6시간 안)로 바로 그리고, 새 위치가 오면 점을 옮기고 지도를 아직 안 만졌으면 그곳으로. 앱은 화면을 켜 둔 동안만 30초마다(알림 없는 getCurrentPosition)
+    const fitAt = me => { if (span) return recs.length ? bbAll(recs) : null;
+      if (me) { const ll = L.latLng(me.lat, me.lng), w = live ? live.getBounds() : tb;
+        if (w && w.isValid() && dist(me.lat, me.lng, w.getCenter().lat, w.getCenter().lng) < 5e4) return L.latLngBounds(w.getSouthWest(), w.getNorthEast()).extend(ll);
+        const nb = items.filter(i => dist(me.lat, me.lng, i.at[0], i.at[1]) < 2e4); return nb.length ? L.latLngBounds(nb.map(i => i.at)).extend(ll) : L.latLngBounds(ll, ll).pad(.02); }
+      return live ? live.getBounds() : tb ? tb : tripFit() || (() => { const a = items[0] && items[0].at; if (!a) return null;
+        const near = items.filter(i => dist(a[0], a[1], i.at[0], i.at[1]) < 8e5); return L.latLngBounds(near.map(i => i.at)); })(); };
+    const goFit = (me, anim) => { const bb = fitAt(me); if (bb && bb.isValid()) m.fitBounds(bb.pad(.12), Object.assign(pad(), { maxZoom: me && !span ? 15 : 14, animate: !!anim && !reduce })); };
+    let me0 = null; try { const c = ls.get('homeMe', null); if (c && Date.now() - c.at < 6 * 36e5) me0 = c; } catch {}
+    goFit(me0, false);
+    let meLay = null, moved = false; box._me = () => me0; box._m = () => m;   // 시험용
+    m.on('dragstart', () => { moved = true; }); box.addEventListener('touchstart', () => { moved = true; }, { passive: true }); box.addEventListener('wheel', () => { moved = true; }, { passive: true });
+    const meDraw = c => { if (!m) return; const ll = [c.lat, c.lng]; if (meLay) meLay.remove();
+      meLay = L.layerGroup([L.circle(ll, { radius: Math.min(c.acc || 30, 300), color: '#2F80ED', weight: 1, fillOpacity: .12, interactive: false }),
+        L.marker(ll, { icon: L.divIcon({ className: '', iconSize: [18, 18], iconAnchor: [9, 9], html: '<div class="c-me"></div>' }), interactive: false, keyboard: false, zIndexOffset: 2000 })]).addTo(m); };
+    if (me0) meDraw(me0);
+    const meAsk = () => { if (!navigator.geolocation || !box.isConnected || document.hidden) return;
+      navigator.geolocation.getCurrentPosition(q => { const c = { lat: q.coords.latitude, lng: q.coords.longitude, acc: q.coords.accuracy, at: Date.now() };
+        const far = !me0 || dist(me0.lat, me0.lng, c.lat, c.lng) > 1000; me0 = c; try { ls.set('homeMe', c); } catch {} meDraw(c);
+        if (far && !moved && !box._moved && !span) goFit(c, true); }, () => {}, { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 }); };
+    if (!LAB_QUIET) { meAsk(); const iv = setInterval(() => { if (!box.isConnected) return clearInterval(iv); meAsk(); }, 30000); }
     const lay = L.layerGroup().addTo(m);
     drawPins = on => { lay.clearLayers(); cCluster(m, items, 58).forEach(g => { const it = g.list[0], isOn = g.list.some(x => x.r.t === on);
       const th = it.r.cover || it.r.first;   // 판 -404: 핀마다(지도를 밀어 더한 사진 핀이 섞여요)
