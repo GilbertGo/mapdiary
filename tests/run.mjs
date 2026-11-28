@@ -10,7 +10,7 @@ import { chromium } from 'playwright';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const LEAF = path.join(ROOT, 'tests/node_modules/leaflet/dist');
-const EXPOSE = ['icoSvg', 'mateAdd', 'mateList', 'mateDel', 'mateBig', 'origFind', 'origGet', 'origCfg', 'sealRaw', 'openRaw', 'albumDayN', 'dayNameFix', 'albumPlan', 'spotMarkers', 'nmDeclutter', 'gapFill', 'gapUndo', 'trackGaps', 'hzKind', 'planRealSegs', 'tripAutoEnsure', 'albumRoll', 'planPast', 'mapHzArgs', 'destFx', 'cardDistStats', 'trackStats', 'recApply', 'permSheet', 'koNameInfo', 'koPlaceCC', 'koHanjaLoad', 'expWho', 'planAskName', 'permOf', 'permIsV', 'trSet', 'planPhotos', 'filmTripRange', 'filmInset', 'filmAutoStyle', 'photoPut', 'photoDel', 'photoList', 'planSave', 'planDel', 'planAll', 'planMerge', 'errSheet', 'trackAdd', 'trackLoad', 'trackStats', 'trackModes', 'flyFlags', 'planCopy', 'planPack', 'planUnpack', 'backupMake', 'backupLoad', 'goneMark', 'recMerge', 'trRoom', 'trSet', 'autoFix', 'autoSt', 'expCalc', 'expGuess', 'decoSync', 'planHeroAll', 'planHeroTake', 'tripMeSync', 'trLocOne', 'trLoginNeed', 'permIsV0', 'ptMake', 'ptOpen', 'ptWallTs', 'ptRoute', 'cRecordSheet', 'filmSplitSel', 'filmSplitAt', 'filmDirector', 'filmPhotoPlace', 'filmAt', 'FILM_STYLES', 'filmAiHero', 'vtGet', 'koHanjaWire', 'filmPath', 'filmCoverG', 'stepDayFeed', 'guestLink', 'guestDrop', 'shrinkImage', 'mapTiles', 'showPhoto', 'galleryOffer', 'stepSample', 'stepShake', 'gapAuto', 'photoPtsFill'];
+const EXPOSE = ['photoLive', 'icoSvg', 'mateAdd', 'mateList', 'mateDel', 'mateBig', 'origFind', 'origGet', 'origCfg', 'sealRaw', 'openRaw', 'albumDayN', 'dayNameFix', 'albumPlan', 'spotMarkers', 'nmDeclutter', 'gapFill', 'gapUndo', 'trackGaps', 'hzKind', 'planRealSegs', 'tripAutoEnsure', 'albumRoll', 'planPast', 'mapHzArgs', 'destFx', 'cardDistStats', 'trackStats', 'recApply', 'permSheet', 'koNameInfo', 'koPlaceCC', 'koHanjaLoad', 'expWho', 'planAskName', 'permOf', 'permIsV', 'trSet', 'planPhotos', 'filmTripRange', 'filmInset', 'filmAutoStyle', 'photoPut', 'photoDel', 'photoList', 'planSave', 'planDel', 'planAll', 'planMerge', 'errSheet', 'trackAdd', 'trackLoad', 'trackStats', 'trackModes', 'flyFlags', 'planCopy', 'planPack', 'planUnpack', 'backupMake', 'backupLoad', 'goneMark', 'recMerge', 'trRoom', 'trSet', 'autoFix', 'autoSt', 'expCalc', 'expGuess', 'decoSync', 'planHeroAll', 'planHeroTake', 'tripMeSync', 'trLocOne', 'trLoginNeed', 'permIsV0', 'ptMake', 'ptOpen', 'ptWallTs', 'ptRoute', 'cRecordSheet', 'filmSplitSel', 'filmSplitAt', 'filmDirector', 'filmPhotoPlace', 'filmAt', 'FILM_STYLES', 'filmAiHero', 'vtGet', 'koHanjaWire', 'filmPath', 'filmCoverG', 'stepDayFeed', 'guestLink', 'guestDrop', 'shrinkImage', 'mapTiles', 'showPhoto', 'galleryOffer', 'stepSample', 'stepShake', 'gapAuto', 'photoPtsFill'];
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.json': 'application/json', '.webmanifest': 'application/json', '.txt': 'text/plain; charset=utf-8' };
 
 // 저장소를 /mapdiary/ 주소로 띄움 (GitHub Pages와 같은 모양)
@@ -1699,6 +1699,33 @@ await test('들른 곳 이름 · 지도 이름을 붙여 보이고 중국 한자
   ok(r.tips.includes('내가 붙인 이름') && r.tips.length === 3, '이름 못 찾은 곳은 핀만, 사용자가 붙인 이름은 그대로여야 해요: ' + JSON.stringify(r.tips));
   ok(r.same, '보여 주기만 해야 하는데 들른 곳 자료가 바뀌었어요');
   noErr(page, '들른 곳 이름');
+});
+
+// ─── 판 -403: 여행 사진 저절로 (사용자 장가계 다녀와서 '사진 안 보여') ───
+await test('여행 사진 · 끝내기 없이 넘어간 날도 사진첩 사진을 저절로 · 다시 해도 안 겹침 · 지운 사진은 안 돌아옴 (판 -403)', async page => {
+  await page.goto(BASE + '?my=1'); await sleep(600);
+  const r = await page.evaluate(async () => {
+    const D = 864e5, t0 = Date.now() - 3 * D, set = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+    set('track:d1', [[29.35, 110.43, t0], [29.36, 110.44, t0 + 6 * 3600e3]]); set('track:d2', [[29.37, 110.45, t0 + D], [29.38, 110.46, t0 + D + 6 * 3600e3]]);
+    set('walkAlbum:d1', 'album_zz'); set('walkAlbum:d2', 'album_zz'); set('albums', [{ id: 'album_zz', name: '장가계', days: ['d1', 'd2'], last: Date.now() - D }]);
+    const cv = document.createElement('canvas'); cv.width = 64; cv.height = 48; cv.getContext('2d').fillRect(0, 0, 64, 48);
+    const jpg = await new Promise(z => cv.toBlob(z, 'image/jpeg', .9));
+    const G = [t0 + 3600e3, t0 + 2 * 3600e3, t0 + D + 3600e3, t0 + 9 * D].map((ts, i) => ({ uri: 'u' + i, ts, name: 'p' + i + '.jpg', lat: 29.35 + i * .01, lng: 110.43 }));
+    window.mdNativePhotos = { range: async (a, b) => ({ items: G.filter(x => x.ts >= a && x.ts <= b) }), blob: async () => jpg, between: async () => [] };
+    await __T.photoLive(true);
+    const n1 = (await __T.photoList('d1')).length, n2 = (await __T.photoList('d2')).length;
+    localStorage.removeItem('galAutoDay'); await __T.photoLive(true);
+    const again = (await __T.photoList('d1')).length + (await __T.photoList('d2')).length;
+    const one = (await __T.photoList('d1'))[0]; if (__T.photoDel) await __T.photoDel(one.id); else if (__T.photoGone) await __T.photoGone(one.id);
+    localStorage.removeItem('galAutoDay'); await __T.photoLive(true);
+    const after = (await __T.photoList('d1')).length;
+    delete window.mdNativePhotos;
+    return { n1, n2, again, after, canDel: !!(__T.photoDel || __T.photoGone) };
+  });
+  ok(r.n1 === 2 && r.n2 === 1, '여행 날마다 그 시간 사진이 들어가야 해요(여행 밖 사진은 빼고): ' + JSON.stringify(r));
+  ok(r.again === 3, '다시 해도 사진이 겹치면 안 돼요: ' + JSON.stringify(r));
+  if (r.canDel) ok(r.after === 1, '지운 사진이 다시 들어왔어요: ' + JSON.stringify(r));
+  noErr(page, '여행 사진');
 });
 
 // ─── 판 -402: 느린 인터넷에서도 선명한 지도 · 여행 그림은 가방 ───
