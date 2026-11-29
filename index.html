@@ -270,6 +270,8 @@ body.noscroll{overflow:hidden}
 .mode.on{background:var(--pine);color:var(--accent)}
 .spot-pin{background:#fff;color:#E0892F;border-radius:50%;box-shadow:0 2px 6px rgba(0,0,0,.35);display:flex!important;align-items:center;justify-content:center;font-size:17px;line-height:1}
 .gallery{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;-webkit-overflow-scrolling:touch}
+.gallery img.sel,.gallery .gv.sel img{outline:3px solid #E5484D;outline-offset:-3px}
+.ph-pin.ph-sel img{width:48px!important;height:48px!important;border:3px solid #E5484D;box-shadow:0 0 0 2px #fff,0 3px 10px rgba(0,0,0,.4)}
 .gallery .ph-add{width:96px;height:96px;flex-shrink:0;border-radius:14px;border:1.5px dashed #C5CCD3;background:transparent;color:#8B95A1;font:300 40px/1 Pretendard,sans-serif;cursor:pointer;display:flex;align-items:center;justify-content:center}
 .mdv .gallery .ph-add{width:112px;height:112px;border-radius:16px}
 html.vw-lt .gallery .ph-add{width:104px;height:104px}
@@ -3879,9 +3881,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.11.29-418-sharp';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.11.29-419-phsel';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "첫 화면 최근 이야기 사진이 흐릿하던 것을 원래 사진으로 선명하게 보여요 · 로그인 맞추기 단추 글자가 한 줄로 보여요";
+const UI_NOTES = "기록 화면 사진 줄을 넘기면 가운데 사진과 그 사진 찍은 곳이 지도에 빨간 테두리로 보여요";
 window.MPD_VER = UI_VER;
 // 판 -296 (사용자 'MPD는 좀 불안해, 가끔씩 딴 화면으로 바뀌고 사진도 바뀌고'): 화면을 한 번이라도 만졌으면 앱이 저절로 다시 불러오지 않아요
 var MD_TOUCHED = false;
@@ -16852,13 +16854,29 @@ async function viewMyOne(t) {
     if (!x.album) vwPicker(m, tr, M, t, pickEl, trackModes(tr, M.car), elevEl);   // 길을 누르면 그 지점 데이터 (여러 날 여행은 날마다 시각이 달라 뺌)
     golfLyr = L.layerGroup().addTo(m); drawGolf();
     const phLyr = L.layerGroup().addTo(m);
+    // 판 -419 (사용자 '선택된 사진과 그 사진 찍은 위치를 지도에 표시해. 예를 들면 빨간 테두리로'): 사진 줄을 넘기면 가운데 온 사진(누른 사진)을
+    //   빨간 테두리로, 지도에도 그 사진 찍은 곳을 빨간 테두리 큰 동그라미로(묶음 '+n' 위에 따로) 보여 주고, 화면 밖이면 지도를 그리로 옮겨요
+    const selLyr = L.layerGroup().addTo(m); let phSelR = null;
+    var phSel = (r, keep) => {
+      phSelR = r || null; gal.querySelectorAll('.sel').forEach(e => e.classList.remove('sel'));
+      selLyr.clearLayers(); if (!r) return;
+      const e = gal.querySelector(`[data-pid="${CSS.escape(String(r.id))}"]`); if (e) e.classList.add('sel');
+      if (r.lat == null || !Number.isFinite(+r.lat)) return;
+      L.marker([r.lat, r.lng], { zIndexOffset: 5000, interactive: false, icon: L.divIcon({ className: 'ph-pin ph-sel', iconSize: [52, 52], iconAnchor: [26, 26], html: `<img src="${r.thumb}" alt="">` }) }).addTo(selLyr);
+      try { const b = m.getBounds().pad(-0.08); if (!b.contains([r.lat, r.lng])) m.panTo([r.lat, r.lng], { animate: true }); } catch {}
+    };
+    let selT = 0;
+    gal.addEventListener('scroll', () => { clearTimeout(selT); selT = setTimeout(() => {
+      const gr = gal.getBoundingClientRect(), mid = gr.left + gr.width / 2; let best = null, bd = 1e9;
+      gal.querySelectorAll('[data-pid]').forEach(e => { const r = e.getBoundingClientRect(), d = Math.abs(r.left + r.width / 2 - mid); if (d < bd) { bd = d; best = e; } });
+      const r = best && phAll.find(q => String(q.id) === best.dataset.pid); if (r && (!phSelR || r.id !== phSelR.id)) phSel(r); }, 140); }, { passive: true });
     const drawPh = async () => {   // 사진을 더하거나 지우거나 위치를 바꾸면 다시 그려요
       const ps = await photoList(t); phAll = ps;
       phBox.style.display = ps.length || !GV ? '' : 'none'; phHd.textContent = ps.length ? `${ps.some(isVid) ? '사진·동영상' : '사진'} ${ps.length}` : '사진'; phN.textContent = '눌러서 크게'; vNote.style.display = ps.some(isVid) ? '' : 'none'; phSave.style.display = ps.length ? '' : 'none'; phN.style.display = ps.length ? '' : 'none'; phSave.textContent = ps.some(isVid) ? `⬇ 사진·동영상 ${ps.length}개 모두 휴대폰에 저장` : `⬇ 사진 ${ps.length}장 모두 휴대폰에 저장`;
-      gal.replaceChildren(...ps.map(r => isVid(r) ? el('span', { class: 'gv', onclick: () => showPhoto(r, ps) }, el('img', { src: r.thumb, alt: '동영상' }), el('i', { text: '▶ ' + fmtVidDur(r.dur) }))
-        : el('img', { src: phSrc(r), alt: '사진', loading: 'lazy', decoding: 'async', onclick: () => showPhoto(r, ps, GV ? undefined : t) })),
+      gal.replaceChildren(...ps.map(r => isVid(r) ? el('span', { class: 'gv', 'data-pid': r.id, onclick: () => { phSel(r, true); showPhoto(r, ps); } }, el('img', { src: r.thumb, alt: '동영상' }), el('i', { text: '▶ ' + fmtVidDur(r.dur) }))
+        : el('img', { src: phSrc(r), alt: '사진', 'data-pid': r.id, loading: 'lazy', decoding: 'async', onclick: () => { phSel(r, true); showPhoto(r, ps, GV ? undefined : t); } })),
         GV ? '' : el('button', { class: 'ph-add', type: 'button', 'aria-label': '사진 넣기', text: '+', onclick: () => phAddOpen(x.album ? ((albumGet(t) || {}).days || []) : [t]) }));   // 판 -415 C
-      phLyr.clearLayers(); if (phOn) photoMarkers(m, phLyr, ps);
+      phLyr.clearLayers(); if (phOn) photoMarkers(m, phLyr, ps); phSelR = phSelR && ps.find(q => q.id === phSelR.id) || null; phSel(phSelR);
       { const cid = coverId(t, ps), cv = cid && ps.find(r => r.id === cid);
         heroEl.hidden = !cv; heroEl.closest('.tv-sheet')?.classList.toggle('has-hero', !!cv);
         heroEl.replaceChildren(cv ? el('img', { src: phSrc(cv), alt: '대표 사진', decoding: 'async', onclick: () => showPhoto(cv, ps, GV ? undefined : t) }) : ''); }

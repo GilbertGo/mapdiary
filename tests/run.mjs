@@ -2212,6 +2212,29 @@ await test('여행 사진 고르기 · 시작부터 끝까지 모두 보이고 �
   noErr(page, '여행 사진 고르기');
 });
 
+// ─── 판 -419: 고른 사진과 찍은 곳 빨간 테두리 ───
+await test('기록 보기 · 사진 줄을 넘기면 가운데 사진과 지도 찍은 곳에 빨간 테두리 (판 -419)', async page => {
+  await page.goto(BASE + '?my=1'); await sleep(500);
+  await page.evaluate(async () => {
+    const t0 = Date.now() - 864e5, tr = []; for (let k = 0; k < 40; k++) tr.push([37.58 + k * .0005, 126.96 + k * .0004, t0 + k * 60e3]);
+    localStorage.setItem('track:hs1', JSON.stringify(tr)); localStorage.setItem('trackName:hs1', JSON.stringify('인왕산'));
+    const cv = document.createElement('canvas'); cv.width = 64; cv.height = 48; cv.getContext('2d').fillRect(0, 0, 64, 48);
+    const jpg = await new Promise(z => cv.toBlob(z, 'image/jpeg', .9));
+    for (let i = 0; i < 8; i++) { const f = new File([jpg], 'p.jpg', { type: 'image/jpeg', lastModified: t0 + i * 5 * 60e3 }); f.mdLL = [37.58 + i * .0025, 126.96 + i * .002]; await __T.photoAddFiles(['hs1'], [f]); }
+  });
+  await page.goto(BASE + '?my=1&t=hs1'); await sleep(1500);
+  const r = await page.evaluate(async () => {
+    const g = document.querySelector('.gallery'); g.scrollLeft = 400; g.dispatchEvent(new Event('scroll')); await new Promise(z => setTimeout(z, 400));
+    const sel = g.querySelectorAll('.sel').length, pin = document.querySelectorAll('.ph-sel').length;
+    g.querySelector('img[data-pid]').click(); await new Promise(z => setTimeout(z, 300));
+    const first = g.querySelector('img[data-pid]').classList.contains('sel');
+    return { sel, pin, first };
+  });
+  ok(r.sel === 1 && r.pin === 1, '넘기면 가운데 사진 하나와 지도 찍은 곳 하나가 빨간 테두리여야 해요: ' + JSON.stringify(r));
+  ok(r.first, '누른 사진이 골라져야 해요: ' + JSON.stringify(r));
+  noErr(page, '고른 사진 빨간 테두리');
+});
+
 await browser.close();
 server.close();
 console.log(`\n결과: 통과 ${pass} · 실패 ${fail}` + (fails.length ? '\n실패: ' + fails.join(', ') : ''));
