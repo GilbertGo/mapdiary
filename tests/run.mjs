@@ -262,7 +262,7 @@ await test('테이크아웃 사진 여행: 백업으로 들어가고 · 여행 �
   page.errs = [];
   await page.goto(BASE + '?my=1&t=' + al.id); await sleep(2500);
   noErr(page, '여행 결과 화면');
-  ok(await page.evaluate(() => document.querySelectorAll('.ts-dl').length) === 3, '여행 결과 화면에 날 머리 셋(판 -422 이어 읽기)');
+  ok(await page.evaluate(() => document.querySelectorAll('.ts-dl').length) === 3, '여행 결과 화면에 날 머리 셋(판 -424 이어 읽기)');
   await page.goto(BASE + '?my=1&t=' + al.id + '&full=1'); await sleep(2500);
   noErr(page, '여행 화면');
   ok(/산티아고 순례길/.test(await page.innerText('body')), '여행 화면에 이름이 보여야 해요');
@@ -668,7 +668,7 @@ await test('여행 결과 화면: 날마다 다닌 곳과 사진 차례', async 
   const r = await page.evaluate(() => ({ dl: [...document.querySelectorAll('.ts-dl')].map(b => b.textContent), st: [...document.querySelectorAll('.ts-st')].map(e => [e.querySelector('.tx b').textContent, e.querySelectorAll('.ts-ph img').length, e.classList.contains('ts-cd') ? 'card' : 'line']),
     leg: [...document.querySelectorAll('.ts-lg')].map(e => e.className + ':' + e.querySelectorAll('.ts-ph img').length), nums: document.querySelector('.ts-nums').textContent, pins: document.querySelectorAll('.ts-pin').length, pp: document.querySelectorAll('.ts-pp').length,
     more: (document.querySelector('.ts-more') || {}).href || '', ph: document.querySelector('.ts-top').classList.contains('ph'), film: (document.querySelector('.ts-acts a.p') || {}).href || '', nd: [...document.querySelectorAll('.ts-tl > .ts-nd:not(.ts-st) b')].map(e => e.textContent) }));
-  // 판 -422 폴라스텝스식: 날 탭 없이 한 줄로 이어 읽기 · 사진 있는 곳은 카드, 없는 곳은 한 줄 · 사진 동그라미 핀 · 영상·보내기
+  // 판 -424 폴라스텝스식: 날 탭 없이 한 줄로 이어 읽기 · 사진 있는 곳은 카드, 없는 곳은 한 줄 · 사진 동그라미 핀 · 영상·보내기
   ok(r.dl.length === 2 && /^1일차 · 11월 24일 화/.test(r.dl[0]) && /^2일차/.test(r.dl[1]), '날 머리 둘(1일차 · 11월 24일 화): ' + r.dl.join('|'));
   ok(JSON.stringify(r.st) === JSON.stringify([['인천공항', 0, 'line'], ['천문산', 2, 'card'], ['원가계', 0, 'line'], ['천하제일교', 0, 'line']]), '다닌 곳 차례·사진 있는 곳만 카드: ' + JSON.stringify(r.st));
   ok(r.leg.length === 2 && r.leg[0].includes('k-f') && r.leg[1].includes('k-w') && r.leg[1].endsWith(':1'), '인천 → 장가계 비행, 2일차 걸어서 그 사이 사진 한 장: ' + r.leg.join(','));
@@ -681,7 +681,7 @@ await test('여행 결과 화면: 날마다 다닌 곳과 사진 차례', async 
   noErr(page, '여행 예전 화면');
 });
 
-// 판 -422 다닌 나라 통계(폴라스텝스 Statistics): 여행 칸 카드 → 나라·대륙·국기·가장 먼 곳, 기록은 읽기만
+// 판 -424 다닌 나라 통계(폴라스텝스 Statistics): 여행 칸 카드 → 나라·대륙·국기·가장 먼 곳, 기록은 읽기만
 await test('내 MPD: 다닌 나라 통계', async page => {
   await page.goto(BASE + '?my=1');
   await page.evaluate(() => { const set = (k, v) => localStorage.setItem(k, JSON.stringify(v));
@@ -2345,6 +2345,35 @@ await test('기록 보기 · 사진 줄을 넘기면 가운데 사진과 지도 
   ok(r.sel === 1 && r.pin === 1, '넘기면 가운데 사진 하나와 지도 찍은 곳 하나가 빨간 테두리여야 해요: ' + JSON.stringify(r));
   ok(r.first, '누른 사진이 골라져야 해요: ' + JSON.stringify(r));
   noErr(page, '고른 사진 빨간 테두리');
+});
+
+// ─── 판 -422: 첫 화면 여행 카드 사진 = 여행 대표 사진 ───
+await test('첫 화면 최근 이야기 여행 카드는 여행 대표 사진 (판 -422)', async page => {
+  await page.goto(BASE + '?my=1'); await sleep(500);
+  const r = await page.evaluate(async () => {
+    const D = 864e5, t0 = Date.now() - 5 * D, set = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+    ['z1', 'z2'].forEach((d, i) => { set('track:' + d, [[29.35 + i * .02, 110.43, t0 + i * D], [29.36 + i * .02, 110.44, t0 + i * D + 3600e3]]); set('walkAlbum:' + d, 'album_zc'); set('trackName:' + d, '장가계 ' + (i + 1) + '일차'); set('walkMode:' + d, 'trip'); });
+    set('albums', [{ id: 'album_zc', name: '장가계', days: ['z1', 'z2'], last: Date.now() - D }]);
+    const cv = document.createElement('canvas'); cv.width = 64; cv.height = 48; cv.getContext('2d').fillRect(0, 0, 64, 48);
+    const jpg = await new Promise(z => cv.toBlob(z, 'image/jpeg', .9));
+    for (const [d, k] of [['z1', 0], ['z1', 1], ['z2', 2]]) { const f = new File([jpg], 'p.jpg', { type: 'image/jpeg', lastModified: t0 + (d === 'z2' ? D : 0) + k * 60e3 + 60e3 }); f.mdLL = [29.35, 110.43]; await __T.photoAddFiles([d], [f]); }
+    const ps1 = await __T.photoList('z1'); set('walkCover:album_zc', ps1[0].id); return ps1[0].id;
+  });
+  await page.goto(BASE); await sleep(2500);
+  const bg = await page.evaluate(() => { const a = [...document.querySelectorAll('.c-st')].find(e => e.dataset.t === 'album_zc'); return a ? a.innerHTML.length : -1; });
+  const got = await page.evaluate(async id => { const ps = await __T.photoList('z1'); const p = ps.find(q => q.id === id); const a = [...document.querySelectorAll('.c-st')].find(e => e.dataset.t === 'album_zc'); return !!(a && p && a.rec && a.rec.first && a.rec.first.id === id); }, r);
+  ok(bg > 0 && got, '여행 카드 사진이 여행 대표 사진(walkCover:여행)이어야 해요(가장 최근 날 사진이 아니라)');
+  noErr(page, '첫 화면 여행 카드 대표 사진');
+});
+
+// ─── 판 -423: 달력 기록 칸이 주소 글자로 찍히지 않음 ───
+await test('내 MPD 달력 · 기록 칸이 주소 글자로 찍히지 않음 (판 -423)', async page => {
+  await page.goto(BASE + '?my=1'); await sleep(400);
+  await page.evaluate(() => { const t0 = Date.now() - 3600e3; localStorage.setItem('track:walk_cal1', JSON.stringify([[37.5, 127, t0], [37.51, 127.01, t0 + 1800e3]])); localStorage.setItem('trackName:walk_cal1', JSON.stringify('달력 시험')); });
+  await page.goto(BASE + '?my=1'); await sleep(800);
+  const r = await page.evaluate(async () => { const b = [...document.querySelectorAll('button,a,[role=tab]')].find(e => /달력/.test(e.textContent || '')); if (b) b.click(); await new Promise(z => setTimeout(z, 500)); return { tab: !!b, raw: /https?:\/\/[^\s]*\?my=1&t=walk_/.test(document.body.innerText) }; });
+  ok(r.tab && !r.raw, '달력에 기록 주소 글자가 찍히면 안 돼요: ' + JSON.stringify(r));
+  noErr(page, '달력 주소 글자');
 });
 
 await browser.close();
