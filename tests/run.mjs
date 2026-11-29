@@ -748,6 +748,21 @@ await test('첫 화면: 기록하기는 떠 있는 단추 · 판 맨 위는 최�
   ok(await page.evaluate(() => !!document.querySelector('.sheet')), '누르면 기록하기 창');
 });
 
+// 판 -427 (사용자 첫 화면 캡처 '이게 맞다고?'): 아래 단추 줄 뒤로 다음 줄이 비치지 않게 덮개 · 끝까지 올려도 기록하기 단추가 맨 아래 카드·판 번호를 안 가림
+await test('첫 화면: 아래 단추 줄 덮개 · 끝까지 올려도 단추가 맨 아래를 안 가림', async page => {
+  await seed(page);
+  await page.evaluate(() => { localStorage.setItem('homeStyle', JSON.stringify('map')); localStorage.setItem('homeMapNew', 'true'); });
+  await page.addInitScript(() => document.addEventListener('DOMContentLoaded', () => { const st = document.createElement('style'); st.textContent = ':root{padding-bottom:48px!important}'; document.head.append(st); }));
+  await page.goto(BASE); await sleep(2500);
+  await page.evaluate(() => document.querySelectorAll('.upd-bg').forEach(e => e.remove()));
+  const r = await page.evaluate(() => { const nc = document.querySelector('.mh-navc'), b = nc && nc.getBoundingClientRect(); return { h: b ? b.height : -1, bot: b ? innerHeight - b.bottom : -1, z: nc ? getComputedStyle(nc).zIndex : '' }; });
+  ok(r.h === 48 && r.bot === 0, '아래 단추 줄 높이만큼 덮개: ' + JSON.stringify(r));
+  await page.evaluate(() => scrollTo(0, 1e6)); await sleep(600);
+  const r2 = await page.evaluate(() => { const f = document.querySelector('.mh-fab').getBoundingClientRect(), sh = document.querySelector('.mh-sheet'), kids = [...sh.children].filter(e => e.offsetParent && e.getBoundingClientRect().height);
+    const last = kids.map(e => e.getBoundingClientRect()).filter(b => b.bottom > 0); return { fb: f.top, lb: Math.max(...last.map(b => b.bottom)) }; });
+  ok(r2.lb <= r2.fb + 1, '끝까지 올리면 맨 아래 카드·판 번호가 단추 위에: ' + JSON.stringify(r2));
+});
+
 // ─── 11. 백업을 불러와도 지운 사진·기록이 안 살아남 ───
 await test('백업 불러오기: 지운 사진·기록은 안 살아남 · 남은 건 그대로', async page => {
   const t = await seed(page);
