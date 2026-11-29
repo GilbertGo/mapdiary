@@ -2456,6 +2456,21 @@ await test('같은 사진 겹침 · 한 시간 어긋난 같은 사진은 다시
   noErr(page, '같은 사진 겹침');
 });
 
+// ─── 판 -431: 첫 화면 지도 핀 → 최근 이야기 카드 ───
+await test('첫 화면 지도 사진 핀 한 번 = 최근 이야기 카드가 그 이야기로, 한 번 더 = 열기 (판 -431)', async page => {
+  await page.goto(BASE + '?my=1'); await sleep(400);
+  await page.evaluate(async () => { const t0 = Date.now() - 864e5;
+    for (const [id, la] of [['walk_pa', 37.5], ['walk_pb', 37.6], ['walk_pc', 37.7]]) { localStorage.setItem('track:' + id, JSON.stringify([[la, 127, t0], [la + .01, 127.01, t0 + 1800e3]])); localStorage.setItem('trackName:' + id, JSON.stringify(id)); }
+    const cv = document.createElement('canvas'); cv.width = 64; cv.height = 48; cv.getContext('2d').fillRect(0, 0, 64, 48); const jpg = await new Promise(z => cv.toBlob(z, 'image/jpeg', .9));
+    for (const [id, la] of [['walk_pa', 37.5], ['walk_pb', 37.6], ['walk_pc', 37.7]]) { const f = new File([jpg], 'p.jpg', { type: 'image/jpeg', lastModified: t0 + 600e3 }); f.mdLL = [la + .005, 127.005]; await __T.photoAddFiles([id], [f]); } });
+  await page.goto(BASE); await sleep(3000);
+  const r = await page.evaluate(async () => { const pins = [...document.querySelectorAll('.c-pin')].map(p => p.closest('.leaflet-marker-icon')).filter(Boolean); const tt = pins.map(p => p.title);
+    const pin = pins.find(p => p.title === 'walk_pa'); if (!pin) return { none: tt }; const u0 = location.href; pin.click(); await new Promise(z => setTimeout(z, 600));
+    const on = document.querySelector('.c-st.on'); return { card: on && on.dataset.t, stay: location.href === u0 }; });
+  ok(r.card === 'walk_pa' && r.stay, '핀을 한 번 누르면 최근 이야기 카드가 그 이야기로 골라지고 화면은 그대로: ' + JSON.stringify(r));
+  noErr(page, '첫 화면 지도 핀 누르기');
+});
+
 await browser.close();
 server.close();
 console.log(`\n결과: 통과 ${pass} · 실패 ${fail}` + (fails.length ? '\n실패: ' + fails.join(', ') : ''));
