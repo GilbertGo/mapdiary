@@ -2325,7 +2325,7 @@ await test('여행 사진 고르기 · 시작부터 끝까지 모두 보이고 �
 });
 
 // ─── 판 -419: 고른 사진과 찍은 곳 빨간 테두리 ───
-await test('기록 보기 · 사진 줄을 넘기면 가운데 사진과 지도 찍은 곳에 빨간 테두리 (판 -419)', async page => {
+await test('기록 보기 · 사진 한 번 누르면 고르고 지도에 찍은 곳, 한 번 더 누르면 크게 (판 -419·-426)', async page => {
   await page.goto(BASE + '?my=1'); await sleep(500);
   await page.evaluate(async () => {
     const t0 = Date.now() - 864e5, tr = []; for (let k = 0; k < 40; k++) tr.push([37.58 + k * .0005, 126.96 + k * .0004, t0 + k * 60e3]);
@@ -2336,17 +2336,15 @@ await test('기록 보기 · 사진 줄을 넘기면 가운데 사진과 지도 
   });
   await page.goto(BASE + '?my=1&t=hs1'); await sleep(1500);
   const r = await page.evaluate(async () => {
-    const g = document.querySelector('.gallery'); g.scrollLeft = 400; g.dispatchEvent(new Event('scroll')); await new Promise(z => setTimeout(z, 400));
-    const sel = g.querySelectorAll('.sel').length, pin = document.querySelectorAll('.ph-sel').length;
-    const pi = document.querySelector('.ph-sel img'), cs = pi && getComputedStyle(pi), gi = g.querySelector('.sel'), gs = gi && getComputedStyle(gi);
-    const look = cs && gs ? [cs.borderTopWidth, cs.borderTopColor, gs.outlineWidth, gs.outlineColor].join('|') : '';
-    g.querySelector('img[data-pid]').click(); await new Promise(z => setTimeout(z, 300));
-    const first = g.querySelector('img[data-pid]').classList.contains('sel');
-    return { sel, pin, first, look };
+    const g = document.querySelector('.gallery'), im = g.querySelectorAll('img[data-pid]')[2];
+    im.click(); await new Promise(z => setTimeout(z, 300));
+    const sel = g.querySelectorAll('.sel').length, pin = document.querySelectorAll('.ph-sel').length, big0 = !!document.querySelector('img[alt="찍은 사진"]');
+    im.click(); await new Promise(z => setTimeout(z, 300));
+    return { sel, pin, big0, big: !!document.querySelector('img[alt="찍은 사진"]'), pos: getComputedStyle(document.querySelector('.vw-mapw')).position };
   });
-  ok(r.look === '6px|rgb(26, 115, 232)|6px|rgb(26, 115, 232)', '판 -421 고른 표시는 파란색 6px(눈에 잘 띄게): ' + r.look);
-  ok(r.sel === 1 && r.pin === 1, '넘기면 가운데 사진 하나와 지도 찍은 곳 하나가 빨간 테두리여야 해요: ' + JSON.stringify(r));
-  ok(r.first, '누른 사진이 골라져야 해요: ' + JSON.stringify(r));
+  ok(r.sel === 1 && r.pin === 1 && !r.big0, '사진을 한 번 누르면 고르기만(사진·지도 찍은 곳 표시): ' + JSON.stringify(r));
+  ok(r.big, '고른 사진을 한 번 더 누르면 크게 보여야 해요(판 -426): ' + JSON.stringify(r));
+  ok(r.pos === 'sticky', '기록 화면 지도도 고정이어야 해요(판 -426): ' + JSON.stringify(r));
   noErr(page, '고른 사진 빨간 테두리');
 });
 
