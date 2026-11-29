@@ -3862,9 +3862,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.11.29-410-tripday';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.11.29-411-tripphoto';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "다녀온 여행 계획은 날마다 맨 위에 그날 실제로 다닌 곳과 사진이 나와요 · 계획한 곳을 다른 날 갔으면 몇째 날에 갔는지 보여요 · 지도는 비행기 길에 끌려가지 않고 그날 다닌 곳에 맞춰요";
+const UI_NOTES = "다녀온 여행 계획은 내가 찍은 사진이 먼저 나와요 · 맨 위 큰 사진은 여행 대표 사진으로 바뀌어요 · 일정 칸마다 그곳에서 찍은 내 사진이 보여요 · 기록에 사진이 없으면 그날 휴대폰 사진을 저절로 찾아 넣어요";
 window.MPD_VER = UI_VER;
 // 판 -296 (사용자 'MPD는 좀 불안해, 가끔씩 딴 화면으로 바뀌고 사진도 바뀌고'): 화면을 한 번이라도 만졌으면 앱이 저절로 다시 불러오지 않아요
 var MD_TOUCHED = false;
@@ -9292,6 +9292,25 @@ async function planDayPhotos(p, d, layer) {
         .on('click', () => { location.href = './?my=1&t=' + encodeURIComponent(id); }).addTo(layer); } }
 }
 // 판 -409 (사용자 장가계 5일차 캡처 '실제로 여행한 일정과 안 맞아'): 끝난 여행의 날마다 맨 위에 그날 실제 기록(들른 곳 시간표·사진·그날 기록 열기), 계획은 그 아래
+// 판 -411 (사용자 '사진도. 여행중 찍은 사진 반영해야지??'): 끝난 여행 계획은 내가 찍은 사진을 먼저 — 맨 위 큰 사진(여행 대표 사진), 일정 칸 사진(그곳 300m 안에서 찍은 사진),
+//   날마다 '실제로 다닌 곳' 사진(기록에 없으면 앱이 그 시간 사진첩 사진을 저절로 넣어요). 예전 사진(하나투어·구글)은 내 사진이 없을 때만
+var PLAN_OWN = {};
+function planOwnPhotos(p) {
+  const c = PLAN_OWN[p.id]; if (c && Date.now() - c.at < 60000) return c.pr;
+  const pr = (async () => { const ids = []; for (let d = 0; d < (p.nd || 1); d++) ids.push(...planRealRecs(p, d)); const out = [];
+    for (const id of ids) { try { out.push(...(await photoList(id)).filter(x => !isVid(x) && x.blob).map(x => Object.assign(x, { rec: id }))); } catch {} }
+    return out.sort((a, b) => a.ts - b.ts); })();
+  PLAN_OWN[p.id] = { at: Date.now(), pr }; return pr;
+}
+async function planOwnNear(p, x) {
+  if (!Number.isFinite(x.lat)) return null; const lim = x.ap || x.near ? 700 : 300, seen = planSeenT(p, x);
+  const L = (await planOwnPhotos(p)).filter(q => Number.isFinite(q.lat) && dist(q.lat, q.lng, x.lat, x.lng) <= (q.gs ? Math.min(lim, 200) : lim));
+  if (!L.length) return null; return seen ? L.sort((a, b) => Math.abs(a.ts - seen) - Math.abs(b.ts - seen))[0] : L[Math.floor((L.length - 1) / 2)];
+}
+async function planOwnHero(p) {
+  const L = await planOwnPhotos(p); if (!L.length) return null; const a = ls.get('planAlbum:' + p.id, '') || (L[0] && ls.get('walkAlbum:' + L[0].rec, ''));
+  return coverOf(a || L[0].rec, L) || L[Math.floor((L.length - 1) / 2)];
+}
 function planDayOfTs(p, ts) { const s = planDate(p, 0); return s ? Math.floor((ts - +s) / 864e5) : -1; }
 function planRealRecs(p, d) {
   const a = albumGet(ls.get('planAlbum:' + p.id, '')) || albumsLoad().find(x => { try { const q = albumPlan(x); return q && q.id === p.id; } catch { return false; } });
@@ -9305,8 +9324,12 @@ function planRealDay(p, d) {
   for (const id of ids) {
     const tr = trackLoad(id), st = tr.length > 1 ? trackStats(tr, modeOfT(id).car) : null, sp = (ls.get('walkSpots:' + id, []) || []).filter(s => s && s.n).sort((a, b) => (a.ts || 0) - (b.ts || 0));
     const strip = el('div', { style: 'display:flex;gap:6px;overflow-x:auto' });
-    photoList(id).then(ps => { ps = ps.filter(x => x.thumb).sort((a, b) => a.ts - b.ts); strip.replaceChildren(...ps.slice(0, 12).map(x => el('img', { src: x.thumb, alt: '', style: 'width:64px;height:64px;border-radius:10px;object-fit:cover;flex:none' })));
+    const fill = (again) => photoList(id).then(async ps => { ps = ps.filter(x => x.thumb).sort((a, b) => a.ts - b.ts);
+      if (!ps.length && !again && window.mdNativePhotos && !(planRealDay.tried = planRealDay.tried || new Set()).has(id)) { planRealDay.tried.add(id); strip.replaceChildren(el('span', { class: 'sub', style: 'font-size:13px', text: '그날 휴대폰으로 찍은 사진을 찾는 중…' }));
+        try { await galleryOffer([id]); delete PLAN_OWN[p.id]; } catch {} return fill(true); }   // 판 -411: 기록에 사진이 없으면 그 시간 사진첩 사진을 저절로
+      strip.replaceChildren(...ps.slice(0, 12).map(x => el('img', { src: x.thumb, alt: '', style: 'width:64px;height:64px;border-radius:10px;object-fit:cover;flex:none' })));
       if (ps.length > 12) strip.append(el('span', { class: 'sub', style: 'align-self:center;flex:none;font-size:13px', text: `+${ps.length - 12}` })); }).catch(() => {});
+    fill(false);
     box.append(el('a', { href: './?my=1&t=' + encodeURIComponent(id), style: 'text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px' },
       el('div', { class: 'sub', style: 'font-size:13.5px', text: [tr.length ? `${fmtClock(tr[0][2])} ~ ${fmtClock(tr[tr.length - 1][2])}` : '', st ? fmtDist(st.d || 0) : '', '그날 기록 보기 ›'].filter(Boolean).join(' · ') }), strip),
       sp.length ? spotList(sp, [id]) : el('div', { class: 'sub', style: 'font-size:13.5px', text: '들른 곳은 아직 없어요' }));
@@ -13959,6 +13982,7 @@ async function tvHeroCands(p) {
   return out;
 }
 async function tvHeroImg(p, again) {
+  if (!again && planDone(p)) try { const h = await planOwnHero(p); if (h && h.blob) return { u: URL.createObjectURL(h.blob), room: 1, own: h.id }; } catch {}   // 판 -411: 끝난 여행은 내가 찍은 대표 사진
   try { if (!again && p.room && p.room.code) { const R = await trRoom(p.room.code), S = await trLoad(R), L = S.tp.filter(x => !x.del && x.n && !x.pi).sort((a, b) => ((b.w > b.h) - (a.w > a.h)) || (b.t - a.t));
     for (const ph of L.filter(x => !x.v).slice(0, 3)) { const b = await trGet('full:' + ph.id); if (b instanceof Blob && /^image\//.test(b.type || 'image/')) return { u: URL.createObjectURL(b), room: 1 }; } } } catch {}
   const k = 'planHero:' + p.id, c = ls.get(k, null); if (!again && c && c.u && c.v === 7 && Date.now() - c.at < 30 * 864e5) return c;
@@ -14088,6 +14112,10 @@ async function gPhoto(x, p) {
 }
 function planThumb(x, p) {
   let noWiki = 0;
+  if (p && !planThumb.__own && planDone(p) && Number.isFinite(x.lat) && ['spot', 'show', 'peak', 'food', 'stay'].includes(x.k)) { planThumb.__own = 1; let fb; try { fb = planThumb(x, p); } finally { planThumb.__own = 0; }   // 판 -411: 끝난 여행은 그곳에서 내가 찍은 사진 먼저
+    const box0 = fb || el('div', { class: 'tv-th', style: 'display:none' });
+    planOwnNear(p, x).then(ph => { if (!ph) return; box0.dataset.room = 1; box0.replaceChildren(); box0.classList.add('on'); box0.style.display = ''; box0.dataset.own = ph.id; box0.style.backgroundImage = `url("${URL.createObjectURL(ph.blob)}")`; }).catch(() => {});
+    return box0; }
   if (p && !planThumb.__in && planPhShared(p, x) && !(x.ph || []).length) { planThumb.__in = 1; let fb; try { fb = planThumb(x, p); } finally { planThumb.__in = 0; }
     // 판 -230: 화면에 붙는 칸 = 구글 사진을 찾는 칸(예전엔 사본을 붙여 구글에 저절로 안 물어봤음)
     const box0 = fb || el('div', { class: 'tv-th', style: 'display:none' });
