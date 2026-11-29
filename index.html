@@ -3862,9 +3862,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.11.29-409-me';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.11.29-410-tripday';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "다녀온 여행 계획은 실제 다닌 길이 중심이에요 · 실제로 지나간 곳엔 저절로 다녀옴 표시가 붙고 안 간 곳은 회색이에요 · 날마다 그날 찍은 사진이 지도에 보여요 · 여행이 끝나면 내 위치 공유가 저절로 꺼져요 · 지도에 섞여 나오던 몽골 글자를 뺐어요";
+const UI_NOTES = "다녀온 여행 계획은 날마다 맨 위에 그날 실제로 다닌 곳과 사진이 나와요 · 계획한 곳을 다른 날 갔으면 몇째 날에 갔는지 보여요 · 지도는 비행기 길에 끌려가지 않고 그날 다닌 곳에 맞춰요";
 window.MPD_VER = UI_VER;
 // 판 -296 (사용자 'MPD는 좀 불안해, 가끔씩 딴 화면으로 바뀌고 사진도 바뀌고'): 화면을 한 번이라도 만졌으면 앱이 저절로 다시 불러오지 않아요
 var MD_TOUCHED = false;
@@ -9291,6 +9291,28 @@ async function planDayPhotos(p, d, layer) {
       L.marker([ph.lat, ph.lng], { zIndexOffset: 800, icon: L.divIcon({ className: 'ph-pin', iconSize: [40, 40], iconAnchor: [20, 20], html: `<img src="${ph.thumb}" alt="">` }) })
         .on('click', () => { location.href = './?my=1&t=' + encodeURIComponent(id); }).addTo(layer); } }
 }
+// 판 -409 (사용자 장가계 5일차 캡처 '실제로 여행한 일정과 안 맞아'): 끝난 여행의 날마다 맨 위에 그날 실제 기록(들른 곳 시간표·사진·그날 기록 열기), 계획은 그 아래
+function planDayOfTs(p, ts) { const s = planDate(p, 0); return s ? Math.floor((ts - +s) / 864e5) : -1; }
+function planRealRecs(p, d) {
+  const a = albumGet(ls.get('planAlbum:' + p.id, '')) || albumsLoad().find(x => { try { const q = albumPlan(x); return q && q.id === p.id; } catch { return false; } });
+  return a ? (a.days || []).filter(id => !isGone(id) && recPlanDay(id, p) === d) : [];
+}
+function planRealDay(p, d) {
+  if (!planDone(p) || GV) return null;
+  const ids = planRealRecs(p, d), box = el('div', { class: 'card stack', style: 'gap:10px;padding:14px 16px' });
+  if (!ids.length) return el('div', { class: 'sub', style: 'font-size:14px;padding:2px 4px', text: '이날은 MPD 기록이 없어요 · 아래는 계획이에요' });
+  box.append(el('b', { style: 'font-size:17px', text: '실제로 다닌 곳' }));
+  for (const id of ids) {
+    const tr = trackLoad(id), st = tr.length > 1 ? trackStats(tr, modeOfT(id).car) : null, sp = (ls.get('walkSpots:' + id, []) || []).filter(s => s && s.n).sort((a, b) => (a.ts || 0) - (b.ts || 0));
+    const strip = el('div', { style: 'display:flex;gap:6px;overflow-x:auto' });
+    photoList(id).then(ps => { ps = ps.filter(x => x.thumb).sort((a, b) => a.ts - b.ts); strip.replaceChildren(...ps.slice(0, 12).map(x => el('img', { src: x.thumb, alt: '', style: 'width:64px;height:64px;border-radius:10px;object-fit:cover;flex:none' })));
+      if (ps.length > 12) strip.append(el('span', { class: 'sub', style: 'align-self:center;flex:none;font-size:13px', text: `+${ps.length - 12}` })); }).catch(() => {});
+    box.append(el('a', { href: './?my=1&t=' + encodeURIComponent(id), style: 'text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px' },
+      el('div', { class: 'sub', style: 'font-size:13.5px', text: [tr.length ? `${fmtClock(tr[0][2])} ~ ${fmtClock(tr[tr.length - 1][2])}` : '', st ? fmtDist(st.d || 0) : '', '그날 기록 보기 ›'].filter(Boolean).join(' · ') }), strip),
+      sp.length ? spotList(sp, [id]) : el('div', { class: 'sub', style: 'font-size:13.5px', text: '들른 곳은 아직 없어요' }));
+  }
+  return box;
+}
 function planPast(p, d, x, now = new Date()) {
   const k = planToday(p); if (k != null && k >= p.nd && planDone(p)) return !!x && !x.ok && !planSeenT(p, x) && x.k !== 'stay';   // 판 -408: 끝난 여행은 안 간 곳만 회색(간 곳·숙소는 그날 색)
   if (k == null || k < 0 || k >= p.nd) return false;
@@ -14631,7 +14653,7 @@ function viewPlanOne(id) {
         x.ai && x.m && !(EN && x.enm) ? el('div', { class: 'tv-m', text: x.m }) : null,
         needChk(x) ? el('button', { class: 'tv-warn', onclick: e => { e.stopPropagation(); fixLoc(x); } }, '대략 위치 · 고치기 ›') : null,
         x.ok && x.okT ? el('div', { class: 'tv-m', text: `✓ ${new Date(x.okT).toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' })} 다녀옴${x.okA ? ' · 기록한 길로 확인' : ''}` }) : null,
-        !x.ok && planSeenT(p, x) ? el('div', { class: 'tv-m', text: `✓ ${new Date(planSeenT(p, x)).toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' })} 다녀옴 · 기록한 길로 확인` }) : null],   // 판 -408: 끝난 여행은 보여 주기만
+        !x.ok && planSeenT(p, x) ? el('div', { class: 'tv-m', text: (k => `✓ ${k !== d && k >= 0 ? `${k + 1}일차 ` : ''}${new Date(planSeenT(p, x)).toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' })} 다녀옴 · 기록한 길로 확인`)(planDayOfTs(p, planSeenT(p, x))) }) : null],   // 판 -409: 다른 날 갔으면 그날   // 판 -408: 끝난 여행은 보여 주기만
       btns: td === d || x.ok || x.k === 'stay' ? [x.k === 'stay' ? el('button', { text: x.url ? `${x.bkSite || bookSite(x.url)}에서 보기 ↗` : '예약 앱에서 찾기', onclick: () => x.url ? bookOpen(x) : bookSearch(x, p) }) : null, x.k === 'stay' && !x.url ? el('button', { text: '예약 링크 붙이기', onclick: () => planStayLinkAsk(p, x, drawAll) }) : null, 
         td === d || x.ok ? el('button', { text: x.ok ? '✓ 다녀옴' : '○ 다녀왔어요', onclick: () => { x.ok = !x.ok; if (x.ok) { x.okT = Date.now(); x.okA = 0; x.okNo = 0; } else { x.okT = 0; x.okA = 0; x.okNo = 1; } planSave(p); drawList(); } }) : null] : [] });
     return it;
@@ -14660,6 +14682,7 @@ function viewPlanOne(id) {
           out.push(el('div', { style: 'display:flex;gap:6px' }, ...[['all', EN ? 'Everyone' : '모든 일정'], ['me', EN ? 'Mine + group' : '내 일정 + 함께']].map(([k, t]) => el('button', { class: 'btn small ' + (v === k ? 'dark' : 'line'), text: t, onclick: () => { if (k === 'me' && !me) { toast('👥 함께 가는 사람에서 \'이 휴대폰은 ○○\'을 먼저 골라 주세요'); return planMemSheet(p, drawAll); } ls.set('planView:' + p.id, k); drawList(); drawMap(); } })))); } }
       if (SH && d === day && p.it.some(x => x.mine)) { const EN = planEN(p);   // 판 -208 (사용자 '개인 일정과 단체 일정을 어떻게 구분?' → 추천안 '해봐'): 전체 · 함께만 · 내 것만
         out.push(el('div', { class: 'tv-flt' }, ...[['all', EN ? 'All' : '전체'], ['grp', EN ? 'Group' : '👥 함께만'], ['mine', EN ? 'Only me' : '내 것만']].map(([k, t]) => el('button', { class: fl === k ? 'on' : '', text: t, onclick: () => { ls.set('planShow:' + p.id, k); drawList(); drawMap(); } })))); }
+      { const rd = planRealDay(p, d); if (rd) out.push(rd, el('div', { class: 'tv-dln', style: 'margin-top:6px', text: '계획했던 일정' })); }   // 판 -409: 끝난 여행은 그날 실제 다닌 곳이 먼저
       const tl = el('div', { class: 'tv-tl', style: `--dc:${PLAN_COLS[d % PLAN_COLS.length]}` });
       let pM = null;   // 판 -208: 바로 앞 칸이 내 일정이었나 → 모이는 곳·각자 줄
       let pv = null, hold = []; rowNo = planNoMap(its);   // 판 -161·-163: 위치 있는 앞 장소와의 구간 한 줄 (👣 걸어서 650m · 9분 · 길찾기) · 위치 없는 이동 칸은 카드 대신 이 줄에
@@ -14732,7 +14755,7 @@ function viewPlanOne(id) {
       return; }
     if (memV && memS) { const pp = memList().map(x => [x.lat, x.lng]); if (pp.length) { if (pp.length === 1) map.setView(pp[0], 14); else map.fitBounds(pp, { padding: [40, 40], maxZoom: 15 }); return; } }   // 판 -322: 구경(가족)은 일행이 있는 곳부터
     // 비행기로 먼 곳(공항 사이)이 섞이면 현지만 보이게: 가운데에서 300km 넘게 떨어진 점은 빼고 맞춤
-    const c = real.reduce((s, q) => [s[0] + q[0] / real.length, s[1] + q[1] / real.length], [0, 0]);
+    const md = a => a.slice().sort((u, v) => u - v)[a.length >> 1], c = realPts.length > 1 ? [md(real.map(q => q[0])), md(real.map(q => q[1]))] : real.reduce((s, q) => [s[0] + q[0] / real.length, s[1] + q[1] / real.length], [0, 0]);   // 판 -409: 실제 길은 가운데 값(비행기로 먼 점에 끌려가지 않게)
     let near = real.filter(q => dist(c[0], c[1], q[0], q[1]) < 300000); if (near.length < 2) near = real;
     if (near.length === 1) map.setView(near[0], 14); else map.fitBounds(near, { padding: p.it.some(x => x.k === 'stay' && Number.isFinite(x.lat)) ? [74, 34] : [28, 28], maxZoom: 15 });
   }
