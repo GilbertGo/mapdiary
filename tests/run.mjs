@@ -10,7 +10,7 @@ import { chromium } from 'playwright';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const LEAF = path.join(ROOT, 'tests/node_modules/leaflet/dist');
-const EXPOSE = ['tripPhotoPick', 'photoDayOf', 'photoAddFiles', 'cloudSync', 'recSig', 'recPack', 'planOwnNear', 'planOwnHero', 'planRealDay', 'planDayOfTs', 'planSeenT', 'planDone', 'tripLocEnd', 'photoReplace', 'photoPlace', 'modeGrid', 'crewGet', 'photoLive', 'icoSvg', 'mateAdd', 'mateList', 'mateDel', 'mateBig', 'origFind', 'origGet', 'origCfg', 'sealRaw', 'openRaw', 'albumDayN', 'dayNameFix', 'albumPlan', 'spotMarkers', 'nmDeclutter', 'gapFill', 'gapUndo', 'trackGaps', 'hzKind', 'planRealSegs', 'tripAutoEnsure', 'albumRoll', 'planPast', 'mapHzArgs', 'destFx', 'cardDistStats', 'trackStats', 'recApply', 'permSheet', 'koNameInfo', 'koPlaceCC', 'koHanjaLoad', 'expWho', 'planAskName', 'permOf', 'permIsV', 'trSet', 'planPhotos', 'filmTripRange', 'filmInset', 'filmAutoStyle', 'photoPut', 'photoDel', 'photoList', 'planSave', 'planDel', 'planAll', 'planMerge', 'errSheet', 'trackAdd', 'trackLoad', 'trackStats', 'trackModes', 'flyFlags', 'planCopy', 'planPack', 'planUnpack', 'backupMake', 'backupLoad', 'goneMark', 'recMerge', 'trRoom', 'trSet', 'autoFix', 'autoSt', 'expCalc', 'expGuess', 'decoSync', 'planHeroAll', 'planHeroTake', 'tripMeSync', 'trLocOne', 'trLoginNeed', 'permIsV0', 'ptMake', 'ptOpen', 'ptWallTs', 'ptRoute', 'cRecordSheet', 'filmSplitSel', 'filmSplitAt', 'filmDirector', 'filmPhotoPlace', 'filmAt', 'FILM_STYLES', 'filmAiHero', 'vtGet', 'koHanjaWire', 'filmPath', 'filmCoverG', 'stepDayFeed', 'guestLink', 'guestDrop', 'shrinkImage', 'mapTiles', 'showPhoto', 'galleryOffer', 'stepSample', 'stepShake', 'gapAuto', 'photoPtsFill'];
+const EXPOSE = ['addPhotos', 'phDedupe', 'tsSame', 'tripPhotoPick', 'photoDayOf', 'photoAddFiles', 'cloudSync', 'recSig', 'recPack', 'planOwnNear', 'planOwnHero', 'planRealDay', 'planDayOfTs', 'planSeenT', 'planDone', 'tripLocEnd', 'photoReplace', 'photoPlace', 'modeGrid', 'crewGet', 'photoLive', 'icoSvg', 'mateAdd', 'mateList', 'mateDel', 'mateBig', 'origFind', 'origGet', 'origCfg', 'sealRaw', 'openRaw', 'albumDayN', 'dayNameFix', 'albumPlan', 'spotMarkers', 'nmDeclutter', 'gapFill', 'gapUndo', 'trackGaps', 'hzKind', 'planRealSegs', 'tripAutoEnsure', 'albumRoll', 'planPast', 'mapHzArgs', 'destFx', 'cardDistStats', 'trackStats', 'recApply', 'permSheet', 'koNameInfo', 'koPlaceCC', 'koHanjaLoad', 'expWho', 'planAskName', 'permOf', 'permIsV', 'trSet', 'planPhotos', 'filmTripRange', 'filmInset', 'filmAutoStyle', 'photoPut', 'photoDel', 'photoList', 'planSave', 'planDel', 'planAll', 'planMerge', 'errSheet', 'trackAdd', 'trackLoad', 'trackStats', 'trackModes', 'flyFlags', 'planCopy', 'planPack', 'planUnpack', 'backupMake', 'backupLoad', 'goneMark', 'recMerge', 'trRoom', 'trSet', 'autoFix', 'autoSt', 'expCalc', 'expGuess', 'decoSync', 'planHeroAll', 'planHeroTake', 'tripMeSync', 'trLocOne', 'trLoginNeed', 'permIsV0', 'ptMake', 'ptOpen', 'ptWallTs', 'ptRoute', 'cRecordSheet', 'filmSplitSel', 'filmSplitAt', 'filmDirector', 'filmPhotoPlace', 'filmAt', 'FILM_STYLES', 'filmAiHero', 'vtGet', 'koHanjaWire', 'filmPath', 'filmCoverG', 'stepDayFeed', 'guestLink', 'guestDrop', 'shrinkImage', 'mapTiles', 'showPhoto', 'galleryOffer', 'stepSample', 'stepShake', 'gapAuto', 'photoPtsFill'];
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.json': 'application/json', '.webmanifest': 'application/json', '.txt': 'text/plain; charset=utf-8' };
 
 // 저장소를 /mapdiary/ 주소로 띄움 (GitHub Pages와 같은 모양)
@@ -2428,6 +2428,32 @@ await test('첫 화면 최근 이야기 카드 · 한 번 누르면 고르기, �
   await Promise.all([page.waitForNavigation({ timeout: 5000 }).catch(() => {}), page.evaluate(() => document.querySelector('.c-st.on').click())]);
   ok(/[?&]t=walk_st1/.test(page.url()), '고른 카드를 한 번 더 누르면 열려야 해요: ' + page.url());
   noErr(page, '첫 화면 카드 누르기');
+});
+
+// ─── 판 -430: 같은 사진 겹침 ───
+await test('같은 사진 겹침 · 한 시간 어긋난 같은 사진은 다시 안 넣고, 이미 겹친 건 하나로 (판 -430)', async page => {
+  await page.goto(BASE + '?my=1'); await sleep(400);
+  const r = await page.evaluate(async () => {
+    const t0 = Date.now() - 2 * 864e5, set = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+    set('track:dp1', [[29.35, 110.43, t0], [29.36, 110.44, t0 + 6 * 3600e3]]);
+    const cv = document.createElement('canvas'); cv.width = 64; cv.height = 48; const c = cv.getContext('2d'); c.fillStyle = '#c33'; c.fillRect(0, 0, 64, 48);
+    const jpg = await new Promise(z => cv.toBlob(z, 'image/jpeg', .9));
+    const mk = (ts) => { const f = new File([jpg], 'p.jpg', { type: 'image/jpeg', lastModified: ts }); f.mdLL = [29.355, 110.435]; return f; };
+    await __T.photoAddFiles(['dp1'], [mk(t0 + 3600e3)]);          // 예전 판이 1시간 이르게 넣은 것
+    const r2 = await __T.photoAddFiles(['dp1'], [mk(t0 + 2 * 3600e3)]);   // 사진첩 시각(바른 것)으로 다시 고름
+    const n1 = (await __T.photoList('dp1')).length;
+    // 이미 겹친 경우(다른 판으로 둘 다 들어감) → 하나로
+    const cv2 = document.createElement('canvas'); cv2.width = 64; cv2.height = 48; const c2 = cv2.getContext('2d'); c2.fillStyle = '#3c3'; c2.fillRect(0, 0, 64, 48);
+    const j2 = await new Promise(z => cv2.toBlob(z, 'image/jpeg', .9));
+    for (const ts of [t0 + 4 * 3600e3, t0 + 5 * 3600e3]) { const f = new File([j2], 'q.jpg', { type: 'image/jpeg', lastModified: ts }); f.mdLL = [29.358, 110.438]; await __T.addPhotos('dp1', [f], null, true); }   // 예전 판처럼 겹침 확인 없이 둘 다
+    const n2 = (await __T.photoList('dp1')).length, del = await __T.phDedupe(['dp1']), n3 = (await __T.photoList('dp1')).length;
+    const far = __T.tsSame(t0, t0 + 3600e3, [29.35, 110.43], [37.5, 127]);
+    return { dup: r2.dup, n1, n2, del, n3, far };
+  });
+  ok(r.dup === 1 && r.n1 === 1, '같은 자리에서 한 시간 어긋난 같은 사진은 다시 넣지 않아요: ' + JSON.stringify(r));
+  ok(r.n2 === 3 && r.del >= 1 && r.n3 === 2, '이미 겹친 똑같은 사진은 하나로 정리해요: ' + JSON.stringify(r));
+  ok(r.far === false, '먼 곳 사진은 한 시간 차이라도 같은 사진으로 보지 않아요: ' + JSON.stringify(r));
+  noErr(page, '같은 사진 겹침');
 });
 
 await browser.close();
