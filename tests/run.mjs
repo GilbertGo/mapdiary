@@ -10,7 +10,7 @@ import { chromium } from 'playwright';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const LEAF = path.join(ROOT, 'tests/node_modules/leaflet/dist');
-const EXPOSE = ['planRealDay', 'planDayOfTs', 'planSeenT', 'planDone', 'tripLocEnd', 'photoReplace', 'photoPlace', 'modeGrid', 'crewGet', 'photoLive', 'icoSvg', 'mateAdd', 'mateList', 'mateDel', 'mateBig', 'origFind', 'origGet', 'origCfg', 'sealRaw', 'openRaw', 'albumDayN', 'dayNameFix', 'albumPlan', 'spotMarkers', 'nmDeclutter', 'gapFill', 'gapUndo', 'trackGaps', 'hzKind', 'planRealSegs', 'tripAutoEnsure', 'albumRoll', 'planPast', 'mapHzArgs', 'destFx', 'cardDistStats', 'trackStats', 'recApply', 'permSheet', 'koNameInfo', 'koPlaceCC', 'koHanjaLoad', 'expWho', 'planAskName', 'permOf', 'permIsV', 'trSet', 'planPhotos', 'filmTripRange', 'filmInset', 'filmAutoStyle', 'photoPut', 'photoDel', 'photoList', 'planSave', 'planDel', 'planAll', 'planMerge', 'errSheet', 'trackAdd', 'trackLoad', 'trackStats', 'trackModes', 'flyFlags', 'planCopy', 'planPack', 'planUnpack', 'backupMake', 'backupLoad', 'goneMark', 'recMerge', 'trRoom', 'trSet', 'autoFix', 'autoSt', 'expCalc', 'expGuess', 'decoSync', 'planHeroAll', 'planHeroTake', 'tripMeSync', 'trLocOne', 'trLoginNeed', 'permIsV0', 'ptMake', 'ptOpen', 'ptWallTs', 'ptRoute', 'cRecordSheet', 'filmSplitSel', 'filmSplitAt', 'filmDirector', 'filmPhotoPlace', 'filmAt', 'FILM_STYLES', 'filmAiHero', 'vtGet', 'koHanjaWire', 'filmPath', 'filmCoverG', 'stepDayFeed', 'guestLink', 'guestDrop', 'shrinkImage', 'mapTiles', 'showPhoto', 'galleryOffer', 'stepSample', 'stepShake', 'gapAuto', 'photoPtsFill'];
+const EXPOSE = ['planOwnNear', 'planOwnHero', 'planRealDay', 'planDayOfTs', 'planSeenT', 'planDone', 'tripLocEnd', 'photoReplace', 'photoPlace', 'modeGrid', 'crewGet', 'photoLive', 'icoSvg', 'mateAdd', 'mateList', 'mateDel', 'mateBig', 'origFind', 'origGet', 'origCfg', 'sealRaw', 'openRaw', 'albumDayN', 'dayNameFix', 'albumPlan', 'spotMarkers', 'nmDeclutter', 'gapFill', 'gapUndo', 'trackGaps', 'hzKind', 'planRealSegs', 'tripAutoEnsure', 'albumRoll', 'planPast', 'mapHzArgs', 'destFx', 'cardDistStats', 'trackStats', 'recApply', 'permSheet', 'koNameInfo', 'koPlaceCC', 'koHanjaLoad', 'expWho', 'planAskName', 'permOf', 'permIsV', 'trSet', 'planPhotos', 'filmTripRange', 'filmInset', 'filmAutoStyle', 'photoPut', 'photoDel', 'photoList', 'planSave', 'planDel', 'planAll', 'planMerge', 'errSheet', 'trackAdd', 'trackLoad', 'trackStats', 'trackModes', 'flyFlags', 'planCopy', 'planPack', 'planUnpack', 'backupMake', 'backupLoad', 'goneMark', 'recMerge', 'trRoom', 'trSet', 'autoFix', 'autoSt', 'expCalc', 'expGuess', 'decoSync', 'planHeroAll', 'planHeroTake', 'tripMeSync', 'trLocOne', 'trLoginNeed', 'permIsV0', 'ptMake', 'ptOpen', 'ptWallTs', 'ptRoute', 'cRecordSheet', 'filmSplitSel', 'filmSplitAt', 'filmDirector', 'filmPhotoPlace', 'filmAt', 'FILM_STYLES', 'filmAiHero', 'vtGet', 'koHanjaWire', 'filmPath', 'filmCoverG', 'stepDayFeed', 'guestLink', 'guestDrop', 'shrinkImage', 'mapTiles', 'showPhoto', 'galleryOffer', 'stepSample', 'stepShake', 'gapAuto', 'photoPtsFill'];
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.json': 'application/json', '.webmanifest': 'application/json', '.txt': 'text/plain; charset=utf-8' };
 
 // 저장소를 /mapdiary/ 주소로 띄움 (GitHub Pages와 같은 모양)
@@ -1930,6 +1930,33 @@ await test('받은 링크 · 이름 붙은 곳만 짧게 · 같은 이름은 한
   ok(/cardOpts\.gv = which === 'mine' && !room \?/.test(src), '기록 중에 보낸 링크가 다시 요약 화면이 돼요(판 -395)');
   ok(/function guestLive\(\)/.test(src), '기록 중 들어와서 보기 링크를 새로 올리는 guestLive가 없어요');
   noErr(page, '받은 링크 화면');
+});
+
+// ─── 판 -411: 끝난 여행 계획은 내가 찍은 사진 먼저 (사용자 '사진도. 여행중 찍은 사진 반영해야지??') ───
+await test('끝난 여행 · 맨 위 큰 사진은 내 대표 사진 · 일정 칸은 그곳에서 찍은 내 사진 · 멀리서 찍은 건 안 붙임 (판 -411)', async page => {
+  await page.goto(BASE + '?my=1'); await sleep(600);
+  const r = await page.evaluate(async () => {
+    const D = 864e5, d0 = new Date(Date.now() - 6 * D); d0.setHours(0, 0, 0, 0);
+    const ymd = `${d0.getFullYear()}-${String(d0.getMonth() + 1).padStart(2, '0')}-${String(d0.getDate()).padStart(2, '0')}`, t0 = +d0 + 9 * 3600e3;
+    __T.planSave({ id: 'pl_ph1', name: '사진 시험', start: ymd, nd: 2, it: [{ id: 'a', d: 0, t: '10:00', n: '천문산', k: 'spot', lat: 29.35, lng: 110.43 }, { id: 'b', d: 1, t: '10:00', n: '먼 곳', k: 'spot', lat: 29.9, lng: 110.9 }] });
+    localStorage.setItem('track:walk_ph1', JSON.stringify([[29.349, 110.429, t0], [29.3501, 110.4301, t0 + 600e3], [29.36, 110.44, t0 + 3600e3]]));
+    localStorage.setItem('walkAlbum:walk_ph1', JSON.stringify('album_ph1')); localStorage.setItem('planAlbum:pl_ph1', JSON.stringify('album_ph1'));
+    localStorage.setItem('albums', JSON.stringify([{ id: 'album_ph1', name: '사진 시험', days: ['walk_ph1'], last: t0 }]));
+    const cv = document.createElement('canvas'); cv.width = 200; cv.height = 120; cv.getContext('2d').fillRect(0, 0, 200, 120);
+    const b = await new Promise(z => cv.toBlob(z, 'image/jpeg', .9));
+    await __T.photoPut({ id: 'own1', t: 'walk_ph1', ts: t0 + 300e3, lat: 29.3502, lng: 110.4302, blob: b, thumb: cv.toDataURL('image/jpeg') });
+    await __T.photoPut({ id: 'own2', t: 'walk_ph1', ts: t0 + 3000e3, lat: 29.36, lng: 110.44, blob: b, thumb: cv.toDataURL('image/jpeg') });
+    const P = __T.planAll().find(x => x.id === 'pl_ph1'), A = await __T.planOwnNear(P, P.it[0]), B = await __T.planOwnNear(P, P.it[1]), H = await __T.planOwnHero(P);
+    return { a: A && A.id, b: B && B.id, h: H && H.id };
+  });
+  ok(r.a === 'own1', '천문산 칸엔 그곳에서 찍은 내 사진: ' + JSON.stringify(r));
+  ok(r.b == null, '안 간 먼 곳엔 내 사진을 붙이면 안 돼요: ' + JSON.stringify(r));
+  ok(!!r.h, '맨 위 큰 사진은 내 사진이어야 해요');
+  await page.goto(BASE + '?plan=1&p=pl_ph1'); await sleep(2500);
+  const v = await page.evaluate(() => ({ hero: (document.querySelector('.tv-hero') || {}).style?.backgroundImage || '', own: !!document.querySelector('.tv-th[data-own="own1"]') }));
+  ok(/blob:/.test(v.hero), '계획 맨 위 사진이 내 사진으로 안 바뀌었어요: ' + v.hero);
+  ok(v.own, '일정 칸 사진이 내 사진으로 안 바뀌었어요');
+  noErr(page, '끝난 여행 사진');
 });
 
 // ─── 판 -410: 끝난 여행은 날마다 그날 실제 다닌 곳이 먼저 (사용자 장가계 5일차 캡처 '실제로 여행한 일정과 안 맞아') ───
