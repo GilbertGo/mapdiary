@@ -735,12 +735,15 @@ await test('첫 화면: 기록하기는 떠 있는 단추 · 판 맨 위는 최�
   await page.goto(BASE); await sleep(2500);
   await page.evaluate(() => document.querySelectorAll('.upd-bg').forEach(e => e.remove()));   // 새 판 창은 빼고
   const r = await page.evaluate(() => { const f = document.querySelector('.mh-fab'), pk = document.querySelector('.mh-peek'), b = f && f.getBoundingClientRect();
-    return { fab: !!f, inPeek: !!(pk && pk.querySelector('.mh-go, .mh-sum')), strip: !!(pk && pk.querySelector('.c-strip')), right: b ? innerWidth - b.right : -1, bot: b ? innerHeight - b.bottom : -1,
+    return { fab: !!f, inPeek: !!(pk && pk.querySelector('.mh-go, .mh-sum')), strip: !!(pk && pk.querySelector('.c-strip')), gap: b ? Math.round(document.querySelector('.mh-sheet').getBoundingClientRect().top - b.bottom) : -99, right: b ? innerWidth - b.right : -1, bot: b ? innerHeight - b.bottom : -1,
       hit: b ? document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)?.closest('.mh-fab') === f : false, at: b ? (e => e && (e.className + '<' + (e.parentElement || {}).className))(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)) : '' }; });
   ok(r.fab && r.hit, '기록하기 단추가 떠 있고 눌려요: ' + JSON.stringify(r));
   ok(!r.inPeek, '이달 숫자 줄·기록하기는 처음 판 밖으로');
   ok(r.strip, '처음 판에 최근 이야기');
-  ok(r.right >= 8 && r.right < 40 && r.bot >= 8 && r.bot < 60, '오른쪽 아래: ' + JSON.stringify(r));
+  ok(r.right >= 8 && r.right < 40 && r.gap >= 4 && r.gap <= 30, '판 -422 판 바로 위 지도 오른쪽 아래(최근 이야기를 안 가림): ' + JSON.stringify(r));
+  { await page.evaluate(() => scrollTo(0, 5000)); await sleep(400);
+    const bt = await page.evaluate(() => innerHeight - document.querySelector('.mh-fab').getBoundingClientRect().bottom);
+    ok(bt >= 8 && bt < 60, '판을 끝까지 올리면 화면 아래로: ' + bt); await page.evaluate(() => scrollTo(0, 0)); await sleep(300); }
   await page.click('.mh-fab'); await sleep(500);
   ok(await page.evaluate(() => !!document.querySelector('.sheet')), '누르면 기록하기 창');
 });
