@@ -2418,6 +2418,18 @@ await test('여행 결과 화면 · 사진 한 번 누르면 지도에 찍은 �
   noErr(page, '여행 결과 화면 사진 누르기');
 });
 
+// ─── 판 -429: 첫 화면 카드 한 번 고르기·한 번 더 열기 ───
+await test('첫 화면 최근 이야기 카드 · 한 번 누르면 고르기, 한 번 더 누르면 열기 (판 -429)', async page => {
+  await page.goto(BASE + '?my=1'); await sleep(400);
+  await page.evaluate(() => { const t0 = Date.now() - 864e5; localStorage.setItem('track:walk_st1', JSON.stringify([[37.5, 127, t0], [37.51, 127.01, t0 + 1800e3]])); localStorage.setItem('trackName:walk_st1', JSON.stringify('카드 시험')); });
+  await page.goto(BASE); await sleep(2500);
+  const r = await page.evaluate(async () => { const c = document.querySelector('.c-st'); if (!c) return { none: true }; const u0 = location.href; c.click(); await new Promise(z => setTimeout(z, 300)); return { on: c.classList.contains('on'), stay: location.href === u0 }; });
+  ok(r.on && r.stay, '카드를 한 번 누르면 고르기만(화면 그대로): ' + JSON.stringify(r));
+  await Promise.all([page.waitForNavigation({ timeout: 5000 }).catch(() => {}), page.evaluate(() => document.querySelector('.c-st.on').click())]);
+  ok(/[?&]t=walk_st1/.test(page.url()), '고른 카드를 한 번 더 누르면 열려야 해요: ' + page.url());
+  noErr(page, '첫 화면 카드 누르기');
+});
+
 await browser.close();
 server.close();
 console.log(`\n결과: 통과 ${pass} · 실패 ${fail}` + (fails.length ? '\n실패: ' + fails.join(', ') : ''));
