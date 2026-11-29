@@ -2310,10 +2310,13 @@ await test('기록 보기 · 사진 줄을 넘기면 가운데 사진과 지도 
   const r = await page.evaluate(async () => {
     const g = document.querySelector('.gallery'); g.scrollLeft = 400; g.dispatchEvent(new Event('scroll')); await new Promise(z => setTimeout(z, 400));
     const sel = g.querySelectorAll('.sel').length, pin = document.querySelectorAll('.ph-sel').length;
+    const pi = document.querySelector('.ph-sel img'), cs = pi && getComputedStyle(pi), gi = g.querySelector('.sel'), gs = gi && getComputedStyle(gi);
+    const look = cs && gs ? [cs.borderTopWidth, cs.borderTopColor, gs.outlineWidth, gs.outlineColor].join('|') : '';
     g.querySelector('img[data-pid]').click(); await new Promise(z => setTimeout(z, 300));
     const first = g.querySelector('img[data-pid]').classList.contains('sel');
-    return { sel, pin, first };
+    return { sel, pin, first, look };
   });
+  ok(r.look === '6px|rgb(26, 115, 232)|6px|rgb(26, 115, 232)', '판 -421 고른 표시는 파란색 6px(눈에 잘 띄게): ' + r.look);
   ok(r.sel === 1 && r.pin === 1, '넘기면 가운데 사진 하나와 지도 찍은 곳 하나가 빨간 테두리여야 해요: ' + JSON.stringify(r));
   ok(r.first, '누른 사진이 골라져야 해요: ' + JSON.stringify(r));
   noErr(page, '고른 사진 빨간 테두리');
