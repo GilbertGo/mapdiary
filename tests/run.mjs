@@ -2488,6 +2488,35 @@ await test('여행 결과 화면 · 한자리에서 10분 넘게 찍은 사진�
   noErr(page, '사진으로 머문 곳');
 });
 
+// ─── 판 -434: 사진첩에서 지난 여행 찾기 — 집 밖 여러 날을 추천 · 기록 있는 날은 빼고 · ✕는 다시 안 보임 · 권한 안 물음 ───
+await test('사진첩에서 찾은 여행 추천', async page => {
+  await page.route(u => u.hostname === 'nominatim.openstreetmap.org', r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ address: { country: '일본', city: '오사카시' } }) }));
+  await page.addInitScript(() => {
+    const D = 864e5, now = Date.now(), day = n => { const d = new Date(now - n * D); d.setHours(12, 0, 0, 0); return +d; }, ts = [], geo = [];
+    for (let n = 2; n < 300; n += 3) { for (let i = 0; i < 4; i++) ts.push(day(n) + i * 60000); geo.push([day(n), 37.40, 127.10]); }       // 집(성남): 100일
+    for (let n = 120; n <= 123; n++) for (let i = 0; i < 30; i++) { ts.push(day(n) + i * 600000); if (i % 5 === 0) geo.push([day(n) + i * 600000, 34.69, 135.50]); }   // 오사카 4일
+    for (let n = 200; n <= 201; n++) for (let i = 0; i < 20; i++) { ts.push(day(n) + i * 600000); if (i % 5 === 0) geo.push([day(n) + i * 600000, 33.50, 126.53]); }   // 제주 2일 (기록 있음)
+    for (let i = 0; i < 3; i++) { ts.push(day(250) + i); geo.push([day(250), 35.1, 129.0]); }   // 부산 사진 3장: 너무 적음
+    window.__scan = []; window.__day200 = day(200);
+    window.mdNativePhotos = { scan: async (f, t, ask) => { window.__scan.push(!!ask); return { perm: true, ts: ts.filter(x => x >= f && x <= t), geo: geo.filter(g => g[0] >= f && g[0] <= t) }; },
+      between: async () => [], blob: async () => new Blob(), range: async () => ({ items: [] }) };
+  });
+  await page.goto(BASE + '?my=1');
+  await page.evaluate(() => { const t0 = window.__day200; localStorage.setItem('track:walk_jeju', JSON.stringify([[33.5, 126.53, t0, 0], [33.51, 126.54, t0 + 3600000, 0]])); localStorage.setItem('trackName:walk_jeju', JSON.stringify('제주')); localStorage.setItem('walkMode:walk_jeju', JSON.stringify('travel')); localStorage.setItem('myView', JSON.stringify('trip')); });
+  await page.goto(BASE + '?my=1'); await sleep(1500);
+  const tabBtn = await page.$('button:has-text("여행")'); if (tabBtn) { await tabBtn.click(); await sleep(2500); }
+  const v = await page.evaluate(() => ({ head: [...document.querySelectorAll('.ml-mh')].map(e => e.textContent), cards: [...document.querySelectorAll('.n-rc')].map(e => e.textContent), ask: window.__scan }));
+  ok(v.head.some(h => /사진첩에서 찾은 여행 1/.test(h)), '찾은 여행 머리글이 이상해요: ' + v.head.join('|'));
+  ok(v.cards.some(c => /오사카/.test(c) && /3박 4일/.test(c) && /사진 12\d장/.test(c)), '오사카 4일 추천 카드가 없어요: ' + v.cards.join(' | '));
+  ok(!v.cards.some(c => /찾은 여행/.test(c) && /1박 2일/.test(c)), '기록이 이미 있는 제주까지 추천해요');
+  ok(v.ask.length && v.ask.every(a => !a), '저절로 찾을 때 권한을 물어요');
+  await page.click('button[aria-label="이 추천 안 보기"]'); await sleep(300);
+  await page.goto(BASE + '?my=1'); await sleep(2000);
+  const after = await page.evaluate(() => [...document.querySelectorAll('.n-rc')].filter(e => /찾은 여행/.test(e.textContent)).length);
+  ok(after === 0, '✕로 숨긴 추천이 다시 보여요');
+  noErr(page, '찾은 여행');
+});
+
 await browser.close();
 server.close();
 console.log(`\n결과: 통과 ${pass} · 실패 ${fail}` + (fails.length ? '\n실패: ' + fails.join(', ') : ''));

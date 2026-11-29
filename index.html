@@ -3977,9 +3977,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.11.30-433-small';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.11.30-434-tripsug';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "여행 결과 화면 사진을 작은 네모 한 크기로 맞췄어요";
+const UI_NOTES = "새 앱에서는 사진첩을 훑어 아직 기록으로 안 만든 지난 여행을 찾아 내 MPD 여행 칸에 추천해요 · 카드를 누르면 바로 만들어지고 ✕로 숨겨요";
 window.MPD_VER = UI_VER;
 // 판 -296 (사용자 'MPD는 좀 불안해, 가끔씩 딴 화면으로 바뀌고 사진도 바뀌고'): 화면을 한 번이라도 만졌으면 앱이 저절로 다시 불러오지 않아요
 var MD_TOUCHED = false;
@@ -15961,6 +15961,100 @@ async function ptMake(items, name, rng, prog = () => {}) {
     (a.days || []).map(id => ({ id, t: (ls.get('track:' + id, [])[0] || [])[2] || 0 })).sort((p, q) => p.t - q.t).forEach((o, i) => { if (re.test(ls.get('trackName:' + o.id, '') || '')) ls.set('trackName:' + o.id, `${nm} ${i + 1}일차`); }); }
   return { ...out, al: AL, name: nm, tz, n: keys.length, more: !!mine };
 }
+// ---------- 🔎 사진첩에서 지난 여행 찾기 (판 -434, 사용자 '과거를 이렇게 정리해주니 참 좋다' → '자동으로 찾아서 추천해주는 방식으로 해봐') ----------
+//   새 앱(MdApp.photosScan)만: 사진첩을 훑어(찍은 시각 전부 + 30분마다 위치 한 번) 이 휴대폰에만 남겨 두고(ls tripScan, 클라우드에 안 올려요)
+//   사진이 가장 많은 날이 많은 곳 = 집, 집에서 40km 넘게 떨어진 날이 이어진 묶음(이틀 틈까지) = 여행. 사진 10장 넘고, 이미 기록이 있는 날이 절반 넘으면 빼요
+//   내 MPD 여행 칸 위에 카드로 추천 → 누르면 그 날짜 사진으로 바로 여행을 만들어요(ptMake, 지난 날 기록하기와 같음) · ✕는 다시 안 보여요(tripSugGone)
+//   권한을 이미 준 휴대폰에서만 저절로 찾고(묻지 않음), 아니면 카드 한 장으로 '찾아보기'를 눌러야 권한을 물어요. 12시간마다 새 사진만 더 훑어요
+function tsDay(ts) { const d = new Date(ts); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }   // 라우팅이 중간에 돌아서 const 말고 function
+function tsDayN(k) { return Math.round(Date.parse(k + 'T00:00:00Z') / 864e5); }
+async function tripScanRun(ask) {
+  const G = window.mdNativePhotos; if (!G || !G.scan) return null;
+  if (tripScanRun.p) return tripScanRun.p;
+  return tripScanRun.p = (async () => {
+    const S = ls.get('tripScan', null) || { to: 0, geo: [], n: {} }, now = Date.now();
+    const d0 = new Date(S.to ? S.to - 2 * 864e5 : now - 3 * 365 * 864e5); d0.setHours(0, 0, 0, 0); const from = +d0;
+    const geo = [], n = {};
+    for (let b = now; b > from; b -= 182 * 864e5) {   // 반년씩 새것부터(한 번에 위치는 3000번까지 읽어요)
+      let r; try { r = await G.scan(Math.max(from, b - 182 * 864e5), b, ask); } catch { return { perm: false, err: 1 }; }
+      if (!r || r.perm === false) return { perm: false };
+      for (const g of r.geo || []) if (isFinite(g[1]) && isFinite(g[2])) geo.push([+g[0], +(+g[1]).toFixed(4), +(+g[2]).toFixed(4)]);
+      for (const t of r.ts || []) { const k = tsDay(+t); n[k] = (n[k] || 0) + 1; }
+      ask = false;
+    }
+    const fk = tsDay(from);
+    S.geo = (S.geo || []).filter(g => g[0] < from).concat(geo).sort((a, b) => a[0] - b[0]);
+    for (const k of Object.keys(S.n || {})) if (k >= fk) delete S.n[k];
+    S.n = Object.assign(S.n || {}, n); S.to = now; S.at = now;
+    ls.set('tripScan', S); return S;
+  })().finally(() => { tripScanRun.p = null; });
+}
+function tripFind(S) {
+  const geo = (S && S.geo) || []; if (geo.length < 5) return [];
+  const cells = new Map(); for (const g of geo) { const c = Math.round(g[1] * 10) + '/' + Math.round(g[2] * 10); if (!cells.has(c)) cells.set(c, { d: new Set(), g: [] }); const o = cells.get(c); o.d.add(tsDay(g[0])); o.g.push(g); }
+  let H = null; for (const o of cells.values()) if (!H || o.d.size > H.d.size) H = o;
+  const hl = H.g.reduce((a, g) => [a[0] + g[1] / H.g.length, a[1] + g[2] / H.g.length], [0, 0]);
+  const far = new Map(); for (const g of geo) { const k = tsDay(g[0]), dd = dist(hl[0], hl[1], g[1], g[2]); const o = far.get(k); if (!o || dd > o.d) far.set(k, { d: dd, g }); }
+  const away = [...far].filter(([, o]) => o.d > 40000).sort((a, b) => a[0] < b[0] ? -1 : 1), groups = [];
+  for (const [k, o] of away) { const l = groups[groups.length - 1]; if (l && tsDayN(k) - tsDayN(l.b) <= 2) { l.b = k; if (o.d > l.far.d) l.far = o; l.geo++; } else groups.push({ a: k, b: k, far: o, geo: 1 }); }
+  const recDays = new Set(); for (const x of pastTrips()) if (!x.album && x.info && x.info.startAt) recDays.add(tsDay(x.info.startAt));
+  const gone = new Set(ls.get('tripSugGone', []) || []), today = tsDay(Date.now()), out = [];
+  for (const g of groups) {
+    const ds = []; for (let i = tsDayN(g.a); i <= tsDayN(g.b); i++) ds.push(new Date(i * 864e5).toISOString().slice(0, 10));
+    const ph = ds.reduce((s0, k) => s0 + ((S.n || {})[k] || 0), 0), key = g.a + '~' + g.b;
+    if (ph < 10 || gone.has(key) || g.b >= today) continue;
+    if (ds.filter(k => recDays.has(k)).length * 2 >= ds.length) continue;
+    out.push({ key, a: g.a, b: g.b, days: ds.length, ph, lat: g.far.g[1], lng: g.far.g[2], ts: g.far.g[0], km: Math.round(g.far.d / 1000) });
+  }
+  return out.sort((p, q) => p.a < q.a ? 1 : -1).slice(0, 6);
+}
+async function tripSugName(s) {
+  const N = ls.get('tripSugName', {}) || {}; if (N[s.key]) return N[s.key];
+  await new Promise(z => setTimeout(z, (tripSugName.q = (tripSugName.q || 0) + 1) * 1100));   // Nominatim 1초에 한 번
+  try { const r = await fetchT(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=10&accept-language=ko&lat=${s.lat.toFixed(3)}&lon=${s.lng.toFixed(3)}`, {}, 8000), a = (await r.json()).address || {};
+    const city = String(a.city || a.town || a.county || a.state || a.province || '').replace(/^(.{2,}?)(특별자치시|특별자치도|광역시|특별시)$/, '$1'), c = String(a.country || '');
+    const nm = (c && !/대한민국|한국/.test(c) ? (city && city !== c ? `${c} ${city}` : c) : city).slice(0, 20);
+    if (nm) { N[s.key] = nm; ls.set('tripSugName', N); } return nm;
+  } catch { return ''; } finally { tripSugName.q--; }
+}
+function tripSugMake(s, nm) {
+  const G = window.mdNativePhotos, msg = el('p', { class: 'sub', style: 'margin:0', role: 'status', text: '사진첩에서 그때 사진을 모으는 중…' });
+  const sb = el('div', { class: 'sheet-bg', style: 'z-index:4100' }, el('div', { class: 'sheet', role: 'dialog', 'aria-label': '지난 여행 만들기' }, el('h2', { text: nm ? `${nm} 여행` : '지난 여행' }), msg));
+  document.body.append(sb); const prog = t => { msg.textContent = t; };
+  (async () => {
+    try {
+      const r0 = await G.range(Date.parse(s.a + 'T00:00:00Z') - 15 * 3600000, Date.parse(s.b + 'T00:00:00Z') + 39 * 3600000);
+      const items = (r0.items || []).map(x => ({ name: x.name, uri: x.uri, ts: +x.ts || 0, lat: isFinite(x.lat) && x.lat !== 0 ? +x.lat : null, lng: isFinite(x.lng) && x.lng !== 0 ? +x.lng : null }));
+      const r = await ptMake(items, nm ? `${nm} 여행` : '', [s.a, s.b], prog);
+      if (r.err) { prog(r.err === 'noloc' ? '사진에 위치 정보가 없어서 못 만들었어요.' : '그 기간 사진을 못 찾았어요.'); setTimeout(() => sb.remove(), 2500); return; }
+      toastLater(`'${r.name}' ${r.n}일을 만들었어요 · 사진 ${r.ph}장`);
+      try { if (cloudUser) await Promise.race([cloudSync(true), new Promise(z => setTimeout(z, 1500))]); } catch {}
+      location.href = location.pathname + '?my=1&t=' + encodeURIComponent(r.al);
+    } catch { prog('사진을 볼 수 있게 허락해 주세요 (설정 → 애플리케이션 → MPD → 권한 → 사진)'); setTimeout(() => sb.remove(), 3000); }
+  })();
+}
+function tripSugBox() {
+  const G = window.mdNativePhotos, box = el('div', { class: 'stack', style: 'gap:12px' }); if (!G || !G.scan) return box;
+  const fmt = s => { const a = new Date(s.a + 'T12:00:00'), b = new Date(s.b + 'T12:00:00'), Y = a.getFullYear() === new Date().getFullYear() ? '' : `${a.getFullYear()}년 `;
+    return `${Y}${a.getMonth() + 1}월 ${a.getDate()}일${s.days > 1 ? ` ~ ${b.getMonth() === a.getMonth() ? '' : b.getMonth() + 1 + '월 '}${b.getDate()}일` : ''} · ${s.days > 1 ? `${s.days - 1}박 ${s.days}일` : '하루'} · 사진 ${s.ph}장`; };
+  const card = s => {
+    const h3 = el('h3', { text: '어디였을까요…' }), im = el('div', { class: 'im' }, el('span', { class: 'tag' }, ico('travel', 15), '찾은 여행'),
+      el('button', { type: 'button', 'aria-label': '이 추천 안 보기', style: 'position:absolute;right:10px;top:10px;width:32px;height:32px;border-radius:16px;border:none;background:rgba(0,0,0,.45);color:#fff;font-size:18px;line-height:1',
+        text: '✕', onclick: e => { e.preventDefault(); e.stopPropagation(); ls.set('tripSugGone', [...(ls.get('tripSugGone', []) || []), s.key].slice(-200)); c.remove(); if (!box.querySelector('.n-rc')) box.replaceChildren(); } }));
+    let nm = '';
+    const c = el('a', { class: 'n-rc', href: '#', onclick: e => { e.preventDefault(); tripSugMake(s, nm); } }, im, h3, el('p', { text: fmt(s) + ' · 누르면 기록으로 만들어요' }));
+    tripSugName(s).then(v => { nm = v; h3.textContent = v ? `${v} 여행` : '지난 여행'; });
+    G.between(s.ts - 60000, s.ts + 60000).then(async L => { const x = (L || [])[0]; if (!x) return; const u = await shrinkImage(await G.blob(x.uri), 640, 'url', 0.75); im.style.backgroundImage = `url("${u}")`; }).catch(() => {});
+    return c;
+  };
+  const draw = S => { const L = tripFind(S); box.replaceChildren(...(L.length ? [el('div', { class: 'ml-mh', text: `사진첩에서 찾은 여행 ${L.length}` }), ...L.map(card)] : [])); };
+  const S = ls.get('tripScan', null); if (S) draw(S);
+  if (!S || Date.now() - (S.at || 0) > 12 * 3600000) tripScanRun(false).then(R => {
+    if (R && R.perm === false && !S) box.replaceChildren(el('button', { class: 'btn line full', onclick: async e => { e.target.disabled = true; e.target.textContent = '사진첩을 훑는 중… (처음엔 1~2분)'; const R2 = await tripScanRun(true); if (R2 && R2.geo) draw(R2); else e.target.textContent = '사진·사진 위치를 허락해야 찾을 수 있어요'; } }, '사진첩에서 지난 여행 찾아보기'));
+    else if (R && R.geo && box.isConnected) draw(R);
+  });
+  return box;
+}
 function ptOpen() {
   const G = window.mdNativePhotos, app = !!(G && G.range);
   const iName = el('input', { type: 'text', id: 'pt-n', maxlength: 30, placeholder: '비우면 나라·날짜로 지어요' });
@@ -16460,7 +16554,7 @@ function viewMyList() {
   const sumEl = t => el('div', { class: 'ml-sum', text: t });
   const linkEl = (t, on) => el('button', { class: 'ml-link', type: 'button', onclick: on }, el('span', { text: t }), el('i', { text: '›' }));
   function tripView() { const L = byG.trip, nd = L.reduce((s0, x) => s0 + (x.album ? x.info.days || 1 : 1), 0);
-    return [wsCard(WS(), () => { mode = 'world'; draw(); }), sumEl(`${L.length}번의 여행 · ${nd}일`), ...listRows(L)]; }
+    return [wsCard(WS(), () => { mode = 'world'; draw(); }), sumEl(`${L.length}번의 여행 · ${nd}일`), viewMyList.sug || (viewMyList.sug = tripSugBox()), ...listRows(L)]; }
   // 판 -424 다닌 나라: 처음 그릴 때 모르는 칸을 찾고, 다 찾으면 여행 칸·나라 칸을 다시 그려요
   let wsS = null; const WS = () => { if (wsS) return wsS; wsS = wsStats(list);
     if (wsS.need.size) { const run = wsLookup(wsS.need, (i, n) => { if (i === n || i % 8 === 0) { wsS = null; if (['trip', 'world'].includes(mode) && body.isConnected) draw(); } }); }

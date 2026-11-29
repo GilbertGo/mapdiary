@@ -230,6 +230,53 @@ public class MdAppPlugin extends Plugin {
         JSObject r = new JSObject(); r.put("items", items); r.put("loc", loc); call.resolve(r);
     }
 
+    // 판 -434 지난 여행 찾기 (2026-11-30 사용자 '자동으로 찾아서 추천해주는 방식으로 해봐'): from~to 사진을 훑어 찍은 시각 전부(ts)와
+    //   위치는 띄엄띄엄(앞 위치에서 gap ms 지난 사진만 EXIF를 읽어요, 최대 3000번) geo [[ts, lat, lng]] — 사진 파일은 안 넘겨요
+    //   ask:false면 권한을 묻지 않고, 권한이 없으면 {perm:false}로 끝나요(저절로 찾기는 조용히)
+    @PluginMethod
+    public void photosScan(PluginCall call) {
+        boolean ask = call.getBoolean("ask", false);
+        boolean ph = getPermissionState(photoAlias()) == PermissionState.GRANTED, ml = Build.VERSION.SDK_INT < 29 || getPermissionState("mediaLoc") == PermissionState.GRANTED;
+        if (!ph || !ml) {
+            if (!ask) { JSObject r = new JSObject(); r.put("perm", false); call.resolve(r); return; }
+            if (!ph) { requestPermissionForAlias(photoAlias(), call, "scanPerm"); return; }
+            requestPermissionForAlias("mediaLoc", call, "scanLocPerm"); return;
+        }
+        scanQuery(call);
+    }
+    @PermissionCallback
+    private void scanPerm(PluginCall call) {
+        if (getPermissionState(photoAlias()) != PermissionState.GRANTED) { call.reject("denied"); return; }
+        if (Build.VERSION.SDK_INT >= 29 && getPermissionState("mediaLoc") != PermissionState.GRANTED) { requestPermissionForAlias("mediaLoc", call, "scanLocPerm"); return; }
+        scanQuery(call);
+    }
+    @PermissionCallback
+    private void scanLocPerm(PluginCall call) { scanQuery(call); }
+    void scanQuery(PluginCall call) {
+        long from = call.getLong("from", 0L), to = call.getLong("to", 0L), gap = call.getLong("gap", 1800000L);
+        boolean loc = Build.VERSION.SDK_INT >= 24 && (Build.VERSION.SDK_INT < 29 || getPermissionState("mediaLoc") == PermissionState.GRANTED);
+        JSArray ts = new JSArray(), geo = new JSArray(); long lastGeo = Long.MIN_VALUE / 2; int reads = 0;
+        Uri base = MediaStore.Images.Media.EXTERNAL_CONTENT_URI;
+        String[] proj = { MediaStore.Images.Media._ID, MediaStore.Images.Media.DATE_TAKEN, MediaStore.Images.Media.BUCKET_DISPLAY_NAME };
+        String sel = MediaStore.Images.Media.DATE_TAKEN + " >= ? AND " + MediaStore.Images.Media.DATE_TAKEN + " <= ?";
+        try (Cursor c = getContext().getContentResolver().query(base, proj, sel, new String[] { String.valueOf(from), String.valueOf(to) }, MediaStore.Images.Media.DATE_TAKEN + " ASC")) {
+            while (c != null && c.moveToNext() && ts.length() < 60000) {
+                String bucket = c.getString(2), b = bucket == null ? "" : bucket.toLowerCase();
+                if (b.equals("mapdiary") || b.contains("screenshot") || b.contains("스크린샷") || b.contains("kakaotalk") || b.contains("download")) continue;
+                long t = c.getLong(1); ts.put(t);
+                if (loc && t - lastGeo >= gap && reads < 3000) {
+                    reads++;
+                    Uri u = ContentUris.withAppendedId(base, c.getLong(0));
+                    try (InputStream in = getContext().getContentResolver().openInputStream(Build.VERSION.SDK_INT >= 29 ? MediaStore.setRequireOriginal(u) : u)) {
+                        if (in != null) { android.media.ExifInterface ex = new android.media.ExifInterface(in); float[] ll = new float[2];
+                            if (ex.getLatLong(ll) && (ll[0] != 0f || ll[1] != 0f)) { JSArray g = new JSArray(); g.put(t); g.put((double) ll[0]); g.put((double) ll[1]); geo.put(g); lastGeo = t; } }
+                    } catch (Exception ignore) {}
+                }
+            }
+        } catch (Exception e) { call.reject(String.valueOf(e.getMessage())); return; }
+        JSObject r = new JSObject(); r.put("perm", true); r.put("loc", loc); r.put("ts", ts); r.put("geo", geo); call.resolve(r);
+    }
+
     // 웹 화면이 intent:// 주소로 다른 앱을 열려고 할 때 (2026-10-27 사용자 '앱 안에서도 카톡 보내기 되게 해')
     // 카카오톡 공유(Kakao JS SDK)·네이버지도 길찾기가 intent:// 로 앱을 여는데, Capacitor 기본은 그냥 VIEW로 열어 아무 일도 안 일어났어요.
     // 여기서 Intent.parseUri로 풀어 열고, 그 앱이 없으면 browser_fallback_url(웹) → 그것도 없으면 플레이 스토어로
