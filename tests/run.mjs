@@ -10,7 +10,7 @@ import { chromium } from 'playwright';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const LEAF = path.join(ROOT, 'tests/node_modules/leaflet/dist');
-const EXPOSE = ['planOwnNear', 'planOwnHero', 'planRealDay', 'planDayOfTs', 'planSeenT', 'planDone', 'tripLocEnd', 'photoReplace', 'photoPlace', 'modeGrid', 'crewGet', 'photoLive', 'icoSvg', 'mateAdd', 'mateList', 'mateDel', 'mateBig', 'origFind', 'origGet', 'origCfg', 'sealRaw', 'openRaw', 'albumDayN', 'dayNameFix', 'albumPlan', 'spotMarkers', 'nmDeclutter', 'gapFill', 'gapUndo', 'trackGaps', 'hzKind', 'planRealSegs', 'tripAutoEnsure', 'albumRoll', 'planPast', 'mapHzArgs', 'destFx', 'cardDistStats', 'trackStats', 'recApply', 'permSheet', 'koNameInfo', 'koPlaceCC', 'koHanjaLoad', 'expWho', 'planAskName', 'permOf', 'permIsV', 'trSet', 'planPhotos', 'filmTripRange', 'filmInset', 'filmAutoStyle', 'photoPut', 'photoDel', 'photoList', 'planSave', 'planDel', 'planAll', 'planMerge', 'errSheet', 'trackAdd', 'trackLoad', 'trackStats', 'trackModes', 'flyFlags', 'planCopy', 'planPack', 'planUnpack', 'backupMake', 'backupLoad', 'goneMark', 'recMerge', 'trRoom', 'trSet', 'autoFix', 'autoSt', 'expCalc', 'expGuess', 'decoSync', 'planHeroAll', 'planHeroTake', 'tripMeSync', 'trLocOne', 'trLoginNeed', 'permIsV0', 'ptMake', 'ptOpen', 'ptWallTs', 'ptRoute', 'cRecordSheet', 'filmSplitSel', 'filmSplitAt', 'filmDirector', 'filmPhotoPlace', 'filmAt', 'FILM_STYLES', 'filmAiHero', 'vtGet', 'koHanjaWire', 'filmPath', 'filmCoverG', 'stepDayFeed', 'guestLink', 'guestDrop', 'shrinkImage', 'mapTiles', 'showPhoto', 'galleryOffer', 'stepSample', 'stepShake', 'gapAuto', 'photoPtsFill'];
+const EXPOSE = ['cloudSync', 'recSig', 'recPack', 'planOwnNear', 'planOwnHero', 'planRealDay', 'planDayOfTs', 'planSeenT', 'planDone', 'tripLocEnd', 'photoReplace', 'photoPlace', 'modeGrid', 'crewGet', 'photoLive', 'icoSvg', 'mateAdd', 'mateList', 'mateDel', 'mateBig', 'origFind', 'origGet', 'origCfg', 'sealRaw', 'openRaw', 'albumDayN', 'dayNameFix', 'albumPlan', 'spotMarkers', 'nmDeclutter', 'gapFill', 'gapUndo', 'trackGaps', 'hzKind', 'planRealSegs', 'tripAutoEnsure', 'albumRoll', 'planPast', 'mapHzArgs', 'destFx', 'cardDistStats', 'trackStats', 'recApply', 'permSheet', 'koNameInfo', 'koPlaceCC', 'koHanjaLoad', 'expWho', 'planAskName', 'permOf', 'permIsV', 'trSet', 'planPhotos', 'filmTripRange', 'filmInset', 'filmAutoStyle', 'photoPut', 'photoDel', 'photoList', 'planSave', 'planDel', 'planAll', 'planMerge', 'errSheet', 'trackAdd', 'trackLoad', 'trackStats', 'trackModes', 'flyFlags', 'planCopy', 'planPack', 'planUnpack', 'backupMake', 'backupLoad', 'goneMark', 'recMerge', 'trRoom', 'trSet', 'autoFix', 'autoSt', 'expCalc', 'expGuess', 'decoSync', 'planHeroAll', 'planHeroTake', 'tripMeSync', 'trLocOne', 'trLoginNeed', 'permIsV0', 'ptMake', 'ptOpen', 'ptWallTs', 'ptRoute', 'cRecordSheet', 'filmSplitSel', 'filmSplitAt', 'filmDirector', 'filmPhotoPlace', 'filmAt', 'FILM_STYLES', 'filmAiHero', 'vtGet', 'koHanjaWire', 'filmPath', 'filmCoverG', 'stepDayFeed', 'guestLink', 'guestDrop', 'shrinkImage', 'mapTiles', 'showPhoto', 'galleryOffer', 'stepSample', 'stepShake', 'gapAuto', 'photoPtsFill'];
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.json': 'application/json', '.webmanifest': 'application/json', '.txt': 'text/plain; charset=utf-8' };
 
 // 저장소를 /mapdiary/ 주소로 띄움 (GitHub Pages와 같은 모양)
@@ -563,6 +563,33 @@ await test('맞추기 받기: 예전 판 기록이 walkTz:를 안 지움', async
   ok(r.a.tz === '"Europe/Madrid"', '예전 판 기록을 받아도 walkTz:가 남아야 해요: ' + r.a.tz);
   ok(r.a.note == null, '예전 판이 아는 키(walkNote:)는 클라우드에 없으면 지워져야 해요');
   ok(r.b == null, '새 판이 kv에 walkTz:를 넣고 뺀 것은 지워져야 해요');
+});
+
+// 판 -412 (사용자 '여기있던 사진들 다 어디 갔어?'): 휴대폰에서 사진이 사라져도(지운 표시 없음) 맞추기가 클라우드 사본으로 되살리고, 빈 사진 목록으로 클라우드를 덮지 않음
+await test('맞추기: 휴대폰에서 사라진 사진은 클라우드에서 되살림 · 빈 목록으로 덮지 않음', async page => {
+  const store = new Map(), FS = 'https://firestore.googleapis.com/v1/projects/map-photo-diary/databases/(default)/documents/';
+  await page.route(u => u.href.startsWith(FS), async route => { const req = route.request(), u = req.url(), path = decodeURIComponent(u.slice(FS.length).split('?')[0]);
+    if (req.method() === 'PATCH') { const f = JSON.parse(req.postData() || '{}').fields || {}; store.set(path, f.d ? f.d.stringValue : ''); return route.fulfill({ status: 200, body: '{}', contentType: 'application/json' }); }
+    if (req.method() === 'DELETE') { store.delete(path); return route.fulfill({ status: 200, body: '{}', contentType: 'application/json' }); }
+    if (/\/recs$/.test(path)) { const docs = [...store.keys()].filter(k => k.startsWith(path + '/')).map(k => ({ name: k, fields: { d: { stringValue: store.get(k) }, t: { integerValue: '1' } } })); return route.fulfill({ status: 200, body: JSON.stringify({ documents: docs }), contentType: 'application/json' }); }
+    if (!store.has(path)) return route.fulfill({ status: 404, body: '{}', contentType: 'application/json' });
+    return route.fulfill({ status: 200, body: JSON.stringify({ fields: { d: { stringValue: store.get(path) } } }), contentType: 'application/json' }); });
+  await page.addInitScript(() => { window.__mdAuthStub = { onChange: f => setTimeout(() => f({ uid: 'u1', getIdToken: async () => 'tok', providerData: [], displayName: '시험' }), 0), signIn: async () => {}, signOut: async () => {} }; });
+  const t = await seed(page); await sleep(4000); await page.mouse.click(5, 5); await sleep(300);   // 화면을 만진 뒤엔 맞추기가 다시 불러오지 않음(MD_TOUCHED)
+  const r = await page.evaluate(async t => {
+    const cv = document.createElement('canvas'); cv.width = 40; cv.height = 30; const b = await new Promise(r => cv.toBlob(r, 'image/jpeg', .8));
+    await __T.photoPut({ id: 'ph_cl1', t, ts: Date.now(), lat: 37.4, lng: 127.29, blob: b, thumb: 'data:image/jpeg;base64,AA' });
+    await __T.cloudSync(true); await new Promise(r => setTimeout(r, 500));
+    // 휴대폰에서만 사진이 없어짐(지운 표시 없이) + 기록 이름도 여기서 바꿈
+    const db = await new Promise(res => { const q = indexedDB.open('baldojang', 1); q.onsuccess = () => res(q.result); });
+    await new Promise(res => { const tx = db.transaction('photos', 'readwrite'); tx.objectStore('photos').delete('ph_cl1'); tx.oncomplete = res; });
+    localStorage.setItem('trackName:' + t, JSON.stringify('이름 바꿈')); localStorage.setItem('cloudAt', '0');
+    await __T.cloudSync(true); await new Promise(r => setTimeout(r, 500));
+    return { back: (await __T.photoList(t)).map(p => p.id) };
+  }, t);
+  const rec = JSON.parse(store.get([...store.keys()].find(k => k.endsWith('/recs/' + t))) || '{}');
+  ok(r.back.includes('ph_cl1'), '사라진 사진이 클라우드에서 안 돌아왔어요: ' + JSON.stringify(r));
+  ok((rec.ph || []).includes('ph_cl1'), '클라우드 기록의 사진 목록이 비었어요: ' + JSON.stringify(rec.ph));
 });
 
 // ─── 11. 백업을 불러와도 지운 사진·기록이 안 살아남 ───
