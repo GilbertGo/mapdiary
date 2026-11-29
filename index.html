@@ -3863,9 +3863,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.11.29-413-tidy';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.11.29-414-tidy';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "첫 화면 지도에서 사진 없는 곳은 빈 상자 대신 작은 점이에요 · 최근 이야기에서 여러 날 여행은 한 장으로 보여요 · 휴대폰에서 사진이 안 보이는 기록은 로그인 맞추기 때 클라우드에 있는 사진으로 다시 채워요";
+const UI_NOTES = "로그인 맞추기가 바뀐 기록만 읽어서 클라우드 한도에 덜 걸려요 · 첫 화면 지도에서 사진 없는 곳은 빈 상자 대신 작은 점이에요 · 최근 이야기에서 여러 날 여행은 한 장으로 보여요 · 휴대폰에서 사진이 안 보이는 기록은 로그인 맞추기 때 클라우드에 있는 사진으로 다시 채워요";
 window.MPD_VER = UI_VER;
 // 판 -296 (사용자 'MPD는 좀 불안해, 가끔씩 딴 화면으로 바뀌고 사진도 바뀌고'): 화면을 한 번이라도 만졌으면 앱이 저절로 다시 불러오지 않아요
 var MD_TOUCHED = false;
@@ -5555,8 +5555,21 @@ async function cloudSync(quiet) {
         if (!rgCl[id]) { try { await cfetch(`recs/${id}`, { method: 'DELETE' }); rgCl[id] = 1; delete sig[id]; } catch {} }
       }
       ls.set('recGoneCl', rgCl); }
-    stage = '기록 목록'; const remote = new Map((await cList('recs')).map(x => [x.id, x]));
+    // 판 -413 (2026-11-29 Firestore 하루 읽기 5만 번을 넘겨 맞추기·공유가 막힘 → 사용자 'firebase 좀 더 써 보자'): 맞출 때마다 기록 문서를 전부(길 자료째) 읽던 것을
+    //   목차 문서 x/idx(기록마다 지문 하나) 1번 + 바뀐 기록만 읽게. 하루 한 번·'지금 맞추기'·목차가 없을 때만 예전처럼 전부(예전 판 앱이 올린 것·사라진 사진 되살리기를 놓치지 않게)
+    stage = '기록 목록';
+    let idx = null; try { const s0 = await cGet('x/idx'); idx = s0 ? JSON.parse(s0) : null; } catch {}
+    const idxS = idx && idx.s && typeof idx.s === 'object' ? idx.s : null;
+    const full = !idxS || !quiet || Date.now() - (ls.get('cloudFullAt', 0) || 0) > 864e5;
+    const remote = new Map(), inCloud0 = new Set(full ? [] : Object.keys(idxS));
+    if (full) (await cList('recs')).forEach(x => { remote.set(x.id, x); inCloud0.add(x.id); });
+    else for (const id of Object.keys(idxS)) { if (idxS[id] === sig[id] || id === live || isGone(id)) continue;
+      try { const d0 = await cGet(`recs/${id}`); if (d0 != null) remote.set(id, { id, d: d0 }); else inCloud0.delete(id); } catch {} }
+    const cSig = Object.assign({}, idxS || {});   // 다 맞춘 뒤 올릴 새 목차
     const local = new Set(); pastTrips().forEach(x => { if (!x.album) local.add(x.t); else (albumGet(x.t)?.days || []).forEach(d => local.add(d)); });
+    if (!full) for (const id of local) { if (remote.has(id) || !inCloud0.has(id) || id === live) continue;   // 여기서 바뀐 기록(사진을 잃은 것 포함)은 클라우드 것도 읽어 견줘요(판 -412 되살리기)
+      const s1 = recSig(recPack(id), (await photoImgs(id)).map(p => p.id).sort()); if (s1 === sig[id]) continue;
+      try { const d0 = await cGet(`recs/${id}`); if (d0 != null) remote.set(id, { id, d: d0 }); } catch {} }
     // 1) 가져오기: 클라우드에만 있거나, 여기선 안 고쳤는데 클라우드가 바뀐 것
     let k = 0;
     for (const [id, r] of remote) {
@@ -5564,6 +5577,7 @@ async function cloudSync(quiet) {
       if (id === live || isGone(id)) continue;
       let d; try { d = JSON.parse(r.d); } catch { continue; }
       if (!d || typeof d.ls !== 'object') continue;
+      if (d.sig) cSig[id] = d.sig;
       const has = local.has(id), mine = has ? recSig(recPack(id), (await photoImgs(id)).map(p => p.id).sort()) : null;
       // 판 -412 (사용자 '여기있던 사진들 다 어디 갔어?' — 휴대폰에서 사진이 안 보임): 이 휴대폰에 없는 사진(지운 표시 없음)이 클라우드에 있으면
       //   기록이 여기서 고쳐졌어도 사진은 먼저 받아 와요. 예전엔 건너뛰고 올리기 쪽에서 빈 사진 목록으로 클라우드를 덮을 수 있었음
@@ -5585,7 +5599,7 @@ async function cloudSync(quiet) {
       n++; cloudProgSet(`맞추는 중… ${n}/${total}${phUp ? ` · 사진 ${phUp}장` : ''}`);
       if (id === live) continue;
       const phs = await photoImgs(id), phIds = phs.map(p => p.id).sort(), pack = recPack(id), s = recSig(pack, phIds);   // 동영상은 커서 클라우드엔 안 올려요(이 휴대폰·백업에만)
-      if (sig[id] === s && remote.has(id)) continue;
+      if (sig[id] === s && inCloud0.has(id)) continue;
       if (!pack['track:']) continue;
       let rPh = []; try { rPh = remote.has(id) ? (JSON.parse(remote.get(id).d).ph || []) : []; } catch {}
       if (rPh.some(pid => !phIds.includes(pid) && !phIsGone(pid))) { bad++; why = why || '사진을 다 받지 못한 기록은 올리지 않았어요(클라우드 사진을 지키려고)'; continue; }   // 판 -412: 사진 목록이 까닭 없이 줄었으면 덮어쓰지 않음
@@ -5593,9 +5607,14 @@ async function cloudSync(quiet) {
         cloudProgSet(`맞추는 중… ${n}/${total} · 사진 ${phUp + 1}장째`);
         try { await cPut(`ph/${ph.id}`, JSON.stringify({ t: id, ts: ph.ts, lat: ph.lat, lng: ph.lng, ...(ph.gs ? { gs: 1 } : {}), ...(ph.mv ? { mv: 1 } : {}), m: ph.m, thumb: ph.thumb, blob: await blobUrl(ph.blob) })); phSent[ph.id] = 1; phUp++; } catch {} }
       // 기록 하나가 안 올라가도(너무 크거나 잠깐 끊김) 나머지는 계속해요
-      try { await cPut(`recs/${id}`, JSON.stringify({ ls: pack, ph: phIds, sig: s, kv: MD_KEYS })); sig[id] = s; up++; } catch (e) { bad++; why = why || String(e && e.message || e); }
+      try { await cPut(`recs/${id}`, JSON.stringify({ ls: pack, ph: phIds, sig: s, kv: MD_KEYS })); sig[id] = s; cSig[id] = s; inCloud0.add(id); up++; } catch (e) { bad++; why = why || String(e && e.message || e); }
       ls.set('cloudSig', sig); ls.set('cloudPh', phSent);
     }
+    // 목차: 클라우드에 있는 기록만, 지운 것 빼고. 바뀌었을 때만 써요
+    { for (const id of Object.keys(cSig)) if (!inCloud0.has(id) || isGone(id)) delete cSig[id];
+      if (full) for (const id of [...inCloud0]) if (!cSig[id] && sig[id]) cSig[id] = sig[id];
+      const nx = JSON.stringify({ s: cSig }); if (nx !== JSON.stringify({ s: idxS || null }) && !(idxS && JSON.stringify(cSig) === JSON.stringify(idxS))) { try { await cPut('x/idx', nx); } catch {} }
+      if (full) ls.set('cloudFullAt', Date.now()); }
     // 3) 여행 묶음·모임방 목록·이름 등 (합치기)
     stage = '계획·이름 합치기';
     if (Array.isArray(one.albums)) { const m = albumsLoad(); one.albums.forEach(x => { if (!x || !x.id) return; const y = m.find(z => z.id === x.id); if (y) y.days = [...new Set([...y.days, ...(x.days || [])])]; else m.push(x); }); ls.set('albums', m.slice(0, 30)); }
@@ -13425,7 +13444,7 @@ function planAskSheet(p) {   // 채팅 모양: 위 상태 한 줄 · 가운데 �
   if (planHanaThin(p) && p.code && IN_NATIVE) planHanaRefresh(p).then(() => { bg.remove(); planAskSheet(planGet(p.id) || p); }).catch(() => {});
   (async () => { try { R = await trRoom(code); S = await trLoad(R); paint(); await trSync(R, S, ['tc', 'tm']); paint();
     trBotStart(p);
-    const iv = setInterval(async () => { if (!bg.isConnected) return clearInterval(iv); if (document.hidden) return; if (await trSync(R, S, ['tc', 'tm'])) paint(); }, 5000);
+    const iv = setInterval(async () => { if (!bg.isConnected) return clearInterval(iv); if (document.hidden) return; if (await trSync(R, S, ['tc', 'tm'])) paint(); }, 10000);   // 판 -413: 5초 → 10초(Firestore 읽기 줄이기)
   } catch { st.textContent = '⚠ 일행 채팅에 들어가지 못했어요 · 인터넷을 확인해 주세요'; } })();
   return bg;
 }
@@ -17950,7 +17969,7 @@ function cSegs(r) {
 // 큰 칸에 쓰는 사진은 원본(blob, 약 1280px)으로 — 미리보기(thumb 160px)를 늘리면 흐려서(2026-11-08 사용자 '사진 해상도가 너무 안 좋다'). 사진마다 주소 하나만 만들어 다시 씀
 function phSrc(p) { if (!p) return ''; if (!p.blob) return p.thumb || ''; const m = phSrc.m || (phSrc.m = new Map()); let u = m.get(p.id); if (!u) { u = URL.createObjectURL(p.blob); m.set(p.id, u); } return u; }
 function cPinIcon(thumb, opt = {}) {
-  if (!thumb && opt.k === 'pin') return L.divIcon({ className: '', iconSize: [16, 16], iconAnchor: [8, 8], html: `<i class="c-dotpin${opt.on ? ' on' : ''}"></i>` });   // 판 -413 (사용자 첫 화면 캡처 '아주 딱 보기 싫게'): 사진 없는 곳은 빈 네모 📍 상자 대신 작은 점
+  if (!thumb && opt.k === 'pin') return L.divIcon({ className: '', iconSize: [16, 16], iconAnchor: [8, 8], html: `<i class="c-dotpin${opt.on ? ' on' : ''}"></i>` });   // 판 -414 (사용자 첫 화면 캡처 '아주 딱 보기 싫게'): 사진 없는 곳은 빈 네모 📍 상자 대신 작은 점
   const inner = thumb ? `<div class="ph" style="background-image:url('${thumb}')"></div>` : `<div class="ic">${icoSvg(opt.k || 'pin', opt.sm ? 22 : 30)}</div>`;
   const W = opt.sm ? 48 : 66, H = opt.sm ? 60 : 80;
   return L.divIcon({ className: '', iconSize: [W, H], iconAnchor: [W / 2, H], html: `<div class="c-pin${opt.sm ? ' sm' : ''}${opt.on ? ' on' : ''}">${inner}<i class="dt"></i>${opt.n > 1 ? `<b class="n">${opt.n}</b>` : ''}</div>` });
@@ -18226,7 +18245,7 @@ function cStoryStrip(hero) {
   setTimeout(async () => {
     let recs = cRecs(24); if (!recs.length) return;
     await Promise.all(recs.map(cPhotos));
-    // 판 -413 (사용자 '아주 딱 보기 싫게'): 여러 날 여행은 날마다 따로(5일차·4일차·3일차…) 말고 여행 한 장 — 이름은 여행 이름, 사진은 그 여행 아무 날 사진, 누르면 여행 화면
+    // 판 -414 (사용자 '아주 딱 보기 싫게'): 여러 날 여행은 날마다 따로(5일차·4일차·3일차…) 말고 여행 한 장 — 이름은 여행 이름, 사진은 그 여행 아무 날 사진, 누르면 여행 화면
     { const seen = new Map(), out = []; for (const r of recs) { const aid = ls.get('walkAlbum:' + r.t, null), a = aid && albumGet(aid);
         if (!a) { out.push(r); continue; } const g = seen.get(aid);
         if (g) { if (!g.first && r.first) g.first = r.first; g.ph = g.ph.concat(r.ph || []); g.a = Math.min(g.a, r.a); continue; }
