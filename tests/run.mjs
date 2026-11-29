@@ -568,7 +568,9 @@ await test('맞추기 받기: 예전 판 기록이 walkTz:를 안 지움', async
 // 판 -412 (사용자 '여기있던 사진들 다 어디 갔어?'): 휴대폰에서 사진이 사라져도(지운 표시 없음) 맞추기가 클라우드 사본으로 되살리고, 빈 사진 목록으로 클라우드를 덮지 않음
 await test('맞추기: 휴대폰에서 사라진 사진은 클라우드에서 되살림 · 빈 목록으로 덮지 않음', async page => {
   const store = new Map(), FS = 'https://firestore.googleapis.com/v1/projects/map-photo-diary/databases/(default)/documents/';
+  const cnt = { list: 0, get: 0 };
   await page.route(u => u.href.startsWith(FS), async route => { const req = route.request(), u = req.url(), path = decodeURIComponent(u.slice(FS.length).split('?')[0]);
+    if (req.method() === 'GET') { if (/\/recs$/.test(path)) cnt.list++; else if (/\/recs\//.test(path)) cnt.get++; }
     if (req.method() === 'PATCH') { const f = JSON.parse(req.postData() || '{}').fields || {}; store.set(path, f.d ? f.d.stringValue : ''); return route.fulfill({ status: 200, body: '{}', contentType: 'application/json' }); }
     if (req.method() === 'DELETE') { store.delete(path); return route.fulfill({ status: 200, body: '{}', contentType: 'application/json' }); }
     if (/\/recs$/.test(path)) { const docs = [...store.keys()].filter(k => k.startsWith(path + '/')).map(k => ({ name: k, fields: { d: { stringValue: store.get(k) }, t: { integerValue: '1' } } })); return route.fulfill({ status: 200, body: JSON.stringify({ documents: docs }), contentType: 'application/json' }); }
@@ -587,6 +589,18 @@ await test('맞추기: 휴대폰에서 사라진 사진은 클라우드에서 �
     await __T.cloudSync(true); await new Promise(r => setTimeout(r, 500));
     return { back: (await __T.photoList(t)).map(p => p.id) };
   }, t);
+  // 판 -413: 바뀐 게 없으면 목차만 읽고 기록 문서는 안 읽어요(Firestore 하루 읽기 한도)
+  const before = { ...cnt };
+  await page.evaluate(async () => { localStorage.setItem('cloudAt', '0'); await __T.cloudSync(true); await new Promise(r => setTimeout(r, 300)); });
+  ok(cnt.list === before.list && cnt.get === before.get, '바뀐 게 없는데 기록을 또 읽었어요: ' + JSON.stringify({ before, after: cnt }));
+  ok([...store.keys()].some(k => k.endsWith('/x/idx')), '목차 문서(x/idx)가 없어요');
+  // 다른 휴대폰이 이름을 바꿔 올림(기록 문서 + 목차 지문) → 이 휴대폰은 그 기록 하나만 읽어 받음
+  const rk = [...store.keys()].find(k => k.endsWith('/recs/' + t)), ik = [...store.keys()].find(k => k.endsWith('/x/idx'));
+  const rd = JSON.parse(store.get(rk)); rd.ls['trackName:'] = JSON.stringify('다른 폰에서 바꿈'); rd.sig = 'other1'; store.set(rk, JSON.stringify(rd));
+  const ix = JSON.parse(store.get(ik)); ix.s[t] = 'other1'; store.set(ik, JSON.stringify(ix));
+  const b2 = { ...cnt };
+  const nm = await page.evaluate(async t => { localStorage.setItem('cloudAt', '0'); await __T.cloudSync(true); await new Promise(r => setTimeout(r, 300)); return localStorage.getItem('trackName:' + t); }, t);
+  ok(nm && nm.includes('다른 폰에서 바꿈') && cnt.list === b2.list && cnt.get === b2.get + 1, '다른 휴대폰에서 바꾼 기록을 하나만 읽어 받아야 해요: ' + JSON.stringify({ nm, b2, cnt }));
   const rec = JSON.parse(store.get([...store.keys()].find(k => k.endsWith('/recs/' + t))) || '{}');
   ok(r.back.includes('ph_cl1'), '사라진 사진이 클라우드에서 안 돌아왔어요: ' + JSON.stringify(r));
   ok((rec.ph || []).includes('ph_cl1'), '클라우드 기록의 사진 목록이 비었어요: ' + JSON.stringify(rec.ph));
