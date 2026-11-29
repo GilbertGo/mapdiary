@@ -3862,9 +3862,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.11.29-411-tripphoto';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.11.29-412-phsafe';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "다녀온 여행 계획은 내가 찍은 사진이 먼저 나와요 · 맨 위 큰 사진은 여행 대표 사진으로 바뀌어요 · 일정 칸마다 그곳에서 찍은 내 사진이 보여요 · 기록에 사진이 없으면 그날 휴대폰 사진을 저절로 찾아 넣어요";
+const UI_NOTES = "휴대폰에서 사진이 안 보이는 기록은 로그인 맞추기 때 클라우드에 있는 사진으로 다시 채워요";
 window.MPD_VER = UI_VER;
 // 판 -296 (사용자 'MPD는 좀 불안해, 가끔씩 딴 화면으로 바뀌고 사진도 바뀌고'): 화면을 한 번이라도 만졌으면 앱이 저절로 다시 불러오지 않아요
 var MD_TOUCHED = false;
@@ -5564,9 +5564,11 @@ async function cloudSync(quiet) {
       let d; try { d = JSON.parse(r.d); } catch { continue; }
       if (!d || typeof d.ls !== 'object') continue;
       const has = local.has(id), mine = has ? recSig(recPack(id), (await photoImgs(id)).map(p => p.id).sort()) : null;
-      if (has && (mine === d.sig || sig[id] !== mine)) continue;   // 같거나, 여기서 고친 게 있으면 올리기 쪽에서
-      recApply(id, d);
-      const havePh = new Set((await photoImgs(id)).map(p => p.id));
+      // 판 -412 (사용자 '여기있던 사진들 다 어디 갔어?' — 휴대폰에서 사진이 안 보임): 이 휴대폰에 없는 사진(지운 표시 없음)이 클라우드에 있으면
+      //   기록이 여기서 고쳐졌어도 사진은 먼저 받아 와요. 예전엔 건너뛰고 올리기 쪽에서 빈 사진 목록으로 클라우드를 덮을 수 있었음
+      const havePh = new Set((await photoImgs(id)).map(p => p.id)), lost = has ? (Array.isArray(d.ph) ? d.ph : []).filter(pid => !havePh.has(pid) && !phIsGone(pid)) : [];
+      if (has && (mine === d.sig || sig[id] !== mine) && !lost.length) continue;   // 같거나, 여기서 고친 게 있으면 올리기 쪽에서
+      if (!lost.length || !has) recApply(id, d);   // 사진만 잃은 기록은 길·이름은 이 휴대폰 것 그대로
       for (const pid of Array.isArray(d.ph) ? d.ph : []) {
         if (havePh.has(pid) || phIsGone(pid)) continue;
         try { const s = await cGet(`ph/${pid}`); if (!s) continue; const ph = JSON.parse(s); if (typeof ph.blob !== 'string' || !ph.blob.startsWith('data:image/')) continue;
@@ -5584,6 +5586,8 @@ async function cloudSync(quiet) {
       const phs = await photoImgs(id), phIds = phs.map(p => p.id).sort(), pack = recPack(id), s = recSig(pack, phIds);   // 동영상은 커서 클라우드엔 안 올려요(이 휴대폰·백업에만)
       if (sig[id] === s && remote.has(id)) continue;
       if (!pack['track:']) continue;
+      let rPh = []; try { rPh = remote.has(id) ? (JSON.parse(remote.get(id).d).ph || []) : []; } catch {}
+      if (rPh.some(pid => !phIds.includes(pid) && !phIsGone(pid))) { bad++; why = why || '사진을 다 받지 못한 기록은 올리지 않았어요(클라우드 사진을 지키려고)'; continue; }   // 판 -412: 사진 목록이 까닭 없이 줄었으면 덮어쓰지 않음
       for (const ph of phs) { if (phSent[ph.id]) continue;
         cloudProgSet(`맞추는 중… ${n}/${total} · 사진 ${phUp + 1}장째`);
         try { await cPut(`ph/${ph.id}`, JSON.stringify({ t: id, ts: ph.ts, lat: ph.lat, lng: ph.lng, ...(ph.gs ? { gs: 1 } : {}), ...(ph.mv ? { mv: 1 } : {}), m: ph.m, thumb: ph.thumb, blob: await blobUrl(ph.blob) })); phSent[ph.id] = 1; phUp++; } catch {} }
