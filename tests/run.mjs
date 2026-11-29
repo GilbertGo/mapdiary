@@ -262,7 +262,7 @@ await test('테이크아웃 사진 여행: 백업으로 들어가고 · 여행 �
   page.errs = [];
   await page.goto(BASE + '?my=1&t=' + al.id); await sleep(2500);
   noErr(page, '여행 결과 화면');
-  ok(await page.evaluate(() => document.querySelectorAll('.ts-dl').length) === 3, '여행 결과 화면에 날 머리 셋(판 -421 이어 읽기)');
+  ok(await page.evaluate(() => document.querySelectorAll('.ts-dl').length) === 3, '여행 결과 화면에 날 머리 셋(판 -422 이어 읽기)');
   await page.goto(BASE + '?my=1&t=' + al.id + '&full=1'); await sleep(2500);
   noErr(page, '여행 화면');
   ok(/산티아고 순례길/.test(await page.innerText('body')), '여행 화면에 이름이 보여야 해요');
@@ -668,7 +668,7 @@ await test('여행 결과 화면: 날마다 다닌 곳과 사진 차례', async 
   const r = await page.evaluate(() => ({ dl: [...document.querySelectorAll('.ts-dl')].map(b => b.textContent), st: [...document.querySelectorAll('.ts-st')].map(e => [e.querySelector('.tx b').textContent, e.querySelectorAll('.ts-ph img').length, e.classList.contains('ts-cd') ? 'card' : 'line']),
     leg: [...document.querySelectorAll('.ts-lg')].map(e => e.className + ':' + e.querySelectorAll('.ts-ph img').length), nums: document.querySelector('.ts-nums').textContent, pins: document.querySelectorAll('.ts-pin').length, pp: document.querySelectorAll('.ts-pp').length,
     more: (document.querySelector('.ts-more') || {}).href || '', ph: document.querySelector('.ts-top').classList.contains('ph'), film: (document.querySelector('.ts-acts a.p') || {}).href || '', nd: [...document.querySelectorAll('.ts-tl > .ts-nd:not(.ts-st) b')].map(e => e.textContent) }));
-  // 판 -421 폴라스텝스식: 날 탭 없이 한 줄로 이어 읽기 · 사진 있는 곳은 카드, 없는 곳은 한 줄 · 사진 동그라미 핀 · 영상·보내기
+  // 판 -422 폴라스텝스식: 날 탭 없이 한 줄로 이어 읽기 · 사진 있는 곳은 카드, 없는 곳은 한 줄 · 사진 동그라미 핀 · 영상·보내기
   ok(r.dl.length === 2 && /^1일차 · 11월 24일 화/.test(r.dl[0]) && /^2일차/.test(r.dl[1]), '날 머리 둘(1일차 · 11월 24일 화): ' + r.dl.join('|'));
   ok(JSON.stringify(r.st) === JSON.stringify([['인천공항', 0, 'line'], ['천문산', 2, 'card'], ['원가계', 0, 'line'], ['천하제일교', 0, 'line']]), '다닌 곳 차례·사진 있는 곳만 카드: ' + JSON.stringify(r.st));
   ok(r.leg.length === 2 && r.leg[0].includes('k-f') && r.leg[1].includes('k-w') && r.leg[1].endsWith(':1'), '인천 → 장가계 비행, 2일차 걸어서 그 사이 사진 한 장: ' + r.leg.join(','));
@@ -681,7 +681,7 @@ await test('여행 결과 화면: 날마다 다닌 곳과 사진 차례', async 
   noErr(page, '여행 예전 화면');
 });
 
-// 판 -421 다닌 나라 통계(폴라스텝스 Statistics): 여행 칸 카드 → 나라·대륙·국기·가장 먼 곳, 기록은 읽기만
+// 판 -422 다닌 나라 통계(폴라스텝스 Statistics): 여행 칸 카드 → 나라·대륙·국기·가장 먼 곳, 기록은 읽기만
 await test('내 MPD: 다닌 나라 통계', async page => {
   await page.goto(BASE + '?my=1');
   await page.evaluate(() => { const set = (k, v) => localStorage.setItem(k, JSON.stringify(v));
@@ -2335,10 +2335,13 @@ await test('기록 보기 · 사진 줄을 넘기면 가운데 사진과 지도 
   const r = await page.evaluate(async () => {
     const g = document.querySelector('.gallery'); g.scrollLeft = 400; g.dispatchEvent(new Event('scroll')); await new Promise(z => setTimeout(z, 400));
     const sel = g.querySelectorAll('.sel').length, pin = document.querySelectorAll('.ph-sel').length;
+    const pi = document.querySelector('.ph-sel img'), cs = pi && getComputedStyle(pi), gi = g.querySelector('.sel'), gs = gi && getComputedStyle(gi);
+    const look = cs && gs ? [cs.borderTopWidth, cs.borderTopColor, gs.outlineWidth, gs.outlineColor].join('|') : '';
     g.querySelector('img[data-pid]').click(); await new Promise(z => setTimeout(z, 300));
     const first = g.querySelector('img[data-pid]').classList.contains('sel');
-    return { sel, pin, first };
+    return { sel, pin, first, look };
   });
+  ok(r.look === '6px|rgb(26, 115, 232)|6px|rgb(26, 115, 232)', '판 -421 고른 표시는 파란색 6px(눈에 잘 띄게): ' + r.look);
   ok(r.sel === 1 && r.pin === 1, '넘기면 가운데 사진 하나와 지도 찍은 곳 하나가 빨간 테두리여야 해요: ' + JSON.stringify(r));
   ok(r.first, '누른 사진이 골라져야 해요: ' + JSON.stringify(r));
   noErr(page, '고른 사진 빨간 테두리');
