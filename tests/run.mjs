@@ -745,6 +745,26 @@ await test('첫 화면: 기록하기는 떠 있는 단추 · 판 맨 위는 최�
   ok(await page.evaluate(() => !!document.querySelector('.sheet')), '누르면 기록하기 창');
 });
 
+// 판 -425 (사용자 첫 화면 캡처 '이게 맞다고?'): 기록하기 단추가 이야기 카드 글·판 번호 글을 가리지 않고, 아래 단추 줄 뒤로 다음 줄이 비치지 않게
+await test('첫 화면: 기록하기 단추가 글을 가리지 않음 · 아래 단추 줄 덮개', async page => {
+  await seed(page);
+  await page.evaluate(() => { localStorage.setItem('homeStyle', JSON.stringify('map')); localStorage.setItem('homeMapNew', 'true'); });
+  await page.addInitScript(() => document.addEventListener('DOMContentLoaded', () => { const st = document.createElement('style'); st.textContent = ':root{padding-bottom:48px!important}'; document.head.append(st); }));
+  await page.goto(BASE); await sleep(2500);
+  await page.evaluate(() => document.querySelectorAll('.upd-bg').forEach(e => e.remove()));
+  const r = await page.evaluate(() => { const f = document.querySelector('.mh-fab').getBoundingClientRect(), pk = document.querySelector('.mh-peek'), nc = document.querySelector('.mh-navc');
+    const txt = [...pk.querySelectorAll('b,h3,h4,span,small,p')].filter(e => e.offsetParent && e.textContent.trim()).map(e => e.getBoundingClientRect()).filter(b => b.bottom > 0 && b.top < innerHeight);
+    const hit = txt.filter(b => !(b.right <= f.left || b.left >= f.right || b.bottom <= f.top || b.top >= f.bottom)).length;
+    const sum = document.querySelector('.mh-sum').getBoundingClientRect();
+    return { hit, nav: nc ? nc.getBoundingClientRect().height : -1, sumTop: sum.top, visEnd: innerHeight - 48 }; });
+  ok(r.hit === 0, '기록하기 단추가 처음 판 글을 가리지 않아요: ' + JSON.stringify(r));
+  ok(r.nav === 48, '아래 단추 줄 높이만큼 덮개: ' + r.nav);
+  ok(r.sumTop >= r.visEnd - 6, '이달 숫자 줄은 처음엔 아래 단추 줄 뒤로 비치지 않아요: ' + JSON.stringify(r));
+  await page.evaluate(() => scrollTo(0, 1e6)); await sleep(500);
+  const r2 = await page.evaluate(() => { const f = document.querySelector('.mh-fab').getBoundingClientRect(), t = document.querySelector('.mh-sheet .c-foot').getBoundingClientRect(); return { ft: t.bottom, fb: f.top }; });
+  ok(r2.ft <= r2.fb, '끝까지 올려도 판 번호 글이 단추 위: ' + JSON.stringify(r2));
+});
+
 // ─── 11. 백업을 불러와도 지운 사진·기록이 안 살아남 ───
 await test('백업 불러오기: 지운 사진·기록은 안 살아남 · 남은 건 그대로', async page => {
   const t = await seed(page);
@@ -1560,14 +1580,14 @@ await test('지도 첫 화면 · 지도·기록하기·여행 카드 · 겹친 �
   await page.goto(BASE); await sleep(2500);
   const r = await page.evaluate(() => ({ map: !!document.querySelector('.mh-map.leaflet-container'), go: !!document.querySelector('.mh-fab'), trip: (document.querySelector('.mh-trip') || {}).textContent || '',
     num: document.querySelectorAll('.mh-num').length, rows: [...document.querySelectorAll('.hp-row b')].map(b => b.textContent), bell: !!document.querySelector('[aria-label="알림"]'), style: localStorage.getItem('homeStyle'),
-    sp: document.querySelector('.mh-sp').offsetHeight, peek: document.querySelector('.mh-peek').getBoundingClientRect().bottom }));
+    sp: document.querySelector(".mh-sp").offsetHeight, ph: document.querySelector(".mh-peek").offsetHeight, st: document.querySelector(".mh-sheet").getBoundingClientRect().top, sy: scrollY, peek: document.querySelector(".mh-peek").getBoundingClientRect().bottom }));
   ok(r.map && r.go, '지도나 기록하기 단추가 없어요');
   ok(r.trip.includes('장가계 여행') && r.trip.includes('1일차'), '여행 중 카드가 없어요: ' + r.trip);
   ok(r.num === 1, '오늘 일정 장소가 지도에 번호로 안 나와요: ' + r.num);
   ok(!r.rows.includes('장가계 여행'), '위 여행 카드와 같은 여행이 아래 목록에 또 나와요');
   ok(!r.bell, '눌러도 만들 예정 창만 뜨는 🔔 단추가 남아 있어요');
   ok(r.style === '"map"', '처음 한 번 지도 모양으로 안 바뀌었어요: ' + r.style);
-  ok(r.peek <= 844 + 2, `처음 화면에 기록하기 단추가 다 안 보여요(아래 끝 ${Math.round(r.peek)}px)`);
+  ok(r.peek <= 844 + 2, `처음 화면에 기록하기 단추가 다 안 보여요(아래 끝 ${Math.round(r.peek)}px ${r.sp}/${r.ph}/${r.st}/${r.sy})`);
   noErr(page, '지도 첫 화면');
   // 사진 모양을 고른 사람은 다음에 켜도 사진 모양 그대로(다시 지도로 바꾸지 않음)
   await page.evaluate(() => localStorage.setItem('homeStyle', '"photo"'));

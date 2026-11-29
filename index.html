@@ -1338,6 +1338,7 @@ html.mh-on #app>.mh-sp{pointer-events:none}
 .mh-span-op.on{border-color:#1D9EC0;background:#EEF8FB}.mh-span-op.on b{color:#0E7C99}
 .mh-steps{margin-left:auto;font:600 14.5px Pretendard,sans-serif;font-style:normal;color:#1D9EC0;white-space:nowrap}
 .mh-fab{position:fixed;right:16px;bottom:calc(18px + env(safe-area-inset-bottom,0px));z-index:60;display:flex;align-items:center;gap:6px;height:52px;padding:0 20px 0 16px;border:none;border-radius:999px;background:#191F28;color:#fff;font:700 16px Pretendard,sans-serif;box-shadow:0 6px 18px rgba(25,31,40,.32);cursor:pointer;pointer-events:auto}
+.mh-navc{position:fixed;left:0;right:0;bottom:0;z-index:55;background:#F7FAFC;pointer-events:none}
 .mh-fab .pl{font-size:26px;font-weight:300;line-height:1;margin-top:-2px}
 .mh-go{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;height:56px;border:none;border-radius:16px;background:#191F28;color:#fff;font:600 17px Pretendard,sans-serif;text-decoration:none;cursor:pointer;box-shadow:0 4px 14px rgba(25,31,40,.18)}
 .mh-go .pl{font-size:26px;font-weight:300;line-height:1;margin-top:-2px}
@@ -3974,9 +3975,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.11.29-424-world';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.11.30-425-fab';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "여행 결과 화면을 폴라스텝스처럼 바꿨어요(큰 사진 위에 여행 이름, 날 탭 없이 첫날부터 끝날까지 한 줄로, 사진 있는 곳은 큰 카드, 지도엔 사진 동그라미, 날마다 날씨) · 내 MPD 여행 칸 맨 위에 다닌 나라 수와 모은 국기가 보여요(누르면 대륙과 가장 멀리 간 곳까지) · 고른 사진 테두리를 사진 바깥으로 두르고 지도 동그라미의 흰 줄을 뺐어요 · 첫 화면 떠날 여행 카드를 여행 계획 묶음 안으로 옮겼어요 · 달력에 주소 글자가 찍히던 것을 고쳤어요";
+const UI_NOTES = "첫 화면 기록하기 단추가 이야기 카드 글과 맨 아래 글을 가리지 않게 했어요 · 휴대폰 아래 단추 줄 뒤로 글이 비치지 않아요";
 window.MPD_VER = UI_VER;
 // 판 -296 (사용자 'MPD는 좀 불안해, 가끔씩 딴 화면으로 바뀌고 사진도 바뀌고'): 화면을 한 번이라도 만졌으면 앱이 저절로 다시 불러오지 않아요
 var MD_TOUCHED = false;
@@ -19082,8 +19083,13 @@ function viewLandingMap(memSlot) {
   addEventListener('scroll', solid, { passive: true }); setTimeout(solid, 450);
   // 처음 보이는 판 높이 = 지금 할 일까지(기록하기 단추 아래). 나머지는 밀어 올리면 보여요
   // 판 -364: 휴대폰 아래 단추 줄(내비게이션 바)만큼(:root padding-bottom = safe-area 아래)도 빼서 기록하기 단추가 그 밑에 깔리지 않게
-  const fit = () => { const cs = getComputedStyle(document.documentElement), pt = parseFloat(cs.paddingTop) || 0, pb = parseFloat(cs.paddingBottom) || 0, h = Math.min(innerHeight * .55, peekEl.offsetHeight + 28);
-    sp.style.height = Math.max(160, innerHeight - h - pt - pb) + 'px'; map.setPeek(h + pb); if (fab) fab.style.bottom = `${Math.round(pb) + 18}px`; };   // 판 -420 떠 있는 기록하기도 아래 단추 줄 위로
+  // 판 -425 (사용자 첫 화면 캡처 '이게 맞다고?'): ① 처음 판 아래에 기록하기 단추 자리(64px)를 두어 이야기 카드 제목을 가리지 않게
+  //   ② 아래 단추 줄(내비게이션 바) 뒤로 다음 줄('11월 · 기록 n번')이 비쳐 보이던 것 → 그 높이만큼 판 색 띠로 덮음(.mh-navc)
+  //   ③ 판 맨 아래에 단추 높이만큼 여백 → 끝까지 올려도 판 번호 글을 단추가 가리지 않게
+  const navc = el('div', { class: 'mh-navc', 'aria-hidden': 'true' }); app.append(navc); if (fab) peekEl.style.paddingBottom = '64px';
+  const fit = () => { const cs = getComputedStyle(document.documentElement), pt = parseFloat(cs.paddingTop) || 0, pb = parseFloat(cs.paddingBottom) || 0, h = Math.min(innerHeight * .7, peekEl.offsetHeight + 28);
+    sp.style.height = Math.max(160, innerHeight - h - pt - pb) + 'px'; map.setPeek(h + pb); if (fab) fab.style.bottom = `${Math.round(pb) + 18}px`;   // 판 -420 떠 있는 기록하기도 아래 단추 줄 위로
+    navc.style.height = Math.round(pb) + 'px'; sheet.style.paddingBottom = `${Math.round(pb) + (fab ? 96 : 40)}px`; };
   fit(); setTimeout(fit, 400); try { new ResizeObserver(() => fit()).observe(peekEl); } catch {}
 }
 function cHomeCardStyle() {
