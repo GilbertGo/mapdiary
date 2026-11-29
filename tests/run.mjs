@@ -606,6 +606,28 @@ await test('맞추기: 휴대폰에서 사라진 사진은 클라우드에서 �
   ok((rec.ph || []).includes('ph_cl1'), '클라우드 기록의 사진 목록이 비었어요: ' + JSON.stringify(rec.ph));
 });
 
+// 판 -417 (사용자 '링크 복사해서 보낼 수 도 있게 해!!!'): 공유하기 → '링크 복사'를 누르면 들어와서 보기 링크가 복사되고, 창에도 링크와 복사 단추가 보임
+await test('공유: 링크 복사를 누르면 링크가 복사됨', async page => {
+  const store = new Map(), FS = 'https://firestore.googleapis.com/v1/projects/map-photo-diary/databases/(default)/documents/';
+  await page.route(u => u.href.startsWith(FS) || u.href.includes('identitytoolkit') || u.href.includes('securetoken'), async route => { const req = route.request(), u = req.url();
+    if (!u.startsWith(FS)) return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ idToken: 'x', refreshToken: 'y', localId: 'anon1', expiresIn: '3600', id_token: 'x', refresh_token: 'y', user_id: 'anon1', expires_in: '3600' }) });
+    const path = decodeURIComponent(u.slice(FS.length).split('?')[0]);
+    if (req.method() === 'PATCH') { const f = JSON.parse(req.postData() || '{}').fields || {}; store.set(path, f.d ? f.d.stringValue : ''); return route.fulfill({ status: 200, body: '{}', contentType: 'application/json' }); }
+    if (!store.has(path)) return route.fulfill({ status: 404, body: '{}', contentType: 'application/json' });
+    return route.fulfill({ status: 200, body: JSON.stringify({ fields: { d: { stringValue: store.get(path) } } }), contentType: 'application/json' }); });
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  const t = await seed(page);
+  await page.goto(BASE + '?my=1&t=' + t); await sleep(2500);
+  await page.click('button[aria-label="공유"]'); await sleep(2500);
+  await page.click('button.btn.primary.full.big:has-text("공유하기")'); await sleep(600);
+  await page.click('button:has-text("링크 복사")');
+  await page.waitForFunction(() => [...document.querySelectorAll('.sheet input[readonly]')].some(i => /\?v=gv/.test(i.value)), null, { timeout: 20000 });
+  const r = await page.evaluate(async () => ({ box: [...document.querySelectorAll('.sheet input[readonly]')].map(i => i.value).find(v => /\?v=gv/.test(v)), clip: await navigator.clipboard.readText().catch(e => 'ERR ' + e) }));
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
+  ok(/\?v=gv[a-z0-9]+#k=/.test(r.box || ''), '창에 링크가 안 보여요: ' + JSON.stringify(r));
+  ok(String(r.clip).includes(r.box), '링크가 복사되지 않았어요: ' + JSON.stringify(r));
+});
+
 // ─── 11. 백업을 불러와도 지운 사진·기록이 안 살아남 ───
 await test('백업 불러오기: 지운 사진·기록은 안 살아남 · 남은 건 그대로', async page => {
   const t = await seed(page);

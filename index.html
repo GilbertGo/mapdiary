@@ -3879,9 +3879,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.11.29-416-phone';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.11.29-417-linkcopy';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "여행 사진 고르기 창에서 사진을 날마다 나누지 않고 여행 하나로 묶어 보여요";
+const UI_NOTES = "공유하기에서 링크 복사를 누르면 링크가 바로 복사돼요 · 여행 사진 고르기 창에서 사진을 날마다 나누지 않고 여행 하나로 묶어 보여요";
 window.MPD_VER = UI_VER;
 // 판 -296 (사용자 'MPD는 좀 불안해, 가끔씩 딴 화면으로 바뀌고 사진도 바뀌고'): 화면을 한 번이라도 만졌으면 앱이 저절로 다시 불러오지 않아요
 var MD_TOUCHED = false;
@@ -4314,7 +4314,7 @@ function bragView(img, getOpts) {
   // 링크 만들기(사진 올리기)는 몇 초~수십 초 걸려요. 그동안 단추에 진행을 보여 주고, 두 번 눌려도 한 번만 만들어요.
   // 오래 걸리면 휴대폰이 '누른 지 오래됐다'며 공유 창을 막아서(NotAllowedError), 단추를 '눌러서 보내기'로 바꿔 한 번만 더 누르게 해요
   let linkBusy = false;
-  const linkBtn = el('button', { class: 'btn line', text: '링크만 보내기', onclick: () => shareLink() });
+  const linkBtn = el('button', { class: 'btn line', text: '🔗 링크 복사', onclick: () => shareLink() });
   const setLink = (t, busy) => { linkBtn.textContent = t; linkBtn.style.opacity = busy ? '.75' : ''; };
   const shareLink = async () => {
     if (linkBusy) return;
@@ -4322,19 +4322,21 @@ function bragView(img, getOpts) {
     linkBusy = true; setLink('링크 만드는 중…', true);
     let url; try { url = await shortLink(o, (i, n) => setLink(`사진 올리는 중 ${i}/${n}`, true)); }
     catch { return toast('링크를 만들지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요'); }
-    finally { linkBusy = false; setLink('링크만 보내기'); }
+    finally { linkBusy = false; setLink('🔗 링크 복사'); }
     const code = shortCodes[url], text = linkText(o, url, code);
     // 비밀코드는 공유 창을 열기 전에 먼저 보여주고, 버튼 아래에도 계속 남겨 둬요
     // (공유가 끝나도 '취소됨'으로 알려 오는 휴대폰이 있어서요)
     if (code) { showCode(code); codeNote(code); }
-    if (navigator.share && !IN_KAKAO) {
-      const ready = () => { setLink('✓ 눌러서 보내기'); toast('링크가 준비됐어요. 단추를 한 번 더 눌러 주세요'); };
-      if (!IN_NATIVE && navigator.userActivation && !navigator.userActivation.isActive) return ready();
-      try { await navigator.share({ text }); return; }
-      catch (e) { if (e && e.name === 'AbortError') return; if (e && e.name === 'NotAllowedError') return ready(); }
-    }
-    navigator.clipboard.writeText(text).then(() => toast('링크를 복사했어요. 카톡방에 붙여넣으세요'), () => prompt('이 링크를 복사하세요', url));
+    // 판 -417 (사용자 PC 공유 창 캡처 '주소 복사하는 것도 어렵네' → '링크 복사해서 보낼 수 도 있게 해!!!'): 공유 창을 열지 않고 링크를 바로 복사하고,
+    //   복사가 막혀도(링크 만드는 데 오래 걸려 휴대폰·PC가 막음) 창 안에 링크와 '복사' 단추를 보여 한 번 더 눌러 복사
+    linkBox.style.display = '';
+    const cp = () => (navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(text) : Promise.reject()).then(() => { toast('링크를 복사했어요 · 카톡·문자 어디든 붙여 넣으세요'); cpBtn.textContent = '✓ 복사했어요'; return true; }, () => false);
+    const cpBtn = el('button', { class: 'btn primary small', text: '복사', onclick: () => cp() });
+    linkBox.replaceChildren(el('div', { class: 'row', style: 'gap:8px;align-items:center' },
+      el('input', { readonly: true, value: url, style: 'flex:1;min-width:0;font-size:13px;padding:10px 12px;border:1px solid var(--line,#ddd);border-radius:10px;background:#fff', onfocus: e => e.target.select() }), cpBtn));
+    if (!(await cp())) toast('링크가 준비됐어요 · 복사를 눌러 주세요');
   };
+  const linkBox = el('div', { style: 'display:none' });
   // 버튼 아래에 남는 비밀코드 줄
   const codeBox = el('div', { class: 'banner info', style: 'display:none' });
   let codeNote = code => {
@@ -4400,14 +4402,14 @@ function bragView(img, getOpts) {
   const saveBtn = el('button', { class: 'btn line', text: '⬇ 카드 사진만 저장', onclick: () => save() });
   shBtn.className = linkBtn.className = 'btn line';
   shBtn.textContent = '📱 문자 · 메일 · 다른 앱'; setSh = (t, busy) => { shBtn.textContent = t === '공유하기' ? '📱 문자 · 메일 · 다른 앱' : t; shBtn.style.opacity = busy ? '.75' : ''; };
-  linkBtn.textContent = '🔗 링크만 보내기';
+  linkBtn.textContent = '🔗 링크 복사';
   const opt = (b, sub) => el('div', { style: 'display:flex;flex-direction:column;gap:3px' }, b, sub ? el('div', { class: 'sub', style: 'margin:0 4px;font-size:13px', text: sub }) : null);
   const openChooser = () => {
     const cb = el('div', { class: 'sheet-bg', style: 'z-index:3200', onclick: e => { if (e.target === cb) cb.remove(); } });
     cb.append(el('div', { class: 'sheet', role: 'dialog', 'aria-label': '어디로 보낼까요?' }, el('h2', { text: '어디로 보낼까요?' }),
       kakaoOK() ? el('div', { style: 'display:flex;flex-direction:column;gap:3px' }, kBtn, kNote) : null,
       opt(shBtn, kakaoOK() ? '문자·메일·밴드 등: 카드 사진과 링크를 함께 보내요' : '카톡·문자·메일 등: 카드 사진과 링크를 함께 보내요 (카톡은 링크를 복사해 두니 붙여넣기)'),
-      opt(linkBtn, '사진 없이 글과 링크만 보내요'),
+      opt(linkBtn, '링크를 복사해요 · 카톡·문자·메일 어디든 붙여 넣으면 받은 사람이 그대로 봐요'), linkBox,
       IN_KAKAO ? null : opt(saveBtn, '휴대폰에 그림으로 저장해요'),
       codeBox,
       el('button', { class: 'btn line small full', text: '닫기', onclick: () => cb.remove() })));
