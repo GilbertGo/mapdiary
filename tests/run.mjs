@@ -2341,6 +2341,16 @@ await test('첫 화면 최근 이야기 여행 카드는 여행 대표 사진 (�
   noErr(page, '첫 화면 여행 카드 대표 사진');
 });
 
+// ─── 판 -423: 달력 기록 칸이 주소 글자로 찍히지 않음 ───
+await test('내 MPD 달력 · 기록 칸이 주소 글자로 찍히지 않음 (판 -423)', async page => {
+  await page.goto(BASE + '?my=1'); await sleep(400);
+  await page.evaluate(() => { const t0 = Date.now() - 3600e3; localStorage.setItem('track:walk_cal1', JSON.stringify([[37.5, 127, t0], [37.51, 127.01, t0 + 1800e3]])); localStorage.setItem('trackName:walk_cal1', JSON.stringify('달력 시험')); });
+  await page.goto(BASE + '?my=1'); await sleep(800);
+  const r = await page.evaluate(async () => { const b = [...document.querySelectorAll('button,a,[role=tab]')].find(e => /달력/.test(e.textContent || '')); if (b) b.click(); await new Promise(z => setTimeout(z, 500)); return { tab: !!b, raw: /https?:\/\/[^\s]*\?my=1&t=walk_/.test(document.body.innerText) }; });
+  ok(r.tab && !r.raw, '달력에 기록 주소 글자가 찍히면 안 돼요: ' + JSON.stringify(r));
+  noErr(page, '달력 주소 글자');
+});
+
 await browser.close();
 server.close();
 console.log(`\n결과: 통과 ${pass} · 실패 ${fail}` + (fails.length ? '\n실패: ' + fails.join(', ') : ''));
