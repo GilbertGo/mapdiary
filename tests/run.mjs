@@ -2173,7 +2173,7 @@ await test('여행 사진 고르기 · 시작부터 끝까지 모두 보이고 �
     set('walkAlbum:d1', 'album_pp'); set('walkAlbum:d2', 'album_pp'); set('albums', [{ id: 'album_pp', name: '장가계', days: ['d1', 'd2'], last: Date.now() - D }]);
     const cv = document.createElement('canvas'); cv.width = 64; cv.height = 48; cv.getContext('2d').fillRect(0, 0, 64, 48);
     const jpg = await new Promise(z => cv.toBlob(z, 'image/jpeg', .9));
-    const G = [t0 + 3600e3, t0 + 8 * 3600e3, t0 + D + 3600e3, t0 + D + 3 * 3600e3, t0 + 9 * D].map((ts, i) => ({ uri: 'u' + i, ts, name: 'p' + i + '.jpg', lat: 29.35 + i * .01, lng: 110.43 }));
+    const G = [t0 + 3600e3, t0 + 8 * 3600e3, t0 + D + 3600e3, t0 + D + 3 * 3600e3, t0 + D + 12 * 3600e3, t0 + 9 * D].map((ts, i) => ({ uri: 'u' + i, ts, name: 'p' + i + '.jpg', lat: 29.35 + i * .01, lng: 110.43 }));
     window.mdNativePhotos = { range: async (a, b) => ({ items: G.filter(x => x.ts >= a && x.ts <= b) }), blob: async () => jpg, between: async () => [] };
     const day8 = __T.photoDayOf(['d1', 'd2'], t0 + 8 * 3600e3);
     // 이미 들어간 사진 하나(그 시간 사진 넣기로)
@@ -2181,7 +2181,7 @@ await test('여행 사진 고르기 · 시작부터 끝까지 모두 보이고 �
     const dup = (await __T.photoAddFiles(['d1', 'd2'], [new File([jpg], 'a.jpg', { type: 'image/jpeg', lastModified: G[0].ts })])).dup;
     await __T.tripPhotoPick(['d1', 'd2']); await new Promise(z => setTimeout(z, 300));
     const tiles = [...document.querySelectorAll('.pp-t')], days = [...document.querySelectorAll('.pp-day')].map(e => e.textContent);
-    tiles[0].click(); tiles[3].click();   // 이미 있던 사진과 2일차 두 번째 사진을 빼요
+    tiles[0].click(); tiles[3].click(); tiles[4].click();   // 이미 있던 사진, 2일차 두 번째 사진, 기록 끝난 뒤 2일차 밤 사진(판 -417 하루 전체)을 빼요
     const btn = document.querySelector('.pp-go button').textContent;
     document.querySelector('.pp-go button').click();
     for (let i = 0; i < 40 && document.querySelector('.pp-sheet'); i++) await new Promise(z => setTimeout(z, 150));
@@ -2193,7 +2193,7 @@ await test('여행 사진 고르기 · 시작부터 끝까지 모두 보이고 �
   });
   ok(r.day8 === 'd1', '기록 끝난 뒤 같은 날 밤 사진은 그날(1일차)에 들어가야 해요(예전엔 마지막 날로): ' + r.day8);
   ok(r.dup === 1, '이미 들어간 사진을 또 고르면 빼야 해요: ' + JSON.stringify(r));
-  ok(r.n === 4 && !r.days.length, '여행 시작부터 끝까지 사진이 일차로 나누지 않고 한 묶음으로 모두 보여야 해요(판 -416)(여행 밖 사진은 빼고): ' + JSON.stringify(r));
+  ok(r.n === 5 && !r.days.length, '여행 시작부터 끝까지 사진이 일차로 나누지 않고 한 묶음으로 모두 보여야 해요(판 -416)(여행 밖 사진은 빼고): ' + JSON.stringify(r));
   ok(r.btn === '2장 올리기', '뺀 사진 빼고 올릴 장 수가 단추에: ' + r.btn);
   ok(JSON.stringify(r.a1) === '[8]' && JSON.stringify(r.a2) === '[1]', '고른 사진만 찍은 날에 들어가고 뺀 사진은 빠져야 해요: ' + JSON.stringify(r));
   ok(r.b1 === 1 && r.b2 === 1, '뺀 사진이 저절로 사진 넣기로 다시 들어오면 안 돼요: ' + JSON.stringify(r));
