@@ -261,12 +261,16 @@ await test('테이크아웃 사진 여행: 백업으로 들어가고 · 여행 �
   ok(r.noLoc === 0, '위치 없는 사진도 길 위 자리에 놓여야 해요');
   page.errs = [];
   await page.goto(BASE + '?my=1&t=' + al.id); await sleep(2500);
+  noErr(page, '여행 결과 화면');
+  ok(await page.evaluate(() => document.querySelectorAll('.ts-tabs button').length) === 3, '여행 결과 화면에 날 탭 셋(판 -420)');
+  await page.goto(BASE + '?my=1&t=' + al.id + '&full=1'); await sleep(2500);
   noErr(page, '여행 화면');
   ok(/산티아고 순례길/.test(await page.innerText('body')), '여행 화면에 이름이 보여야 해요');
   // 판 -337: 여행 화면 아래 '날마다'(1일·2일·3일), 내 MPD 목록에서는 하루치가 여행 한 장으로 접힘
   { const b = await page.innerText('body'); ok(/날마다/.test(b) && /(^|\n)3일(\n|$)/.test(b), '여행 화면에 날마다 목록(1일~3일)이 있어야 해요'); }
   await page.goto(BASE + '?my=1'); await sleep(2500);
-  { const b = await page.innerText('body'); ok(/산티아고 순례길/.test(b) && !/산티아고 순례길 \d+일차/.test(b), '목록에는 여행 한 장만, 하루치(n일차)는 안 보여야 해요'); }
+  await page.evaluate(() => [...document.querySelectorAll('.n-seg button')].find(b => b.textContent === '여행').click()); await sleep(800);   // 판 -420 여행 칸
+  { const b = await page.innerText('body'); ok(/산티아고 순례길/.test(b) && !/산티아고 순례길 \d+일차/.test(b), '목록에는 여행 한 장만, 하루치(n일차)는 안 보여야 해요: ' + b.slice(0, 400).replace(/\n/g, ' / ')); }
   // 판 -334 현지 시간: 1일차 첫 사진은 UTC 06:00 = 마드리드 오전 8:00(시험 브라우저는 서울 시간이라 예전엔 오후 3:00으로 보였음)
   await page.goto(BASE + '?my=1&t=' + al.days[0]); await sleep(2000);
   { const b = await page.innerText('body'); ok(/오전 8:00 ~ .* 현지 시간/.test(b), '1일차가 스페인 현지 시간(오전 8:00 ~ … 현지 시간)으로 보여야 해요: ' + (b.match(/.{0,20}현지 시간|오[전후] \d+:\d\d ~ [^\n]*/) || [''])[0]); }
@@ -638,6 +642,82 @@ await test('첫 화면 최근 이야기: 사진은 원래 크기로', async page
   await page.goto(BASE); await sleep(3000);
   const st = await page.evaluate(() => [...document.querySelectorAll('i.im')].map(i => i.getAttribute('style') || '').find(s => s.includes('url(')) || '');
   ok(st.includes('blob:'), '최근 이야기 카드가 원래 사진을 안 써요: ' + st.slice(0, 120));
+});
+
+// 판 -420 여행 결과 화면: 날 탭 · 그날 다닌 곳 차례 · 그곳 사진 · 사이 이동(비행) · 기록 숫자는 예전 화면으로
+await test('여행 결과 화면: 날마다 다닌 곳과 사진 차례', async page => {
+  await page.goto(BASE + '?my=1');
+  await page.evaluate(async () => {
+    const A = 'album_story1', d1 = 'walk_story001', d2 = 'walk_story002', set = (k, v) => localStorage.setItem(k, JSON.stringify(v)), t = s => new Date(s).getTime();
+    // 1일: 인천(9시) → 비행 → 장가계(15시) 천문산 / 2일: 걸어서 두 곳
+    set('track:' + d1, [[37.46, 126.44, t('2026-11-24T09:00:00+09:00')], [37.461, 126.441, t('2026-11-24T09:40:00+09:00')], [29.10, 110.44, t('2026-11-24T14:00:00+09:00')], [29.05, 110.48, t('2026-11-24T15:00:00+09:00')], [29.051, 110.481, t('2026-11-24T16:00:00+09:00')]]);
+    const tr2 = []; for (let i = 0; i < 40; i++) tr2.push([29.32 + i * 0.0005, 110.43 + i * 0.0003, t('2026-11-25T09:00:00+09:00') + i * 180000]); set('track:' + d2, tr2);
+    set('walkSpots:' + d1, [{ k: 'stay', n: '인천공항', lat: 37.46, lng: 126.44, ts: t('2026-11-24T09:00:00+09:00'), te: t('2026-11-24T09:40:00+09:00') }, { k: 'stay', n: '천문산', lat: 29.05, lng: 110.48, ts: t('2026-11-24T15:00:00+09:00'), te: t('2026-11-24T16:00:00+09:00') }]);
+    set('walkSpots:' + d2, [{ k: 'star', n: '원가계', lat: 29.32, lng: 110.43, ts: tr2[0][2], te: tr2[5][2] }, { k: 'star', n: '천하제일교', lat: tr2[39][0], lng: tr2[39][1], ts: tr2[36][2], te: tr2[39][2] }]);
+    for (const d of [d1, d2]) { set('walkMode:' + d, 'travel'); set('walkAlbum:' + d, A); }
+    set('trackName:' + d1, '장가계 1일차'); set('trackName:' + d2, '장가계 2일차');
+    set('walkMode:' + A, 'travel'); set('albums', [{ id: A, name: '장가계 여행', mode: 'travel', days: [d1, d2], at: 1 }]);
+    const b = new Blob([new Uint8Array([255, 216, 255, 217])], { type: 'image/jpeg' });
+    await __T.photoPut({ id: 'ph_st1', t: d1, ts: t('2026-11-24T15:20:00+09:00'), lat: 29.05, lng: 110.48, blob: b, thumb: '' });
+    await __T.photoPut({ id: 'ph_st2', t: d1, ts: t('2026-11-24T15:30:00+09:00'), lat: 29.05, lng: 110.48, blob: b, thumb: '' });
+    await __T.photoPut({ id: 'ph_st3', t: d2, ts: tr2[20][2], lat: tr2[20][0], lng: tr2[20][1], blob: b, thumb: '' });
+  });
+  page.errs = [];
+  await page.goto(BASE + '?my=1&t=album_story1'); await sleep(2500);
+  noErr(page, '여행 결과 화면');
+  const r = await page.evaluate(() => ({ tabs: [...document.querySelectorAll('.ts-tabs button')].map(b => b.textContent), st: [...document.querySelectorAll('.ts-st')].map(e => [e.querySelector('.tx b').textContent, e.querySelectorAll('.ts-ph img').length]),
+    leg: [...document.querySelectorAll('.ts-lg')].map(e => e.className), nums: document.querySelector('.ts-nums').textContent, pins: document.querySelectorAll('.ts-pin').length, more: (document.querySelector('.ts-more') || {}).href || '' }));
+  ok(r.tabs.length === 2 && /1일/.test(r.tabs[0]) && /11\.24/.test(r.tabs[0]), '날 탭 둘(1일 11.24): ' + r.tabs.join('|'));
+  ok(JSON.stringify(r.st) === JSON.stringify([['인천공항', 0], ['천문산', 2]]), '1일차 다닌 곳·그곳 사진: ' + JSON.stringify(r.st));
+  ok(r.leg.length === 1 && r.leg[0].includes('k-f'), '인천 → 장가계는 비행: ' + r.leg.join(','));
+  ok(/^2일4곳3사진/.test(r.nums), '숫자 일·곳·사진: ' + r.nums);
+  ok(r.pins === 2, '지도에 그날 번호 점 둘: ' + r.pins);
+  ok(r.more.includes('full=1'), '기록 숫자는 예전 화면으로');
+  await page.click('.ts-tabs button:nth-child(2)'); await sleep(500);
+  const r2 = await page.evaluate(() => ({ st: [...document.querySelectorAll('.ts-st .tx b')].map(e => e.textContent), lg: document.querySelectorAll('.ts-lg.k-w').length, ph: document.querySelectorAll('.ts-lg .ts-ph img').length }));
+  ok(r2.st.join(',') === '원가계,천하제일교' && r2.lg === 1 && r2.ph === 1, '2일차: 걸어서 두 곳, 사이에서 찍은 사진 한 장: ' + JSON.stringify(r2));
+  await page.goto(BASE + '?my=1&t=album_story1&full=1'); await sleep(2000);
+  ok(/날마다/.test(await page.innerText('body')), '예전 화면(날마다)도 그대로 열려요');
+  noErr(page, '여행 예전 화면');
+});
+
+// 판 -420 내 MPD 모드별: 여행 · 산행 · 운동 · 일상
+await test('내 MPD: 여행·산행·운동·일상으로 나눠 보기', async page => {
+  await seed(page);   // trek 하나
+  await page.evaluate(() => { const set = (k, v) => localStorage.setItem(k, JSON.stringify(v)), t0 = Date.now() - 3 * 864e5;
+    const mk = (id, mode, nm, k) => { const tr = []; for (let i = 0; i < 30; i++) tr.push([37.5 + i * 0.0004, 127 + i * 0.0002, t0 + k * 864e5 / 4 + i * 20000]); set('track:' + id, tr); set('walkMode:' + id, mode); set('trackName:' + id, nm); };
+    mk('walk_ml_run', 'run', '아침 러닝', 1); mk('walk_ml_date', 'date', '한강 데이트', 2); mk('walk_ml_tr1', 'travel', '부산 1일차', 3); mk('walk_ml_tr2', 'travel', '부산 2일차', 4);
+    set('walkAlbum:walk_ml_tr1', 'album_ml'); set('walkAlbum:walk_ml_tr2', 'album_ml'); set('albums', [{ id: 'album_ml', name: '부산 여행', mode: 'travel', days: ['walk_ml_tr1', 'walk_ml_tr2'], at: 1 }]);
+    localStorage.removeItem('myView'); });
+  page.errs = [];
+  await page.goto(BASE + '?my=1'); await sleep(1500);
+  const tabs = await page.evaluate(() => [...document.querySelectorAll('.n-seg button')].map(b => b.textContent));
+  ok(tabs.join(',') === '여행,산행,운동,일상,달력', '탭: ' + tabs.join(','));
+  const see = async nm => { await page.evaluate(nm => [...document.querySelectorAll('.n-seg button')].find(b => b.textContent === nm).click(), nm); await sleep(400);
+    return page.evaluate(() => ({ txt: document.querySelector('#app').innerText, wk: !!document.querySelector('.ml-wk'), grid: document.querySelectorAll('.ml-tl').length, hk: document.querySelectorAll('.ml-hk').length })); };
+  let v = await see('여행'); ok(/부산 여행/.test(v.txt) && !/부산 1일차/.test(v.txt) && !/아침 러닝/.test(v.txt), '여행 칸엔 여행 한 장만');
+  v = await see('산행'); ok(v.hk === 1 && /시험 걷기/.test(v.txt) && !/한강 데이트/.test(v.txt), '산행 칸: 트레킹 + 높이 줄');
+  v = await see('운동'); ok(v.wk && /아침 러닝/.test(v.txt) && /km/.test(v.txt), '운동 칸: 주마다 막대 + 러닝');
+  v = await see('일상'); ok(v.grid === 1 && /한강 데이트/.test(v.txt), '일상 칸: 달마다 사진 칸');
+  noErr(page, '내 MPD 모드별');
+});
+
+// 판 -420 첫 화면: 기록하기는 오른쪽 아래 둥근 단추, 처음 보이는 판엔 최근 이야기부터(이달 숫자 줄은 그 아래)
+await test('첫 화면: 기록하기는 떠 있는 단추 · 판 맨 위는 최근 이야기', async page => {
+  await seed(page);
+  await page.evaluate(() => { localStorage.setItem('homeStyle', JSON.stringify('map')); localStorage.setItem('homeMapNew', 'true'); });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(BASE); await sleep(2500);
+  await page.evaluate(() => document.querySelectorAll('.upd-bg').forEach(e => e.remove()));   // 새 판 창은 빼고
+  const r = await page.evaluate(() => { const f = document.querySelector('.mh-fab'), pk = document.querySelector('.mh-peek'), b = f && f.getBoundingClientRect();
+    return { fab: !!f, inPeek: !!(pk && pk.querySelector('.mh-go, .mh-sum')), strip: !!(pk && pk.querySelector('.c-strip')), right: b ? innerWidth - b.right : -1, bot: b ? innerHeight - b.bottom : -1,
+      hit: b ? document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)?.closest('.mh-fab') === f : false, at: b ? (e => e && (e.className + '<' + (e.parentElement || {}).className))(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)) : '' }; });
+  ok(r.fab && r.hit, '기록하기 단추가 떠 있고 눌려요: ' + JSON.stringify(r));
+  ok(!r.inPeek, '이달 숫자 줄·기록하기는 처음 판 밖으로');
+  ok(r.strip, '처음 판에 최근 이야기');
+  ok(r.right >= 8 && r.right < 40 && r.bot >= 8 && r.bot < 60, '오른쪽 아래: ' + JSON.stringify(r));
+  await page.click('.mh-fab'); await sleep(500);
+  ok(await page.evaluate(() => !!document.querySelector('.sheet')), '누르면 기록하기 창');
 });
 
 // ─── 11. 백업을 불러와도 지운 사진·기록이 안 살아남 ───
@@ -1423,6 +1503,10 @@ await test('들어와서 보기: 여러 날 여행도 날마다까지 그대로'
   const rp = await newPage(); await rp.route(u => u.href.startsWith(FS), fsRoute);
   try {
     await rp.goto(url.replace(/^.*?\?/, BASE + '?')); await sleep(3000);
+    const sv = await rp.evaluate(() => ({ h1: document.querySelector('.ts-head h1')?.textContent, dm: document.querySelector('.ts-dmore')?.getAttribute('href') || '', full: document.querySelector('.ts-more')?.getAttribute('href') || '' }));
+    ok(sv.h1 === '홍콩 · 마카오 여행' && /\?v=gv[a-z0-9]+&d=walk_trip\d#k=/.test(sv.dm), '받은 여행 결과 화면(판 -420): ' + JSON.stringify(sv));
+    ok(/full=1/.test(sv.full) && /#k=/.test(sv.full), '받은 링크 기록 숫자도 링크 안으로: ' + sv.full);
+    await rp.goto(new URL(sv.full, rp.url()).href); await sleep(3000);
     const v = await rp.evaluate(() => ({ h1: document.querySelector('.vw-ttl h1')?.textContent, days: [...document.querySelectorAll('a.n-row')].map(a => a.getAttribute('href')), txt: document.body.innerText }));
     ok(v.h1 === '홍콩 · 마카오 여행', '여행 제목이 안 보여요: ' + v.h1);
     ok(v.days.length === 2 && v.days.every(h => /\?v=gv[a-z0-9]+&d=walk_trip\d#k=/.test(h)), '날마다 줄이 받은 링크 안으로 안 이어져요: ' + v.days.join(' '));
@@ -1449,7 +1533,7 @@ await test('지도 첫 화면 · 지도·기록하기·여행 카드 · 겹친 �
   await page.evaluate(() => { const d = new Date(), ymd = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     __T.planSave({ id: 'pl_home', name: '장가계 여행', start: ymd, nd: 3, it: [{ id: 'a', d: 0, t: '23:59', n: '천문산', k: 'spot', lat: 29.05, lng: 110.48 }], at: Date.now(), u: Date.now() }); });
   await page.goto(BASE); await sleep(2500);
-  const r = await page.evaluate(() => ({ map: !!document.querySelector('.mh-map.leaflet-container'), go: !!document.querySelector('.mh-go'), trip: (document.querySelector('.mh-trip') || {}).textContent || '',
+  const r = await page.evaluate(() => ({ map: !!document.querySelector('.mh-map.leaflet-container'), go: !!document.querySelector('.mh-fab'), trip: (document.querySelector('.mh-trip') || {}).textContent || '',
     num: document.querySelectorAll('.mh-num').length, rows: [...document.querySelectorAll('.hp-row b')].map(b => b.textContent), bell: !!document.querySelector('[aria-label="알림"]'), style: localStorage.getItem('homeStyle'),
     sp: document.querySelector('.mh-sp').offsetHeight, peek: document.querySelector('.mh-peek').getBoundingClientRect().bottom }));
   ok(r.map && r.go, '지도나 기록하기 단추가 없어요');
@@ -1497,7 +1581,7 @@ await test('걸음 센서 · 화면을 꺼도 기록 걸음이 따라잡음 · �
 await test('지도 첫 화면 · 휴대폰 아래 단추 줄이 있어도 기록하기 단추가 그 위에 (판 -364)', async page => {
   await page.addInitScript(() => document.addEventListener('DOMContentLoaded', () => { const st = document.createElement('style'); st.textContent = ':root{padding-bottom:48px!important}'; document.head.append(st); }));
   await seed(page); await page.goto(BASE); await sleep(2000);
-  const b = await page.evaluate(() => document.querySelector('.mh-go').getBoundingClientRect().bottom);
+  const b = await page.evaluate(() => document.querySelector('.mh-fab').getBoundingClientRect().bottom);
   ok(b <= 844 - 48, `기록하기 단추가 아래 단추 줄 밑으로 내려가요(아래 끝 ${Math.round(b)}px, ${844 - 48}px 위여야)`);
   await page.evaluate(() => scrollTo(0, 99999)); await sleep(400);   // 판 -365: 판을 끝까지 올려도 머리 줄은 맨 위 그대로 · 흰 바탕
   const hd = await page.evaluate(() => { const t = document.querySelector('.mh-top'); return { top: t.getBoundingClientRect().top, solid: t.classList.contains('solid') }; });
