@@ -269,7 +269,8 @@ if (Capacitor.isNativePlatform()) {
   window.mdNativePhotos = {
     between: async (from, to) => (await MdApp.photosBetween({ from: Math.round(from), to: Math.round(to) })).items || [],
     blob: async uri => (await fetch(Capacitor.convertFileSrc(uri))).blob(),
-    range: async (from, to) => await MdApp.photosRange({ from: Math.round(from), to: Math.round(to) }),   // 판 -340 사진으로 지난 여행 만들기: { items:[{uri,ts,name,lat,lng}], loc }
+    range: async (from, to) => await MdApp.photosRange({ from: Math.round(from), to: Math.round(to) }),
+    scan: async (from, to, ask) => await MdApp.photosScan({ from: Math.round(from), to: Math.round(to), ask: !!ask, gap: 1800000 }),   // 판 -434 지난 여행 찾기: { perm, ts:[…], geo:[[ts,lat,lng]] }   // 판 -340 사진으로 지난 여행 만들기: { items:[{uri,ts,name,lat,lng}], loc }
   };
 
   // ---------- 판 -363 걸음 센서: 화면을 꺼도 걸음 세기 (MdApp.stepsNow, 예전 판 앱엔 없어서 안 만들어요) ----------
