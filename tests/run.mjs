@@ -628,6 +628,18 @@ await test('공유: 링크 복사를 누르면 링크가 복사됨', async page 
   ok(String(r.clip).includes(r.box), '링크가 복사되지 않았어요: ' + JSON.stringify(r));
 });
 
+// 판 -418 (사용자 '화질 구려'): 첫 화면 최근 이야기 카드는 작은 그림이 아니라 원래 사진(blob)을 써요
+await test('첫 화면 최근 이야기: 사진은 원래 크기로', async page => {
+  const t = await seed(page);
+  await page.evaluate(async t => { const cv = document.createElement('canvas'); cv.width = 720; cv.height = 1280; cv.getContext('2d').fillRect(0, 0, 720, 1280);
+    const b = await new Promise(r => cv.toBlob(r, 'image/jpeg', .8)); const tr = JSON.parse(localStorage.getItem('track:' + t));
+    await __T.photoPut({ id: 'ph_sharp', t, ts: tr[3][2], lat: tr[3][0], lng: tr[3][1], blob: b, thumb: 'data:image/jpeg;base64,AA' });
+    localStorage.setItem('homeStyle', JSON.stringify('map')); localStorage.setItem('homeMapNew', 'true'); }, t);
+  await page.goto(BASE); await sleep(3000);
+  const st = await page.evaluate(() => [...document.querySelectorAll('i.im')].map(i => i.getAttribute('style') || '').find(s => s.includes('url(')) || '');
+  ok(st.includes('blob:'), '최근 이야기 카드가 원래 사진을 안 써요: ' + st.slice(0, 120));
+});
+
 // ─── 11. 백업을 불러와도 지운 사진·기록이 안 살아남 ───
 await test('백업 불러오기: 지운 사진·기록은 안 살아남 · 남은 건 그대로', async page => {
   const t = await seed(page);
