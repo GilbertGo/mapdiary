@@ -2379,6 +2379,32 @@ await test('내 MPD 달력 · 기록 칸이 주소 글자로 찍히지 않음 (�
   noErr(page, '달력 주소 글자');
 });
 
+// ─── 판 -425: 여행 결과 화면 사진 한 번 = 지도 표시, 두 번 = 크게 ───
+await test('여행 결과 화면 · 사진 한 번 누르면 지도에 찍은 곳, 두 번이면 크게 · 지도 고정 (판 -425)', async page => {
+  await page.goto(BASE + '?my=1'); await sleep(400);
+  await page.evaluate(async () => {
+    const D = 864e5, t0 = Date.now() - 5 * D, set = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+    ['k1', 'k2'].forEach((d, i) => { const tr = []; for (let j = 0; j < 30; j++) tr.push([29.35 + i * .05 + j * .001, 110.43 + j * .001, t0 + i * D + j * 120e3]); set('track:' + d, tr); set('walkAlbum:' + d, 'album_ts'); set('trackName:' + d, '장가계 ' + (i + 1) + '일차'); set('walkMode:' + d, 'trip'); });
+    set('albums', [{ id: 'album_ts', name: '장가계', days: ['k1', 'k2'], last: Date.now() - D }]);
+    const cv = document.createElement('canvas'); cv.width = 64; cv.height = 48; cv.getContext('2d').fillRect(0, 0, 64, 48);
+    const jpg = await new Promise(z => cv.toBlob(z, 'image/jpeg', .9));
+    for (let i = 0; i < 4; i++) { const d = i < 2 ? 'k1' : 'k2', f = new File([jpg], 'p.jpg', { type: 'image/jpeg', lastModified: t0 + (i < 2 ? 0 : D) + (i % 2) * 600e3 + 300e3 }); f.mdLL = [29.35 + (i < 2 ? 0 : .05) + (i % 2) * .005, 110.435]; await __T.photoAddFiles([d], [f]); }
+  });
+  await page.goto(BASE + '?my=1&t=album_ts'); await sleep(1800);
+  const r = await page.evaluate(async () => {
+    const img = document.querySelector('.ts-ph img'); if (!img) return { none: true };
+    img.click(); await new Promise(z => setTimeout(z, 100));
+    const sel = img.classList.contains('sel'), pin = document.querySelectorAll('.ph-sel').length, big0 = !!document.querySelector('img[alt="찍은 사진"]');
+    img.click(); await new Promise(z => setTimeout(z, 300));
+    const big = !!document.querySelector('img[alt="찍은 사진"]'), pos = getComputedStyle(document.querySelector('.ts-mapw')).position;
+    return { sel, pin, big0, big, pos };
+  });
+  ok(r.sel && r.pin === 1 && !r.big0, '사진을 한 번 누르면 사진·지도 찍은 곳만 표시(크게 보기 아님): ' + JSON.stringify(r));
+  ok(r.big, '같은 사진을 두 번 누르면 크게 보여야 해요: ' + JSON.stringify(r));
+  ok(r.pos === 'sticky', '여행 결과 화면 지도는 고정(sticky)이어야 해요: ' + JSON.stringify(r));
+  noErr(page, '여행 결과 화면 사진 누르기');
+});
+
 await browser.close();
 server.close();
 console.log(`\n결과: 통과 ${pass} · 실패 ${fail}` + (fails.length ? '\n실패: ' + fails.join(', ') : ''));
