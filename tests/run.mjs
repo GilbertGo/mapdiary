@@ -10,7 +10,7 @@ import { chromium } from 'playwright';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const LEAF = path.join(ROOT, 'tests/node_modules/leaflet/dist');
-const EXPOSE = ['cloudSync', 'recSig', 'recPack', 'planOwnNear', 'planOwnHero', 'planRealDay', 'planDayOfTs', 'planSeenT', 'planDone', 'tripLocEnd', 'photoReplace', 'photoPlace', 'modeGrid', 'crewGet', 'photoLive', 'icoSvg', 'mateAdd', 'mateList', 'mateDel', 'mateBig', 'origFind', 'origGet', 'origCfg', 'sealRaw', 'openRaw', 'albumDayN', 'dayNameFix', 'albumPlan', 'spotMarkers', 'nmDeclutter', 'gapFill', 'gapUndo', 'trackGaps', 'hzKind', 'planRealSegs', 'tripAutoEnsure', 'albumRoll', 'planPast', 'mapHzArgs', 'destFx', 'cardDistStats', 'trackStats', 'recApply', 'permSheet', 'koNameInfo', 'koPlaceCC', 'koHanjaLoad', 'expWho', 'planAskName', 'permOf', 'permIsV', 'trSet', 'planPhotos', 'filmTripRange', 'filmInset', 'filmAutoStyle', 'photoPut', 'photoDel', 'photoList', 'planSave', 'planDel', 'planAll', 'planMerge', 'errSheet', 'trackAdd', 'trackLoad', 'trackStats', 'trackModes', 'flyFlags', 'planCopy', 'planPack', 'planUnpack', 'backupMake', 'backupLoad', 'goneMark', 'recMerge', 'trRoom', 'trSet', 'autoFix', 'autoSt', 'expCalc', 'expGuess', 'decoSync', 'planHeroAll', 'planHeroTake', 'tripMeSync', 'trLocOne', 'trLoginNeed', 'permIsV0', 'ptMake', 'ptOpen', 'ptWallTs', 'ptRoute', 'cRecordSheet', 'filmSplitSel', 'filmSplitAt', 'filmDirector', 'filmPhotoPlace', 'filmAt', 'FILM_STYLES', 'filmAiHero', 'vtGet', 'koHanjaWire', 'filmPath', 'filmCoverG', 'stepDayFeed', 'guestLink', 'guestDrop', 'shrinkImage', 'mapTiles', 'showPhoto', 'galleryOffer', 'stepSample', 'stepShake', 'gapAuto', 'photoPtsFill'];
+const EXPOSE = ['tripPhotoPick', 'photoDayOf', 'photoAddFiles', 'cloudSync', 'recSig', 'recPack', 'planOwnNear', 'planOwnHero', 'planRealDay', 'planDayOfTs', 'planSeenT', 'planDone', 'tripLocEnd', 'photoReplace', 'photoPlace', 'modeGrid', 'crewGet', 'photoLive', 'icoSvg', 'mateAdd', 'mateList', 'mateDel', 'mateBig', 'origFind', 'origGet', 'origCfg', 'sealRaw', 'openRaw', 'albumDayN', 'dayNameFix', 'albumPlan', 'spotMarkers', 'nmDeclutter', 'gapFill', 'gapUndo', 'trackGaps', 'hzKind', 'planRealSegs', 'tripAutoEnsure', 'albumRoll', 'planPast', 'mapHzArgs', 'destFx', 'cardDistStats', 'trackStats', 'recApply', 'permSheet', 'koNameInfo', 'koPlaceCC', 'koHanjaLoad', 'expWho', 'planAskName', 'permOf', 'permIsV', 'trSet', 'planPhotos', 'filmTripRange', 'filmInset', 'filmAutoStyle', 'photoPut', 'photoDel', 'photoList', 'planSave', 'planDel', 'planAll', 'planMerge', 'errSheet', 'trackAdd', 'trackLoad', 'trackStats', 'trackModes', 'flyFlags', 'planCopy', 'planPack', 'planUnpack', 'backupMake', 'backupLoad', 'goneMark', 'recMerge', 'trRoom', 'trSet', 'autoFix', 'autoSt', 'expCalc', 'expGuess', 'decoSync', 'planHeroAll', 'planHeroTake', 'tripMeSync', 'trLocOne', 'trLoginNeed', 'permIsV0', 'ptMake', 'ptOpen', 'ptWallTs', 'ptRoute', 'cRecordSheet', 'filmSplitSel', 'filmSplitAt', 'filmDirector', 'filmPhotoPlace', 'filmAt', 'FILM_STYLES', 'filmAiHero', 'vtGet', 'koHanjaWire', 'filmPath', 'filmCoverG', 'stepDayFeed', 'guestLink', 'guestDrop', 'shrinkImage', 'mapTiles', 'showPhoto', 'galleryOffer', 'stepSample', 'stepShake', 'gapAuto', 'photoPtsFill'];
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.json': 'application/json', '.webmanifest': 'application/json', '.txt': 'text/plain; charset=utf-8' };
 
 // 저장소를 /mapdiary/ 주소로 띄움 (GitHub Pages와 같은 모양)
@@ -2140,6 +2140,42 @@ await test('지도 이름표 겹침 · 겹치면 뒤엣것 숨김 · 확대하�
   ok(!r.far.concat(r.near).some(t => /들른 곳/.test(t)), '이름 없는 들른 곳은 지도에 이름표 없이 핀만이어야 해요(판 -396) ' + JSON.stringify(r));
   ok(r.near.filter(t => t !== '원가계').length === 3, '확대하면 겹쳤던 이름표가 다 보여야 해요 ' + JSON.stringify(r));
   noErr(page, '이름표 겹침');
+});
+
+// ─── 판 -415: 여행 사진 고르기 (사용자 '여행시작시간부터, 끝날때까지 사진 보여주고, 뺄꺼 선택하게 한후 모두 올려') ───
+await test('여행 사진 고르기 · 시작부터 끝까지 모두 보이고 뺀 것만 빠짐 · 찍은 날에 들어감 · 뺀 사진은 저절로 다시 안 들어옴 (판 -415)', async page => {
+  await page.goto(BASE + '?my=1'); await sleep(600);
+  const r = await page.evaluate(async () => {
+    const D = 864e5, m = new Date(); m.setHours(0, 0, 0, 0); const t0 = m.getTime() - 3 * D + 8 * 3600e3, set = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+    set('track:d1', [[29.35, 110.43, t0], [29.36, 110.44, t0 + 6 * 3600e3]]); set('track:d2', [[29.37, 110.45, t0 + D], [29.38, 110.46, t0 + D + 6 * 3600e3]]);
+    set('walkAlbum:d1', 'album_pp'); set('walkAlbum:d2', 'album_pp'); set('albums', [{ id: 'album_pp', name: '장가계', days: ['d1', 'd2'], last: Date.now() - D }]);
+    const cv = document.createElement('canvas'); cv.width = 64; cv.height = 48; cv.getContext('2d').fillRect(0, 0, 64, 48);
+    const jpg = await new Promise(z => cv.toBlob(z, 'image/jpeg', .9));
+    const G = [t0 + 3600e3, t0 + 8 * 3600e3, t0 + D + 3600e3, t0 + D + 3 * 3600e3, t0 + 9 * D].map((ts, i) => ({ uri: 'u' + i, ts, name: 'p' + i + '.jpg', lat: 29.35 + i * .01, lng: 110.43 }));
+    window.mdNativePhotos = { range: async (a, b) => ({ items: G.filter(x => x.ts >= a && x.ts <= b) }), blob: async () => jpg, between: async () => [] };
+    const day8 = __T.photoDayOf(['d1', 'd2'], t0 + 8 * 3600e3);
+    // 이미 들어간 사진 하나(그 시간 사진 넣기로)
+    const f = new File([jpg], 'a.jpg', { type: 'image/jpeg', lastModified: G[0].ts }); f.mdLL = [29.35, 110.43]; await __T.photoAddFiles(['d1', 'd2'], [f]);
+    const dup = (await __T.photoAddFiles(['d1', 'd2'], [new File([jpg], 'a.jpg', { type: 'image/jpeg', lastModified: G[0].ts })])).dup;
+    await __T.tripPhotoPick(['d1', 'd2']); await new Promise(z => setTimeout(z, 300));
+    const tiles = [...document.querySelectorAll('.pp-t')], days = [...document.querySelectorAll('.pp-day')].map(e => e.textContent);
+    tiles[0].click(); tiles[3].click();   // 이미 있던 사진과 2일차 두 번째 사진을 빼요
+    const btn = document.querySelector('.pp-go button').textContent;
+    document.querySelector('.pp-go button').click();
+    for (let i = 0; i < 40 && document.querySelector('.pp-sheet'); i++) await new Promise(z => setTimeout(z, 150));
+    const a1 = (await __T.photoList('d1')).map(p => p.ts), a2 = (await __T.photoList('d2')).map(p => p.ts);
+    localStorage.removeItem('galAutoDay'); await __T.photoLive(true);
+    const b2 = (await __T.photoList('d2')).length, b1 = (await __T.photoList('d1')).length;
+    delete window.mdNativePhotos;
+    return { day8, dup, n: tiles.length, days, btn, a1: a1.map(x => (x - t0) / 3600e3), a2: a2.map(x => (x - t0 - D) / 3600e3), b1, b2 };
+  });
+  ok(r.day8 === 'd1', '기록 끝난 뒤 같은 날 밤 사진은 그날(1일차)에 들어가야 해요(예전엔 마지막 날로): ' + r.day8);
+  ok(r.dup === 1, '이미 들어간 사진을 또 고르면 빼야 해요: ' + JSON.stringify(r));
+  ok(r.n === 4 && r.days.join() === '1일차,2일차', '여행 시작부터 끝까지 사진이 날마다 모두 보여야 해요(여행 밖 사진은 빼고): ' + JSON.stringify(r));
+  ok(r.btn === '2장 올리기', '뺀 사진 빼고 올릴 장 수가 단추에: ' + r.btn);
+  ok(JSON.stringify(r.a1) === '[8]' && JSON.stringify(r.a2) === '[1]', '고른 사진만 찍은 날에 들어가고 뺀 사진은 빠져야 해요: ' + JSON.stringify(r));
+  ok(r.b1 === 1 && r.b2 === 1, '뺀 사진이 저절로 사진 넣기로 다시 들어오면 안 돼요: ' + JSON.stringify(r));
+  noErr(page, '여행 사진 고르기');
 });
 
 await browser.close();
