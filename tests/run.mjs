@@ -681,6 +681,31 @@ await test('여행 결과 화면: 날마다 다닌 곳과 사진 차례', async 
   noErr(page, '여행 예전 화면');
 });
 
+// 판 -421 다닌 나라 통계(폴라스텝스 Statistics): 여행 칸 카드 → 나라·대륙·국기·가장 먼 곳, 기록은 읽기만
+await test('내 MPD: 다닌 나라 통계', async page => {
+  await page.goto(BASE + '?my=1');
+  await page.evaluate(() => { const set = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+    const mk = (id, nm, la, ln, t0) => { const tr = []; for (let i = 0; i < 20; i++) tr.push([la + i * 0.001, ln + i * 0.001, t0 + i * 120000]); set('track:' + id, tr); set('walkMode:' + id, 'travel'); set('trackName:' + id, nm); };
+    mk('walk_w1', '장가계 1일차', 29.05, 110.48, Date.parse('2026-11-24T09:00:00+09:00')); mk('walk_w2', '오사카', 34.69, 135.5, Date.parse('2026-04-10T10:00:00+09:00'));
+    for (let i = 0; i < 3; i++) { mk('walk_wk' + i, '서울 ' + i, 37.58, 126.96, Date.parse('2026-10-0' + (i + 1) + 'T08:00:00+09:00')); set('walkMode:walk_wk' + i, 'hike'); }
+    set('walkAlbum:walk_w1', 'album_w'); set('albums', [{ id: 'album_w', name: '장가계 여행', mode: 'travel', days: ['walk_w1'], at: 1 }]);
+    set('ccCell', { '29,110.5': 'cn', '29.5,110.5': 'cn', '34.5,135.5': 'jp', '35,135.5': 'jp', '37.5,127': 'kr', '37.5,126.5': 'kr', '37.5,126.96': 'kr' }); set('myView', 'trip'); });
+  const before = await page.evaluate(() => Object.keys(localStorage).filter(k => /^(track|walkMode|trackName|albums)/.test(k)).map(k => k + localStorage.getItem(k)).sort().join('|'));
+  page.errs = [];
+  await page.goto(BASE + '?my=1'); await sleep(1500);
+  noErr(page, '다닌 나라 카드');
+  const r = await page.evaluate(() => ({ n: (document.querySelector('.ws-t.a b') || {}).textContent, fl: (document.querySelector('.ws-fl') || {}).textContent || '' }));
+  ok(r.n === '3' && /🇨🇳/.test(r.fl) && /🇯🇵/.test(r.fl) && /🇰🇷/.test(r.fl), '여행 칸 맨 위 나라 셋과 국기: ' + JSON.stringify(r));
+  await page.click('.ws-card'); await sleep(500);
+  const r2 = await page.evaluate(() => ({ fl: [...document.querySelectorAll('.ws-f b')].map(e => e.textContent), on: [...document.querySelectorAll('.ws-c.on b')].map(e => e.textContent), far: (document.querySelector('.ws-far') || {}).textContent || '', href: (document.querySelector('.ws-far') || {}).href || '', sum: (document.querySelector('.ws-sum') || {}).textContent || '' }));
+  ok(r2.fl.join(',') === '일본,대한민국,중국' && r2.on.join(',') === '아시아', '국기는 처음 간 차례 · 대륙 아시아: ' + JSON.stringify(r2));
+  ok(/중국/.test(r2.far) && r2.href.includes('album_w'), '가장 멀리 간 곳은 장가계 여행: ' + r2.far + ' ' + r2.href);
+  ok(/^2여행/.test(r2.sum), '여행 수는 여행 한 장씩(하루치 안 셈): ' + r2.sum);
+  const after = await page.evaluate(() => Object.keys(localStorage).filter(k => /^(track|walkMode|trackName|albums)/.test(k)).map(k => k + localStorage.getItem(k)).sort().join('|'));
+  ok(before === after, '통계는 기록을 고치지 않아요');
+  noErr(page, '다닌 나라 자세히');
+});
+
 // 판 -420 내 MPD 모드별: 여행 · 산행 · 운동 · 일상
 await test('내 MPD: 여행·산행·운동·일상으로 나눠 보기', async page => {
   await seed(page);   // trek 하나
