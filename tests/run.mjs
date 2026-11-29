@@ -262,7 +262,7 @@ await test('테이크아웃 사진 여행: 백업으로 들어가고 · 여행 �
   page.errs = [];
   await page.goto(BASE + '?my=1&t=' + al.id); await sleep(2500);
   noErr(page, '여행 결과 화면');
-  ok(await page.evaluate(() => document.querySelectorAll('.ts-tabs button').length) === 3, '여행 결과 화면에 날 탭 셋(판 -420)');
+  ok(await page.evaluate(() => document.querySelectorAll('.ts-dl').length) === 3, '여행 결과 화면에 날 머리 셋(판 -424 이어 읽기)');
   await page.goto(BASE + '?my=1&t=' + al.id + '&full=1'); await sleep(2500);
   noErr(page, '여행 화면');
   ok(/산티아고 순례길/.test(await page.innerText('body')), '여행 화면에 이름이 보여야 해요');
@@ -665,20 +665,45 @@ await test('여행 결과 화면: 날마다 다닌 곳과 사진 차례', async 
   page.errs = [];
   await page.goto(BASE + '?my=1&t=album_story1'); await sleep(2500);
   noErr(page, '여행 결과 화면');
-  const r = await page.evaluate(() => ({ tabs: [...document.querySelectorAll('.ts-tabs button')].map(b => b.textContent), st: [...document.querySelectorAll('.ts-st')].map(e => [e.querySelector('.tx b').textContent, e.querySelectorAll('.ts-ph img').length]),
-    leg: [...document.querySelectorAll('.ts-lg')].map(e => e.className), nums: document.querySelector('.ts-nums').textContent, pins: document.querySelectorAll('.ts-pin').length, more: (document.querySelector('.ts-more') || {}).href || '' }));
-  ok(r.tabs.length === 2 && /1일/.test(r.tabs[0]) && /11\.24/.test(r.tabs[0]), '날 탭 둘(1일 11.24): ' + r.tabs.join('|'));
-  ok(JSON.stringify(r.st) === JSON.stringify([['인천공항', 0], ['천문산', 2]]), '1일차 다닌 곳·그곳 사진: ' + JSON.stringify(r.st));
-  ok(r.leg.length === 1 && r.leg[0].includes('k-f'), '인천 → 장가계는 비행: ' + r.leg.join(','));
+  const r = await page.evaluate(() => ({ dl: [...document.querySelectorAll('.ts-dl')].map(b => b.textContent), st: [...document.querySelectorAll('.ts-st')].map(e => [e.querySelector('.tx b').textContent, e.querySelectorAll('.ts-ph img').length, e.classList.contains('ts-cd') ? 'card' : 'line']),
+    leg: [...document.querySelectorAll('.ts-lg')].map(e => e.className + ':' + e.querySelectorAll('.ts-ph img').length), nums: document.querySelector('.ts-nums').textContent, pins: document.querySelectorAll('.ts-pin').length, pp: document.querySelectorAll('.ts-pp').length,
+    more: (document.querySelector('.ts-more') || {}).href || '', ph: document.querySelector('.ts-top').classList.contains('ph'), film: (document.querySelector('.ts-acts a.p') || {}).href || '', nd: [...document.querySelectorAll('.ts-tl > .ts-nd:not(.ts-st) b')].map(e => e.textContent) }));
+  // 판 -424 폴라스텝스식: 날 탭 없이 한 줄로 이어 읽기 · 사진 있는 곳은 카드, 없는 곳은 한 줄 · 사진 동그라미 핀 · 영상·보내기
+  ok(r.dl.length === 2 && /^1일차 · 11월 24일 화/.test(r.dl[0]) && /^2일차/.test(r.dl[1]), '날 머리 둘(1일차 · 11월 24일 화): ' + r.dl.join('|'));
+  ok(JSON.stringify(r.st) === JSON.stringify([['인천공항', 0, 'line'], ['천문산', 2, 'card'], ['원가계', 0, 'line'], ['천하제일교', 0, 'line']]), '다닌 곳 차례·사진 있는 곳만 카드: ' + JSON.stringify(r.st));
+  ok(r.leg.length === 2 && r.leg[0].includes('k-f') && r.leg[1].includes('k-w') && r.leg[1].endsWith(':1'), '인천 → 장가계 비행, 2일차 걸어서 그 사이 사진 한 장: ' + r.leg.join(','));
   ok(/^2일4곳3사진/.test(r.nums), '숫자 일·곳·사진: ' + r.nums);
-  ok(r.pins === 2, '지도에 그날 번호 점 둘: ' + r.pins);
+  ok(r.pins === 4 && r.pp === 1, '지도에 모든 날 곳(사진 있는 곳은 사진 동그라미): ' + r.pins + '/' + r.pp);
   ok(r.more.includes('full=1'), '기록 숫자는 예전 화면으로');
-  await page.click('.ts-tabs button:nth-child(2)'); await sleep(500);
-  const r2 = await page.evaluate(() => ({ st: [...document.querySelectorAll('.ts-st .tx b')].map(e => e.textContent), lg: document.querySelectorAll('.ts-lg.k-w').length, ph: document.querySelectorAll('.ts-lg .ts-ph img').length }));
-  ok(r2.st.join(',') === '원가계,천하제일교' && r2.lg === 1 && r2.ph === 1, '2일차: 걸어서 두 곳, 사이에서 찍은 사진 한 장: ' + JSON.stringify(r2));
+  ok(r.ph && r.film.includes('film=1') && r.nd.join(',') === '여행 시작,여행 끝', '큰 사진 위 제목 · 영상 단추 · 여행 시작/끝: ' + JSON.stringify([r.ph, r.film, r.nd]));
   await page.goto(BASE + '?my=1&t=album_story1&full=1'); await sleep(2000);
   ok(/날마다/.test(await page.innerText('body')), '예전 화면(날마다)도 그대로 열려요');
   noErr(page, '여행 예전 화면');
+});
+
+// 판 -424 다닌 나라 통계(폴라스텝스 Statistics): 여행 칸 카드 → 나라·대륙·국기·가장 먼 곳, 기록은 읽기만
+await test('내 MPD: 다닌 나라 통계', async page => {
+  await page.goto(BASE + '?my=1');
+  await page.evaluate(() => { const set = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+    const mk = (id, nm, la, ln, t0) => { const tr = []; for (let i = 0; i < 20; i++) tr.push([la + i * 0.001, ln + i * 0.001, t0 + i * 120000]); set('track:' + id, tr); set('walkMode:' + id, 'travel'); set('trackName:' + id, nm); };
+    mk('walk_w1', '장가계 1일차', 29.05, 110.48, Date.parse('2026-11-24T09:00:00+09:00')); mk('walk_w2', '오사카', 34.69, 135.5, Date.parse('2026-04-10T10:00:00+09:00'));
+    for (let i = 0; i < 3; i++) { mk('walk_wk' + i, '서울 ' + i, 37.58, 126.96, Date.parse('2026-10-0' + (i + 1) + 'T08:00:00+09:00')); set('walkMode:walk_wk' + i, 'hike'); }
+    set('walkAlbum:walk_w1', 'album_w'); set('albums', [{ id: 'album_w', name: '장가계 여행', mode: 'travel', days: ['walk_w1'], at: 1 }]);
+    set('ccCell', { '29,110.5': 'cn', '29.5,110.5': 'cn', '34.5,135.5': 'jp', '35,135.5': 'jp', '37.5,127': 'kr', '37.5,126.5': 'kr', '37.5,126.96': 'kr' }); set('myView', 'trip'); });
+  const before = await page.evaluate(() => Object.keys(localStorage).filter(k => /^(track|walkMode|trackName|albums)/.test(k)).map(k => k + localStorage.getItem(k)).sort().join('|'));
+  page.errs = [];
+  await page.goto(BASE + '?my=1'); await sleep(1500);
+  noErr(page, '다닌 나라 카드');
+  const r = await page.evaluate(() => ({ n: (document.querySelector('.ws-t.a b') || {}).textContent, fl: (document.querySelector('.ws-fl') || {}).textContent || '' }));
+  ok(r.n === '3' && /🇨🇳/.test(r.fl) && /🇯🇵/.test(r.fl) && /🇰🇷/.test(r.fl), '여행 칸 맨 위 나라 셋과 국기: ' + JSON.stringify(r));
+  await page.click('.ws-card'); await sleep(500);
+  const r2 = await page.evaluate(() => ({ fl: [...document.querySelectorAll('.ws-f b')].map(e => e.textContent), on: [...document.querySelectorAll('.ws-c.on b')].map(e => e.textContent), far: (document.querySelector('.ws-far') || {}).textContent || '', href: (document.querySelector('.ws-far') || {}).href || '', sum: (document.querySelector('.ws-sum') || {}).textContent || '' }));
+  ok(r2.fl.join(',') === '일본,대한민국,중국' && r2.on.join(',') === '아시아', '국기는 처음 간 차례 · 대륙 아시아: ' + JSON.stringify(r2));
+  ok(/중국/.test(r2.far) && r2.href.includes('album_w'), '가장 멀리 간 곳은 장가계 여행: ' + r2.far + ' ' + r2.href);
+  ok(/^2여행/.test(r2.sum), '여행 수는 여행 한 장씩(하루치 안 셈): ' + r2.sum);
+  const after = await page.evaluate(() => Object.keys(localStorage).filter(k => /^(track|walkMode|trackName|albums)/.test(k)).map(k => k + localStorage.getItem(k)).sort().join('|'));
+  ok(before === after, '통계는 기록을 고치지 않아요');
+  noErr(page, '다닌 나라 자세히');
 });
 
 // 판 -420 내 MPD 모드별: 여행 · 산행 · 운동 · 일상
