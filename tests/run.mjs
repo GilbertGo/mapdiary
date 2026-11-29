@@ -2322,6 +2322,25 @@ await test('기록 보기 · 사진 줄을 넘기면 가운데 사진과 지도 
   noErr(page, '고른 사진 빨간 테두리');
 });
 
+// ─── 판 -422: 첫 화면 여행 카드 사진 = 여행 대표 사진 ───
+await test('첫 화면 최근 이야기 여행 카드는 여행 대표 사진 (판 -422)', async page => {
+  await page.goto(BASE + '?my=1'); await sleep(500);
+  const r = await page.evaluate(async () => {
+    const D = 864e5, t0 = Date.now() - 5 * D, set = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+    ['z1', 'z2'].forEach((d, i) => { set('track:' + d, [[29.35 + i * .02, 110.43, t0 + i * D], [29.36 + i * .02, 110.44, t0 + i * D + 3600e3]]); set('walkAlbum:' + d, 'album_zc'); set('trackName:' + d, '장가계 ' + (i + 1) + '일차'); set('walkMode:' + d, 'trip'); });
+    set('albums', [{ id: 'album_zc', name: '장가계', days: ['z1', 'z2'], last: Date.now() - D }]);
+    const cv = document.createElement('canvas'); cv.width = 64; cv.height = 48; cv.getContext('2d').fillRect(0, 0, 64, 48);
+    const jpg = await new Promise(z => cv.toBlob(z, 'image/jpeg', .9));
+    for (const [d, k] of [['z1', 0], ['z1', 1], ['z2', 2]]) { const f = new File([jpg], 'p.jpg', { type: 'image/jpeg', lastModified: t0 + (d === 'z2' ? D : 0) + k * 60e3 + 60e3 }); f.mdLL = [29.35, 110.43]; await __T.photoAddFiles([d], [f]); }
+    const ps1 = await __T.photoList('z1'); set('walkCover:album_zc', ps1[0].id); return ps1[0].id;
+  });
+  await page.goto(BASE); await sleep(2500);
+  const bg = await page.evaluate(() => { const a = [...document.querySelectorAll('.c-st')].find(e => e.dataset.t === 'album_zc'); return a ? a.innerHTML.length : -1; });
+  const got = await page.evaluate(async id => { const ps = await __T.photoList('z1'); const p = ps.find(q => q.id === id); const a = [...document.querySelectorAll('.c-st')].find(e => e.dataset.t === 'album_zc'); return !!(a && p && a.rec && a.rec.first && a.rec.first.id === id); }, r);
+  ok(bg > 0 && got, '여행 카드 사진이 여행 대표 사진(walkCover:여행)이어야 해요(가장 최근 날 사진이 아니라)');
+  noErr(page, '첫 화면 여행 카드 대표 사진');
+});
+
 await browser.close();
 server.close();
 console.log(`\n결과: 통과 ${pass} · 실패 ${fail}` + (fails.length ? '\n실패: ' + fails.join(', ') : ''));
