@@ -1608,7 +1608,8 @@ html.tv-page .tv-it.ok .tv-nx{background:none;color:#E0522F;padding:0}
       var L = JSON.parse(localStorage.getItem(K) || '[]'), t = Date.now(), l = L[L.length - 1];
       if (l && l.m === m && t - l.t < 60000) { l.n = (l.n || 1) + 1; l.t = t; }
       else L.push({ t: t, v: window.MPD_VER || '?', m: m, s: String(st || '').split('\n').slice(0, 4).join('\n').replace(/https?:\/\/[^\s)]*\/([^\/\s)?#]+)[^\s)]*/g, '$1').slice(0, 400), u: q() });
-      localStorage.setItem(K, JSON.stringify(L.slice(-50)));
+      try { localStorage.setItem(K, JSON.stringify(L.slice(-50))); }
+      catch (e2) { (window.__errMem = window.__errMem || []).push(L[L.length - 1]); try { localStorage.setItem(K, JSON.stringify(L.slice(-10))); } catch (e3) {} }   // 판 -441b: 저장 칸이 가득 차도 오류는 메모리에 두고 올려요
       if (window.mpdErrUp) window.mpdErrUp();
     } catch (e) {}
   }
@@ -1661,8 +1662,23 @@ function rid(n) { const a = new Uint32Array(n); crypto.getRandomValues(a); retur
 var GV = new URLSearchParams(location.search).get('v') ? { kv: new Map(), photos: [], r: '', loading: true } : null;
 const ls = {
   get(k, d) { try { const v = GV ? GV.kv.get(k) : localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } },
-  set(k, v) { try { if (GV) GV.kv.set(k, JSON.stringify(v)); else localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } }
+  set(k, v) { try { if (GV) GV.kv.set(k, JSON.stringify(v)); else localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return !GV && lsRescue(k, JSON.stringify(v)); } }
 };
+// 판 -441b (사용자 '홍성군 만들다 문제가 생겼어요' · 오류 기록이 12:19 뒤로 안 올라옴): 휴대폰 안 저장 칸(localStorage, 약 5MB)이 가득 차면
+//   저장이 소리 없이 안 됐어요(기록 길·오류 기록까지). 판 -434 사진첩 훑기(tripScan)가 사진 위치 수만 개를 넣은 게 까닭으로 봄
+//   → 가득 차면 다시 만들 수 있는 것(이름·나라 기억, 사진첩 훑은 결과 등)만 비우고 한 번 더 저장. 기록·사진·계획은 안 건드려요
+var LS_CACHE = ['famNames', 'tripSugName', 'ccCell', 'peakCache', 'sbNames', 'placeInfo', 'labAiLog', 'filmTestLog', 'tripScan'];
+function lsRescue(k, s) {
+  for (const c of LS_CACHE) { if (c === k) continue;
+    try { if (c === 'errLog' || localStorage.getItem(c) == null) continue; localStorage.removeItem(c); } catch { continue; }
+    try { localStorage.setItem(k, s); if (!lsRescue.said) { lsRescue.said = 1; window.mpdErr && window.mpdErr('저장 칸 가득: ' + c + ' 비우고 ' + String(k).split(':')[0] + ' 저장'); } return true; } catch {} }
+  if (!lsRescue.bad) { lsRescue.bad = 1; window.mpdErr && window.mpdErr('저장 칸 가득: ' + String(k).split(':')[0] + ' 저장 못 함 · ' + lsUse().slice(0, 200)); }
+  return false;
+}
+function lsUse() {   // 저장 칸을 무엇이 쓰는지(이름 앞부분·글자 수만, 값은 안 봐요)
+  const m = {}; let n = 0; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i), v = localStorage.getItem(k) || '', p = k.split(':')[0]; m[p] = (m[p] || 0) + k.length + v.length; n += k.length + v.length; } } catch {}
+  return `전체 ${Math.round(n / 1000)}k · ` + Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([p, c]) => `${p} ${Math.round(c / 1000)}k`).join(' · ');
+}
 // 분위기(테마): 'sea' 바닷가(기본, 2026-10-16) / 'mt' 예전 산 분위기. 첫 화면 맨 아래에서 바꿔요
 document.documentElement.dataset.theme = 'sea';   // 판 -274: 화면 분위기 고르기 뺌(새 디자인이 덮어서 차이가 없음)
 { const d = document.createElement('div'); d.className = 'sky-clouds'; d.setAttribute('aria-hidden', 'true'); document.body.prepend(d); }   // 바닷가일 때 하늘에 흘러가는 구름
@@ -4031,9 +4047,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.11.30-441-ptsmall';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.11.30-441b-lsfull';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "지난 사진으로 여행을 만들 때 멈추던 것을 고쳤어요 · 새 앱은 휴대폰이 사진을 작게 줄여 넘겨서 빠르고 멈추지 않아요 · 사진 넣기에서 많이 골라도 앱이 꺼지지 않게 했어요";
+const UI_NOTES = "휴대폰 안 저장 칸이 가득 차서 여행 만들기와 오류 기록이 안 되던 것을 고쳤어요 · 사진첩에서 찾은 위치는 날마다 몇 곳만 남겨요 · 가득 차면 다시 만들 수 있는 것만 비우고 저장해요";
 window.MPD_VER = UI_VER;
 // 판 -296 (사용자 'MPD는 좀 불안해, 가끔씩 딴 화면으로 바뀌고 사진도 바뀌고'): 화면을 한 번이라도 만졌으면 앱이 저절로 다시 불러오지 않아요
 var MD_TOUCHED = false;
@@ -5236,19 +5252,19 @@ function profileEdit(done, pick) {
 }
 // 🐞 오류 기록(판 -293): 머리의 작은 스크립트가 errLog에 적고, 여기서 보여 주고 올려요
 //   올리는 곳 rooms/mpderr/e/{기기 번호} = {d: JSON, t} — 개발 쪽이 '안 돼요' 때 읽어 봐요. 1분에 한 번까지, 위치·사진·주소 값은 안 들어가요
-function errList() { let L = []; try { L = JSON.parse(localStorage.getItem('errLog') || '[]'); } catch {} return Array.isArray(L) ? L : []; }   // 판 -369: 받은 링크 보기(GV)에서도 머리 스크립트가 적은 그대로
+function errList() { let L = []; try { L = JSON.parse(localStorage.getItem('errLog') || '[]'); } catch {} if (!Array.isArray(L)) L = []; const M = window.__errMem || []; return M.length ? L.concat(M.filter(e => !L.some(x => x.t === e.t && x.m === e.m))).sort((a, b) => a.t - b.t) : L; }   // 판 -369: 받은 링크 보기(GV)에서도 머리 스크립트가 적은 그대로
 let errUpT = null;
 function errUp(now) {
   if (LAB_QUIET || !navigator.onLine) return;
   clearTimeout(errUpT);
   errUpT = setTimeout(async () => {
-    const L = errList(), last = ls.get('errUpAt', 0);
+    const L = errList(), last = Math.max(ls.get('errUpAt', 0), errUp.at || 0);
     if (!L.length || (L[L.length - 1].t <= last && !now)) return;
     if (!now && Date.now() - (ls.get('errUpTry', 0)) < 60000) { errUp(); return; }
     ls.set('errUpTry', Date.now());
     try {
-      await fsPut(`rooms/mpderr/e/${uid}`, JSON.stringify({ id: uid, v: UI_VER, w: whereNow().t, ua: navigator.userAgent.slice(0, 160), at: Date.now(), L: L.slice(-30) }));
-      ls.set('errUpAt', L[L.length - 1].t);
+      await fsPut(`rooms/mpderr/e/${uid}`, JSON.stringify({ id: uid, v: UI_VER, w: whereNow().t, ua: navigator.userAgent.slice(0, 160), at: Date.now(), st: lsUse(), L: L.slice(-30) }));
+      ls.set('errUpAt', L[L.length - 1].t); errUp.at = L[L.length - 1].t;
     } catch {}
   }, now ? 0 : 5000);
 }
@@ -15948,7 +15964,7 @@ async function photoLive(all) {
         await galleryOffer(a.days.filter(d => d !== w)); done[a.id] = td; ls.set('galAutoDay', done); } }
   } catch {} finally { photoLiveBusy = false; }
 }
-if (!LAB_QUIET && !GV) { setTimeout(() => ptFixDays(), 25000); setTimeout(ptJobResume, 2500); }   // 판 -439 사진으로 만든 여행의 빠진 날 채우기
+if (!LAB_QUIET && !GV) { tripScanSlim(); setTimeout(() => ptFixDays(), 25000); setTimeout(ptJobResume, 2500); }   // 판 -439 사진으로 만든 여행의 빠진 날 채우기
 if (!LAB_QUIET) { setTimeout(() => photoLive(true), 15000); setInterval(() => photoLive(false), 30 * 60000); document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(() => photoLive(false), 9000); }); }
 // 판 -395: 기록 중에 보낸 '들어와서 보기' 링크는 기록 중 10분마다(화면 켤 때도) 바뀐 것만 같은 링크에 다시 올려요(오늘 기록과 그 여행)
 function guestLive() { if (GV || LAB_QUIET) return; const w = ls.get('walkNow', null); if (!w) return; const aid = ls.get('walkAlbum:' + w, null); for (const t of [w, aid]) if (t) try { guestAuto(t); } catch {} }
@@ -16046,12 +16062,19 @@ async function tripScanRun(ask) {
       ask = false;
     }
     const fk = tsDay(from);
-    S.geo = (S.geo || []).filter(g => g[0] < from).concat(geo).sort((a, b) => a[0] - b[0]);
+    S.geo = tripGeoThin((S.geo || []).filter(g => g[0] < from).concat(geo));
     for (const k of Object.keys(S.n || {})) if (k >= fk) delete S.n[k];
     S.n = Object.assign(S.n || {}, n); S.to = now; S.at = now;
     ls.set('tripScan', S); return S;
   })().finally(() => { tripScanRun.p = null; });
 }
+// 판 -441b: 사진첩 훑은 위치는 날마다 2km 넘게 떨어진 곳만(하루 12곳까지) 남겨요 — 예전엔 30분마다 하나씩 수만 개를 저장 칸에 넣어 가득 찼어요
+function tripGeoThin(geo) {
+  const out = [], day = new Map();
+  for (const g of geo.slice().sort((a, b) => a[0] - b[0])) { const k = tsDay(g[0]), L = day.get(k) || []; if (L.length >= 12 || L.some(q => dist(q[1], q[2], g[1], g[2]) < 2000)) continue; L.push(g); day.set(k, L); out.push(g); }
+  return out;
+}
+function tripScanSlim() { try { const raw = localStorage.getItem('tripScan'); if (!raw || raw.length < 60000) return; const S = JSON.parse(raw), n0 = (S.geo || []).length; S.geo = tripGeoThin(S.geo || []); localStorage.setItem('tripScan', JSON.stringify(S)); window.mpdErr && window.mpdErr(`사진첩 훑은 결과 줄임 ${Math.round(raw.length / 1000)}k → ${Math.round(JSON.stringify(S).length / 1000)}k (위치 ${n0} → ${S.geo.length})`); } catch {} }
 function tripHome(geo) {   // 집 = 사진 찍은 날이 가장 많은 10km 칸의 가운데 · geo: [[ts, lat, lng], …]
   const cells = new Map(); for (const g of geo) { const c = Math.round(g[1] * 10) + '/' + Math.round(g[2] * 10); if (!cells.has(c)) cells.set(c, { d: new Set(), g: [] }); const o = cells.get(c); o.d.add(tsDay(g[0])); o.g.push(g); }
   let H = null; for (const o of cells.values()) if (!H || o.d.size > H.d.size) H = o;
@@ -16150,7 +16173,7 @@ function tripSugMake(s, nm, card, getItems) {   // getItems: 사진첩 말고 �
       try { if (cloudUser) await Promise.race([cloudSync(true), new Promise(z => setTimeout(z, 1500))]); } catch {}
       location.href = location.pathname + '?my=1&t=' + encodeURIComponent(r.al);
     } catch (e) { tripSugMake.busy = false; ls.set('ptJob', null); try { window.mpdErr && window.mpdErr('찾은 여행 만들기 오류: ' + String(e && (e.message || e)).slice(0, 120)); } catch {}
-      prog(/perm|권한|denied/i.test(String(e && e.message || '')) ? '사진을 볼 수 있게 허락해 주세요 (설정 → 애플리케이션 → MPD → 권한 → 사진)' : '만들다 문제가 생겼어요. 카드를 한 번 더 누르면 이어서 만들어요.'); setTimeout(() => sb.remove(), 3500); }
+      prog(/perm|권한|denied/i.test(String(e && e.message || '')) ? '사진을 볼 수 있게 허락해 주세요 (설정 → 애플리케이션 → MPD → 권한 → 사진)' : '만들다 문제가 생겼어요. 카드를 한 번 더 누르면 이어서 만들어요. (' + String(e && (e.message || e)).slice(0, 60) + ')'); setTimeout(() => sb.remove(), 3500); }
   })();
 }
 function ptJobResume() {   // 판 -440: 끊긴 '찾은 여행 만들기'를 이어서

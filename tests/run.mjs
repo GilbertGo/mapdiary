@@ -10,7 +10,7 @@ import { chromium } from 'playwright';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const LEAF = path.join(ROOT, 'tests/node_modules/leaflet/dist');
-const EXPOSE = ['pfRead', 'pfFind', 'tripHome', 'planNameNear', 'famPick', 'famKr', 'tsDayData', 'addPhotos', 'phDedupe', 'tsSame', 'tripPhotoPick', 'photoDayOf', 'photoAddFiles', 'cloudSync', 'recSig', 'recPack', 'planOwnNear', 'planOwnHero', 'planRealDay', 'planDayOfTs', 'planSeenT', 'planDone', 'tripLocEnd', 'photoReplace', 'photoPlace', 'modeGrid', 'crewGet', 'photoLive', 'icoSvg', 'mateAdd', 'mateList', 'mateDel', 'mateBig', 'origFind', 'origGet', 'origCfg', 'sealRaw', 'openRaw', 'albumDayN', 'dayNameFix', 'albumPlan', 'spotMarkers', 'nmDeclutter', 'gapFill', 'gapUndo', 'trackGaps', 'hzKind', 'planRealSegs', 'tripAutoEnsure', 'albumRoll', 'planPast', 'mapHzArgs', 'destFx', 'cardDistStats', 'trackStats', 'recApply', 'permSheet', 'koNameInfo', 'koPlaceCC', 'koHanjaLoad', 'expWho', 'planAskName', 'permOf', 'permIsV', 'trSet', 'planPhotos', 'filmTripRange', 'filmInset', 'filmAutoStyle', 'photoPut', 'photoDel', 'photoList', 'planSave', 'planDel', 'planAll', 'planMerge', 'errSheet', 'trackAdd', 'trackLoad', 'trackStats', 'trackModes', 'flyFlags', 'planCopy', 'planPack', 'planUnpack', 'backupMake', 'backupLoad', 'goneMark', 'recMerge', 'trRoom', 'trSet', 'autoFix', 'autoSt', 'expCalc', 'expGuess', 'decoSync', 'planHeroAll', 'planHeroTake', 'tripMeSync', 'trLocOne', 'trLoginNeed', 'permIsV0', 'ptMake', 'ptOpen', 'ptWallTs', 'ptRoute', 'cRecordSheet', 'filmSplitSel', 'filmSplitAt', 'filmDirector', 'filmPhotoPlace', 'filmAt', 'FILM_STYLES', 'filmAiHero', 'vtGet', 'koHanjaWire', 'filmPath', 'filmCoverG', 'stepDayFeed', 'guestLink', 'guestDrop', 'shrinkImage', 'mapTiles', 'showPhoto', 'galleryOffer', 'stepSample', 'stepShake', 'gapAuto', 'photoPtsFill', 'ptFixDays'];
+const EXPOSE = ['ls', 'lsUse', 'tripGeoThin', 'pfRead', 'pfFind', 'tripHome', 'planNameNear', 'famPick', 'famKr', 'tsDayData', 'addPhotos', 'phDedupe', 'tsSame', 'tripPhotoPick', 'photoDayOf', 'photoAddFiles', 'cloudSync', 'recSig', 'recPack', 'planOwnNear', 'planOwnHero', 'planRealDay', 'planDayOfTs', 'planSeenT', 'planDone', 'tripLocEnd', 'photoReplace', 'photoPlace', 'modeGrid', 'crewGet', 'photoLive', 'icoSvg', 'mateAdd', 'mateList', 'mateDel', 'mateBig', 'origFind', 'origGet', 'origCfg', 'sealRaw', 'openRaw', 'albumDayN', 'dayNameFix', 'albumPlan', 'spotMarkers', 'nmDeclutter', 'gapFill', 'gapUndo', 'trackGaps', 'hzKind', 'planRealSegs', 'tripAutoEnsure', 'albumRoll', 'planPast', 'mapHzArgs', 'destFx', 'cardDistStats', 'trackStats', 'recApply', 'permSheet', 'koNameInfo', 'koPlaceCC', 'koHanjaLoad', 'expWho', 'planAskName', 'permOf', 'permIsV', 'trSet', 'planPhotos', 'filmTripRange', 'filmInset', 'filmAutoStyle', 'photoPut', 'photoDel', 'photoList', 'planSave', 'planDel', 'planAll', 'planMerge', 'errSheet', 'trackAdd', 'trackLoad', 'trackStats', 'trackModes', 'flyFlags', 'planCopy', 'planPack', 'planUnpack', 'backupMake', 'backupLoad', 'goneMark', 'recMerge', 'trRoom', 'trSet', 'autoFix', 'autoSt', 'expCalc', 'expGuess', 'decoSync', 'planHeroAll', 'planHeroTake', 'tripMeSync', 'trLocOne', 'trLoginNeed', 'permIsV0', 'ptMake', 'ptOpen', 'ptWallTs', 'ptRoute', 'cRecordSheet', 'filmSplitSel', 'filmSplitAt', 'filmDirector', 'filmPhotoPlace', 'filmAt', 'FILM_STYLES', 'filmAiHero', 'vtGet', 'koHanjaWire', 'filmPath', 'filmCoverG', 'stepDayFeed', 'guestLink', 'guestDrop', 'shrinkImage', 'mapTiles', 'showPhoto', 'galleryOffer', 'stepSample', 'stepShake', 'gapAuto', 'photoPtsFill', 'ptFixDays'];
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.json': 'application/json', '.webmanifest': 'application/json', '.txt': 'text/plain; charset=utf-8' };
 
 // 저장소를 /mapdiary/ 주소로 띄움 (GitHub Pages와 같은 모양)
@@ -2539,6 +2539,31 @@ await test('찾은 여행 만들기: 끊기면 이어서', async page => {
   await page.goto(BASE + '?my=1'); await sleep(9000);
   const r = await page.evaluate(() => ({ job: localStorage.getItem('ptJob'), al: (JSON.parse(localStorage.getItem('albums') || '[]')).filter(a => a.name === '당진시 여행').map(a => a.days.length), url: location.search }));
   ok(r.al.length === 1 && r.al[0] === 2 && (r.job == null || r.job === 'null'), '끊긴 만들기를 이어서 이틀 여행으로 끝내야 해요: ' + JSON.stringify(r));
+});
+await test('저장 칸이 가득 차도 기록은 저장 · 사진첩 훑은 결과 줄이기 · 오류 기록은 메모리로 (판 -441b)', async page => {
+  await page.goto(BASE + '?my=1'); await sleep(800);
+  const r = await page.evaluate(async () => {
+    const D = 864e5, t0 = Date.now() - 400 * D, geo = [];
+    for (let i = 0; i < 30000; i++) geo.push([t0 + i * 1800e3 / 2, 37.4 + (i % 7) * 0.0003, 127.1]);   // 30분마다 → 수만 개(집 근처)
+    localStorage.setItem('tripScan', JSON.stringify({ to: Date.now(), at: Date.now(), geo, n: {} })); localStorage.setItem('famNames', JSON.stringify({ a: 'x'.repeat(300000) }));
+    const big0 = localStorage.getItem('tripScan').length;
+    let k = 0; try { for (;; k++) localStorage.setItem('zfill' + k, 'y'.repeat(200000)); } catch {}   // 가득 채움
+    try { for (let j = 0; ; j++) localStorage.setItem('zfine' + j, 'y'.repeat(2000)); } catch {}
+    const ok = __T.ls.set('track:walk_full', Array.from({ length: 400 }, (_, i) => [37.5 + i * 1e-4, 127 + i * 1e-4, Date.now() + i * 1000]));
+    const saved = !!localStorage.getItem('track:walk_full'), fam = localStorage.getItem('famNames') == null;
+    window.mpdErr('시험 오류 한 줄');
+    const thin = __T.tripGeoThin(geo).length, use = __T.lsUse();
+    for (let i = 0; i <= k; i++) localStorage.removeItem('zfill' + i); for (let j = 0; j < 5000; j++) localStorage.removeItem('zfine' + j);
+    return { ok, saved, fam, big0, thin, use, mem: (window.__errMem || []).length + JSON.parse(localStorage.getItem('errLog') || '[]').filter(e => /시험 오류/.test(e.m)).length };
+  });
+  ok(r.ok && r.saved && r.fam, '가득 찼을 때 캐시를 비우고 기록을 저장해야 해요: ' + JSON.stringify(r));
+  ok(r.thin < 1000, '사진첩 위치를 날마다 몇 곳만 남겨야 해요: ' + r.thin);
+  ok(r.mem >= 1, '가득 차도 오류 기록은 남아야 해요');
+  ok(/전체 \d+k/.test(r.use), '저장 칸 쓰임 글: ' + r.use);
+  await page.evaluate(() => { const D = 864e5, t0 = Date.now() - 400 * D, geo = []; for (let i = 0; i < 20000; i++) geo.push([t0 + i * 900e3, 37.4, 127.1]); localStorage.setItem('tripScan', JSON.stringify({ to: Date.now(), at: Date.now(), geo, n: {} })); });
+  await page.goto(BASE + '?my=1'); await sleep(1500);
+  const after = await page.evaluate(() => ({ n: JSON.parse(localStorage.getItem('tripScan')).geo.length, log: JSON.parse(localStorage.getItem('errLog') || '[]').some(e => /훑은 결과 줄임/.test(e.m)) }));
+  ok(after.n < 1000 && after.log, '켤 때 사진첩 훑은 결과를 줄여야 해요: ' + JSON.stringify(after));
 });
 await test('찾은 여행 만들기: 새 앱은 원본을 안 받고 휴대폰이 줄인 사진으로 (판 -441)', async page => {
   await page.route(u => u.hostname === 'nominatim.openstreetmap.org', r => r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
