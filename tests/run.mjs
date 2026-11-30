@@ -2339,6 +2339,34 @@ await test('여행 사진 고르기 · 시작부터 끝까지 모두 보이고 �
   noErr(page, '여행 사진 고르기');
 });
 
+await test('사진 줄 · 가운데 사진 저절로 고르기 · 누르면 가운데로 (판 -444)', async page => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(BASE + '?my=1'); await sleep(500);
+  await page.evaluate(async () => {
+    const t0 = Date.now() - 864e5, tr = []; for (let k = 0; k < 40; k++) tr.push([37.58 + k * .0005, 126.96 + k * .0004, t0 + k * 60e3]);
+    localStorage.setItem('track:pm1', JSON.stringify(tr)); localStorage.setItem('trackName:pm1', JSON.stringify('사진 줄'));
+    const cv = document.createElement('canvas'); cv.width = 64; cv.height = 48; cv.getContext('2d').fillRect(0, 0, 64, 48);
+    const jpg = await new Promise(z => cv.toBlob(z, 'image/jpeg', .9));
+    for (let i = 0; i < 12; i++) { const f = new File([jpg], 'p.jpg', { type: 'image/jpeg', lastModified: t0 + i * 3 * 60e3 }); f.mdLL = [37.58 + i * .0015, 126.96 + i * .0012]; await __T.photoAddFiles(['pm1'], [f]); }
+  });
+  await page.goto(BASE + '?my=1&t=pm1'); await sleep(1800);
+  const r = await page.evaluate(async () => {
+    const W = ms => new Promise(z => setTimeout(z, ms)), g = document.querySelector('.gallery'), L = [...g.querySelectorAll('img[data-pid]')];
+    const mid = e => { const a = g.getBoundingClientRect(), b = e.getBoundingClientRect(); return Math.abs(b.left + b.width / 2 - (a.left + a.width / 2)); };
+    const ord0 = L.map(e => e.dataset.pid).join(), first = g.querySelectorAll('.sel').length;
+    const tgt = L[6]; tgt.click(); await W(1200);
+    const centered = mid(tgt) < 20, sel6 = tgt.classList.contains('sel'), big0 = !!document.querySelector('img[alt="찍은 사진"]');
+    g.scrollBy({ left: tgt.getBoundingClientRect().width * 2.2 }); await W(700);
+    const now = g.querySelector('.sel'), auto = now && now !== tgt && mid(now) < tgt.getBoundingClientRect().width;
+    now.click(); await W(400);
+    return { first, centered, sel6, big0, auto, big: !!document.querySelector('img[alt="찍은 사진"]'), same: [...g.querySelectorAll('img[data-pid]')].map(e => e.dataset.pid).join() === ord0, pin: document.querySelectorAll('.ph-sel').length };
+  });
+  ok(r.first === 1, '처음에 가운데 사진이 골라져 있어야 해요: ' + JSON.stringify(r));
+  ok(r.centered && r.sel6 && !r.big0, '누른 사진이 가운데로 오고 골라져야 해요(크게는 아님): ' + JSON.stringify(r));
+  ok(r.auto && r.pin === 1, '넘기다 멈추면 가운데 사진이 골라져야 해요: ' + JSON.stringify(r));
+  ok(r.big && r.same, '가운데(골라진) 사진을 누르면 크게, 사진 차례는 그대로: ' + JSON.stringify(r));
+  noErr(page, '사진 줄 가운데');
+});
 // ─── 판 -419: 고른 사진과 찍은 곳 빨간 테두리 ───
 await test('기록 보기 · 사진 한 번 누르면 고르고 지도에 찍은 곳, 한 번 더 누르면 크게 (판 -419·-426)', async page => {
   await page.goto(BASE + '?my=1'); await sleep(500);
@@ -2351,7 +2379,7 @@ await test('기록 보기 · 사진 한 번 누르면 고르고 지도에 찍은
   });
   await page.goto(BASE + '?my=1&t=hs1'); await sleep(1500);
   const r = await page.evaluate(async () => {
-    const g = document.querySelector('.gallery'), im = g.querySelectorAll('img[data-pid]')[2];
+    const g = document.querySelector('.gallery'), im = [...g.querySelectorAll('img[data-pid]')].find(e => !e.classList.contains('sel'));   // 판 -444: 처음엔 가운데 사진이 골라져 있어요
     im.click(); await new Promise(z => setTimeout(z, 300));
     const sel = g.querySelectorAll('.sel').length, pin = document.querySelectorAll('.ph-sel').length, big0 = !!document.querySelector('img[alt="찍은 사진"]');
     im.click(); await new Promise(z => setTimeout(z, 300));
