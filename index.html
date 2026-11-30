@@ -1848,20 +1848,24 @@ async function famName(la, ln) {
   return undefined;
 }
 const STAY_DEF = /^(\d{1,2}:\d{2}) 들른 곳$/;
-let stayQ = Promise.resolve();
+let stayQ = Promise.resolve(), famQ = Promise.resolve();
+async function stayKo(n) {   // 중국·대만·홍콩 한자 이름 → 우리 한자 읽기
+  if (n && /[一-鿿]/.test(n)) try { const T = await koHanjaLoad(), h = (n.match(/^[^A-Za-z]+/) || [n])[0].trim(); const r = T && koHanjaRead(T, h); if (r && !/[一-鿿]/.test(r)) n = r; } catch {}
+  return n;
+}
 function stayNameLater(s, cb) {
   const m = s && s.k === 'stay' && Number.isFinite(s.lat) && Number.isFinite(s.lng) && STAY_DEF.exec(String(s.n || '').trim()); if (!m) return;
   const k = `${(+s.lat).toFixed(4)}_${(+s.lng).toFixed(4)}`;
+  // 판 -435 (사용자 '신옥리? 관려펑가도? 그게 뭐야?' → '바꿔' · '여행계획에 있던 명칭도 참고해'): ① 여행 계획 장소 이름 ② 외국은 근처 관광지(famName) ③ 예전 동네·길 이름
+  const pn = planNameNear(s.lat, s.lng, s.ts); if (pn) { try { cb(`${m[1]} ${pn}`); } catch {} return; }
   stayQ = stayQ.then(async () => {
     const D = ls.get('sbNames', {}) || {}; let n = k in D ? D[k] : undefined, net = false;
-    // 판 -435: 외국은 근처 유명한 관광지 이름 먼저(famName) — 없을 때만 예전 동네·길 이름
-    const pn = planNameNear(s.lat, s.lng, s.ts); if (pn) { try { cb(`${m[1]} ${pn}`); } catch {} return; }   // 판 -435 사용자 '여행계획에 있던 명칭도 참고해'
-    if (!famKr(s.lat, s.lng)) { const F = ls.get('famNames', {}) || {}; let f = k in F ? F[k] : undefined;
-      if (f === undefined && navigator.onLine && !LAB_QUIET) { f = await famName(s.lat, s.lng); net = true; }
-      if (f) n = f; }
+    const F = famKr(s.lat, s.lng) ? null : ls.get('famNames', {}) || {}, f0 = F && k in F ? F[k] : undefined; if (f0) n = f0;
     if (n === undefined && navigator.onLine && !LAB_QUIET) { n = await postRevName(s.lat, s.lng); net = true; }
-    if (n && /[一-鿿]/.test(n)) try { const T = await koHanjaLoad(), h = (n.match(/^[^A-Za-z]+/) || [n])[0].trim(); const r = T && koHanjaRead(T, h); if (r && !/[一-鿿]/.test(r)) n = r; } catch {}
+    n = await stayKo(n);
     if (n) try { cb(`${m[1]} ${n}`); } catch {}
+    // 관광지 찾기(Overpass)는 따로 줄 서서: 먼저 예전 이름을 보이고, 찾으면 바꿔요
+    if (F && f0 === undefined && navigator.onLine && !LAB_QUIET) famQ = famQ.then(async () => { const f = await stayKo(await famName(s.lat, s.lng)); if (f) try { cb(`${m[1]} ${f}`); } catch {} }).catch(() => {});
     if (net) await new Promise(r => setTimeout(r, 1100));
   }).catch(() => {});
 }
