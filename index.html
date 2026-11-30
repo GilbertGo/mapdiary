@@ -4021,9 +4021,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.11.30-435-famname';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.11.30-436-sugonce';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "들른 곳 이름을 여행 계획 장소 이름으로 먼저 보여 줘요 · 외국은 계획에 없으면 동네 이름 대신 근처 관광지 이름으로";
+const UI_NOTES = "사진첩에서 찾은 여행을 만든 뒤 뒤로 오면 같은 추천이 남아 또 만들어지던 것을 고쳤어요 · 이미 만든 날짜는 그 여행을 열어요";
 window.MPD_VER = UI_VER;
 // 판 -296 (사용자 'MPD는 좀 불안해, 가끔씩 딴 화면으로 바뀌고 사진도 바뀌고'): 화면을 한 번이라도 만졌으면 앱이 저절로 다시 불러오지 않아요
 var MD_TOUCHED = false;
@@ -16061,7 +16061,15 @@ async function tripSugName(s) {
     if (nm) { N[s.key] = nm; ls.set('tripSugName', N); } return nm;
   } catch { return ''; } finally { tripSugName.q--; }
 }
-function tripSugMake(s, nm) {
+function tripSugMake(s, nm, card) {
+  // 판 -436 (사용자 '사진 넣기완료했는데. 누르면 또 새로시작하네'): 만든 뒤 뒤로 가면 휴대폰이 예전 화면(카드 그대로)을 다시 보여 줘서 또 만들었어요
+  //   → 누르자마자 그 추천을 '만든 것'으로 표시하고 카드를 치워요. 그 날짜 기록이 이미 있으면 새로 만들지 않고 그 여행을 열어요
+  if (tripSugMake.busy) return;
+  const days = new Set(); for (let i = tsDayN(s.a); i <= tsDayN(s.b); i++) days.add(new Date(i * 864e5).toISOString().slice(0, 10));
+  const had = pastTrips().find(x => !x.album && x.info && days.has(tsDay(x.info.startAt)));
+  const mark = () => { ls.set('tripSugGone', [...new Set([...(ls.get('tripSugGone', []) || []), s.key])].slice(-200)); try { card && card.remove(); } catch {} };
+  if (had) { mark(); const al = (albumsLoad().find(a => (a.days || []).includes(had.t)) || {}).id; location.href = location.pathname + '?my=1&t=' + encodeURIComponent(al || had.t); return; }
+  tripSugMake.busy = true;
   const G = window.mdNativePhotos, msg = el('p', { class: 'sub', style: 'margin:0', role: 'status', text: '사진첩에서 그때 사진을 모으는 중…' });
   const sb = el('div', { class: 'sheet-bg', style: 'z-index:4100' }, el('div', { class: 'sheet', role: 'dialog', 'aria-label': '지난 여행 만들기' }, el('h2', { text: nm ? `${nm} 여행` : '지난 여행' }), msg));
   document.body.append(sb); const prog = t => { msg.textContent = t; };
@@ -16070,11 +16078,11 @@ function tripSugMake(s, nm) {
       const r0 = await G.range(Date.parse(s.a + 'T00:00:00Z') - 15 * 3600000, Date.parse(s.b + 'T00:00:00Z') + 39 * 3600000);
       const items = (r0.items || []).map(x => ({ name: x.name, uri: x.uri, ts: +x.ts || 0, lat: isFinite(x.lat) && x.lat !== 0 ? +x.lat : null, lng: isFinite(x.lng) && x.lng !== 0 ? +x.lng : null }));
       const r = await ptMake(items, nm ? `${nm} 여행` : '', [s.a, s.b], prog);
-      if (r.err) { prog(r.err === 'noloc' ? '사진에 위치 정보가 없어서 못 만들었어요.' : '그 기간 사진을 못 찾았어요.'); setTimeout(() => sb.remove(), 2500); return; }
-      toastLater(`'${r.name}' ${r.n}일을 만들었어요 · 사진 ${r.ph}장`);
+      if (r.err) { tripSugMake.busy = false; prog(r.err === 'noloc' ? '사진에 위치 정보가 없어서 못 만들었어요.' : '그 기간 사진을 못 찾았어요.'); setTimeout(() => sb.remove(), 2500); return; }
+      mark(); toastLater(`'${r.name}' ${r.n}일을 만들었어요 · 사진 ${r.ph}장`);
       try { if (cloudUser) await Promise.race([cloudSync(true), new Promise(z => setTimeout(z, 1500))]); } catch {}
       location.href = location.pathname + '?my=1&t=' + encodeURIComponent(r.al);
-    } catch { prog('사진을 볼 수 있게 허락해 주세요 (설정 → 애플리케이션 → MPD → 권한 → 사진)'); setTimeout(() => sb.remove(), 3000); }
+    } catch { tripSugMake.busy = false; prog('사진을 볼 수 있게 허락해 주세요 (설정 → 애플리케이션 → MPD → 권한 → 사진)'); setTimeout(() => sb.remove(), 3000); }
   })();
 }
 function tripSugBox() {
@@ -16086,13 +16094,14 @@ function tripSugBox() {
       el('button', { type: 'button', 'aria-label': '이 추천 안 보기', style: 'position:absolute;right:10px;top:10px;width:32px;height:32px;border-radius:16px;border:none;background:rgba(0,0,0,.45);color:#fff;font-size:18px;line-height:1',
         text: '✕', onclick: e => { e.preventDefault(); e.stopPropagation(); ls.set('tripSugGone', [...(ls.get('tripSugGone', []) || []), s.key].slice(-200)); c.remove(); if (!box.querySelector('.n-rc')) box.replaceChildren(); } }));
     let nm = '';
-    const c = el('a', { class: 'n-rc', href: '#', onclick: e => { e.preventDefault(); tripSugMake(s, nm); } }, im, h3, el('p', { text: fmt(s) + ' · 누르면 기록으로 만들어요' }));
+    const c = el('a', { class: 'n-rc', href: '#', onclick: e => { e.preventDefault(); tripSugMake(s, nm, c); } }, im, h3, el('p', { text: fmt(s) + ' · 누르면 기록으로 만들어요' }));
     tripSugName(s).then(v => { nm = v; h3.textContent = v ? `${v} 여행` : '지난 여행'; });
     G.between(s.ts - 60000, s.ts + 60000).then(async L => { const x = (L || [])[0]; if (!x) return; const u = await shrinkImage(await G.blob(x.uri), 640, 'url', 0.75); im.style.backgroundImage = `url("${u}")`; }).catch(() => {});
     return c;
   };
   const draw = S => { const L = tripFind(S); box.replaceChildren(...(L.length ? [el('div', { class: 'ml-mh', text: `사진첩에서 찾은 여행 ${L.length}` }), ...L.map(card)] : [])); };
   const S = ls.get('tripScan', null); if (S) draw(S);
+  addEventListener('pageshow', e => { if (e.persisted && box.isConnected) { tripSugMake.busy = false; const S2 = ls.get('tripScan', null); if (S2) draw(S2); } });   // 판 -436 뒤로 와도 새로
   if (!S || Date.now() - (S.at || 0) > 12 * 3600000) tripScanRun(false).then(R => {
     if (R && R.perm === false && !S) box.replaceChildren(el('button', { class: 'btn line full', onclick: async e => { e.target.disabled = true; e.target.textContent = '사진첩을 훑는 중… (처음엔 1~2분)'; const R2 = await tripScanRun(true); if (R2 && R2.geo) draw(R2); else e.target.textContent = '사진·사진 위치를 허락해야 찾을 수 있어요'; } }, '사진첩에서 지난 여행 찾아보기'));
     else if (R && R.geo && box.isConnected) draw(R);
