@@ -2436,11 +2436,12 @@ await test('여행 결과 화면 · 사진 한 번 누르면 지도에 찍은 �
     const img = document.querySelector('.ts-sc img'); if (!img) return { none: true };
     img.click(); await new Promise(z => setTimeout(z, 100));
     const sel = img.classList.contains('sel'), pin = document.querySelectorAll('.ph-sel').length, big0 = !!document.querySelector('img[alt="찍은 사진"]') || !!document.querySelector('.ts-sv');
+    await new Promise(z => setTimeout(z, 900)); const zoomIn = !!document.querySelector('.ts-map .ph-sel');
     img.click(); await new Promise(z => setTimeout(z, 300));   // 판 -444: 한 번 더 = 그곳 크게(한 곳 화면), 거기서 사진을 누르면 크게 보기
     const sv = !!document.querySelector('.ts-sv .sv-hero img'), nm = (document.querySelector('.ts-sv h2') || {}).textContent;
     document.querySelector('.ts-sv .sv-hero img').click(); await new Promise(z => setTimeout(z, 300));
     const big = !!document.querySelector('img[alt="찍은 사진"]'), pos = getComputedStyle(document.querySelector('.ts-mapw')).position;
-    return { sel, pin, big0, sv, big, pos, nm, txt: document.querySelector('.ts-sv').textContent.includes('null') };
+    return { sel, pin, big0, zoomIn, sv, big, pos, nm, txt: document.querySelector('.ts-sv').textContent.includes('null') };
   });
   ok(r.sel && r.pin === 1 && !r.big0, '사진을 한 번 누르면 사진·지도 찍은 곳만 표시(크게 보기 아님): ' + JSON.stringify(r));
   ok(r.sv && r.big && !r.txt, '같은 사진을 두 번 누르면 그곳이 화면 가득, 거기서 누르면 크게 보여야 해요: ' + JSON.stringify(r));
