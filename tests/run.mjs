@@ -2774,7 +2774,7 @@ await test('지난 날 기록하기: 멈춘 사진은 건너뛰고 끝까지 만
 });
 
 // ─── 판 -445: 폴라스텝스식 한 곳 카드 · 한 곳 크게 · 옆으로 넘기기 ───
-await test('여행 결과 화면 · 곳마다 큰 사진에 이름, 이름 없는 들른 곳은 제목 비움, 한 곳 화면에서 다음 곳으로 (판 -445)', async page => {
+await test('여행 결과 화면 · 곳마다 큰 사진에 이름, 이름 없는 들른 곳은 제목 비움, 한 곳 화면에서 다음 곳으로 · 넘기면 지도가 따라가요 (판 -445·-447)', async page => {
   await page.goto(BASE + '?my=1'); await sleep(400);
   await page.evaluate(async () => { const set = (k, v) => localStorage.setItem(k, JSON.stringify(v)), t0 = Date.now() - 4 * 864e5, tr = [];
     for (let i = 0; i <= 200; i++) tr.push([29.10 + i * 0.001, 110.44 + i * 0.001, t0 + i * 60e3]);
@@ -2791,9 +2791,14 @@ await test('여행 결과 화면 · 곳마다 큰 사진에 이름, 이름 없�
     const img = cards[0].querySelector('.sc-big img'); img.click(); await w(80); img.click(); await w(300);
     const sv = document.querySelector('.ts-sv'); o.t1 = sv.querySelector('h2').textContent; o.mos = sv.querySelectorAll('.sv-mos img').length;
     sv.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' })); await w(200); o.t2 = sv.querySelector('h2').textContent; o.dot = sv.querySelectorAll('.sv-dots i.on').length;
-    sv.querySelector('.sv-x').click(); await w(400); o.closed = !document.querySelector('.ts-sv') && /album_sv/.test(location.href); return o; });
+    sv.querySelector('.sv-x').click(); await w(400); o.closed = !document.querySelector('.ts-sv') && /album_sv/.test(location.href);
+    // 판 -447 지도 따라가기: 둘째 곳 카드를 지도 밑으로 올리면 그 곳 핀만 크게(.cur)·지도 따라가기 표시(.ts-fol)·달리는 점, 맨 위로 가면 풀림
+    const c2 = document.querySelector('.ts-sc[data-k="0-1"]'); scrollTo(0, c2.getBoundingClientRect().top + scrollY - 380); await w(500);
+    o.fol = document.querySelector('.ts-map').classList.contains('ts-fol'); o.cur = document.querySelectorAll('.ts-pin.cur').length; o.go = document.querySelectorAll('.ts-go').length; o.done = document.querySelectorAll('.leaflet-tsDone-pane path').length;
+    scrollTo(0, 0); await w(500); o.off = !document.querySelector('.ts-map').classList.contains('ts-fol') && !document.querySelector('.ts-pin.cur'); return o; });
   ok(r.n === 2 && r.names[0] === '천문산' && r.names[1] === '' && r.small === 3 && r.more === '+1', '곳 카드(큰 사진+작은 셋, +n, 이름 없는 곳 제목 비움): ' + JSON.stringify(r));
   ok(r.t1 === '천문산' && r.mos === 4 && r.t2 === '' && r.dot === 1 && r.closed, '한 곳 화면·다음 곳·뒤로 닫기: ' + JSON.stringify(r));
+  ok(r.fol && r.cur === 1 && r.go === 1 && r.done >= 2 && r.off, '넘기면 지도가 따라가요(지금 곳 핀·달리는 점·지나온 길), 맨 위로 가면 풀려요: ' + JSON.stringify(r));
   noErr(page, '한 곳 화면');
 });
 
