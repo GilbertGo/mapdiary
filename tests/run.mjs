@@ -2525,6 +2525,21 @@ await test('찾은 여행: 위치 없는 날도 여행 날로', async page => {
   });
   ok(fx.d0 === 1 && fx.d === 3 && fx.ptv === 2, '예전에 하루로 만든 여행이 3일로 채워져야 해요: ' + JSON.stringify(fx));
 });
+// 판 -440 (사용자 '사진 넣는 중 2/48' 뒤 창이 사라짐 · '끝났는데..'): 만들다 화면이 끊기면 다시 켤 때 이어서 끝까지
+await test('찾은 여행 만들기: 끊기면 이어서', async page => {
+  await page.route(u => u.hostname === 'nominatim.openstreetmap.org', r => r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
+  await page.addInitScript(() => {
+    const D = 864e5, d = new Date(Date.now() - 20 * D); d.setHours(10, 0, 0, 0); const t0 = +d;
+    const items = []; for (let i = 0; i < 6; i++) items.push({ name: `j${i}.jpg`, uri: 'u' + i, ts: t0 + i * 3600e3 + (i > 2 ? D : 0), lat: 36.9 + i * 0.001, lng: 126.6 });
+    window.mdNativePhotos = { scan: async () => ({ perm: true, ts: [], geo: [] }), between: async () => [],
+      range: async () => ({ items }), blob: async () => { const c = document.createElement('canvas'); c.width = 40; c.height = 30; return await new Promise(z => c.toBlob(z, 'image/jpeg', 0.8)); } };
+    const k = t => { const x = new Date(t); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
+    if (!sessionStorage.getItem('jobSet')) { sessionStorage.setItem('jobSet', 1); localStorage.setItem('ptJob', JSON.stringify({ s: { key: k(t0) + '~' + k(t0 + D), a: k(t0), b: k(t0 + D), lat: 36.9, lng: 126.6, ts: t0, days: 2, ph: 6 }, nm: '당진시', at: Date.now(), n: 1 })); }
+  });
+  await page.goto(BASE + '?my=1'); await sleep(9000);
+  const r = await page.evaluate(() => ({ job: localStorage.getItem('ptJob'), al: (JSON.parse(localStorage.getItem('albums') || '[]')).filter(a => a.name === '당진시 여행').map(a => a.days.length), url: location.search }));
+  ok(r.al.length === 1 && r.al[0] === 2 && (r.job == null || r.job === 'null'), '끊긴 만들기를 이어서 이틀 여행으로 끝내야 해요: ' + JSON.stringify(r));
+});
 await test('사진첩에서 찾은 여행 추천', async page => {
   await page.route(u => u.hostname === 'nominatim.openstreetmap.org', r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ address: { country: '일본', city: '오사카시' } }) }));
   await page.addInitScript(() => {

@@ -2128,7 +2128,9 @@ async function photoDel(id, keep) {
   return new Promise(res => { const tx = db.transaction('photos', 'readwrite'); tx.objectStore('photos').delete(id); tx.oncomplete = res; tx.onerror = res; });
 }
 // 판 -123: 큰 사진(5천만 화소 등)은 createImageBitmap이 메모리 부족으로 실패할 수 있어 <img>로 한 번 더 시도
-async function imgDecode(file) {
+async function imgDecode(file, max) {
+  // 판 -440: max를 주면 풀 때부터 작게(5천만 화소 사진 한 장을 그대로 풀면 200MB 넘어 휴대폰 화면이 죽고 처음으로 돌아갔어요)
+  if (max) try { return await createImageBitmap(file, { resizeWidth: max, resizeQuality: 'high' }); } catch {}
   try { return await createImageBitmap(file); } catch (e1) {
     const u = URL.createObjectURL(file);
     try { const im = new Image(); im.decoding = 'async'; im.src = u; await im.decode(); return im; }
@@ -4024,9 +4026,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.11.30-439-tripdays';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.11.30-440-ptresume';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "'지난 사진에서 여행 찾기'를 내 MPD 여행 칸 위쪽 찾은 여행 카드 바로 위로 옮겼어요";
+const UI_NOTES = "찾은 여행을 만들다 화면이 끊겨도 다시 켜면 이어서 끝까지 만들어요 · 큰 사진은 처음부터 작게 풀어 휴대폰이 덜 버벅여요";
 window.MPD_VER = UI_VER;
 // 판 -296 (사용자 'MPD는 좀 불안해, 가끔씩 딴 화면으로 바뀌고 사진도 바뀌고'): 화면을 한 번이라도 만졌으면 앱이 저절로 다시 불러오지 않아요
 var MD_TOUCHED = false;
@@ -15941,7 +15943,7 @@ async function photoLive(all) {
         await galleryOffer(a.days.filter(d => d !== w)); done[a.id] = td; ls.set('galAutoDay', done); } }
   } catch {} finally { photoLiveBusy = false; }
 }
-if (!LAB_QUIET && !GV) setTimeout(() => ptFixDays(), 25000);   // 판 -439 사진으로 만든 여행의 빠진 날 채우기
+if (!LAB_QUIET && !GV) { setTimeout(() => ptFixDays(), 25000); setTimeout(ptJobResume, 2500); }   // 판 -439 사진으로 만든 여행의 빠진 날 채우기
 if (!LAB_QUIET) { setTimeout(() => photoLive(true), 15000); setInterval(() => photoLive(false), 30 * 60000); document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(() => photoLive(false), 9000); }); }
 // 판 -395: 기록 중에 보낸 '들어와서 보기' 링크는 기록 중 10분마다(화면 켤 때도) 바뀐 것만 같은 링크에 다시 올려요(오늘 기록과 그 여행)
 function guestLive() { if (GV || LAB_QUIET) return; const w = ls.get('walkNow', null); if (!w) return; const aid = ls.get('walkAlbum:' + w, null); for (const t of [w, aid]) if (t) try { guestAuto(t); } catch {} }
@@ -16002,7 +16004,7 @@ async function ptMake(items, name, rng, prog = () => {}) {
       // 판 -437 (사용자 '사진 넣는 중 1/17'에서 멈춤 · '그렇게 안되는 것 같아. 확인해'): 사진 한 장이 끝나지 않으면 전체가 멈췄어요
       //   → 단계마다 시간 제한(받기 20초·풀기 20초·저장 15초), 넘으면 그 사진만 건너뛰고 오류 기록에 어느 단계였는지 남겨요
       const lim = (pr, ms, st) => Promise.race([pr, new Promise((_, no) => setTimeout(() => no(new Error('멈춤:' + st)), ms))]);
-      try { const f = x.f || await lim(G.blob(x.uri), 20000, '받기'), bmp = await lim(imgDecode(f), 20000, '풀기'), big = imgCanvas(bmp, 1280); try { bmp.close && bmp.close(); } catch {}
+      try { const f = x.f || await lim(G.blob(x.uri), 20000, '받기'), bmp = await lim(imgDecode(f, 1600), 20000, '풀기'), big = imgCanvas(bmp, 1280); try { bmp.close && bmp.close(); } catch {}
         const blob = await lim(new Promise(r => big.toBlob(r, 'image/jpeg', 0.82)), 15000, '줄이기'); if (!blob) throw new Error('decode');
         const at = x.lat != null ? [x.lat, x.lng] : ptPlace(tr1, x.ts);
         if (await lim(photoPut({ id: pid, t: id, ts: Math.round(x.ts), lat: at[0], lng: at[1], blob, thumb: imgCanvas(big, 160).toDataURL('image/jpeg', 0.7) }), 15000, '저장') !== false) out.ph++;
@@ -16123,6 +16125,9 @@ function tripSugMake(s, nm, card, getItems) {   // getItems: 사진첩 말고 �
   const hadAl = had && (albumsLoad().find(a => (a.days || []).includes(had.t)) || {}).id, half = had && !hadAl && /거꾸로 만든 기록/.test(ls.get('walkNote:' + had.t, '') || '');
   if (had && !half) { mark(); location.href = location.pathname + '?my=1&t=' + encodeURIComponent(hadAl || had.t); return; }
   tripSugMake.busy = true;
+  // 판 -440 (사용자 '사진 넣는 중 2/48' 뒤 창이 사라지고 카드 그대로 · '끝났는데..'): 만드는 도중 휴대폰이 화면을 다시 열면(메모리 부족·앱 전환) 일이 사라졌어요
+  //   → 사진첩으로 만드는 일은 ptJob에 적어 두고, 다시 켜면 묻지 않고 이어서 끝까지(사진·날은 겹치지 않아요). 세 번 넘게 끊기면 그만
+  if (!getItems) { const J = ls.get('ptJob', null); ls.set('ptJob', { s, nm, at: Date.now(), n: J && J.s && J.s.key === s.key ? (J.n || 0) + 1 : 1 }); }
   const G = window.mdNativePhotos, msg = el('p', { class: 'sub', style: 'margin:0', role: 'status', text: '사진첩에서 그때 사진을 모으는 중…' });
   const sb = el('div', { class: 'sheet-bg', style: 'z-index:4100' }, el('div', { class: 'sheet', role: 'dialog', 'aria-label': '지난 여행 만들기' }, el('h2', { text: nm ? `${nm} 여행` : '지난 여행' }), msg));
   document.body.append(sb); const prog = t => { msg.textContent = t; };
@@ -16133,12 +16138,21 @@ function tripSugMake(s, nm, card, getItems) {   // getItems: 사진첩 말고 �
       else { const r0 = await G.range(Date.parse(s.a + 'T00:00:00Z') - 15 * 3600000, Date.parse(s.b + 'T00:00:00Z') + 39 * 3600000);
         items = (r0.items || []).map(x => ({ name: x.name, uri: x.uri, ts: +x.ts || 0, lat: isFinite(x.lat) && x.lat !== 0 ? +x.lat : null, lng: isFinite(x.lng) && x.lng !== 0 ? +x.lng : null })); }
       const r = await ptMake(items, nm ? `${nm} 여행` : '', rng, prog);
+      ls.set('ptJob', null);
+      try { window.mpdErr && (r.bad || r.err) && window.mpdErr(`찾은 여행 만들기 ${r.err || '끝'} · 사진 ${r.ph}장 · 못 넣음 ${r.bad || 0} · heic ${r.heic || 0}`); } catch {}
       if (r.err) { tripSugMake.busy = false; prog(r.err === 'noloc' ? '사진에 위치 정보가 없어서 못 만들었어요.' : '그 기간 사진을 못 찾았어요.'); setTimeout(() => sb.remove(), 2500); return; }
       mark(); toastLater(`'${r.name}' ${r.n}일을 만들었어요 · 사진 ${r.ph}장`);
       try { if (cloudUser) await Promise.race([cloudSync(true), new Promise(z => setTimeout(z, 1500))]); } catch {}
       location.href = location.pathname + '?my=1&t=' + encodeURIComponent(r.al);
-    } catch { tripSugMake.busy = false; prog('사진을 볼 수 있게 허락해 주세요 (설정 → 애플리케이션 → MPD → 권한 → 사진)'); setTimeout(() => sb.remove(), 3000); }
+    } catch (e) { tripSugMake.busy = false; ls.set('ptJob', null); try { window.mpdErr && window.mpdErr('찾은 여행 만들기 오류: ' + String(e && (e.message || e)).slice(0, 120)); } catch {}
+      prog(/perm|권한|denied/i.test(String(e && e.message || '')) ? '사진을 볼 수 있게 허락해 주세요 (설정 → 애플리케이션 → MPD → 권한 → 사진)' : '만들다 문제가 생겼어요. 카드를 한 번 더 누르면 이어서 만들어요.'); setTimeout(() => sb.remove(), 3500); }
   })();
+}
+function ptJobResume() {   // 판 -440: 끊긴 '찾은 여행 만들기'를 이어서
+  const J = ls.get('ptJob', null); if (!J || !J.s || !window.mdNativePhotos || !window.mdNativePhotos.range) return;
+  if (Date.now() - (J.at || 0) > 864e5 || (J.n || 0) > 3) { ls.set('ptJob', null); return; }
+  try { window.mpdErr && window.mpdErr(`찾은 여행 만들기가 끊겨서 이어서 해요 (${J.n}번째)`); } catch {}
+  tripSugMake(J.s, J.nm || '', null);
 }
 function tripSugFmt(s) { const a = new Date(s.a + 'T12:00:00'), b = new Date(s.b + 'T12:00:00'), Y = a.getFullYear() === new Date().getFullYear() ? '' : `${a.getFullYear()}년 `;
   return `${Y}${a.getMonth() + 1}월 ${a.getDate()}일${s.days > 1 ? ` ~ ${b.getMonth() === a.getMonth() ? '' : b.getMonth() + 1 + '월 '}${b.getDate()}일` : ''} · ${s.days > 1 ? `${s.days - 1}박 ${s.days}일` : '하루'} · 사진 ${s.ph}장`; }
