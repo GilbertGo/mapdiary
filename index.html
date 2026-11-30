@@ -4024,9 +4024,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.11.30-438-pfind';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.11.30-439-tripdays';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "내 MPD 여행 칸에 '지난 사진에서 여행 찾기'가 생겼어요 · 휴대폰 사진첩과 컴퓨터 폴더와 고른 사진에서 아직 정리 안 한 여행을 찾아 줘요 · 압축 푼 구글 포토 테이크아웃 폴더도 읽어요";
+const UI_NOTES = "내 MPD 여행 칸에 '지난 사진에서 여행 찾기'가 생겼어요 · 휴대폰 사진첩과 컴퓨터 폴더와 고른 사진에서 아직 정리 안 한 여행을 찾아 줘요 · 압축 푼 구글 포토 테이크아웃 폴더도 읽어요 · 사진첩에서 찾은 여행이 하루로 줄던 것을 고쳤어요(위치를 안 남긴 사진만 있는 앞뒤 날도 여행 날로)";
 window.MPD_VER = UI_VER;
 // 판 -296 (사용자 'MPD는 좀 불안해, 가끔씩 딴 화면으로 바뀌고 사진도 바뀌고'): 화면을 한 번이라도 만졌으면 앱이 저절로 다시 불러오지 않아요
 var MD_TOUCHED = false;
@@ -15941,6 +15941,7 @@ async function photoLive(all) {
         await galleryOffer(a.days.filter(d => d !== w)); done[a.id] = td; ls.set('galAutoDay', done); } }
   } catch {} finally { photoLiveBusy = false; }
 }
+if (!LAB_QUIET && !GV) setTimeout(() => ptFixDays(), 25000);   // 판 -439 사진으로 만든 여행의 빠진 날 채우기
 if (!LAB_QUIET) { setTimeout(() => photoLive(true), 15000); setInterval(() => photoLive(false), 30 * 60000); document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(() => photoLive(false), 9000); }); }
 // 판 -395: 기록 중에 보낸 '들어와서 보기' 링크는 기록 중 10분마다(화면 켤 때도) 바뀐 것만 같은 링크에 다시 올려요(오늘 기록과 그 여행)
 function guestLive() { if (GV || LAB_QUIET) return; const w = ls.get('walkNow', null); if (!w) return; const aid = ls.get('walkAlbum:' + w, null); for (const t of [w, aid]) if (t) try { guestAuto(t); } catch {} }
@@ -15979,12 +15980,17 @@ async function ptMake(items, name, rng, prog = () => {}) {
     const had = Array.isArray(ls.get('track:' + id, null)), ours = had && ls.get('walkAlbum:' + id, null) === AL && /거꾸로 만든 기록/.test(ls.get('walkNote:' + id, '') || '');
     let all = day;
     if (ours) { const seenT = new Set(day.map(x => Math.round(x.ts / 1000))); all = [...day, ...(await photoList(id)).filter(p => p.lat != null && !seenT.has(Math.round(p.ts / 1000))).map(p => ({ ts: p.ts, lat: p.lat, lng: p.lng, old: 1 }))].sort((a, b) => a.ts - b.ts); }
-    const st = {}, tr = await ptTrack(all, st, prog); if (tr.length < 2) { out.noLoc++; n += day.length; continue; }
+    const st = {}; let tr = await ptTrack(all, st, prog);
+    if (tr.length < 2) {   // 판 -439: 위치 있는 사진이 하나도 없는 날도 빼지 않고, 가장 가까운 시각의 위치 있는 사진 자리에(여행 날이 빠지지 않게)
+      const t0 = day[0].ts, t1 = day[day.length - 1].ts; let q = null;
+      for (const x of loc) if (x.ts && (!q || Math.abs(x.ts - (t0 + t1) / 2) < Math.abs(q.ts - (t0 + t1) / 2))) q = x;
+      if (!q) { out.noLoc++; n += day.length; continue; }
+      tr = [[+q.lat.toFixed(6), +q.lng.toFixed(6), Math.round(t0)], [+q.lat.toFixed(6), +q.lng.toFixed(6), Math.round(Math.max(t1, t0 + 60000))]]; st.guess = 1; out.guess = (out.guess || 0) + 1; }
     if (ours) { ls.set('track:' + id, tr); ls.set('walkNote:' + id, `📷 사진 ${all.length}장으로 거꾸로 만든 기록이에요(위치 있는 사진 ${all.filter(x => x.lat != null).length}장). ${st.road ? PT_NOTE2 : PT_NOTE}`); out.old++; }
     else if (!had) {   // 이미 있는 기록(다시 만들기)은 길·이름을 건드리지 않고 빠진 사진만 넣어요
       const located = day.filter(x => x.lat != null).length;
       ls.set('track:' + id, tr); ls.set('walkMode:' + id, 'travel'); ls.set('trackName:' + id, `${nm} ${dn}일차`); ls.set('walkAlbum:' + id, AL); ls.set('walkTz:' + id, tz);
-      ls.set('walkNote:' + id, `📷 사진 ${day.length}장으로 거꾸로 만든 기록이에요(위치 있는 사진 ${located}장). ${st.road ? PT_NOTE2 : PT_NOTE}`);
+      ls.set('walkNote:' + id, `📷 사진 ${day.length}장으로 거꾸로 만든 기록이에요(위치 있는 사진 ${located}장). ${st.guess ? '이날 사진엔 위치가 없어서 가장 가까운 시각 사진 자리에 두었어요(짐작).' : st.road ? PT_NOTE2 : PT_NOTE}`);
       out.days++;
     } else out.old++;
     dayIds.push(id);
@@ -16005,7 +16011,7 @@ async function ptMake(items, name, rng, prog = () => {}) {
   }
   if (!dayIds.length) return { ...out, err: 'none' };
   const old = albumGet(AL);
-  albumSave({ ...(old || {}), id: AL, name: old ? old.name : nm, mode: 'travel', days: [...new Set([...(old ? old.days : []), ...dayIds])], at: old ? old.at : Date.now(), last: Date.now(), src: 'photos' });
+  albumSave({ ...(old || {}), id: AL, name: old ? old.name : nm, mode: 'travel', days: [...new Set([...(old ? old.days : []), ...dayIds])], at: old ? old.at : Date.now(), last: Date.now(), src: 'photos', ptv: 2 });
   ls.set('walkMode:' + AL, 'travel');
   { const a = albumGet(AL), re = new RegExp('^' + nm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' \\d+일차$');   // 판 -346: 나눠 넣어도 날 이름은 날짜 차례로(자동으로 지은 이름만)
     (a.days || []).map(id => ({ id, t: (ls.get('track:' + id, [])[0] || [])[2] || 0 })).sort((p, q) => p.t - q.t).forEach((o, i) => { if (re.test(ls.get('trackName:' + o.id, '') || '')) ls.set('trackName:' + o.id, `${nm} ${i + 1}일차`); }); }
@@ -16050,6 +16056,7 @@ function tripFind(S) {
   const far = new Map(); for (const g of geo) { const k = tsDay(g[0]), dd = dist(hl[0], hl[1], g[1], g[2]); const o = far.get(k); if (!o || dd > o.d) far.set(k, { d: dd, g }); }
   const away = [...far].filter(([, o]) => o.d > 40000).sort((a, b) => a[0] < b[0] ? -1 : 1), groups = [];
   for (const [k, o] of away) { const l = groups[groups.length - 1]; if (l && tsDayN(k) - tsDayN(l.b) <= 2) { l.b = k; if (o.d > l.far.d) l.far = o; l.geo++; } else groups.push({ a: k, b: k, far: o, geo: 1 }); }
+  for (const g of groups) { const r = tripGrow(S, far, g.a, g.b); g.a = r[0]; g.b = r[1]; }
   const recDays = new Set(); for (const x of pastTrips()) if (!x.album && x.info && x.info.startAt) recDays.add(tsDay(x.info.startAt));
   const gone = new Set(ls.get('tripSugGone', []) || []), today = tsDay(Date.now()), out = [];
   for (const g of groups) {
@@ -16060,6 +16067,41 @@ function tripFind(S) {
     out.push({ key, a: g.a, b: g.b, days: ds.length, ph, lat: g.far.g[1], lng: g.far.g[2], ts: g.far.g[0], km: Math.round(g.far.d / 1000) });
   }
   return out.sort((p, q) => p.a < q.a ? 1 : -1).slice(0, 6);
+}
+// 판 -439 (사용자 서귀포 여행 캡처 '하루 여행이 아닌데. 하루로 됐네'): 여행 날은 '위치 있는 사진이 집에서 먼 날'로만 셌어요 →
+//   위치를 안 남긴 사진만 있는 날(카메라 위치 끔·다른 카메라)이 빠져 여러 날 여행이 하루가 됐어요.
+//   앞뒤로 이어진 날에 사진이 5장 넘고 그날 위치가 하나도 없으면(집에 있었다는 표시가 없으면) 여행 날로 더해요(앞뒤 4일까지)
+function tripGrow(S, far, a, b) {
+  const n = (S && S.n) || {}, today = tsDay(Date.now()), dk = i => new Date(i * 864e5).toISOString().slice(0, 10);
+  const ok = k => k < today && (n[k] || 0) >= 5 && !far.has(k);
+  let i = tsDayN(a), j = tsDayN(b);
+  for (let c = 0; c < 4 && ok(dk(i - 1)); c++) i--;
+  for (let c = 0; c < 4 && ok(dk(j + 1)); c++) j++;
+  return [dk(i), dk(j)];
+}
+function tripFar(S) {   // 날마다 집에서 가장 먼 위치(tripFind와 같은 셈)
+  const geo = (S && S.geo) || [], far = new Map(); if (geo.length < 5) return far;
+  const hl = tripHome(geo);
+  for (const g of geo) { const k = tsDay(g[0]), dd = dist(hl[0], hl[1], g[1], g[2]); const o = far.get(k); if (!o || dd > o.d) far.set(k, { d: dd, g }); }
+  return far;
+}
+// 판 -439: 이미 사진으로 만든 여행(빠진 날이 있을 수 있음)은 앱을 켤 때 한 번 그 앞뒤 날을 다시 보고 빠진 날을 채워요(묻지 않음, 지운 날·사진은 안 살아남)
+async function ptFixDays() {
+  const G = window.mdNativePhotos, S = ls.get('tripScan', null); if (!G || !G.range || !S || ptFixDays.on) return; ptFixDays.on = 1;
+  try { const far = tripFar(S);
+    const sug = (ls.get('tripSugGone', []) || []).map(k => String(k).split('~')).filter(k => k.length === 2);   // 찾은 여행 카드로 만든 것만(날짜를 손으로 고른 여행은 그대로)
+    for (const al of albumsLoad().filter(a => a.src === 'photos' && !a.ptv)) {
+      const ks = (al.days || []).map(id => (ls.get('track:' + id, [])[0] || [])[2]).filter(Boolean).map(tsDay).sort(); if (!ks.length) continue;
+      if (!sug.some(k => k[0] <= ks[ks.length - 1] && k[1] >= ks[0])) { albumSave({ ...al, ptv: 2 }); continue; }
+      const [a, b] = tripGrow(S, far, ks[0], ks[ks.length - 1]);
+      if (a === ks[0] && b === ks[ks.length - 1]) { albumSave({ ...al, ptv: 2 }); continue; }
+      const r0 = await G.range(Date.parse(a + 'T00:00:00Z') - 15 * 3600000, Date.parse(b + 'T00:00:00Z') + 39 * 3600000);
+      const items = (r0.items || []).map(x => ({ name: x.name, uri: x.uri, ts: +x.ts || 0, lat: isFinite(x.lat) && x.lat !== 0 ? +x.lat : null, lng: isFinite(x.lng) && x.lng !== 0 ? +x.lng : null }));
+      const n0 = (al.days || []).length, r = await ptMake(items, al.name, [a, b]);
+      const al2 = albumGet(al.id) || al; albumSave({ ...al2, ptv: 2 });
+      const add = (al2.days || []).length - n0; if (add > 0) toast(`'${al.name}'에 빠졌던 ${add}일을 채웠어요 · 위치 없는 사진은 가장 가까운 시각 사진 자리에 두었어요`);
+    }
+  } catch {} finally { ptFixDays.on = 0; }
 }
 async function tripSugName(s) {
   const N = ls.get('tripSugName', {}) || {}; if (N[s.key]) return N[s.key];
@@ -16168,6 +16210,8 @@ function pfFind(items) {
     if (x.lat != null) { const d = home ? dist(home[0], home[1], x.lat, x.lng) : 1e9; if (d > o.fd) { o.fd = d; o.far = x; } } }
   const keys = [...day.keys()].filter(k => day.get(k).far && (!home || day.get(k).fd > 40000)).sort(), groups = [];
   for (const k of keys) { const l = groups[groups.length - 1]; if (l && tsDayN(k) - tsDayN(l.b) <= 2) l.b = k; else groups.push({ a: k, b: k }); }
+  { const dk = i => new Date(i * 864e5).toISOString().slice(0, 10), ok = k => { const o = day.get(k); return !!o && o.n >= 5 && !o.far; };   // 판 -439: 위치 없는 사진만 있는 앞뒤 날도 여행 날로(tripGrow와 같은 기준)
+    for (const g of groups) { let i = tsDayN(g.a), j = tsDayN(g.b); for (let c = 0; c < 4 && ok(dk(i - 1)); c++) i--; for (let c = 0; c < 4 && ok(dk(j + 1)); c++) j++; g.a = dk(i); g.b = dk(j); } }
   const recDays = new Set(); for (const x of pastTrips()) if (!x.album && x.info && x.info.startAt) recDays.add(tsDay(x.info.startAt));
   const gone = new Set(ls.get('tripSugGone', []) || []), out = [];
   for (const g of groups) {
