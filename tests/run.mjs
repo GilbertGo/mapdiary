@@ -2514,6 +2514,17 @@ await test('사진첩에서 찾은 여행 추천', async page => {
   await page.goto(BASE + '?my=1'); await sleep(2000);
   const after = await page.evaluate(() => [...document.querySelectorAll('.n-rc')].filter(e => /찾은 여행/.test(e.textContent)).length);
   ok(after === 0, '✕로 숨긴 추천이 다시 보여요');
+  // 판 -436: 그 날짜 기록이 이미 있으면 누르면 새로 안 만들고 그 기록을 열고, 추천은 사라져요
+  await page.evaluate(() => { localStorage.removeItem('tripSugGone'); const t0 = Date.now() - 121 * 864e5; localStorage.setItem('track:walk_osk', JSON.stringify([[34.69, 135.5, t0, 0], [34.70, 135.51, t0 + 3600000, 0]])); localStorage.setItem('trackName:walk_osk', JSON.stringify('오사카')); });
+  await page.evaluate(() => { const S = JSON.parse(localStorage.getItem('tripScan')); S.at = Date.now(); localStorage.setItem('tripScan', JSON.stringify(S)); });
+  await page.evaluate(() => { localStorage.removeItem('track:walk_osk'); });   // 추천이 보이게 기록을 잠깐 빼고 그린 뒤 다시 넣어요
+  await page.goto(BASE + '?my=1'); await sleep(1500);
+  await page.evaluate(() => { const t0 = Date.now() - 121 * 864e5; localStorage.setItem('track:walk_osk', JSON.stringify([[34.69, 135.5, t0, 0], [34.70, 135.51, t0 + 3600000, 0]])); });
+  const n1 = await page.evaluate(() => [...document.querySelectorAll('.n-rc')].filter(e => /찾은 여행/.test(e.textContent)).length);
+  ok(n1 === 1, '추천 카드가 안 보여요: ' + n1);
+  await Promise.all([page.waitForNavigation({ timeout: 5000 }).catch(() => {}), page.evaluate(() => [...document.querySelectorAll('.n-rc')].find(e => /찾은 여행/.test(e.textContent)).click())]);
+  ok(/[?&]t=walk_osk/.test(page.url()), '이미 있는 날짜를 누르면 그 기록을 열어야 해요: ' + page.url());
+  ok(await page.evaluate(() => (JSON.parse(localStorage.getItem('tripSugGone') || '[]')).length === 1), '누른 추천이 만든 것으로 표시 안 됐어요');
   noErr(page, '찾은 여행');
 });
 
