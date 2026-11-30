@@ -991,6 +991,9 @@ details.n-fold>.n-fb{padding:0 12px 12px}
 details.n-fold>.n-fb .card{box-shadow:none;background:#F7F8FA}
 /* 판 -420 내 MPD 모드별: 여행·산행·운동·일상 */
 .ml-sum{font:600 14.5px Pretendard,sans-serif;color:#61758B;padding:2px 2px 0}
+.pf-list{display:flex;flex-direction:column;gap:8px}.pf-src{display:flex;align-items:center;gap:12px;width:100%;padding:12px 14px;border:none;border-radius:14px;background:#F4F6F8;color:#14253B;text-align:left;cursor:pointer;font:inherit}
+.pf-i{width:40px;height:40px;border-radius:12px;background:#fff;display:grid;place-items:center;font-size:21px;flex:none}.pf-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.pf-t b{font:600 15px Pretendard,sans-serif}.pf-t small{color:#6B7785;font-size:12.5px;line-height:1.35}.pf-src i{font-style:normal;color:#A3AEBB;font-size:19px}
+.pf-help{font-size:13px;color:#4A5663}.pf-help summary{cursor:pointer;color:#1D9EC0;font-weight:600;padding:2px 0}.pf-help p{margin:8px 0 0;line-height:1.45}.pf-help a{display:inline-block;margin-top:6px;color:#1D9EC0;font-weight:600}
 .ml-link,.ml-back{display:flex;align-items:center;justify-content:space-between;width:100%;padding:13px 16px;border:none;border-radius:14px;background:#F4F6F8;color:#14253B;font:600 15px Pretendard,sans-serif;cursor:pointer;text-align:left}.ml-link i{font-style:normal;color:#A3AEBB;font-size:19px}
 .ml-back{width:auto;align-self:flex-start;background:none;padding:4px 2px;color:#1D9EC0}
 .ws-card{display:block;width:100%;border:none;background:#fff;border-radius:20px;padding:12px;box-shadow:0 2px 14px rgba(14,42,59,.07);text-align:left;cursor:pointer;font-family:Pretendard,sans-serif}
@@ -4021,9 +4024,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.11.30-437-ptstuck';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.11.30-438-pfind';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "지난 날 기록하기와 찾은 여행 만들기가 사진 한 장에서 멈추던 것을 고쳤어요 · 오래 걸리는 사진은 건너뛰고 끝까지 만들어요";
+const UI_NOTES = "내 MPD 여행 칸에 '지난 사진에서 여행 찾기'가 생겼어요 · 휴대폰 사진첩과 컴퓨터 폴더와 고른 사진에서 아직 정리 안 한 여행을 찾아 줘요 · 압축 푼 구글 포토 테이크아웃 폴더도 읽어요";
 window.MPD_VER = UI_VER;
 // 판 -296 (사용자 'MPD는 좀 불안해, 가끔씩 딴 화면으로 바뀌고 사진도 바뀌고'): 화면을 한 번이라도 만졌으면 앱이 저절로 다시 불러오지 않아요
 var MD_TOUCHED = false;
@@ -16036,11 +16039,14 @@ async function tripScanRun(ask) {
     ls.set('tripScan', S); return S;
   })().finally(() => { tripScanRun.p = null; });
 }
-function tripFind(S) {
-  const geo = (S && S.geo) || []; if (geo.length < 5) return [];
+function tripHome(geo) {   // 집 = 사진 찍은 날이 가장 많은 10km 칸의 가운데 · geo: [[ts, lat, lng], …]
   const cells = new Map(); for (const g of geo) { const c = Math.round(g[1] * 10) + '/' + Math.round(g[2] * 10); if (!cells.has(c)) cells.set(c, { d: new Set(), g: [] }); const o = cells.get(c); o.d.add(tsDay(g[0])); o.g.push(g); }
   let H = null; for (const o of cells.values()) if (!H || o.d.size > H.d.size) H = o;
-  const hl = H.g.reduce((a, g) => [a[0] + g[1] / H.g.length, a[1] + g[2] / H.g.length], [0, 0]);
+  return H ? H.g.reduce((a, g) => [a[0] + g[1] / H.g.length, a[1] + g[2] / H.g.length], [0, 0]) : null;
+}
+function tripFind(S) {
+  const geo = (S && S.geo) || []; if (geo.length < 5) return [];
+  const hl = tripHome(geo);
   const far = new Map(); for (const g of geo) { const k = tsDay(g[0]), dd = dist(hl[0], hl[1], g[1], g[2]); const o = far.get(k); if (!o || dd > o.d) far.set(k, { d: dd, g }); }
   const away = [...far].filter(([, o]) => o.d > 40000).sort((a, b) => a[0] < b[0] ? -1 : 1), groups = [];
   for (const [k, o] of away) { const l = groups[groups.length - 1]; if (l && tsDayN(k) - tsDayN(l.b) <= 2) { l.b = k; if (o.d > l.far.d) l.far = o; l.geo++; } else groups.push({ a: k, b: k, far: o, geo: 1 }); }
@@ -16064,7 +16070,7 @@ async function tripSugName(s) {
     if (nm) { N[s.key] = nm; ls.set('tripSugName', N); } return nm;
   } catch { return ''; } finally { tripSugName.q--; }
 }
-function tripSugMake(s, nm, card) {
+function tripSugMake(s, nm, card, getItems) {   // getItems: 사진첩 말고 다른 곳(폴더·고른 파일)의 사진 → { items, rng }
   // 판 -436 (사용자 '사진 넣기완료했는데. 누르면 또 새로시작하네'): 만든 뒤 뒤로 가면 휴대폰이 예전 화면(카드 그대로)을 다시 보여 줘서 또 만들었어요
   //   → 누르자마자 그 추천을 '만든 것'으로 표시하고 카드를 치워요. 그 날짜 기록이 이미 있으면 새로 만들지 않고 그 여행을 열어요
   if (tripSugMake.busy) return;
@@ -16080,9 +16086,11 @@ function tripSugMake(s, nm, card) {
   document.body.append(sb); const prog = t => { msg.textContent = t; };
   (async () => {
     try {
-      const r0 = await G.range(Date.parse(s.a + 'T00:00:00Z') - 15 * 3600000, Date.parse(s.b + 'T00:00:00Z') + 39 * 3600000);
-      const items = (r0.items || []).map(x => ({ name: x.name, uri: x.uri, ts: +x.ts || 0, lat: isFinite(x.lat) && x.lat !== 0 ? +x.lat : null, lng: isFinite(x.lng) && x.lng !== 0 ? +x.lng : null }));
-      const r = await ptMake(items, nm ? `${nm} 여행` : '', [s.a, s.b], prog);
+      let items, rng = [s.a, s.b];
+      if (getItems) ({ items, rng } = await getItems());
+      else { const r0 = await G.range(Date.parse(s.a + 'T00:00:00Z') - 15 * 3600000, Date.parse(s.b + 'T00:00:00Z') + 39 * 3600000);
+        items = (r0.items || []).map(x => ({ name: x.name, uri: x.uri, ts: +x.ts || 0, lat: isFinite(x.lat) && x.lat !== 0 ? +x.lat : null, lng: isFinite(x.lng) && x.lng !== 0 ? +x.lng : null })); }
+      const r = await ptMake(items, nm ? `${nm} 여행` : '', rng, prog);
       if (r.err) { tripSugMake.busy = false; prog(r.err === 'noloc' ? '사진에 위치 정보가 없어서 못 만들었어요.' : '그 기간 사진을 못 찾았어요.'); setTimeout(() => sb.remove(), 2500); return; }
       mark(); toastLater(`'${r.name}' ${r.n}일을 만들었어요 · 사진 ${r.ph}장`);
       try { if (cloudUser) await Promise.race([cloudSync(true), new Promise(z => setTimeout(z, 1500))]); } catch {}
@@ -16090,28 +16098,138 @@ function tripSugMake(s, nm, card) {
     } catch { tripSugMake.busy = false; prog('사진을 볼 수 있게 허락해 주세요 (설정 → 애플리케이션 → MPD → 권한 → 사진)'); setTimeout(() => sb.remove(), 3000); }
   })();
 }
+function tripSugFmt(s) { const a = new Date(s.a + 'T12:00:00'), b = new Date(s.b + 'T12:00:00'), Y = a.getFullYear() === new Date().getFullYear() ? '' : `${a.getFullYear()}년 `;
+  return `${Y}${a.getMonth() + 1}월 ${a.getDate()}일${s.days > 1 ? ` ~ ${b.getMonth() === a.getMonth() ? '' : b.getMonth() + 1 + '월 '}${b.getDate()}일` : ''} · ${s.days > 1 ? `${s.days - 1}박 ${s.days}일` : '하루'} · 사진 ${s.ph}장`; }
+// 찾은 여행 카드 한 장(사진첩·폴더·고른 파일 모두 같은 모양) · pic: 대표로 보일 사진 Blob을 주는 함수 · getItems: 만들 때 쓸 사진(없으면 사진첩)
+function tripSugCard(s, box, pic, getItems) {
+  const h3 = el('h3', { text: '어디였을까요…' }), im = el('div', { class: 'im' }, el('span', { class: 'tag' }, ico('travel', 15), '찾은 여행'),
+    el('button', { type: 'button', 'aria-label': '이 추천 안 보기', style: 'position:absolute;right:10px;top:10px;width:32px;height:32px;border-radius:16px;border:none;background:rgba(0,0,0,.45);color:#fff;font-size:18px;line-height:1',
+      text: '✕', onclick: e => { e.preventDefault(); e.stopPropagation(); ls.set('tripSugGone', [...(ls.get('tripSugGone', []) || []), s.key].slice(-200)); c.remove(); if (box && !box.querySelector('.n-rc')) box.replaceChildren(); } }));
+  let nm = '';
+  const c = el('a', { class: 'n-rc', href: '#', onclick: e => { e.preventDefault(); tripSugMake(s, nm, c, getItems); } }, im, h3, el('p', { text: tripSugFmt(s) + ' · 누르면 기록으로 만들어요' }));
+  tripSugName(s).then(v => { nm = v; h3.textContent = v ? `${v} 여행` : '지난 여행'; });
+  Promise.resolve().then(pic).then(async b => { if (!b) return; const u = await shrinkImage(b, 640, 'url', 0.75); im.style.backgroundImage = `url("${u}")`; }).catch(() => {});
+  return c;
+}
 function tripSugBox() {
   const G = window.mdNativePhotos, box = el('div', { class: 'stack', style: 'gap:12px' }); if (!G || !G.scan) return box;
-  const fmt = s => { const a = new Date(s.a + 'T12:00:00'), b = new Date(s.b + 'T12:00:00'), Y = a.getFullYear() === new Date().getFullYear() ? '' : `${a.getFullYear()}년 `;
-    return `${Y}${a.getMonth() + 1}월 ${a.getDate()}일${s.days > 1 ? ` ~ ${b.getMonth() === a.getMonth() ? '' : b.getMonth() + 1 + '월 '}${b.getDate()}일` : ''} · ${s.days > 1 ? `${s.days - 1}박 ${s.days}일` : '하루'} · 사진 ${s.ph}장`; };
-  const card = s => {
-    const h3 = el('h3', { text: '어디였을까요…' }), im = el('div', { class: 'im' }, el('span', { class: 'tag' }, ico('travel', 15), '찾은 여행'),
-      el('button', { type: 'button', 'aria-label': '이 추천 안 보기', style: 'position:absolute;right:10px;top:10px;width:32px;height:32px;border-radius:16px;border:none;background:rgba(0,0,0,.45);color:#fff;font-size:18px;line-height:1',
-        text: '✕', onclick: e => { e.preventDefault(); e.stopPropagation(); ls.set('tripSugGone', [...(ls.get('tripSugGone', []) || []), s.key].slice(-200)); c.remove(); if (!box.querySelector('.n-rc')) box.replaceChildren(); } }));
-    let nm = '';
-    const c = el('a', { class: 'n-rc', href: '#', onclick: e => { e.preventDefault(); tripSugMake(s, nm, c); } }, im, h3, el('p', { text: fmt(s) + ' · 누르면 기록으로 만들어요' }));
-    tripSugName(s).then(v => { nm = v; h3.textContent = v ? `${v} 여행` : '지난 여행'; });
-    G.between(s.ts - 60000, s.ts + 60000).then(async L => { const x = (L || [])[0]; if (!x) return; const u = await shrinkImage(await G.blob(x.uri), 640, 'url', 0.75); im.style.backgroundImage = `url("${u}")`; }).catch(() => {});
-    return c;
-  };
+  const card = s => tripSugCard(s, box, () => G.between(s.ts - 60000, s.ts + 60000).then(async L => { const x = (L || [])[0]; return x ? G.blob(x.uri) : null; }));
   const draw = S => { const L = tripFind(S); box.replaceChildren(...(L.length ? [el('div', { class: 'ml-mh', text: `사진첩에서 찾은 여행 ${L.length}` }), ...L.map(card)] : [])); };
   const S = ls.get('tripScan', null); if (S) draw(S);
   addEventListener('pageshow', e => { if (e.persisted && box.isConnected) { tripSugMake.busy = false; const S2 = ls.get('tripScan', null); if (S2) draw(S2); } });   // 판 -436 뒤로 와도 새로
   if (!S || Date.now() - (S.at || 0) > 12 * 3600000) tripScanRun(false).then(R => {
-    if (R && R.perm === false && !S) box.replaceChildren(el('button', { class: 'btn line full', onclick: async e => { e.target.disabled = true; e.target.textContent = '사진첩을 훑는 중… (처음엔 1~2분)'; const R2 = await tripScanRun(true); if (R2 && R2.geo) draw(R2); else e.target.textContent = '사진·사진 위치를 허락해야 찾을 수 있어요'; } }, '사진첩에서 지난 여행 찾아보기'));
-    else if (R && R.geo && box.isConnected) draw(R);
+    if (R && R.geo && box.isConnected) draw(R);   // 판 -438: 권한이 없을 때 '찾아보기' 단추는 뺐어요('지난 사진에서 여행 찾기' 안 '이 휴대폰 사진첩'이 물어요)
   });
   return box;
+}
+// ---------- 🧳 지난 사진에서 여행 찾기 (판 -438, 사용자 'MPD로 정리 안된 여행사진·동영상 찾기 버튼을 따로 둬서 · 어디에 저장된 사진을 찾아볼지 선택하게' · '범용 앱이니까 넓게 생각해' → '해봐') ----------
+//   내 MPD 여행 칸 '지난 사진에서 여행 찾기' 한 곳 → 이 기기에서 되는 곳만 보여요: 휴대폰 사진첩(새 앱) · 컴퓨터 폴더(PC: 드라이브·원드라이브·MYBOX 동기화 폴더,
+//   외장 하드, 압축 푼 구글 포토 테이크아웃 — 짝 .json의 찍은 시각·위치를 읽어요) · 사진 파일 고르기. 어디서 읽든 찍은 날·곳으로 묶어(pfFind) 같은 카드로 추천, 누르면 ptMake
+//   구글 포토 바로 연결은 안 넣었어요: 구글이 다른 앱에 넘기는 사진은 위치를 지워서(공식 안내) 지도를 못 그려요 → 테이크아웃 안내
+//   읽은 파일 목록은 화면을 연 동안 메모리에만(어디에도 안 남기고 안 올려요)
+var PF_IMG = /\.(jpe?g|png|webp|heic|heif)$/i, PF_VID = /\.(mp4|mov|m4v|3gp|avi|mkv)$/i;
+async function pfWalk(dir, out, prog, stop, pre = '') {   // showDirectoryPicker 폴더를 끝까지 (숨은 폴더·휴지통 빼고)
+  for await (const [n, h] of dir.entries()) {
+    if (stop()) return out; if (/^[.$]|^(@eaDir|#recycle|node_modules)$/i.test(n)) continue;
+    if (h.kind === 'directory') await pfWalk(h, out, prog, stop, pre + n + '/');
+    else if (PF_IMG.test(n) || PF_VID.test(n) || /\.json$/i.test(n)) { out.push({ path: pre + n, h }); if (out.length % 200 === 0) prog(`파일 살펴보는 중… ${out.length}개`); }
+  }
+  return out;
+}
+// files: [{ path, f(File) 또는 h(파일 손잡이) }] → { items, vid, heic, noTime }
+async function pfRead(files, prog, stop) {
+  const file = async x => x.f || (x.f = await x.h.getFile());
+  const side = new Map();   // 테이크아웃: '폴더|원래 이름' → [{ n, j }]
+  const js = files.filter(x => /\.json$/i.test(x.path));
+  let i = 0; for (const x of js) { if (stop()) break; if (++i % 100 === 0) prog(`구글 테이크아웃 정보 읽는 중 ${i}/${js.length}`);
+    try { const f = await file(x); if (f.size > 200000) continue; const j = JSON.parse(await f.text()); if (!j || !j.title || !j.photoTakenTime) continue;
+      const d = x.path.replace(/[^/]*$/, ''), k = d + '|' + j.title; if (!side.has(k)) side.set(k, []); side.get(k).push({ n: x.path.slice(d.length), j }); } catch {} }
+  const sideOf = p => { const d = p.replace(/[^/]*$/, ''), base = p.slice(d.length), m = base.match(/^(.*)\((\d+)\)(\.[^.]+)$/), t = m ? m[1] + m[3] : base;
+    const L = side.get(d + '|' + t) || side.get(d + '|' + base) || side.get(d + '|' + base.replace(/-(edited|수정됨)(\.[^.]+)$/i, '$2')) || [];
+    return L.length ? (m ? (L.find(y => y.n.includes('(' + m[2] + ')')) || L[0]) : (L.find(y => !/\(\d+\)/.test(y.n)) || L[0])).j : null; };
+  const geo = g => g && isFinite(+g.latitude) && isFinite(+g.longitude) && !(+g.latitude === 0 && +g.longitude === 0) ? [+(+g.latitude).toFixed(6), +(+g.longitude).toFixed(6)] : null;
+  const ph = files.filter(x => PF_IMG.test(x.path)), out = { items: [], vid: files.filter(x => PF_VID.test(x.path)).length, heic: 0, noTime: 0 }, seen = new Set();
+  i = 0; for (const x of ph) { if (stop()) break; if (++i % 25 === 0) prog(`사진 읽는 중 ${i}/${ph.length}`);
+    const j = sideOf(x.path); let it = { name: x.path.replace(/^.*\//, ''), src: x, ts: 0, lat: null, lng: null };
+    if (j) { it.ts = +j.photoTakenTime.timestamp * 1000 || 0; const g = geo(j.geoData) || geo(j.geoDataExif); if (g) [it.lat, it.lng] = g; }
+    if (!it.ts || it.lat == null) try { const ex = await famExif(await file(x)); if (!it.ts && ex.wall) { it.wall = ex.wall; it.off = ex.off; it.gts = ex.ts; } if (it.lat == null && ex.lat != null) { it.lat = ex.lat; it.lng = ex.lng; } } catch {}
+    if (/\.hei[cf]$/i.test(x.path)) out.heic++;
+    const t = it.ts || it.gts; if (!t) { out.noTime++; continue; }
+    const k = it.name.replace(/\(\d+\)(?=\.)/, '').replace(/-(edited|수정됨)(?=\.)/i, '') + '|' + Math.round(t / 1000); if (seen.has(k)) continue; seen.add(k);   // 앨범·연도 폴더에 같은 사진이 두 번
+    out.items.push(it); }
+  return out;
+}
+// 읽은 사진 → 여행 묶음(tripFind와 같은 생각). 집은 이 휴대폰 사진첩 훑기(tripScan)나 내 기록 시작점에서 짐작, 모르면 날짜로만 묶어요
+function pfFind(items) {
+  const at = x => x.ts || x.gts, home = (() => { const S = ls.get('tripScan', null); if (S && S.geo && S.geo.length >= 5) return tripHome(S.geo);
+    const g = []; for (const x of pastTrips()) if (!x.album) { const p = (ls.get('track:' + x.t, []) || [])[0]; if (p) g.push([p[2], p[0], p[1]]); }
+    const h = g.length >= 3 && tripHome(g); if (!h) return null; return g.filter(q => dist(h[0], h[1], q[1], q[2]) < 10000).length >= 3 ? h : null; })();
+  const day = new Map(); for (const x of items) { const k = tsDay(at(x)); if (!day.has(k)) day.set(k, { n: 0, far: null, fd: -1 }); const o = day.get(k); o.n++;
+    if (x.lat != null) { const d = home ? dist(home[0], home[1], x.lat, x.lng) : 1e9; if (d > o.fd) { o.fd = d; o.far = x; } } }
+  const keys = [...day.keys()].filter(k => day.get(k).far && (!home || day.get(k).fd > 40000)).sort(), groups = [];
+  for (const k of keys) { const l = groups[groups.length - 1]; if (l && tsDayN(k) - tsDayN(l.b) <= 2) l.b = k; else groups.push({ a: k, b: k }); }
+  const recDays = new Set(); for (const x of pastTrips()) if (!x.album && x.info && x.info.startAt) recDays.add(tsDay(x.info.startAt));
+  const gone = new Set(ls.get('tripSugGone', []) || []), out = [];
+  for (const g of groups) {
+    const ds = []; for (let i = tsDayN(g.a); i <= tsDayN(g.b); i++) ds.push(new Date(i * 864e5).toISOString().slice(0, 10));
+    const set = new Set(ds), its = items.filter(x => set.has(tsDay(at(x)))), key = g.a + '~' + g.b;
+    let far = null, fd = -1; for (const k of ds) { const o = day.get(k); if (o && o.far && o.fd > fd) { fd = o.fd; far = o.far; } }
+    if (its.length < 3 || gone.has(key) || ds.filter(k => recDays.has(k)).length * 2 >= ds.length) continue;
+    out.push({ key, a: g.a, b: g.b, days: ds.length, ph: its.length, lat: far.lat, lng: far.lng, ts: at(far), far, its });
+  }
+  return out.sort((p, q) => p.a < q.a ? 1 : -1);
+}
+function pfOpen() {
+  const G = window.mdNativePhotos, mob = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent), dirOk = !mob && ('showDirectoryPicker' in window || 'webkitdirectory' in document.createElement('input'));
+  let stop = false, busy = false;
+  const msg = el('p', { class: 'sub', style: 'margin:0;min-height:1.4em', role: 'status' }), res = el('div', { class: 'stack', style: 'gap:12px' });
+  const sb = el('div', { class: 'sheet-bg', style: 'z-index:4000', onclick: e => { if (e.target === sb) { stop = true; sb.remove(); } } });
+  const prog = t => { msg.textContent = t; }, isStop = () => stop || !sb.isConnected;
+  const show = (L, extra) => {
+    res.replaceChildren(...(L.length ? [el('div', { class: 'ml-mh', text: `찾은 여행 ${L.length}` }), ...L.slice(0, 30).map(s => tripSugCard(s, res,
+      async () => s.far.src.f || s.far.src.h && s.far.src.h.getFile(),
+      async () => { for (const x of s.its) if (!x.f) x.f = x.src.f || await x.src.h.getFile(); return { items: s.its.map(x => ({ name: x.name, f: x.f, ts: x.ts, wall: x.wall, off: x.off, lat: x.lat, lng: x.lng })), rng: null }; }))] : []));
+    prog([L.length ? '' : '여행으로 묶을 사진을 못 찾았어요.', extra].filter(Boolean).join(' '));
+  };
+  async function fromList(files) {
+    if (busy) return; busy = true; res.replaceChildren();
+    try {
+      const R = await pfRead(files, prog, isStop); if (isStop()) return;
+      const loc = R.items.filter(x => x.lat != null).length;
+      const extra = [`사진 ${R.items.length}장 중 위치 있는 사진 ${loc}장`, R.vid ? `동영상 ${R.vid}개는 아직 못 넣어요` : '', R.heic ? `HEIC 사진 ${R.heic}장은 이 브라우저에서 못 열 수 있어요` : ''].filter(Boolean).join(' · ');
+      if (!loc) return prog(`사진에 위치 정보가 없어요. ${extra}${mob && /Android/i.test(navigator.userAgent) && !G ? ' · 안드로이드 웹은 고른 사진의 위치를 지워요. MPD 앱이나 PC에서 해 주세요.' : ''}`);
+      show(pfFind(R.items), extra);
+    } finally { busy = false; }
+  }
+  const fin = el('input', { type: 'file', accept: 'image/*,.json,video/*', multiple: true, style: 'display:none', onchange: () => { const fs = [...fin.files]; fin.value = ''; if (fs.length) fromList(fs.map(f => ({ path: (f.webkitRelativePath || f.name), f }))); } });
+  const din = el('input', { type: 'file', multiple: true, webkitdirectory: '', style: 'display:none', onchange: () => { const fs = [...din.files]; din.value = ''; if (fs.length) fromList(fs.map(f => ({ path: f.webkitRelativePath || f.name, f }))); } });
+  const pickDir = async () => { if (busy) return;
+    if (!window.showDirectoryPicker) return din.click();
+    let d; try { d = await showDirectoryPicker({ id: 'mpdPhotos', mode: 'read' }); } catch { return; }
+    busy = true; prog('파일 살펴보는 중…'); let L = []; try { L = await pfWalk(d, [], prog, isStop); } catch { prog('그 폴더를 못 읽었어요.'); } busy = false; if (L.length) fromList(L); else if (!isStop()) prog('그 폴더에 사진이 없어요.'); };
+  const phone = async () => { if (busy) return; busy = true; res.replaceChildren(); prog('사진첩을 훑는 중… (처음엔 1~2분)');
+    try { const R = await tripScanRun(true); if (!R || R.perm === false) return prog('사진·사진 위치를 허락해야 찾을 수 있어요 (설정 → 애플리케이션 → MPD → 권한 → 사진)');
+      const L = tripFind(R); viewMyList.sug && viewMyList.sug.isConnected && viewMyList.sug.replaceWith(viewMyList.sug = tripSugBox());
+      res.replaceChildren(...(L.length ? [el('div', { class: 'ml-mh', text: `찾은 여행 ${L.length}` }), ...L.map(s => tripSugCard(s, res, () => G.between(s.ts - 60000, s.ts + 60000).then(L2 => (L2 || [])[0] ? G.blob(L2[0].uri) : null)))] : []));
+      prog(L.length ? '' : '아직 기록으로 만들지 않은 여행을 못 찾았어요.'); } finally { busy = false; } };
+  const row = (icon, t, d, on) => el('button', { class: 'pf-src', type: 'button', onclick: on }, el('span', { class: 'pf-i', text: icon }), el('span', { class: 'pf-t' }, el('b', { text: t }), el('small', { text: d })), el('i', { text: '›' }));
+  const andWeb = /Android/i.test(navigator.userAgent) && !window.MD_NATIVE, oldApp = window.MD_NATIVE && !(G && G.scan);   // 안드로이드 웹·예전 앱은 고른 사진의 위치가 지워져요(판 -348)
+  const srcs = [
+    G && G.scan ? row('📱', '이 휴대폰 사진첩', '휴대폰에 있는 사진을 모두 훑어요', phone) : null,
+    andWeb || oldApp ? row('📲', andWeb ? 'MPD 앱에서 찾기' : '새 MPD 앱 받기', '안드로이드는 앱에서만 사진 위치를 읽을 수 있어요. 앱은 휴대폰 사진을 모두 훑어요', () => { location.href = 'https://github.com/GilbertGo/mapdiary/releases/latest/download/MPD.apk'; }) : null,
+    dirOk ? row('💻', '컴퓨터 폴더', '사진 폴더, 외장 하드, 구글 드라이브·원드라이브·MYBOX를 PC에 동기화한 폴더', pickDir) : null,
+    andWeb || oldApp ? null : row('📷', G && G.scan ? '사진 파일 직접 고르기' : '사진 고르기', '고른 사진의 날짜와 장소로 여행을 찾아요', () => { if (!busy) fin.click(); }),
+  ].filter(Boolean);
+  const help = el('details', { class: 'pf-help' }, el('summary', { text: '다른 곳에 있는 사진은?' }),
+    el('p', { text: '구글 포토: 구글이 다른 앱에 사진을 넘길 때 위치를 지워서 바로 연결은 못 해요. 구글 테이크아웃으로 받으면 위치가 남아요 → PC에서 압축을 풀고 ‘컴퓨터 폴더’로 고르세요.' }),
+    el('a', { href: 'https://takeout.google.com/settings/takeout/custom/photos', target: '_blank', rel: 'noopener', text: '구글 테이크아웃 열기 ›' }),
+    el('p', { text: '네이버 MYBOX·원드라이브·드롭박스: PC 앱으로 동기화한 폴더를 ‘컴퓨터 폴더’로 고르세요.' }),
+    el('p', { text: '아이폰·아이클라우드: 아이폰에서 ‘사진 고르기’로 고르거나, PC로 내려받은 폴더를 고르세요.' }));
+  sb.append(el('div', { class: 'sheet', role: 'dialog', 'aria-label': '지난 사진에서 여행 찾기' },
+    el('h2', { text: '지난 사진에서 여행 찾기' }),
+    el('p', { class: 'sub', style: 'margin:0', text: '찍은 날짜와 장소로 아직 정리 안 한 여행을 찾아 드려요. 원본 사진은 그대로예요.' }),
+    el('div', { class: 'pf-list' }, ...srcs), help, msg, res, fin, din));
+  document.body.append(sb);
 }
 function ptOpen() {
   const G = window.mdNativePhotos, app = !!(G && G.range);
@@ -16612,7 +16730,7 @@ function viewMyList() {
   const sumEl = t => el('div', { class: 'ml-sum', text: t });
   const linkEl = (t, on) => el('button', { class: 'ml-link', type: 'button', onclick: on }, el('span', { text: t }), el('i', { text: '›' }));
   function tripView() { const L = byG.trip, nd = L.reduce((s0, x) => s0 + (x.album ? x.info.days || 1 : 1), 0);
-    return [wsCard(WS(), () => { mode = 'world'; draw(); }), sumEl(`${L.length}번의 여행 · ${nd}일`), viewMyList.sug || (viewMyList.sug = tripSugBox()), ...listRows(L)]; }
+    return [wsCard(WS(), () => { mode = 'world'; draw(); }), sumEl(`${L.length}번의 여행 · ${nd}일`), viewMyList.sug || (viewMyList.sug = tripSugBox()), linkEl('지난 사진에서 여행 찾기', pfOpen), ...listRows(L)]; }
   // 판 -424 다닌 나라: 처음 그릴 때 모르는 칸을 찾고, 다 찾으면 여행 칸·나라 칸을 다시 그려요
   let wsS = null; const WS = () => { if (wsS) return wsS; wsS = wsStats(list);
     if (wsS.need.size) { const run = wsLookup(wsS.need, (i, n) => { if (i === n || i % 8 === 0) { wsS = null; if (['trip', 'world'].includes(mode) && body.isConnected) draw(); } }); }
@@ -16662,7 +16780,7 @@ function viewMyList() {
     const on = mode === 'world' ? 'trip' : mode === 'peaks' ? 'hike' : mode === 'food' ? 'life' : mode;
     tabs.replaceChildren(...GRP.filter(([g]) => byG[g].length || g === on).map(([g, nm]) => { const b = tab(g, nm); if (on === g) { b.className = 'on'; b.setAttribute('aria-pressed', 'true'); } return b; }), tab('cal', '달력'));
     const back = (g, nm) => el('button', { class: 'ml-back', type: 'button', text: `‹ ${nm}`, onclick: () => { mode = g; ls.set('myView', g); draw(); } });
-    body.replaceChildren(...(!list.length ? [el('div', { class: 'card sub center', text: '아직 저장한 기록이 없어요. 첫 화면에서 기록을 시작해 보세요.' })]
+    body.replaceChildren(...(!list.length ? [el('div', { class: 'card sub center', text: '아직 저장한 기록이 없어요. 첫 화면에서 기록을 시작하거나, 예전 사진으로 지난 여행을 만들어 보세요.' }), viewMyList.sug || (viewMyList.sug = tripSugBox()), linkEl('지난 사진에서 여행 찾기', pfOpen)]
       : mode === 'world' ? [back('trip', '여행'), ...wsView(WS())] : mode === 'peaks' ? [back('hike', '산행'), ...peaksView(() => { if (mode === 'peaks') draw(); })] : mode === 'food' ? [back('life', '일상'), ...foodView()] : mode === 'cal' ? calendar()
       : mode === 'hike' ? hikeView() : mode === 'run' ? runView() : mode === 'life' ? lifeView() : tripView()).filter(Boolean));
   }

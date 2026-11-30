@@ -10,7 +10,7 @@ import { chromium } from 'playwright';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const LEAF = path.join(ROOT, 'tests/node_modules/leaflet/dist');
-const EXPOSE = ['planNameNear', 'famPick', 'famKr', 'tsDayData', 'addPhotos', 'phDedupe', 'tsSame', 'tripPhotoPick', 'photoDayOf', 'photoAddFiles', 'cloudSync', 'recSig', 'recPack', 'planOwnNear', 'planOwnHero', 'planRealDay', 'planDayOfTs', 'planSeenT', 'planDone', 'tripLocEnd', 'photoReplace', 'photoPlace', 'modeGrid', 'crewGet', 'photoLive', 'icoSvg', 'mateAdd', 'mateList', 'mateDel', 'mateBig', 'origFind', 'origGet', 'origCfg', 'sealRaw', 'openRaw', 'albumDayN', 'dayNameFix', 'albumPlan', 'spotMarkers', 'nmDeclutter', 'gapFill', 'gapUndo', 'trackGaps', 'hzKind', 'planRealSegs', 'tripAutoEnsure', 'albumRoll', 'planPast', 'mapHzArgs', 'destFx', 'cardDistStats', 'trackStats', 'recApply', 'permSheet', 'koNameInfo', 'koPlaceCC', 'koHanjaLoad', 'expWho', 'planAskName', 'permOf', 'permIsV', 'trSet', 'planPhotos', 'filmTripRange', 'filmInset', 'filmAutoStyle', 'photoPut', 'photoDel', 'photoList', 'planSave', 'planDel', 'planAll', 'planMerge', 'errSheet', 'trackAdd', 'trackLoad', 'trackStats', 'trackModes', 'flyFlags', 'planCopy', 'planPack', 'planUnpack', 'backupMake', 'backupLoad', 'goneMark', 'recMerge', 'trRoom', 'trSet', 'autoFix', 'autoSt', 'expCalc', 'expGuess', 'decoSync', 'planHeroAll', 'planHeroTake', 'tripMeSync', 'trLocOne', 'trLoginNeed', 'permIsV0', 'ptMake', 'ptOpen', 'ptWallTs', 'ptRoute', 'cRecordSheet', 'filmSplitSel', 'filmSplitAt', 'filmDirector', 'filmPhotoPlace', 'filmAt', 'FILM_STYLES', 'filmAiHero', 'vtGet', 'koHanjaWire', 'filmPath', 'filmCoverG', 'stepDayFeed', 'guestLink', 'guestDrop', 'shrinkImage', 'mapTiles', 'showPhoto', 'galleryOffer', 'stepSample', 'stepShake', 'gapAuto', 'photoPtsFill'];
+const EXPOSE = ['pfRead', 'pfFind', 'tripHome', 'planNameNear', 'famPick', 'famKr', 'tsDayData', 'addPhotos', 'phDedupe', 'tsSame', 'tripPhotoPick', 'photoDayOf', 'photoAddFiles', 'cloudSync', 'recSig', 'recPack', 'planOwnNear', 'planOwnHero', 'planRealDay', 'planDayOfTs', 'planSeenT', 'planDone', 'tripLocEnd', 'photoReplace', 'photoPlace', 'modeGrid', 'crewGet', 'photoLive', 'icoSvg', 'mateAdd', 'mateList', 'mateDel', 'mateBig', 'origFind', 'origGet', 'origCfg', 'sealRaw', 'openRaw', 'albumDayN', 'dayNameFix', 'albumPlan', 'spotMarkers', 'nmDeclutter', 'gapFill', 'gapUndo', 'trackGaps', 'hzKind', 'planRealSegs', 'tripAutoEnsure', 'albumRoll', 'planPast', 'mapHzArgs', 'destFx', 'cardDistStats', 'trackStats', 'recApply', 'permSheet', 'koNameInfo', 'koPlaceCC', 'koHanjaLoad', 'expWho', 'planAskName', 'permOf', 'permIsV', 'trSet', 'planPhotos', 'filmTripRange', 'filmInset', 'filmAutoStyle', 'photoPut', 'photoDel', 'photoList', 'planSave', 'planDel', 'planAll', 'planMerge', 'errSheet', 'trackAdd', 'trackLoad', 'trackStats', 'trackModes', 'flyFlags', 'planCopy', 'planPack', 'planUnpack', 'backupMake', 'backupLoad', 'goneMark', 'recMerge', 'trRoom', 'trSet', 'autoFix', 'autoSt', 'expCalc', 'expGuess', 'decoSync', 'planHeroAll', 'planHeroTake', 'tripMeSync', 'trLocOne', 'trLoginNeed', 'permIsV0', 'ptMake', 'ptOpen', 'ptWallTs', 'ptRoute', 'cRecordSheet', 'filmSplitSel', 'filmSplitAt', 'filmDirector', 'filmPhotoPlace', 'filmAt', 'FILM_STYLES', 'filmAiHero', 'vtGet', 'koHanjaWire', 'filmPath', 'filmCoverG', 'stepDayFeed', 'guestLink', 'guestDrop', 'shrinkImage', 'mapTiles', 'showPhoto', 'galleryOffer', 'stepSample', 'stepShake', 'gapAuto', 'photoPtsFill'];
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.json': 'application/json', '.webmanifest': 'application/json', '.txt': 'text/plain; charset=utf-8' };
 
 // 저장소를 /mapdiary/ 주소로 띄움 (GitHub Pages와 같은 모양)
@@ -2497,8 +2497,8 @@ await test('사진첩에서 찾은 여행 추천', async page => {
     for (let n = 120; n <= 123; n++) for (let i = 0; i < 30; i++) { ts.push(day(n) + i * 600000); if (i % 5 === 0) geo.push([day(n) + i * 600000, 34.69, 135.50]); }   // 오사카 4일
     for (let n = 200; n <= 201; n++) for (let i = 0; i < 20; i++) { ts.push(day(n) + i * 600000); if (i % 5 === 0) geo.push([day(n) + i * 600000, 33.50, 126.53]); }   // 제주 2일 (기록 있음)
     for (let i = 0; i < 3; i++) { ts.push(day(250) + i); geo.push([day(250), 35.1, 129.0]); }   // 부산 사진 3장: 너무 적음
-    window.__scan = []; window.__day200 = day(200);
-    window.mdNativePhotos = { scan: async (f, t, ask) => { window.__scan.push(!!ask); return { perm: true, ts: ts.filter(x => x >= f && x <= t), geo: geo.filter(g => g[0] >= f && g[0] <= t) }; },
+    window.__scan = JSON.parse(sessionStorage.getItem('__scan') || '[]'); window.__day200 = day(200);   // 판 -438: 기록이 없을 때도 첫 화면에서 훑어서, 다시 불러와도 센 것을 이어요
+    window.mdNativePhotos = { scan: async (f, t, ask) => { window.__scan.push(!!ask); sessionStorage.setItem('__scan', JSON.stringify(window.__scan)); return { perm: true, ts: ts.filter(x => x >= f && x <= t), geo: geo.filter(g => g[0] >= f && g[0] <= t) }; },
       between: async () => [], blob: async () => new Blob(), range: async () => ({ items: [] }) };
   });
   await page.goto(BASE + '?my=1');
@@ -2509,7 +2509,7 @@ await test('사진첩에서 찾은 여행 추천', async page => {
   ok(v.head.some(h => /사진첩에서 찾은 여행 1/.test(h)), '찾은 여행 머리글이 이상해요: ' + v.head.join('|'));
   ok(v.cards.some(c => /오사카/.test(c) && /3박 4일/.test(c) && /사진 12\d장/.test(c)), '오사카 4일 추천 카드가 없어요: ' + v.cards.join(' | '));
   ok(!v.cards.some(c => /찾은 여행/.test(c) && /1박 2일/.test(c)), '기록이 이미 있는 제주까지 추천해요');
-  ok(v.ask.length && v.ask.every(a => !a), '저절로 찾을 때 권한을 물어요');
+  ok(v.ask.length && v.ask.every(a => !a), '저절로 찾을 때 권한을 물어요: ' + JSON.stringify(v.ask));
   await page.click('button[aria-label="이 추천 안 보기"]'); await sleep(300);
   await page.goto(BASE + '?my=1'); await sleep(2000);
   const after = await page.evaluate(() => [...document.querySelectorAll('.n-rc')].filter(e => /찾은 여행/.test(e.textContent)).length);
@@ -2526,6 +2526,45 @@ await test('사진첩에서 찾은 여행 추천', async page => {
   ok(/[?&]t=walk_osk/.test(page.url()), '이미 있는 날짜를 누르면 그 기록을 열어야 해요: ' + page.url());
   ok(await page.evaluate(() => (JSON.parse(localStorage.getItem('tripSugGone') || '[]')).length === 1), '누른 추천이 만든 것으로 표시 안 됐어요');
   noErr(page, '찾은 여행');
+});
+
+// ─── 판 -438: 지난 사진에서 여행 찾기 — 폴더·고른 파일(구글 테이크아웃 짝 .json 포함) ───
+await test('지난 사진에서 여행 찾기 · 테이크아웃 폴더 사진으로 여행을 찾고 만들어요 (판 -438)', async page => {
+  await page.route(u => u.hostname === 'nominatim.openstreetmap.org', r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ address: { country: '일본', city: '오사카시' } }) }));
+  await page.goto(BASE + '?my=1'); await sleep(500);
+  await page.evaluate(() => { const D = 864e5, d = n => { const x = new Date(Date.now() - n * D); x.setHours(12, 0, 0, 0); return +x; }, geo = [];
+    for (let n = 2; n < 200; n += 3) geo.push([d(n), 37.40, 127.10]);   // 집(성남) — 이 휴대폰 사진첩 훑기에서 안 집
+    localStorage.setItem('tripScan', JSON.stringify({ to: Date.now(), at: Date.now(), geo, n: {} })); localStorage.setItem('myView', JSON.stringify('trip')); });
+  await page.goto(BASE + '?my=1'); await sleep(1500);
+  const tabBtn = await page.$('button:has-text("여행")'); if (tabBtn) { await tabBtn.click(); await sleep(800); }
+  await page.click('button.ml-link:has-text("지난 사진에서 여행 찾기")'); await sleep(300);
+  const rows = await page.evaluate(() => [...document.querySelectorAll('.pf-src b')].map(e => e.textContent));
+  ok(rows.includes('컴퓨터 폴더') && rows.includes('사진 고르기') && !rows.includes('이 휴대폰 사진첩'), 'PC에서 보일 곳이 이상해요: ' + rows.join('|'));
+  const r = await page.evaluate(async () => {
+    const D = 864e5, d = n => { const x = new Date(Date.now() - n * D); x.setHours(9, 0, 0, 0); return +x; }, cv = document.createElement('canvas'); cv.width = 64; cv.height = 48;
+    const jpg = async c => { const x = cv.getContext('2d'); x.fillStyle = c; x.fillRect(0, 0, 64, 48); return new Promise(z => cv.toBlob(z, 'image/jpeg', .9)); };
+    const fs = [], add = (path, blob, type) => { const f = new File([blob], path.replace(/^.*\//, ''), { type }); Object.defineProperty(f, 'webkitRelativePath', { value: path }); fs.push(f); };
+    const dir = 'Takeout/Google 포토/Photos from 2026/';
+    for (let i = 0; i < 9; i++) { const nm = `IMG_${i}.jpg`, ts = d(60 - Math.floor(i / 3)) + i * 1800e3;   // 오사카 3일 · 하루 3장
+      add(dir + nm, await jpg('#' + (100 + i * 90).toString(16).slice(-3)), 'image/jpeg');
+      add(dir + nm + '.supplemental-metadata.json', JSON.stringify({ title: nm, photoTakenTime: { timestamp: String(Math.round(ts / 1000)) }, geoData: { latitude: 34.69 + i * 0.002, longitude: 135.50 + i * 0.002 } }), 'application/json'); }
+    add('Takeout/Google 포토/오사카/IMG_0.jpg', await jpg('#123'), 'image/jpeg');   // 앨범 폴더의 같은 사진
+    add('Takeout/Google 포토/오사카/IMG_0.jpg.json', JSON.stringify({ title: 'IMG_0.jpg', photoTakenTime: { timestamp: String(Math.round(d(60) / 1000)) }, geoData: { latitude: 34.69, longitude: 135.5 } }), 'application/json');
+    add(dir + 'VID_1.mp4', new Blob([new Uint8Array(10)]), 'video/mp4');
+    const R = await __T.pfRead(fs.map(f => ({ path: f.webkitRelativePath, f })), () => {}, () => false), L = __T.pfFind(R.items);
+    const inp = document.querySelector('.sheet input[type=file]:not([webkitdirectory])'), dt = new DataTransfer(); fs.forEach(f => dt.items.add(f)); inp.files = dt.files; inp.dispatchEvent(new Event('change'));
+    return { n: R.items.length, loc: R.items.filter(x => x.lat != null).length, vid: R.vid, L: L.map(g => [g.days, g.ph]) };
+  });
+  ok(r.n === 9 && r.loc === 9 && r.vid === 1, '테이크아웃 사진·짝 .json 읽기: ' + JSON.stringify(r));
+  ok(r.L.length === 1 && r.L[0][0] === 3 && r.L[0][1] === 9, '오사카 3일 한 묶음이어야 해요: ' + JSON.stringify(r.L));
+  await page.waitForSelector('.sheet .n-rc', { timeout: 8000 }); await sleep(1500);
+  const card = await page.$eval('.sheet .n-rc', e => e.textContent);
+  ok(/오사카/.test(card) && /2박 3일/.test(card) && /사진 9장/.test(card), '찾은 여행 카드: ' + card);
+  await Promise.all([page.waitForNavigation({ timeout: 60000 }).catch(() => {}), page.click('.sheet .n-rc')]);
+  await page.waitForURL(/[?&]t=album_/, { timeout: 60000 }).catch(() => {});
+  const made = await page.evaluate(async () => { const a = JSON.parse(localStorage.getItem('albums') || '[]')[0]; if (!a) return null; let ph = 0; for (const t of a.days) ph += (await __T.photoList(t)).length; return { days: a.days.length, ph, name: a.name, gone: JSON.parse(localStorage.getItem('tripSugGone') || '[]').length }; });
+  ok(made && made.days === 3 && made.ph === 9 && /오사카/.test(made.name) && made.gone === 1, '만든 여행: ' + JSON.stringify(made));
+  noErr(page, '지난 사진에서 여행 찾기');
 });
 
 // ─── 판 -435: 들른 곳 이름 = 여행 계획 장소 → 외국은 근처 관광지 ───
