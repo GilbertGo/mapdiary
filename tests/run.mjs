@@ -2562,6 +2562,20 @@ await test('여행 결과 화면 · 인천에서 찍은 사진은 인천 들른 
   noErr(page, '사진 자리');
 });
 
+// ─── 판 -437: 지난 날 사진 한 장이 끝나지 않아도 건너뛰고 끝까지 ───
+await test('지난 날 기록하기: 멈춘 사진은 건너뛰고 끝까지 만들어요', async page => {
+  await page.route(u => /router\.project-osrm|open-meteo|nominatim/.test(u.hostname), r => r.fulfill({ status: 500, body: '' }));
+  await page.goto(BASE + '?my=1'); await sleep(500);
+  const r = await page.evaluate(async () => {
+    const cv = document.createElement('canvas'); cv.width = 64; cv.height = 48; cv.getContext('2d').fillRect(0, 0, 64, 48); const jpg = await new Promise(z => cv.toBlob(z, 'image/jpeg', .8));
+    window.mdNativePhotos = { blob: async uri => uri === 'u1' ? new Promise(() => {}) : jpg };   // 첫 사진은 영영 안 끝나요
+    const t0 = Date.parse('2025-11-05T03:00:00Z'), items = [1, 2, 3].map(i => ({ name: 'p' + i + '.jpg', uri: 'u' + i, ts: t0 + i * 600000, lat: 36.89 + i * 0.001, lng: 126.63 }));
+    const t1 = Date.now(); const out = await __T.ptMake(items, '당진 시험', null, () => {}); return { ph: out.ph, bad: out.bad, al: !!out.al, sec: (Date.now() - t1) / 1000 };
+  });
+  ok(r.al && r.ph === 2 && r.bad === 1, '멈춘 사진 때문에 여행이 안 만들어져요: ' + JSON.stringify(r));
+  noErr(page, '멈춘 사진');
+});
+
 await browser.close();
 server.close();
 console.log(`\n결과: 통과 ${pass} · 실패 ${fail}` + (fails.length ? '\n실패: ' + fails.join(', ') : ''));
