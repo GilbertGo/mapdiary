@@ -665,7 +665,7 @@ await test('여행 결과 화면: 날마다 다닌 곳과 사진 차례', async 
   page.errs = [];
   await page.goto(BASE + '?my=1&t=album_story1'); await sleep(2500);
   noErr(page, '여행 결과 화면');
-  const r = await page.evaluate(() => ({ dl: [...document.querySelectorAll('.ts-dl')].map(b => b.textContent), st: [...document.querySelectorAll('.ts-st')].map(e => [e.querySelector('.tx b').textContent, e.querySelectorAll('.ts-ph img').length, e.classList.contains('ts-cd') ? 'card' : 'line']),
+  const r = await page.evaluate(() => ({ dl: [...document.querySelectorAll('.ts-dl')].map(b => b.textContent), st: [...document.querySelectorAll('.ts-st, .ts-sc')].map(e => [e.querySelector('.tx b, .sc-nm').textContent, e.querySelectorAll('.ts-ph img, .sc-im img').length, e.classList.contains('ts-cd') || e.classList.contains('ts-sc') ? 'card' : 'line']),
     leg: [...document.querySelectorAll('.ts-lg')].map(e => e.className + ':' + e.querySelectorAll('.ts-ph img').length), nums: document.querySelector('.ts-nums').textContent, pins: document.querySelectorAll('.ts-pin').length, pp: document.querySelectorAll('.ts-pp').length,
     more: (document.querySelector('.ts-more') || {}).href || '', ph: document.querySelector('.ts-top').classList.contains('ph'), film: (document.querySelector('.ts-acts a.p') || {}).href || '', nd: [...document.querySelectorAll('.ts-tl > .ts-nd:not(.ts-st) b')].map(e => e.textContent) }));
   // 판 -424 폴라스텝스식: 날 탭 없이 한 줄로 이어 읽기 · 사진 있는 곳은 카드, 없는 곳은 한 줄 · 사진 동그라미 핀 · 영상·보내기
@@ -2433,15 +2433,17 @@ await test('여행 결과 화면 · 사진 한 번 누르면 지도에 찍은 �
   });
   await page.goto(BASE + '?my=1&t=album_ts'); await sleep(1800);
   const r = await page.evaluate(async () => {
-    const img = document.querySelector('.ts-ph img'); if (!img) return { none: true };
+    const img = document.querySelector('.ts-sc img'); if (!img) return { none: true };
     img.click(); await new Promise(z => setTimeout(z, 100));
-    const sel = img.classList.contains('sel'), pin = document.querySelectorAll('.ph-sel').length, big0 = !!document.querySelector('img[alt="찍은 사진"]');
-    img.click(); await new Promise(z => setTimeout(z, 300));
+    const sel = img.classList.contains('sel'), pin = document.querySelectorAll('.ph-sel').length, big0 = !!document.querySelector('img[alt="찍은 사진"]') || !!document.querySelector('.ts-sv');
+    img.click(); await new Promise(z => setTimeout(z, 300));   // 판 -444: 한 번 더 = 그곳 크게(한 곳 화면), 거기서 사진을 누르면 크게 보기
+    const sv = !!document.querySelector('.ts-sv .sv-hero img'), nm = (document.querySelector('.ts-sv h2') || {}).textContent;
+    document.querySelector('.ts-sv .sv-hero img').click(); await new Promise(z => setTimeout(z, 300));
     const big = !!document.querySelector('img[alt="찍은 사진"]'), pos = getComputedStyle(document.querySelector('.ts-mapw')).position;
-    return { sel, pin, big0, big, pos };
+    return { sel, pin, big0, sv, big, pos, nm, txt: document.querySelector('.ts-sv').textContent.includes('null') };
   });
   ok(r.sel && r.pin === 1 && !r.big0, '사진을 한 번 누르면 사진·지도 찍은 곳만 표시(크게 보기 아님): ' + JSON.stringify(r));
-  ok(r.big, '같은 사진을 두 번 누르면 크게 보여야 해요: ' + JSON.stringify(r));
+  ok(r.sv && r.big && !r.txt, '같은 사진을 두 번 누르면 그곳이 화면 가득, 거기서 누르면 크게 보여야 해요: ' + JSON.stringify(r));
   ok(r.pos === 'sticky', '여행 결과 화면 지도는 고정(sticky)이어야 해요: ' + JSON.stringify(r));
   noErr(page, '여행 결과 화면 사진 누르기');
 });
@@ -2768,6 +2770,30 @@ await test('지난 날 기록하기: 멈춘 사진은 건너뛰고 끝까지 만
   });
   ok(r.al && r.ph === 2 && r.bad === 1, '멈춘 사진 때문에 여행이 안 만들어져요: ' + JSON.stringify(r));
   noErr(page, '멈춘 사진');
+});
+
+// ─── 판 -445: 폴라스텝스식 한 곳 카드 · 한 곳 크게 · 옆으로 넘기기 ───
+await test('여행 결과 화면 · 곳마다 큰 사진에 이름, 이름 없는 들른 곳은 제목 비움, 한 곳 화면에서 다음 곳으로 (판 -445)', async page => {
+  await page.goto(BASE + '?my=1'); await sleep(400);
+  await page.evaluate(async () => { const set = (k, v) => localStorage.setItem(k, JSON.stringify(v)), t0 = Date.now() - 4 * 864e5, tr = [];
+    for (let i = 0; i <= 200; i++) tr.push([29.10 + i * 0.001, 110.44 + i * 0.001, t0 + i * 60e3]);
+    set('track:sv1', tr); set('walkAlbum:sv1', 'album_sv'); set('walkMode:sv1', 'travel'); set('trackName:sv1', '장가계 1일차');
+    set('walkSpots:sv1', [{ k: 'stay', n: '천문산', lat: 29.10, lng: 110.44, ts: t0, te: t0 + 20 * 60e3 }, { k: 'stay', n: '14:05 들른 곳', lat: 29.29, lng: 110.63, ts: t0 + 190 * 60e3, te: t0 + 200 * 60e3 }]);
+    set('albums', [{ id: 'album_sv', name: '장가계', days: ['sv1'], last: Date.now() - 864e5 }]);
+    const cv = document.createElement('canvas'); cv.width = 64; cv.height = 48;
+    const add = async (ts, la, ln, c) => { const x = cv.getContext('2d'); x.fillStyle = c; x.fillRect(0, 0, 64, 48); const b = await new Promise(z => cv.toBlob(z, 'image/jpeg', .9)); const f = new File([b], 'p.jpg', { type: 'image/jpeg', lastModified: ts }); f.mdLL = [la, ln]; await __T.photoAddFiles(['sv1'], [f]); };
+    for (let i = 0; i < 5; i++) await add(t0 + (2 + i * 3) * 60e3, 29.1001, 110.4401, '#1' + i + '1');
+    await add(t0 + 195 * 60e3, 29.2901, 110.6301, '#444'); });
+  await page.goto(BASE + '?my=1&t=album_sv'); await sleep(1800);
+  const r = await page.evaluate(async () => { const cards = [...document.querySelectorAll('.ts-sc')], w = z => new Promise(y => setTimeout(y, z));
+    const o = { n: cards.length, names: cards.map(c => c.querySelector('.sc-nm').textContent), more: (cards[0].querySelector('.sc-n') || {}).textContent, small: cards[0].querySelectorAll('.sc-two img').length };
+    const img = cards[0].querySelector('.sc-big img'); img.click(); await w(80); img.click(); await w(300);
+    const sv = document.querySelector('.ts-sv'); o.t1 = sv.querySelector('h2').textContent; o.mos = sv.querySelectorAll('.sv-mos img').length;
+    sv.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' })); await w(200); o.t2 = sv.querySelector('h2').textContent; o.dot = sv.querySelectorAll('.sv-dots i.on').length;
+    sv.querySelector('.sv-x').click(); await w(400); o.closed = !document.querySelector('.ts-sv') && /album_sv/.test(location.href); return o; });
+  ok(r.n === 2 && r.names[0] === '천문산' && r.names[1] === '' && r.small === 3 && r.more === '+1', '곳 카드(큰 사진+작은 셋, +n, 이름 없는 곳 제목 비움): ' + JSON.stringify(r));
+  ok(r.t1 === '천문산' && r.mos === 4 && r.t2 === '' && r.dot === 1 && r.closed, '한 곳 화면·다음 곳·뒤로 닫기: ' + JSON.stringify(r));
+  noErr(page, '한 곳 화면');
 });
 
 await browser.close();
