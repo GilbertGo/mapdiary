@@ -184,6 +184,43 @@ public class MdAppPlugin extends Plugin {
 
     // 사진으로 지난 여행 만들기 (판 -340, 2026-11-22 사용자 '다른 사람도 쉽게 할수 있게해보자'): from~to(ms)에 찍은 사진 전부(3000장까지) + 사진 속 위치
     // 안드로이드 10부터 사진 위치는 '사진 위치 보기'(ACCESS_MEDIA_LOCATION) 권한 + setRequireOriginal로만 읽혀요. 권한을 안 줘도 사진은 가져와요(위치 없이)
+    // 판 -441 (사용자 '사진 넣는 중 5/19'에서 멈춤 · '뭐 이렇게 잘 되는게 없냐?'): 사진첩 사진을 화면(WebView)으로 원본 그대로(5~15MB) 넘겨 풀다 메모리가 모자라
+    //   느려지거나 화면이 죽었어요 → 휴대폰이 바로 작게(긴 쪽 max px, 돌림 맞춤) 풀어 JPEG로 넘겨요. HEIC도 휴대폰이 풀어요
+    @PluginMethod
+    public void photoSmall(PluginCall call) {
+        String us = call.getString("uri", ""); final int M = Math.max(64, call.getInt("max", 1280));
+        android.graphics.Bitmap bm = null;
+        try {
+            Uri u = Uri.parse(us);
+            if (Build.VERSION.SDK_INT >= 28) {
+                android.graphics.ImageDecoder.Source src = android.graphics.ImageDecoder.createSource(getContext().getContentResolver(), u);
+                bm = android.graphics.ImageDecoder.decodeBitmap(src, (dec, info, so) -> {
+                    int w = info.getSize().getWidth(), h = info.getSize().getHeight(); float k = Math.min(1f, (float) M / Math.max(w, h));
+                    dec.setTargetSize(Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k)));
+                    dec.setAllocator(android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE);
+                });
+            } else {
+                android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options(); o.inJustDecodeBounds = true;
+                try (InputStream in = getContext().getContentResolver().openInputStream(u)) { android.graphics.BitmapFactory.decodeStream(in, null, o); }
+                int ss = 1; while (Math.max(o.outWidth, o.outHeight) / (ss * 2) >= M) ss *= 2;
+                o = new android.graphics.BitmapFactory.Options(); o.inSampleSize = ss;
+                try (InputStream in = getContext().getContentResolver().openInputStream(u)) { bm = android.graphics.BitmapFactory.decodeStream(in, null, o); }
+                if (bm == null) throw new IOException("decode");
+                int rot = 0;
+                try (InputStream in = getContext().getContentResolver().openInputStream(u)) { int or = new android.media.ExifInterface(in).getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION, 1);
+                    rot = or == 6 ? 90 : or == 3 ? 180 : or == 8 ? 270 : 0; } catch (Exception ignore) {}
+                float k = Math.min(1f, (float) M / Math.max(bm.getWidth(), bm.getHeight()));
+                android.graphics.Matrix mx = new android.graphics.Matrix(); mx.postScale(k, k); mx.postRotate(rot);
+                android.graphics.Bitmap b2 = android.graphics.Bitmap.createBitmap(bm, 0, 0, bm.getWidth(), bm.getHeight(), mx, true);
+                if (b2 != bm) { bm.recycle(); bm = b2; }
+            }
+            ByteArrayOutputStream bo = new ByteArrayOutputStream(); bm.compress(android.graphics.Bitmap.CompressFormat.JPEG, 85, bo);
+            JSObject r = new JSObject(); r.put("b64", android.util.Base64.encodeToString(bo.toByteArray(), android.util.Base64.NO_WRAP)); r.put("w", bm.getWidth()); r.put("h", bm.getHeight());
+            call.resolve(r);
+        } catch (Throwable e) { call.reject(String.valueOf(e.getMessage())); }
+        finally { if (bm != null) bm.recycle(); }
+    }
+
     @PluginMethod
     public void photosRange(PluginCall call) {
         if (getPermissionState(photoAlias()) != PermissionState.GRANTED) { requestPermissionForAlias(photoAlias(), call, "rangePerm"); return; }

@@ -2540,6 +2540,23 @@ await test('찾은 여행 만들기: 끊기면 이어서', async page => {
   const r = await page.evaluate(() => ({ job: localStorage.getItem('ptJob'), al: (JSON.parse(localStorage.getItem('albums') || '[]')).filter(a => a.name === '당진시 여행').map(a => a.days.length), url: location.search }));
   ok(r.al.length === 1 && r.al[0] === 2 && (r.job == null || r.job === 'null'), '끊긴 만들기를 이어서 이틀 여행으로 끝내야 해요: ' + JSON.stringify(r));
 });
+await test('찾은 여행 만들기: 새 앱은 원본을 안 받고 휴대폰이 줄인 사진으로 (판 -441)', async page => {
+  await page.route(u => u.hostname === 'nominatim.openstreetmap.org', r => r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
+  await page.addInitScript(() => {
+    const D = 864e5, d = new Date(Date.now() - 30 * D); d.setHours(10, 0, 0, 0); const t0 = +d;
+    const items = []; for (let i = 0; i < 8; i++) items.push({ name: `h${i}.heic`, uri: 'u' + i, ts: t0 + i * 1800e3, lat: 36.6 + i * 0.002, lng: 126.66 });
+    const cnt = (k, v) => sessionStorage.setItem(k, JSON.stringify([...JSON.parse(sessionStorage.getItem(k) || '[]'), v]));
+    window.mdNativePhotos = { scan: async () => ({ perm: true, ts: [], geo: [] }), between: async () => [], range: async () => ({ items }),
+      blob: async () => { cnt('__big', 1); throw new Error('원본을 받으면 안 돼요'); },
+      small: async (uri, max) => { cnt('__small', max); const c = document.createElement('canvas'); c.width = 1280; c.height = 960; c.getContext('2d').fillRect(0, 0, 9, 9); return await new Promise(z => c.toBlob(z, 'image/jpeg', 0.85)); } };
+    const k = t => { const x = new Date(t); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
+    if (!sessionStorage.getItem('jobSet')) { sessionStorage.setItem('jobSet', 1); localStorage.setItem('ptJob', JSON.stringify({ s: { key: k(t0) + '~' + k(t0), a: k(t0), b: k(t0), lat: 36.6, lng: 126.66, ts: t0, days: 1, ph: 8 }, nm: '홍성군', at: Date.now(), n: 1 })); }
+  });
+  await page.goto(BASE + '?my=1'); await sleep(9000);
+  const r = await page.evaluate(async () => { const a = JSON.parse(localStorage.getItem('albums') || '[]').find(a => a.name === '홍성군 여행'); let ph = 0; if (a) for (const t of a.days) ph += (await __T.photoList(t)).length;
+    const S = JSON.parse(sessionStorage.getItem('__small') || '[]'); return { al: !!a, ph, big: JSON.parse(sessionStorage.getItem('__big') || '[]').length, small: S.length, max: S[0] }; });
+  ok(r.al && r.ph === 8 && r.big === 0 && r.small >= 8 && r.max === 1280, '휴대폰이 줄인 사진 8장으로 만들어야 해요(HEIC도): ' + JSON.stringify(r));
+});
 await test('사진첩에서 찾은 여행 추천', async page => {
   await page.route(u => u.hostname === 'nominatim.openstreetmap.org', r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ address: { country: '일본', city: '오사카시' } }) }));
   await page.addInitScript(() => {

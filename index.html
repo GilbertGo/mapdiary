@@ -2127,6 +2127,11 @@ async function photoDel(id, keep) {
   const db = await photoDb();
   return new Promise(res => { const tx = db.transaction('photos', 'readwrite'); tx.objectStore('photos').delete(id); tx.oncomplete = res; tx.onerror = res; });
 }
+// 판 -441 (사용자 '사진 넣는 중 5/19' 캡처 · '뭐 이렇게 잘 되는게 없냐?'): 사진첩 사진을 원본 그대로(5~15MB) 받아 화면에서 풀어서 메모리가 모자랐어요
+//   → 새 앱은 휴대폰이 바로 작게(긴 쪽 max) 풀어 JPEG로 넘겨요(mdNativePhotos.small). 예전 앱은 예전대로 원본. 이름 끝은 .jpg로(EXIF가 없는 작은 사진이라 시각·위치는 mdTs·mdLL로)
+async function galSmall(uri, max) { const G = window.mdNativePhotos; if (G && G.small) try { return await G.small(uri, max || 1280); } catch {} return G.blob(uri); }
+async function galFile(x) { const b = await galSmall(x.uri), sm = b.type === 'image/jpeg' && window.mdNativePhotos.small;
+  const f = new File([b], String(x.name || 'photo.jpg').replace(sm ? /\.(hei[cf]|png|webp)$/i : /$^/, '.jpg'), { type: b.type || x.type || 'image/jpeg', lastModified: x.ts }); f.mdTs = x.ts; if (x.lat != null) f.mdLL = [x.lat, x.lng]; return f; }
 // 판 -123: 큰 사진(5천만 화소 등)은 createImageBitmap이 메모리 부족으로 실패할 수 있어 <img>로 한 번 더 시도
 async function imgDecode(file, max) {
   // 판 -440: max를 주면 풀 때부터 작게(5천만 화소 사진 한 장을 그대로 풀면 200MB 넘어 휴대폰 화면이 죽고 처음으로 돌아갔어요)
@@ -4026,9 +4031,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.11.30-440-ptresume';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.11.30-441-ptsmall';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "찾은 여행을 만들다 화면이 끊겨도 다시 켜면 이어서 끝까지 만들어요 · 큰 사진은 처음부터 작게 풀어 휴대폰이 덜 버벅여요";
+const UI_NOTES = "지난 사진으로 여행을 만들 때 멈추던 것을 고쳤어요 · 새 앱은 휴대폰이 사진을 작게 줄여 넘겨서 빠르고 멈추지 않아요 · 사진 넣기에서 많이 골라도 앱이 꺼지지 않게 했어요";
 window.MPD_VER = UI_VER;
 // 판 -296 (사용자 'MPD는 좀 불안해, 가끔씩 딴 화면으로 바뀌고 사진도 바뀌고'): 화면을 한 번이라도 만졌으면 앱이 저절로 다시 불러오지 않아요
 var MD_TOUCHED = false;
@@ -15603,7 +15608,7 @@ async function tripPhotoPick(days, done) {
     if (Object.keys(skip).length) phGoneTsAdd(skip);   // 뺀 사진은 '그 시간 사진 넣기'가 다시 넣지 않게
     const add = L.filter((o, i) => !off.has(i) && !o.rec), files = [];
     for (let k = 0; k < add.length; k++) { go.textContent = `사진 준비 중… ${k + 1}/${add.length}`; const x = add[k].x;
-      try { const b = await window.mdNativePhotos.blob(x.uri), f = new File([b], x.name || 'photo.jpg', { type: b.type || x.type || 'image/jpeg', lastModified: x.ts }); f.mdTs = x.ts; if (x.lat != null) f.mdLL = [x.lat, x.lng]; files.push(f); } catch {} }
+      try { files.push(await galFile(x)); } catch {} }   // 판 -441: 원본을 다 모아 두면 100장에 1GB가 넘어 앱이 죽었어요 → 작게
     let res = { recs: [] }; if (files.length) res = await photoAddFiles(days, files, (k, n) => { go.textContent = `올리는 중… ${k}/${n}`; });
     else { dispatchEvent(new Event('photo-changed')); toast(del ? `사진 ${del}장을 뺐어요 · 사진첩 원본은 그대로예요` : '바뀐 사진이 없어요'); }
     if (del && files.length) setTimeout(() => toast(`${res.recs.length}장 올리고 ${del}장 뺐어요 · 사진첩 원본은 그대로예요`), 4200);
@@ -15636,7 +15641,7 @@ async function galleryOffer(days, manual) {
   const recs = [];
   for (const x of found) {
     if (phGoneTsOf(x.day).some(h => Math.abs(h - x.ts) < 3000)) continue;   // 넣는 사이에 지운 것도
-    try { const b = await G.blob(x.uri), f = new File([b], x.name || 'photo.jpg', { type: b.type || x.type || 'image/jpeg', lastModified: x.ts }); if (x.lat != null) f.mdLL = [x.lat, x.lng];
+    try { const f = await galFile(x);   // 판 -441: 작게
       recs.push(...await addPhotos(x.day, [f], null, true)); } catch {}
   }
   for (const d of new Set(found.map(x => x.day))) try { await photoReplace(d); } catch {}   // 판 -407: 위치 모르는 사진도 길 위에
@@ -16004,7 +16009,7 @@ async function ptMake(items, name, rng, prog = () => {}) {
       // 판 -437 (사용자 '사진 넣는 중 1/17'에서 멈춤 · '그렇게 안되는 것 같아. 확인해'): 사진 한 장이 끝나지 않으면 전체가 멈췄어요
       //   → 단계마다 시간 제한(받기 20초·풀기 20초·저장 15초), 넘으면 그 사진만 건너뛰고 오류 기록에 어느 단계였는지 남겨요
       const lim = (pr, ms, st) => Promise.race([pr, new Promise((_, no) => setTimeout(() => no(new Error('멈춤:' + st)), ms))]);
-      try { const f = x.f || await lim(G.blob(x.uri), 20000, '받기'), bmp = await lim(imgDecode(f, 1600), 20000, '풀기'), big = imgCanvas(bmp, 1280); try { bmp.close && bmp.close(); } catch {}
+      try { const f = x.f || await lim(galSmall(x.uri), 25000, '받기'), bmp = await lim(imgDecode(f, f.size > 1500000 ? 1600 : 0), 20000, '풀기'), big = imgCanvas(bmp, 1280); try { bmp.close && bmp.close(); } catch {}
         const blob = await lim(new Promise(r => big.toBlob(r, 'image/jpeg', 0.82)), 15000, '줄이기'); if (!blob) throw new Error('decode');
         const at = x.lat != null ? [x.lat, x.lng] : ptPlace(tr1, x.ts);
         if (await lim(photoPut({ id: pid, t: id, ts: Math.round(x.ts), lat: at[0], lng: at[1], blob, thumb: imgCanvas(big, 160).toDataURL('image/jpeg', 0.7) }), 15000, '저장') !== false) out.ph++;
@@ -16169,7 +16174,7 @@ function tripSugCard(s, box, pic, getItems) {
 }
 function tripSugBox() {
   const G = window.mdNativePhotos, box = el('div', { class: 'stack', style: 'gap:12px' }); if (!G || !G.scan) return box;
-  const card = s => tripSugCard(s, box, () => G.between(s.ts - 60000, s.ts + 60000).then(async L => { const x = (L || [])[0]; return x ? G.blob(x.uri) : null; }));
+  const card = s => tripSugCard(s, box, () => G.between(s.ts - 60000, s.ts + 60000).then(async L => { const x = (L || [])[0]; return x ? galSmall(x.uri, 640) : null; }));
   const draw = S => { const L = tripFind(S); box.replaceChildren(...(L.length ? [el('div', { class: 'ml-mh', text: `사진첩에서 찾은 여행 ${L.length}` }), ...L.map(card)] : [])); };
   const S = ls.get('tripScan', null); if (S) draw(S);
   addEventListener('pageshow', e => { if (e.persisted && box.isConnected) { tripSugMake.busy = false; const S2 = ls.get('tripScan', null); if (S2) draw(S2); } });   // 판 -436 뒤로 와도 새로
@@ -16268,7 +16273,7 @@ function pfOpen() {
   const phone = async () => { if (busy) return; busy = true; res.replaceChildren(); prog('사진첩을 훑는 중… (처음엔 1~2분)');
     try { const R = await tripScanRun(true); if (!R || R.perm === false) return prog('사진·사진 위치를 허락해야 찾을 수 있어요 (설정 → 애플리케이션 → MPD → 권한 → 사진)');
       const L = tripFind(R); viewMyList.sug && viewMyList.sug.isConnected && viewMyList.sug.replaceWith(viewMyList.sug = tripSugBox());
-      res.replaceChildren(...(L.length ? [el('div', { class: 'ml-mh', text: `찾은 여행 ${L.length}` }), ...L.map(s => tripSugCard(s, res, () => G.between(s.ts - 60000, s.ts + 60000).then(L2 => (L2 || [])[0] ? G.blob(L2[0].uri) : null)))] : []));
+      res.replaceChildren(...(L.length ? [el('div', { class: 'ml-mh', text: `찾은 여행 ${L.length}` }), ...L.map(s => tripSugCard(s, res, () => G.between(s.ts - 60000, s.ts + 60000).then(L2 => (L2 || [])[0] ? galSmall(L2[0].uri, 640) : null)))] : []));
       prog(L.length ? '' : '아직 기록으로 만들지 않은 여행을 못 찾았어요.'); } finally { busy = false; } };
   const row = (icon, t, d, on) => el('button', { class: 'pf-src', type: 'button', onclick: on }, el('span', { class: 'pf-i', text: icon }), el('span', { class: 'pf-t' }, el('b', { text: t }), el('small', { text: d })), el('i', { text: '›' }));
   const andWeb = /Android/i.test(navigator.userAgent) && !window.MD_NATIVE, oldApp = window.MD_NATIVE && !(G && G.scan);   // 안드로이드 웹·예전 앱은 고른 사진의 위치가 지워져요(판 -348)

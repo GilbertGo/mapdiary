@@ -270,6 +270,7 @@ if (Capacitor.isNativePlatform()) {
     between: async (from, to) => (await MdApp.photosBetween({ from: Math.round(from), to: Math.round(to) })).items || [],
     blob: async uri => (await fetch(Capacitor.convertFileSrc(uri))).blob(),
     range: async (from, to) => await MdApp.photosRange({ from: Math.round(from), to: Math.round(to) }),
+    small: async (uri, max) => { const r = await MdApp.photoSmall({ uri, max: max || 1280 }), b = atob(r.b64), a = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return new Blob([a], { type: 'image/jpeg' }); },   // 판 -441: 휴대폰이 바로 작게 풀어 JPEG로
     scan: async (from, to, ask) => await MdApp.photosScan({ from: Math.round(from), to: Math.round(to), ask: !!ask, gap: 1800000 }),   // 판 -434 지난 여행 찾기: { perm, ts:[…], geo:[[ts,lat,lng]] }   // 판 -340 사진으로 지난 여행 만들기: { items:[{uri,ts,name,lat,lng}], loc }
   };
 
