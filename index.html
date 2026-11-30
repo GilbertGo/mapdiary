@@ -1812,6 +1812,41 @@ if (window.L && L.Map && !L.Map.__nmHook) { L.Map.__nmHook = 1; L.Map.addInitHoo
 // 판 -394 (사용자 장가계 3일차 받은 링크 캡처 — '08:51 들른 곳'·'09:11 들른 곳'… 열 줄이 다 이름 없이): 저절로 남은 들른 곳은
 //   보여 줄 때만 그 자리 지도 이름(postRevName, sbNames에 기억)을 붙여요 → '10:35 천하제일교'. 저장된 이름은 그대로(사용자 자료를 앱이 안 바꿈)
 //   중국·대만·홍콩 한자 이름은 우리 한자 읽기로(지도 이름과 같게). 지도 이름 찾기는 1초에 한 번(Nominatim 규칙), 찾아 둔 곳은 바로
+// 판 -435 (사용자 장가계 여행 결과 '신옥리? 관려펑가도? 그게 뭐야?' → '바꿔'): 들른 곳 이름이 가장 가까운 작은 마을·길 이름(중국어를 우리 한자음으로)이라 뜻이 없었음
+//   → 외국(우리나라 밖)은 OpenStreetMap에서 근처 관광지를 먼저 찾아요: 800m 안 이름 있는 관광지·유적·봉우리·공원 → 4km 안 위키백과에 실린 유명한 곳 → 그 자리를 품은 국립공원·풍경구
+//   찾은 이름은 이 휴대폰 famNames에만(기록은 안 바꿈), 못 찾으면 '' 로 기억하고 예전처럼 동네 이름
+function planNameNear(la, ln, ts) {   // 판 -435: 여행 계획 일정 장소 600m 안이면 그 이름(사용자가 아는 이름이 먼저), 여행 날짜 앞뒤 하루 안 계획만
+  let best = null, bd = 600; const G = ls.get('planGone', {}) || {};
+  for (const p of planAll()) { if (!p || (p.id && G[p.id])) continue;
+    if (Number.isFinite(ts)) { const s0 = planDate(p, 0); if (s0 && (ts < s0.getTime() - 864e5 || ts > s0.getTime() + ((p.nd || 1) + 1) * 864e5)) continue; }
+    for (const x of p.it || []) { if (!x || !Number.isFinite(x.lat) || !Number.isFinite(x.lng)) continue;
+      const n = String(x.n || '').replace(/\s*\(.*?\)\s*/g, ' ').replace(/^[^\p{L}\p{N}]+/u, '').trim(); if (!n || /^(조식|중식|석식|식사|호텔|숙소|미팅|공항|휴식|자유)/.test(n)) continue;
+      const d = dist(la, ln, x.lat, x.lng); if (d < bd) { bd = d; best = n.slice(0, 30); } } }
+  return best || '';
+}
+function famKr(la, ln) { return la > 33 && la < 38.7 && ln > 124.5 && ln < 131; }
+function famPick(els, la, ln) {
+  const nm = t => String(t['name:ko'] || t['name:zh'] || t.name || '').replace(/\s*\(.*?\)\s*/g, ' ').trim();
+  const BAD = /停车|厕所|卫生间|售票|入口|出口|收费|酒店|宾馆|客栈|餐|饭店|超市|公司|学校|医院|toilet|parking/i;
+  const kind = t => /^(attraction|viewpoint|theme_park|zoo|museum|gallery)$/.test(t.tourism || '') || t.historic || /^(peak|cliff|cave_entrance|arch|waterfall|rock|valley|spring)$/.test(t.natural || '') || /^(park|nature_reserve|garden)$/.test(t.leisure || '') || /^(national_park|protected_area)$/.test(t.boundary || '') || /^(place_of_worship)$/.test(t.amenity || '') && (t.wikidata || t.wikipedia);
+  const L = (els || []).map(e => { const t = e.tags || {}, c = e.center || e, n = nm(t); if (!n || BAD.test(n) || !kind(t)) return null;
+    const d = Number.isFinite(c.lat) && Number.isFinite(c.lon) ? dist(la, ln, c.lat, c.lon) : (e._in ? 0 : 1e9), wk = !!(t.wikidata || t.wikipedia);
+    return { n: n.slice(0, 30), d, wk, inn: !!e._in, area: /^(national_park|protected_area)$/.test(t.boundary || '') || /^(park|nature_reserve)$/.test(t.leisure || '') }; }).filter(Boolean);
+  const near = L.filter(x => !x.inn && x.d <= 800).sort((a, b) => (a.d - (a.wk ? 400 : 0)) - (b.d - (b.wk ? 400 : 0)))[0];
+  if (near) return near.n;
+  const fam = L.filter(x => !x.inn && x.wk && x.d <= 4000 && !x.area).sort((a, b) => a.d - b.d)[0];
+  if (fam) return fam.n;
+  const enc = L.filter(x => x.inn).sort((a, b) => (b.wk - a.wk) || (a.n.length - b.n.length))[0];
+  return enc ? enc.n : '';
+}
+async function famName(la, ln) {
+  const k = `${la.toFixed(4)}_${ln.toFixed(4)}`, c = `${la.toFixed(5)},${ln.toFixed(5)}`, T = '["tourism"~"^(attraction|viewpoint|theme_park|zoo|museum|gallery)$"]';
+  const q = `[out:json][timeout:20];(nwr(around:800,${c})${T}[name];nwr(around:800,${c})["historic"][name];nwr(around:800,${c})["natural"~"^(peak|cliff|cave_entrance|arch|waterfall|rock|valley|spring)$"][name];nwr(around:800,${c})["leisure"~"^(park|garden)$"][name];nwr(around:4000,${c})${T}[name][wikidata];nwr(around:4000,${c})["natural"~"^(peak|cliff|waterfall|cave_entrance)$"][name][wikidata];nwr(around:4000,${c})["historic"][name][wikidata];)->.a;.a out tags center 80;is_in(${c})->.i;area.i["name"]["boundary"~"^(national_park|protected_area)$"]->.b;area.i["name"]["leisure"~"^(park|nature_reserve)$"]->.p;area.i["name"]["tourism"]->.t;(.b;.p;.t;);out tags;`;
+  for (const h of ['overpass-api.de', 'overpass.kumi.systems']) { try { const j = await (await fetchT(`https://${h}/api/interpreter?data=` + encodeURIComponent(q), {}, 20000)).json(); if (!j || !j.elements) continue;
+    j.elements.forEach(e => { if (e.type === 'area') e._in = 1; });
+    const n = famPick(j.elements, la, ln), F = ls.get('famNames', {}) || {}, ks = Object.keys(F); if (ks.length > 400) ks.slice(0, 100).forEach(q2 => delete F[q2]); F[k] = n; ls.set('famNames', F); return n; } catch {} }
+  return undefined;
+}
 const STAY_DEF = /^(\d{1,2}:\d{2}) 들른 곳$/;
 let stayQ = Promise.resolve();
 function stayNameLater(s, cb) {
@@ -1819,6 +1854,11 @@ function stayNameLater(s, cb) {
   const k = `${(+s.lat).toFixed(4)}_${(+s.lng).toFixed(4)}`;
   stayQ = stayQ.then(async () => {
     const D = ls.get('sbNames', {}) || {}; let n = k in D ? D[k] : undefined, net = false;
+    // 판 -435: 외국은 근처 유명한 관광지 이름 먼저(famName) — 없을 때만 예전 동네·길 이름
+    const pn = planNameNear(s.lat, s.lng, s.ts); if (pn) { try { cb(`${m[1]} ${pn}`); } catch {} return; }   // 판 -435 사용자 '여행계획에 있던 명칭도 참고해'
+    if (!famKr(s.lat, s.lng)) { const F = ls.get('famNames', {}) || {}; let f = k in F ? F[k] : undefined;
+      if (f === undefined && navigator.onLine && !LAB_QUIET) { f = await famName(s.lat, s.lng); net = true; }
+      if (f) n = f; }
     if (n === undefined && navigator.onLine && !LAB_QUIET) { n = await postRevName(s.lat, s.lng); net = true; }
     if (n && /[一-鿿]/.test(n)) try { const T = await koHanjaLoad(), h = (n.match(/^[^A-Za-z]+/) || [n])[0].trim(); const r = T && koHanjaRead(T, h); if (r && !/[一-鿿]/.test(r)) n = r; } catch {}
     if (n) try { cb(`${m[1]} ${n}`); } catch {}
@@ -3977,9 +4017,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.11.30-434-tripsug';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.11.30-435-famname';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "새 앱에서는 사진첩을 훑어 아직 기록으로 안 만든 지난 여행을 찾아 내 MPD 여행 칸에 추천해요 · 카드를 누르면 바로 만들어지고 ✕로 숨겨요";
+const UI_NOTES = "들른 곳 이름을 여행 계획 장소 이름으로 먼저 보여 줘요 · 외국은 계획에 없으면 동네 이름 대신 근처 관광지 이름으로";
 window.MPD_VER = UI_VER;
 // 판 -296 (사용자 'MPD는 좀 불안해, 가끔씩 딴 화면으로 바뀌고 사진도 바뀌고'): 화면을 한 번이라도 만졌으면 앱이 저절로 다시 불러오지 않아요
 var MD_TOUCHED = false;
