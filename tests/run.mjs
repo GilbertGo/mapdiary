@@ -2541,6 +2541,27 @@ await test('들른 곳 이름 · 여행 계획 장소 이름 먼저, 외국은 �
   noErr(page, '들른 곳 이름');
 });
 
+// ─── 판 -437: 여행 결과 화면 사진은 찍은 자리의 들른 곳에 ───
+await test('여행 결과 화면 · 인천에서 찍은 사진은 인천 들른 곳에, 맨 뒤 길에서 찍은 사진·비행 줄로 안 감 (판 -437)', async page => {
+  await page.goto(BASE + '?my=1'); await sleep(400);
+  const r = await page.evaluate(async () => { const set = (k, v) => localStorage.setItem(k, JSON.stringify(v)), t0 = Date.now() - 3 * 864e5, tr = [];
+    for (let i = 0; i <= 40; i++) tr.push([37.4490, 126.4510, t0 + i * 60e3]);
+    for (let i = 1; i <= 200; i++) tr.push([37.449 + (29.10 - 37.449) * i / 200, 126.451 + (110.44 - 126.451) * i / 200, t0 + 40 * 60e3 + i * 60e3]);
+    for (let i = 1; i <= 20; i++) tr.push([29.10, 110.44, t0 + 240 * 60e3 + i * 60e3]);
+    set('track:io1', tr); set('walkSpots:io1', [{ k: 'stay', n: '인천공항', lat: 37.449, lng: 126.451, ts: t0 + 20 * 60e3, te: t0 + 36 * 60e3 }, { k: 'stay', n: '장가계 공항', lat: 29.10, lng: 110.44, ts: t0 + 241 * 60e3, te: t0 + 254 * 60e3 }]);
+    const cv = document.createElement('canvas'); cv.width = 64; cv.height = 48;
+    const add = async (ts, la, ln, c) => { const x = cv.getContext('2d'); x.fillStyle = c; x.fillRect(0, 0, 64, 48); const b = await new Promise(z => cv.toBlob(z, 'image/jpeg', .9)); const f = new File([b], 'p.jpg', { type: 'image/jpeg', lastModified: ts }); f.mdLL = [la, ln]; await __T.photoAddFiles(['io1'], [f]); };
+    await add(t0 + 1 * 60e3, 37.4492, 126.4512, '#101'); await add(t0 + 60 * 60e3, 37.4495, 126.4515, '#202');   // 인천: 들른 곳 앞 · 탑승 대기(비행 줄 시간)
+    await add(t0 + 300 * 60e3, 29.1002, 110.4402, '#303');   // 장가계: 들른 곳 뒤
+    const d = __T.tsDayData('io1', null, await __T.photoList('io1'));
+    return { a: d.sp[0].ph.length, b: d.sp[1].ph.length, leg: d.legs.reduce((n, l) => n + (l ? l.ph.length : 0), 0), rest: d.rest.length + d.restB.length };
+  });
+  ok(r.a === 2 && r.b === 1 && r.leg === 0 && r.rest === 0, '사진이 찍은 자리 들른 곳에 안 붙어요: ' + JSON.stringify(r));
+  const n = await page.evaluate(() => [__T.famPick([{ type: 'area', _in: 1, tags: { name: '张家界荷花国际机场', aeroway: 'aerodrome' } }, { type: 'area', _in: 1, tags: { name: '某公园', leisure: 'park', wikidata: 'Q2' } }], 29.1, 110.44)]);
+  ok(n[0] === '张家界荷花国际机场', '공항 안이면 공항 이름: ' + n[0]);
+  noErr(page, '사진 자리');
+});
+
 await browser.close();
 server.close();
 console.log(`\n결과: 통과 ${pass} · 실패 ${fail}` + (fails.length ? '\n실패: ' + fails.join(', ') : ''));
