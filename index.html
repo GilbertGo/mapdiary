@@ -1828,20 +1828,20 @@ function famKr(la, ln) { return la > 33 && la < 38.7 && ln > 124.5 && ln < 131; 
 function famPick(els, la, ln) {
   const nm = t => String(t['name:ko'] || t['name:zh'] || t.name || '').replace(/\s*\(.*?\)\s*/g, ' ').trim();
   const BAD = /停车|厕所|卫生间|售票|入口|出口|收费|酒店|宾馆|客栈|餐|饭店|超市|公司|学校|医院|toilet|parking/i;
-  const kind = t => /^(attraction|viewpoint|theme_park|zoo|museum|gallery)$/.test(t.tourism || '') || t.historic || /^(peak|cliff|cave_entrance|arch|waterfall|rock|valley|spring)$/.test(t.natural || '') || /^(park|nature_reserve|garden)$/.test(t.leisure || '') || /^(national_park|protected_area)$/.test(t.boundary || '') || /^(place_of_worship)$/.test(t.amenity || '') && (t.wikidata || t.wikipedia);
+  const kind = t => /^(aerodrome|terminal)$/.test(t.aeroway || '') || t.railway === 'station' || /^(attraction|viewpoint|theme_park|zoo|museum|gallery)$/.test(t.tourism || '') || t.historic || /^(peak|cliff|cave_entrance|arch|waterfall|rock|valley|spring)$/.test(t.natural || '') || /^(park|nature_reserve|garden)$/.test(t.leisure || '') || /^(national_park|protected_area)$/.test(t.boundary || '') || /^(place_of_worship)$/.test(t.amenity || '') && (t.wikidata || t.wikipedia);
   const L = (els || []).map(e => { const t = e.tags || {}, c = e.center || e, n = nm(t); if (!n || BAD.test(n) || !kind(t)) return null;
     const d = Number.isFinite(c.lat) && Number.isFinite(c.lon) ? dist(la, ln, c.lat, c.lon) : (e._in ? 0 : 1e9), wk = !!(t.wikidata || t.wikipedia);
-    return { n: n.slice(0, 30), d, wk, inn: !!e._in, area: /^(national_park|protected_area)$/.test(t.boundary || '') || /^(park|nature_reserve)$/.test(t.leisure || '') }; }).filter(Boolean);
+    return { n: n.slice(0, 30), d, wk, air: t.aeroway === 'aerodrome' ? 1 : 0, inn: !!e._in, area: /^(national_park|protected_area)$/.test(t.boundary || '') || /^(park|nature_reserve)$/.test(t.leisure || '') }; }).filter(Boolean);
   const near = L.filter(x => !x.inn && x.d <= 800).sort((a, b) => (a.d - (a.wk ? 400 : 0)) - (b.d - (b.wk ? 400 : 0)))[0];
   if (near) return near.n;
   const fam = L.filter(x => !x.inn && x.wk && x.d <= 4000 && !x.area).sort((a, b) => a.d - b.d)[0];
   if (fam) return fam.n;
-  const enc = L.filter(x => x.inn).sort((a, b) => (b.wk - a.wk) || (a.n.length - b.n.length))[0];
+  const enc = L.filter(x => x.inn).sort((a, b) => (b.air - a.air) || (b.wk - a.wk) || (a.n.length - b.n.length))[0];
   return enc ? enc.n : '';
 }
 async function famName(la, ln) {
   const k = `${la.toFixed(4)}_${ln.toFixed(4)}`, c = `${la.toFixed(5)},${ln.toFixed(5)}`, T = '["tourism"~"^(attraction|viewpoint|theme_park|zoo|museum|gallery)$"]';
-  const q = `[out:json][timeout:20];(nwr(around:800,${c})${T}[name];nwr(around:800,${c})["historic"][name];nwr(around:800,${c})["natural"~"^(peak|cliff|cave_entrance|arch|waterfall|rock|valley|spring)$"][name];nwr(around:800,${c})["leisure"~"^(park|garden)$"][name];nwr(around:4000,${c})${T}[name][wikidata];nwr(around:4000,${c})["natural"~"^(peak|cliff|waterfall|cave_entrance)$"][name][wikidata];nwr(around:4000,${c})["historic"][name][wikidata];)->.a;.a out tags center 80;is_in(${c})->.i;area.i["name"]["boundary"~"^(national_park|protected_area)$"]->.b;area.i["name"]["leisure"~"^(park|nature_reserve)$"]->.p;area.i["name"]["tourism"]->.t;(.b;.p;.t;);out tags;`;
+  const q = `[out:json][timeout:20];(nwr(around:800,${c})${T}[name];nwr(around:800,${c})["historic"][name];nwr(around:800,${c})["natural"~"^(peak|cliff|cave_entrance|arch|waterfall|rock|valley|spring)$"][name];nwr(around:800,${c})["leisure"~"^(park|garden)$"][name];nwr(around:800,${c})["aeroway"~"^(aerodrome|terminal)$"][name];nwr(around:300,${c})["railway"="station"][name];nwr(around:4000,${c})${T}[name][wikidata];nwr(around:4000,${c})["natural"~"^(peak|cliff|waterfall|cave_entrance)$"][name][wikidata];nwr(around:4000,${c})["historic"][name][wikidata];)->.a;.a out tags center 80;is_in(${c})->.i;area.i["name"]["boundary"~"^(national_park|protected_area)$"]->.b;area.i["name"]["leisure"~"^(park|nature_reserve)$"]->.p;area.i["name"]["tourism"]->.t;area.i["name"]["aeroway"="aerodrome"]->.f;(.b;.p;.t;.f;);out tags;`;
   for (const h of ['overpass-api.de', 'overpass.kumi.systems']) { try { const j = await (await fetchT(`https://${h}/api/interpreter?data=` + encodeURIComponent(q), {}, 20000)).json(); if (!j || !j.elements) continue;
     j.elements.forEach(e => { if (e.type === 'area') e._in = 1; });
     const n = famPick(j.elements, la, ln), F = ls.get('famNames', {}) || {}, ks = Object.keys(F); if (ks.length > 400) ks.slice(0, 100).forEach(q2 => delete F[q2]); F[k] = n; ls.set('famNames', F); return n; } catch {} }
@@ -1850,7 +1850,7 @@ async function famName(la, ln) {
 const STAY_DEF = /^(\d{1,2}:\d{2}) 들른 곳$/;
 let stayQ = Promise.resolve(), famQ = Promise.resolve();
 async function stayKo(n) {   // 중국·대만·홍콩 한자 이름 → 우리 한자 읽기
-  if (n && /[一-鿿]/.test(n)) try { const T = await koHanjaLoad(), h = (n.match(/^[^A-Za-z]+/) || [n])[0].trim(); const r = T && koHanjaRead(T, h); if (r && !/[一-鿿]/.test(r)) n = r; } catch {}
+  if (n && /[一-鿿]/.test(n)) try { const T = await koHanjaLoad(), h = (n.match(/^[^A-Za-z]+/) || [n])[0].trim(); const r = T && koHanjaRead(T, h); if (r && !/[一-鿿]/.test(r)) n = r.replace(/기장$/, '공항').replace(/화차참$/, '기차역'); } catch {}
   return n;
 }
 function stayNameLater(s, cb) {
@@ -4021,9 +4021,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.11.30-436-sugonce';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.11.30-437-tsorder';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "사진첩에서 찾은 여행을 만든 뒤 뒤로 오면 같은 추천이 남아 또 만들어지던 것을 고쳤어요 · 이미 만든 날짜는 그 여행을 열어요";
+const UI_NOTES = "여행 결과 화면에서 사진을 찍은 자리의 들른 곳에 붙여 차례가 안 꼬이게 했어요 · 공항·기차역에 머문 곳은 그 이름으로";
 window.MPD_VER = UI_VER;
 // 판 -296 (사용자 'MPD는 좀 불안해, 가끔씩 딴 화면으로 바뀌고 사진도 바뀌고'): 화면을 한 번이라도 만졌으면 앱이 저절로 다시 불러오지 않아요
 var MD_TOUCHED = false;
@@ -11358,7 +11358,7 @@ async function postRevName(la, ln) {   // 그림 앨범(storyBook)과 같은 셈
   const BAD = /폐쇄|불분명|금지|통제|출입|주의|위험|공사|화장실|벤치|주차|쓰레기|\d+[가-하]?길$|로\d+길$/, k = `${la.toFixed(4)}_${ln.toFixed(4)}`;
   try { const j = await (await fetchT(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&accept-language=ko&lat=${la.toFixed(5)}&lon=${ln.toFixed(5)}`, {}, 12000)).json(), a = j.address || {};
     const cut = v => String(v || '').replace(/\s*\(.*?\)\s*/g, ' ').replace(/\s*\d+\s*코스.*$/, '').trim();
-    const poi = /^(tourism|historic|leisure|natural|amenity|man_made|building|place|shop)$/.test(j.category || '') ? cut(j.name) : '';
+    const poi = /^(tourism|historic|leisure|natural|amenity|man_made|building|place|shop|aeroway|railway)$/.test(j.category || '') ? cut(j.name) : '';
     const trail = /^(path|footway|track|steps|pedestrian)$/.test(j.type || '') || /둘레길|자락길|순성길|성곽|등산로|숲길|산책로|올레/.test(a.road || '') ? cut(a.road) : '';
     const n = ([poi, trail, a.tourism, a.historic, a.attraction, a.leisure, a.neighbourhood, a.quarter, a.hamlet, a.village, a.suburb].map(cut).find(v => v && !BAD.test(v)) || '').slice(0, 30);
     const D = ls.get('sbNames', {}), ks = Object.keys(D); if (ks.length > 400) ks.slice(0, 100).forEach(q => delete D[q]); D[k] = n; ls.set('sbNames', D); return n;
@@ -17075,17 +17075,24 @@ function tsDayData(id, z0, phs) {
       if (g && p.ts - g.te < 20 * 60000 && dist(g.lat, g.lng, p.lat, p.lng) < 150) { g.te = p.ts; g.n2++; continue; }
       add(); g = { ts: p.ts, te: p.ts, lat: p.lat, lng: p.lng, n2: 1 }; }
     add(); sp.sort((p, q) => p.ts - q.ts); }
-  const W = 15 * 60000, used = new Set();
-  sp.forEach(s => { s.ph = ps.filter(p => !used.has(p.id) && p.ts >= s.ts - W && p.ts <= s.te + W && (!Number.isFinite(p.lat) || dist(p.lat, p.lng, s.lat, s.lng) < 1500)); s.ph.forEach(p => used.add(p.id)); });
+  const W = 15 * 60000, used = new Set(), real = p => Number.isFinite(p.lat) && Number.isFinite(p.lng) && !p.gs;
+  sp.forEach(s => { s.ph = ps.filter(p => !used.has(p.id) && p.ts >= s.ts - W && p.ts <= s.te + W && (!real(p) || dist(p.lat, p.lng, s.lat, s.lng) < 1500)); s.ph.forEach(p => used.add(p.id)); });
   const idxAt = ts => { let lo = 0, hi = tr.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (tr[m][2] < ts) lo = m + 1; else hi = m; } return lo; };
   const legs = [];
   for (let i = 0; i + 1 < sp.length; i++) { const a = idxAt(sp[i].te), b = idxAt(sp[i + 1].ts);
     const lg = b > a ? tsLegKind(tr, a, b, modes) : null; if (lg && lg.k === 'f') lg.d = dist(sp[i].lat, sp[i].lng, sp[i + 1].lat, sp[i + 1].lng);   // 비행은 두 곳 사이 곧은 거리(하늘 위 GPS 점은 튐)
     if (lg) lg.ph = ps.filter(p => !used.has(p.id) && p.ts > sp[i].te && p.ts < sp[i + 1].ts); legs.push(lg); }
   legs.forEach(lg => lg && lg.ph.forEach(p => used.add(p.id)));
-  const rest = ps.filter(p => !used.has(p.id));
+  // 판 -437 (사용자 장가계 1일차 캡처 '길에서 찍은 사진 위치 시간 꼬이니까 헷갈림' — 인천공항 사진이 장가계 공항 아래·비행 줄에):
+  //   진짜 위치가 어느 들른 곳 1.5km 안이면 그곳 사진으로(가장 가까운 곳), 남은 건 시각대로 첫 곳 앞(restB)·마지막 곳 뒤(rest)
+  const near = (p, R = 1500) => { if (!real(p)) return null; let b = null, bt = 1e15; for (const s of sp) { if (dist(p.lat, p.lng, s.lat, s.lng) >= R) continue; const g = p.ts < s.ts ? s.ts - p.ts : p.ts > s.te ? p.ts - s.te : 0; if (g < bt) { bt = g; b = s; } } return b; };   // 1.5km 안 곳 가운데 시각이 가장 가까운 곳(같은 자리에 두 번 들러도)
+  // 비행 줄은 공항에서 찍은 것만 그 공항으로, 걷기·차 줄은 들른 곳 바로 옆(200m)만
+  legs.forEach(lg => { if (!lg) return; lg.ph = lg.ph.filter(p => { const s = near(p, lg.k === 'f' ? 1500 : 200); if (s) { s.ph.push(p); return false; } return true; }); });
+  let rest = ps.filter(p => !used.has(p.id)).filter(p => { const s = near(p); if (s) { s.ph.push(p); return false; } return true; });
+  sp.forEach(s => s.ph.sort((p, q) => p.ts - q.ts));
+  const restB = sp.length ? rest.filter(p => p.ts < sp[0].ts) : []; if (restB.length) rest = rest.filter(p => !restB.includes(p));
   const st = trackStats(tr, M.car);
-  return { id, tr, tz, modes, ps, sp, legs, rest, st, d0: tzAt(tr[0][2], tz) };
+  return { id, tr, tz, modes, ps, sp, legs, rest, restB, st, d0: tzAt(tr[0][2], tz) };
 }
 async function viewTripStory(x) {
   // 판 -424 폴라스텝스식(사용자 '폴라스텝스식으로 해봐', 그림 compare.png·mock_full.png): 맨 위 큰 사진 위에 이름·날짜·숫자 넷,
@@ -17165,6 +17172,7 @@ async function viewTripStory(x) {
       const dd = d.d0, wx = el('span', { class: 'wx' });
       rows.push(el('div', { class: 'ts-dl' }, el('b', { text: `${di + 1}일차` }), el('span', { text: ` · ${ymd(dd)} ${DOW[dd.getDay()]}` }), wx));
       if (!GV || ls.get('walkWx:' + d.id, null)) trailWeather(d.id, d.tr, d.id === live).then(w => { if (w && wx.isConnected) { const [e] = wxName(w.c); wx.textContent = ` · ${e} ${w.hi}°`; } }).catch(() => {});
+      if (d.restB && d.restB.length) rows.push(el('div', { class: 'ts-rest' }, el('small', { text: '길에서 찍은 사진' }), strip(d.restB, d.ps, true)));
       d.sp.forEach((s, i) => {
         const def = s.k === 'stay' && STAY_DEF.test(String(s.n || '').trim()), nm = el('b', { text: def ? '들른 곳' : (s.n || (s.k === 'stay' ? '들른 곳' : '좋았던 곳')) });
         if (def) stayNameLater(s, t => { nm.textContent = t.replace(/^\d{1,2}:\d{2} /, ''); });
