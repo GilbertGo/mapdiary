@@ -10,7 +10,7 @@ import { chromium } from 'playwright';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const LEAF = path.join(ROOT, 'tests/node_modules/leaflet/dist');
-const EXPOSE = ['trackModesCalc', 'ls', 'lsUse', 'tripGeoThin', 'pfRead', 'pfFind', 'tripHome', 'planNameNear', 'famPick', 'famKr', 'tsDayData', 'addPhotos', 'phDedupe', 'tsSame', 'tripPhotoPick', 'photoDayOf', 'photoAddFiles', 'cloudSync', 'recSig', 'recPack', 'planOwnNear', 'planOwnHero', 'planRealDay', 'planDayOfTs', 'planSeenT', 'planDone', 'tripLocEnd', 'photoReplace', 'photoPlace', 'modeGrid', 'crewGet', 'photoLive', 'icoSvg', 'mateAdd', 'mateList', 'mateDel', 'mateBig', 'origFind', 'origGet', 'origCfg', 'sealRaw', 'openRaw', 'albumDayN', 'dayNameFix', 'albumPlan', 'spotMarkers', 'nmDeclutter', 'gapFill', 'gapUndo', 'trackGaps', 'hzKind', 'planRealSegs', 'tripAutoEnsure', 'albumRoll', 'planPast', 'mapHzArgs', 'destFx', 'cardDistStats', 'trackStats', 'recApply', 'permSheet', 'koNameInfo', 'koPlaceCC', 'koHanjaLoad', 'expWho', 'planAskName', 'permOf', 'permIsV', 'trSet', 'planPhotos', 'filmTripRange', 'filmInset', 'filmAutoStyle', 'photoPut', 'photoDel', 'photoList', 'planSave', 'planDel', 'planAll', 'planMerge', 'errSheet', 'trackAdd', 'trackLoad', 'trackStats', 'trackModes', 'flyFlags', 'planCopy', 'planPack', 'planUnpack', 'backupMake', 'backupLoad', 'goneMark', 'recMerge', 'trRoom', 'trSet', 'autoFix', 'autoSt', 'expCalc', 'expGuess', 'decoSync', 'planHeroAll', 'planHeroTake', 'tripMeSync', 'trLocOne', 'trLoginNeed', 'permIsV0', 'ptMake', 'ptOpen', 'ptWallTs', 'ptRoute', 'cRecordSheet', 'filmSplitSel', 'filmSplitAt', 'filmDirector', 'filmPhotoPlace', 'filmAt', 'FILM_STYLES', 'filmAiHero', 'vtGet', 'koHanjaWire', 'filmPath', 'filmCoverG', 'stepDayFeed', 'guestLink', 'guestDrop', 'shrinkImage', 'mapTiles', 'showPhoto', 'galleryOffer', 'stepSample', 'stepShake', 'gapAuto', 'photoPtsFill', 'ptFixDays'];
+const EXPOSE = ['ptSimplify', 'lsRoom', 'trackModesCalc', 'ls', 'lsUse', 'tripGeoThin', 'pfRead', 'pfFind', 'tripHome', 'planNameNear', 'famPick', 'famKr', 'tsDayData', 'addPhotos', 'phDedupe', 'tsSame', 'tripPhotoPick', 'photoDayOf', 'photoAddFiles', 'cloudSync', 'recSig', 'recPack', 'planOwnNear', 'planOwnHero', 'planRealDay', 'planDayOfTs', 'planSeenT', 'planDone', 'tripLocEnd', 'photoReplace', 'photoPlace', 'modeGrid', 'crewGet', 'photoLive', 'icoSvg', 'mateAdd', 'mateList', 'mateDel', 'mateBig', 'origFind', 'origGet', 'origCfg', 'sealRaw', 'openRaw', 'albumDayN', 'dayNameFix', 'albumPlan', 'spotMarkers', 'nmDeclutter', 'gapFill', 'gapUndo', 'trackGaps', 'hzKind', 'planRealSegs', 'tripAutoEnsure', 'albumRoll', 'planPast', 'mapHzArgs', 'destFx', 'cardDistStats', 'trackStats', 'recApply', 'permSheet', 'koNameInfo', 'koPlaceCC', 'koHanjaLoad', 'expWho', 'planAskName', 'permOf', 'permIsV', 'trSet', 'planPhotos', 'filmTripRange', 'filmInset', 'filmAutoStyle', 'photoPut', 'photoDel', 'photoList', 'planSave', 'planDel', 'planAll', 'planMerge', 'errSheet', 'trackAdd', 'trackLoad', 'trackStats', 'trackModes', 'flyFlags', 'planCopy', 'planPack', 'planUnpack', 'backupMake', 'backupLoad', 'goneMark', 'recMerge', 'trRoom', 'trSet', 'autoFix', 'autoSt', 'expCalc', 'expGuess', 'decoSync', 'planHeroAll', 'planHeroTake', 'tripMeSync', 'trLocOne', 'trLoginNeed', 'permIsV0', 'ptMake', 'ptOpen', 'ptWallTs', 'ptRoute', 'cRecordSheet', 'filmSplitSel', 'filmSplitAt', 'filmDirector', 'filmPhotoPlace', 'filmAt', 'FILM_STYLES', 'filmAiHero', 'vtGet', 'koHanjaWire', 'filmPath', 'filmCoverG', 'stepDayFeed', 'guestLink', 'guestDrop', 'shrinkImage', 'mapTiles', 'showPhoto', 'galleryOffer', 'stepSample', 'stepShake', 'gapAuto', 'photoPtsFill', 'ptFixDays'];
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.json': 'application/json', '.webmanifest': 'application/json', '.txt': 'text/plain; charset=utf-8' };
 
 // 저장소를 /mapdiary/ 주소로 띄움 (GitHub Pages와 같은 모양)
@@ -2539,6 +2539,20 @@ await test('찾은 여행 만들기: 끊기면 이어서', async page => {
   await page.goto(BASE + '?my=1'); await sleep(9000);
   const r = await page.evaluate(() => ({ job: localStorage.getItem('ptJob'), al: (JSON.parse(localStorage.getItem('albums') || '[]')).filter(a => a.name === '당진시 여행').map(a => a.days.length), url: location.search }));
   ok(r.al.length === 1 && r.al[0] === 2 && (r.job == null || r.job === 'null'), '끊긴 만들기를 이어서 이틀 여행으로 끝내야 해요: ' + JSON.stringify(r));
+});
+await test('저장 칸 아끼기: 길 찾기 길은 가볍게 · 90% 넘으면 켤 때 미리 비움 (판 -443)', async page => {
+  await page.goto(BASE + '?my=1'); await sleep(500);
+  const r = await page.evaluate(() => {
+    const P = []; for (let i = 0; i <= 400; i++) P.push([36.35 + i * 0.0001, 127.38 + (i > 200 ? (i - 200) * 0.0001 : 0)]);   // 곧은 길 두 토막(점 401개, 약 11m마다)
+    const S = __T.ptSimplify(P, 8);
+    localStorage.setItem('planRt', JSON.stringify({ a: 'x'.repeat(400000) }));
+    let k = 0; try { for (;; k++) { const used = Object.keys(localStorage).reduce((n, q) => n + q.length + localStorage.getItem(q).length, 0); if (used > 4650000) break; localStorage.setItem('zz' + k, 'y'.repeat(Math.min(200000, 4650000 - used))); } } catch {}
+    __T.lsRoom(); const gone = localStorage.getItem('planRt') == null;
+    for (let i = 0; i <= k; i++) localStorage.removeItem('zz' + i);
+    return { n: S.length, gone, log: JSON.parse(localStorage.getItem('errLog') || '[]').some(e => /미리 비움/.test(e.m)) };
+  });
+  ok(r.n <= 4, '곧은 길은 꺾이는 점만 남아야 해요: ' + r.n);
+  ok(r.gone && r.log, '90% 넘으면 다시 만들 수 있는 길 기억(planRt)부터 비워야 해요: ' + JSON.stringify(r));
 });
 await test('사진으로 만든 여행: 걷는 빠르기보다 빨리 간 곳은 차 (판 -442)', async page => {
   const hits = [];

@@ -1667,13 +1667,20 @@ const ls = {
 // 판 -441b (사용자 '홍성군 만들다 문제가 생겼어요' · 오류 기록이 12:19 뒤로 안 올라옴): 휴대폰 안 저장 칸(localStorage, 약 5MB)이 가득 차면
 //   저장이 소리 없이 안 됐어요(기록 길·오류 기록까지). 판 -434 사진첩 훑기(tripScan)가 사진 위치 수만 개를 넣은 게 까닭으로 봄
 //   → 가득 차면 다시 만들 수 있는 것(이름·나라 기억, 사진첩 훑은 결과 등)만 비우고 한 번 더 저장. 기록·사진·계획은 안 건드려요
-var LS_CACHE = ['famNames', 'tripSugName', 'ccCell', 'peakCache', 'sbNames', 'placeInfo', 'labAiLog', 'filmTestLog', 'tripScan'];
+var LS_CACHE = ['planRt', 'famNames', 'tripSugName', 'ccCell', 'peakCache', 'sbNames', 'placeInfo', 'labAiLog', 'filmTestLog', 'tripScan'];
 function lsRescue(k, s) {
   for (const c of LS_CACHE) { if (c === k) continue;
     try { if (c === 'errLog' || localStorage.getItem(c) == null) continue; localStorage.removeItem(c); } catch { continue; }
     try { localStorage.setItem(k, s); if (!lsRescue.said) { lsRescue.said = 1; window.mpdErr && window.mpdErr('저장 칸 가득: ' + c + ' 비우고 ' + String(k).split(':')[0] + ' 저장'); } return true; } catch {} }
   if (!lsRescue.bad) { lsRescue.bad = 1; window.mpdErr && window.mpdErr('저장 칸 가득: ' + String(k).split(':')[0] + ' 저장 못 함 · ' + lsUse().slice(0, 200)); }
   return false;
+}
+// 판 -443 (휴대폰 오류 기록 '전체 4950k · track 3366k · planRt 450k …' · 'track 저장 못 함'): 켤 때 저장 칸이 90% 넘게 찼으면 다시 만들 수 있는 것부터 미리 비워요
+function lsRoom() {
+  if (GV) return; let n = 0; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); n += k.length + (localStorage.getItem(k) || '').length; } } catch { return; }
+  if (n < 4500000) return; const n0 = n, gone = [];
+  for (const c of LS_CACHE) { if (n < 4200000) break; const v = localStorage.getItem(c); if (v == null) continue; try { localStorage.removeItem(c); n -= c.length + v.length; gone.push(c); } catch {} }
+  if (gone.length) window.mpdErr && window.mpdErr(`저장 칸 미리 비움 ${Math.round(n0 / 1000)}k → ${Math.round(n / 1000)}k (${gone.join('·')})`);
 }
 function lsUse() {   // 저장 칸을 무엇이 쓰는지(이름 앞부분·글자 수만, 값은 안 봐요)
   const m = {}; let n = 0; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i), v = localStorage.getItem(k) || '', p = k.split(':')[0]; m[p] = (m[p] || 0) + k.length + v.length; n += k.length + v.length; } } catch {}
@@ -4057,9 +4064,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.11.30-442-ptcar';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.11.30-443-lsroom';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "사진으로 만든 여행에서 차로 간 곳이 걸은 길로 나오던 것을 고쳤어요 · 사진 사이를 걷는 빠르기보다 빨리 갔으면 찻길로 보여요 · 이미 만든 여행과 영상도 바로 바뀌어요";
+const UI_NOTES = "휴대폰 안 저장 칸이 거의 차서 길이 저장되지 않던 것을 막았어요 · 사진으로 만든 여행 길은 지도 모양 그대로 가볍게 저장해요 · 켤 때 저장 칸이 많이 찼으면 다시 만들 수 있는 것부터 비워요";
 window.MPD_VER = UI_VER;
 // 판 -296 (사용자 'MPD는 좀 불안해, 가끔씩 딴 화면으로 바뀌고 사진도 바뀌고'): 화면을 한 번이라도 만졌으면 앱이 저절로 다시 불러오지 않아요
 var MD_TOUCHED = false;
@@ -15871,14 +15878,22 @@ async function ptRoute(a, b, st) {
     if (p) { let L = 0; for (let k = 1; k < p.length; k++) L += dist(p[k - 1][0], p[k - 1][1], p[k][0], p[k][1]); if (!(L > 800 && L / 1000 / hr > 8)) return p; } }
   const p = await ptAsk('car', a, b, st, 500, d * 2 + 2000); if (p) st.car = (st.car || 0) + 1; return p;
 }
+// 판 -443: 길 찾기 길은 몇 m마다 점이 있어 저장 칸을 많이 먹었어요(오류 기록 track 3366k) → 곧은 데서 8m 안 벗어나는 점은 빼요(지도 모양은 그대로)
+function ptSimplify(P, tol) {
+  if (!P || P.length < 3) return P; const keep = new Uint8Array(P.length); keep[0] = keep[P.length - 1] = 1; const stack = [[0, P.length - 1]];
+  const off = (p, a, b) => { const k = Math.cos(a[0] * Math.PI / 180), ax = a[1] * k, ay = a[0], bx = b[1] * k - ax, by = b[0] - ay, px = p[1] * k - ax, py = p[0] - ay, L = bx * bx + by * by;
+    const t = L ? Math.max(0, Math.min(1, (px * bx + py * by) / L)) : 0, dx = px - t * bx, dy = py - t * by; return Math.sqrt(dx * dx + dy * dy) * 111320; };
+  while (stack.length) { const [i, j] = stack.pop(); let m = -1, md = 0; for (let k = i + 1; k < j; k++) { const d = off(P[k], P[i], P[j]); if (d > md) { md = d; m = k; } } if (md > tol) { keep[m] = 1; stack.push([i, m], [m, j]); } }
+  return P.filter((_, k) => keep[k]);
+}
 async function ptTrack(list, st = {}, prog = () => {}) {   // 위치 있는 사진을 시간 순으로 잇기: 걷는 길 또는 곧은 줄(100m·4분마다 점)
   const tr = [], push = (la, ln, ts, sh) => { const e = tr[tr.length - 1]; if (e && (ts <= e[2] || dist(e[0], e[1], la, ln) < 10)) return; tr.push(sh == null ? [+la.toFixed(6), +ln.toFixed(6), Math.round(ts)] : [+la.toFixed(6), +ln.toFixed(6), Math.round(ts), null, sh]); };
   const pts = list.filter(x => x.lat != null);
   for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[i + 1]; push(a.lat, a.lng, a.ts); if (!b) continue;
     const d = dist(a.lat, a.lng, b.lat, b.lng); if (d <= 30) continue;
     st.n = (st.n || 0) + 1; prog(`길 찾는 중 ${st.n}`);
-    const c0 = st.car || 0, path = await ptRoute(a, b, st), sh = (st.car || 0) > c0 ? 0 : 1;   // 판 -343: 찻길 점은 흔들림 0(차), 걷는 길 점은 1(걷기) → 지도에 🚗·👣
-    if (path) { st.road = (st.road || 0) + 1; const cum = [0]; for (let k = 1; k < path.length; k++) cum.push(cum[k - 1] + dist(path[k - 1][0], path[k - 1][1], path[k][0], path[k][1]));
+    const c0 = st.car || 0; let path = await ptRoute(a, b, st); const sh = (st.car || 0) > c0 ? 0 : 1;   // 판 -343: 찻길 점은 흔들림 0(차), 걷는 길 점은 1(걷기) → 지도에 🚗·👣
+    if (path) { st.road = (st.road || 0) + 1; path = ptSimplify(path, 8); const cum = [0]; for (let k = 1; k < path.length; k++) cum.push(cum[k - 1] + dist(path[k - 1][0], path[k - 1][1], path[k][0], path[k][1]));
       const L = cum[cum.length - 1] || 1; for (let k = 1; k < path.length - 1; k++) push(path[k][0], path[k][1], a.ts + (b.ts - a.ts) * cum[k] / L, sh); continue; }
     const k = Math.min(400, Math.max(1, Math.ceil(d / 100), Math.ceil((b.ts - a.ts) / 240000)));
     for (let s = 1; s < k; s++) { const r = s / k; push(a.lat + (b.lat - a.lat) * r, a.lng + (b.lng - a.lng) * r, a.ts + (b.ts - a.ts) * r); } }
@@ -15978,7 +15993,7 @@ async function photoLive(all) {
         await galleryOffer(a.days.filter(d => d !== w)); done[a.id] = td; ls.set('galAutoDay', done); } }
   } catch {} finally { photoLiveBusy = false; }
 }
-if (!LAB_QUIET && !GV) { tripScanSlim(); setTimeout(() => ptFixDays(), 25000); setTimeout(ptJobResume, 2500); }   // 판 -439 사진으로 만든 여행의 빠진 날 채우기
+if (!LAB_QUIET && !GV) { tripScanSlim(); lsRoom(); setTimeout(() => ptFixDays(), 25000); setTimeout(ptJobResume, 2500); }   // 판 -439 사진으로 만든 여행의 빠진 날 채우기
 if (!LAB_QUIET) { setTimeout(() => photoLive(true), 15000); setInterval(() => photoLive(false), 30 * 60000); document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(() => photoLive(false), 9000); }); }
 // 판 -395: 기록 중에 보낸 '들어와서 보기' 링크는 기록 중 10분마다(화면 켤 때도) 바뀐 것만 같은 링크에 다시 올려요(오늘 기록과 그 여행)
 function guestLive() { if (GV || LAB_QUIET) return; const w = ls.get('walkNow', null); if (!w) return; const aid = ls.get('walkAlbum:' + w, null); for (const t of [w, aid]) if (t) try { guestAuto(t); } catch {} }
@@ -16088,7 +16103,7 @@ function tripGeoThin(geo) {
   for (const g of geo.slice().sort((a, b) => a[0] - b[0])) { const k = tsDay(g[0]), L = day.get(k) || []; if (L.length >= 12 || L.some(q => dist(q[1], q[2], g[1], g[2]) < 2000)) continue; L.push(g); day.set(k, L); out.push(g); }
   return out;
 }
-function tripScanSlim() { try { const raw = localStorage.getItem('tripScan'); if (!raw || raw.length < 60000) return; const S = JSON.parse(raw), n0 = (S.geo || []).length; S.geo = tripGeoThin(S.geo || []); localStorage.setItem('tripScan', JSON.stringify(S)); window.mpdErr && window.mpdErr(`사진첩 훑은 결과 줄임 ${Math.round(raw.length / 1000)}k → ${Math.round(JSON.stringify(S).length / 1000)}k (위치 ${n0} → ${S.geo.length})`); } catch {} }
+function tripScanSlim() { try { const raw = localStorage.getItem('tripScan'); if (!raw || raw.length < 60000) return; const S = JSON.parse(raw), n0 = (S.geo || []).length; S.geo = tripGeoThin(S.geo || []); if (S.geo.length > n0 * 0.8) return; localStorage.setItem('tripScan', JSON.stringify(S)); window.mpdErr && window.mpdErr(`사진첩 훑은 결과 줄임 ${Math.round(raw.length / 1000)}k → ${Math.round(JSON.stringify(S).length / 1000)}k (위치 ${n0} → ${S.geo.length})`); } catch {} }
 function tripHome(geo) {   // 집 = 사진 찍은 날이 가장 많은 10km 칸의 가운데 · geo: [[ts, lat, lng], …]
   const cells = new Map(); for (const g of geo) { const c = Math.round(g[1] * 10) + '/' + Math.round(g[2] * 10); if (!cells.has(c)) cells.set(c, { d: new Set(), g: [] }); const o = cells.get(c); o.d.add(tsDay(g[0])); o.g.push(g); }
   let H = null; for (const o of cells.values()) if (!H || o.d.size > H.d.size) H = o;
