@@ -4100,9 +4100,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.12.01-451-wsstable';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.12.02-452-onetrip';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "다닌 나라 수가 볼 때마다 줄었다 늘었다 하던 것을 고쳤어요 · 나라를 다시 찾는 동안에도 전에 센 나라는 그대로 보여요";
+const UI_NOTES = "여러 날을 한 기록에 담은 여행(사진으로 만든 여행 등)도 날마다 사진 카드로 보이는 여행 화면으로 열려요";
 window.MPD_VER = UI_VER;
 // 판 -296 (사용자 'MPD는 좀 불안해, 가끔씩 딴 화면으로 바뀌고 사진도 바뀌고'): 화면을 한 번이라도 만졌으면 앱이 저절로 다시 불러오지 않아요
 var MD_TOUCHED = false;
@@ -17354,11 +17354,13 @@ function tsLegKind(tr, a, b, modes) {   // 두 곳 사이 이동: ✈ 비행 · 
 function tsTz(id, z0, lat, lng) {
   try { const k = Number.isFinite(lat) ? hzKind(lat, lng) : ''; const z = k === 'cn' ? 'Asia/Shanghai' : k === 'jp' ? 'Asia/Tokyo' : k === 'vn' ? 'Asia/Ho_Chi_Minh' : null; if (z) return z !== devTz() ? z : null; } catch {}
   return ls.get('walkTz:' + id, null) ? recTz(id) : z0; }
-function tsDayData(id, z0, phs, trX) {
+function tsDayData(id, z0, phs, trX, win) {
+  // 판 -452 win = [시작, 끝): 여러 날을 한 기록에 담은 여행을 날마다 나눠 보일 때 그날 사진·들른 곳만
+  const inW = ts => !win || (ts >= win[0] && ts < win[1]);
   const tr0 = trX || trackLoad(id), mid = tr0[Math.floor(tr0.length / 2)] || [], tr = tr0, tz = tsTz(id, z0, mid[0], mid[1]), M = modeOfT(id), modes = trackModes(tr, M.car);
-  const ps = phs.filter(p => p.t === id).sort((p, q) => p.ts - q.ts);
+  const ps = phs.filter(p => p.t === id && inW(p.ts)).sort((p, q) => p.ts - q.ts);
   // 들른 곳(저절로 남은 곳·별표), 같은 이름이 이어지거나 150m 안이면 한 곳
-  let sp = (ls.get('walkSpots:' + id, []) || []).filter(s => s && Number.isFinite(s.lat) && Number.isFinite(s.lng) && Number.isFinite(+s.ts)).map(s => Object.assign({}, s, { ts: +s.ts, te: +s.te || +s.ts })).sort((p, q) => p.ts - q.ts);
+  let sp = (ls.get('walkSpots:' + id, []) || []).filter(s => s && Number.isFinite(s.lat) && Number.isFinite(s.lng) && Number.isFinite(+s.ts) && inW(+s.ts)).map(s => Object.assign({}, s, { ts: +s.ts, te: +s.te || +s.ts })).sort((p, q) => p.ts - q.ts);
   const out = []; for (const s of sp) { const l = out[out.length - 1];
     if (l && (dist(l.lat, l.lng, s.lat, s.lng) < 150 || (s.n && s.n === l.n && !STAY_DEF.test(s.n)))) { l.te = Math.max(l.te, s.te); if (s.k !== 'stay') { l.k = s.k; l.n = s.n || l.n; } if (s.m && !l.m) l.m = s.m; continue; }
     out.push(s); }
@@ -17392,13 +17394,15 @@ function tsDayData(id, z0, phs, trX) {
   sp.forEach(s => s.ph.sort((p, q) => p.ts - q.ts));
   const restB = sp.length ? rest.filter(p => p.ts < sp[0].ts) : []; if (restB.length) rest = rest.filter(p => !restB.includes(p));
   const st = trackStats(tr, M.car);
-  return { id, tr, tz, modes, ps, sp, legs, rest, restB, st, d0: tzAt(tr[0][2], tz) };
+  return { id, tr, tz, modes, ps, sp, legs, rest, restB, st, d0: tzAt(tr[0][2], tz), part: win ? win[2] : 0 };
 }
 async function viewTripStory(x) {
   // 판 -424 폴라스텝스식(사용자 '폴라스텝스식으로 해봐', 그림 compare.png·mock_full.png): 맨 위 큰 사진 위에 이름·날짜·숫자 넷,
   //   사진 동그라미 지도(모든 날), 날 탭 없이 왼쪽 선 하나로 '여행 시작 → 날마다 장소 카드(큰 이름·세로 사진 줄) → 여행 끝'을 이어 읽기.
   //   사진 없는 곳은 회색 한 줄, 사이 이동은 회색 한 줄, 날 머리에 그날 날씨(Open-Meteo, 기록 보기와 같은 walkWx). 맨 아래 영상·보내기
-  const aid = x.t, a = albumGet(aid), info = x.info;
+  // 판 -452 (사용자 서귀포 2박 3일 캡처 '이렇게 보이는 건 재미 없는데'): 여러 날을 한 기록에 담은 여행(사진으로 만든 여행·끄지 않고 이어 간 기록)도
+  //   예전 숫자 화면 대신 이 결과 화면으로 — 기록 하나를 그 자리 현지 날짜마다 나눠 날마다 보여요(화면에서만, 기록은 안 바꿈)
+  const aid = x.t, one = !x.album, a = one ? { id: aid, days: [aid] } : albumGet(aid), info = x.info;
   document.documentElement.classList.add('n-page', 'vw-lt', 'ts-on');
   const z0 = recTz((a.days || [])[0]);
   VIEW_TZ = z0;
@@ -17419,7 +17423,12 @@ async function viewTripStory(x) {
   if (Object.keys(joinTo).length) phs = phs.map(p => joinTo[p.t] ? Object.assign({}, p, { t: joinTo[p.t] }) : p);
   const TR = {}; (a.days || []).forEach(id => { TR[id] = joinTo[id] ? [] : dayTr(id); });
   const ids = (a.days || []).filter(id => TR[id].length >= 2).sort((p, q) => TR[p][0][2] - TR[q][0][2]);
-  let D = ids.map(id => tsDayData(id, z0, phs, TR[id]));
+  const mkD = () => { if (one && ids.length === 1) { const tr = TR[ids[0]], G = [];
+      for (const q of tr) { const k = tsYmd(q[2]), g = G[G.length - 1]; if (g && g.k === k) g.tr.push(q); else G.push({ k, tr: [q] }); }
+      const G2 = G.filter(g => g.tr.length >= 2);
+      if (G2.length > 1) return G2.map((g, i) => tsDayData(ids[0], z0, phs, g.tr, [i ? g.tr[0][2] : -Infinity, i + 1 < G2.length ? G2[i + 1].tr[0][2] : Infinity, i])); }
+    return ids.map(id => tsDayData(id, z0, phs, TR[id])); };
+  let D = mkD();
   if (!GV && ids.length) setTimeout(() => phDedupe(a.days || ids), 700);   // 판 -430 겹친 같은 사진 정리
   const live = ls.get('walkNow', null), isLive = ids.includes(live);
   const DOW = '일월화수목금토', hm = (ts, tz) => { const d = tzAt(ts, tz), h = d.getHours(); return `${h < 12 ? '오전' : '오후'} ${h % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}`; };
@@ -17517,7 +17526,7 @@ async function viewTripStory(x) {
     D.forEach((d, di) => {
       const dd = d.d0, wx = el('span', { class: 'wx' });
       rows.push(el('div', { class: 'ts-dl' }, el('b', { text: `${di + 1}일차` }), el('span', { text: ` · ${ymd(dd)} ${DOW[dd.getDay()]}` }), wx));
-      if (!GV || ls.get('walkWx:' + d.id, null)) trailWeather(d.id, d.tr, d.id === live).then(w => { if (w && wx.isConnected) { const [e] = wxName(w.c); wx.textContent = ` · ${e} ${w.hi}°`; } }).catch(() => {});
+      if (!d.part && (!GV || ls.get('walkWx:' + d.id, null))) trailWeather(d.id, d.tr, d.id === live).then(w => { if (w && wx.isConnected) { const [e] = wxName(w.c); wx.textContent = ` · ${e} ${w.hi}°`; } }).catch(() => {});
       if (d.restB && d.restB.length) rows.push(el('div', { class: 'ts-rest' }, el('small', { text: '길에서 찍은 사진' }), strip(d.restB, d.ps, true)));
       d.sp.forEach((s, i) => {
         // 판 -445 폴라스텝스식 한 곳 카드(사용자 설계안 '오 좀더 볼만하네' → '바로올려'): 큰 사진 한 장 위에 이름, 아래 작은 두 장(+n), 시각은 작게.
@@ -17537,7 +17546,7 @@ async function viewTripStory(x) {
       });
       if (d.rest.length) rows.push(el('div', { class: 'ts-rest' }, el('small', { text: d.sp.length ? '길에서 찍은 사진' : '이날 찍은 사진' }), strip(d.rest, d.ps, !!d.sp.length)));
       if (!d.sp.length && !d.rest.length) rows.push(el('div', { class: 'ts-empty', text: '이날은 들른 곳·사진이 없어요' }));
-      rows.push(el('a', { class: 'ts-dmore', href: dayHref(d.id), text: '그날 기록 자세히 ›' }));
+      rows.push(el('a', { class: 'ts-dmore', href: one ? fullHref : dayHref(d.id), text: '그날 기록 자세히 ›' }));
     });
     const dl = D[D.length - 1].d0;
     rows.push(isLive ? node('●', '여행 중', '오늘까지') : node('⚑', '여행 끝', `${ymd(dl)} (${DOW[dl.getDay()]})`));
@@ -17596,13 +17605,17 @@ async function viewTripStory(x) {
   setTimeout(() => { if (!mapEl.isConnected) return;
     m = L.map(mapEl, { zoomControl: false, attributionControl: true }); mdTileLayer({ keep: true }).addTo(m);
     drawMap(); followInit(); setTimeout(() => { if (mapEl.isConnected) { m.invalidateSize(); drawMap(); follow && follow.pick(); } }, 300); }, 0);
-  const re = async () => { if (!hero.isConnected) return removeEventListener('photo-changed', re); phs = await photoImgs(aid); if (Object.keys(joinTo).length) phs = phs.map(p => joinTo[p.t] ? Object.assign({}, p, { t: joinTo[p.t] }) : p); D = ids.map(id => tsDayData(id, z0, phs, trackLoad(id).length < 2 ? dayTr(id) : null)); paintTop(); drawAll(); drawMap(); };
+  const re = async () => { if (!hero.isConnected) return removeEventListener('photo-changed', re); phs = await photoImgs(aid); if (Object.keys(joinTo).length) phs = phs.map(p => joinTo[p.t] ? Object.assign({}, p, { t: joinTo[p.t] }) : p); D = one ? mkD() : ids.map(id => tsDayData(id, z0, phs, trackLoad(id).length < 2 ? dayTr(id) : null)); paintTop(); drawAll(); drawMap(); };
   addEventListener('photo-changed', re);
 }
 async function viewMyOne(t) {
   const x = pastTrips().find(y => y.t === t);
   if (!x) { if (GV) return guestFail('보낸 사람이 이 기록을 지웠거나 링크가 바뀌었어요.'); location.replace('./?my=1'); return; }
   if (x.album && !qs.get('full')) { if (!GV) guestAuto(t); return viewTripStory(x); }   // 판 -420 여행은 결과 화면 먼저
+  // 판 -452 여러 날을 한 기록에 담은 여행(여행·캠핑·백패킹, 현지 날짜 2일 넘게)도 결과 화면 먼저. 기록 중인 건 예전대로
+  if (!x.album && !qs.get('full') && ['travel', 'camp', 'backpack'].includes(ls.get('walkMode:' + t, null)) && ls.get('walkNow', null) !== t) {
+    const tr = trackLoad(t), z = recTz(t), k = ts => { const d = tzAt(ts, z); return d.getFullYear() * 1e4 + d.getMonth() * 100 + d.getDate(); };
+    if (tr.length >= 2 && k(tr[0][2]) !== k(tr[tr.length - 1][2])) { if (!GV) guestAuto(t); return viewTripStory(x); } }
   if (!GV) guestAuto(t);   // 판 -360: 보낸 적 있는 링크면 바뀐 것을 그 링크에도 (조용히)
   // 고급 검은 화면 (2026-10-30 사용자가 애플 피트니스 사진을 보내며 '이렇게 고급스럽게'): 이 화면에서만 밝은 색 숫자·어두운 지도
   // 2026-11-15 새 디자인(시안 ② 승인): 예전 검은 화면(VW_DARK) 대신 밝은 지도 위로 흰 판
