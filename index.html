@@ -964,7 +964,9 @@ html.n-page .btn.line{background:#fff;color:#15202B;border-color:#E3E7EB;box-sha
 .n-rc .im{height:196px;border-radius:0;background:#E3E8EC center/cover no-repeat;position:relative}
 .n-rc .tag{position:absolute;left:12px;top:12px;background:rgba(255,255,255,.94);border-radius:20px;padding:4px 10px 4px 8px;font-size:12px;font-weight:700;display:flex;gap:5px;align-items:center;color:#15202B}
 .n-rc .tag svg{stroke:#15202B}
-.n-rc .cnt{position:absolute;right:12px;bottom:12px;background:rgba(0,0,0,.5);color:#fff;border-radius:20px;padding:3px 9px;font-size:12px;font-weight:600}
+.n-rc .cnt{position:absolute;right:12px;bottom:12px;background:rgba(0,0,0,.5);color:#fff;border-radius:20px;padding:3px 9px;font-size:12px;font-weight:600}.n-rc .ft .cnt{position:static;flex:none;background:rgba(0,0,0,.42);color:#fff;border-radius:20px;padding:3px 9px;font-size:12px;font-weight:600}
+.n-rc.po{padding-bottom:0}.n-rc.po .im{height:224px}.n-rc.po .tag{max-width:calc(100% - 24px);padding:6px 13px 6px 10px;font-size:15px;font-weight:800;letter-spacing:-.3px}.n-rc .tag b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.n-rc .tag svg{flex:none}
+.n-rc .ft{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:flex-end;gap:8px;padding:34px 12px 12px 14px;background:linear-gradient(transparent,rgba(0,0,0,.55))}.n-rc .mt{flex:1;min-width:0;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.45);line-height:1.35}.n-rc .mt b{display:block;font-size:14px;font-weight:700}.n-rc .mt small{display:block;font-size:12.5px;font-weight:600;opacity:.92}
 .n-rc .lv{position:absolute;right:12px;top:12px;background:#E5383B;color:#fff;border-radius:20px;padding:4px 10px;font-size:12px;font-weight:800}
 .n-rc h3{margin:11px 14px 2px;font-size:18px;font-weight:800;letter-spacing:-.4px;color:#15202B}.n-rc p{margin:0 14px;font-size:13px;color:#6B7684}
 .n-row{display:flex;align-items:center;gap:14px;background:#fff;border-radius:18px;padding:12px 14px;text-decoration:none;color:inherit;box-shadow:0 1px 3px rgba(21,32,43,.05)}
@@ -4142,9 +4144,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.12.02-454-tripsplit';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.12.02-455-cardname';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "두 여행이 하나로 묶였을 때 여행 화면 ⋯ 에서 여행 나누기로 둘로 나눌 수 있어요 · 되돌리기도 있어요 · 사진첩에서 찾은 여행은 사이에 집에 다녀왔으면 따로 찾아요";
+const UI_NOTES = "내 MPD 사진 카드에 여행 이름을 사진 위에 크게 보여요 · 기간(년도까지)·걸은 거리도 사진 안에 넣었어요";
 window.MPD_VER = UI_VER;
 // 판 -296 (사용자 'MPD는 좀 불안해, 가끔씩 딴 화면으로 바뀌고 사진도 바뀌고'): 화면을 한 번이라도 만졌으면 앱이 저절로 다시 불러오지 않아요
 var MD_TOUCHED = false;
@@ -16850,6 +16852,14 @@ function viewMyList() {
   const isCar = x => !x.album && ls.get('walkMode:' + x.t, null) === 'daily' && /차로 이동$/.test(ls.get('trackName:' + x.t, '') || '');
   const carMeta = x => { const tr = trackLoad(x.t), st = trackStats(tr, modeOfT(x.t).car), d = new Date(x.info.startAt); return `${d.getMonth() + 1}월 ${d.getDate()}일 · 이동 ${fmtDist(st.d)} · ${fmtDur(st.ms)}`; };
   const metaOf = x => { if (isCar(x)) return carMeta(x); const M = modeOfT(x.t), s0 = mdLine(x); return ls.get('walkMode:' + x.t, null) ? s0.replace(M.label + ' · ', '') : s0; };
+  // 판 -455 (사용자 '사진위의 몇박몇일 정보빼고 그자리에 여행이름 넣어 · 여행기간에는 년도도 넣어 · 그런 정보들은 다 사진안에 넣어'): 큰 사진 카드 아래 글 줄
+  const bigMeta = x => {
+    const a = new Date(x.info.startAt), b = new Date(x.info.meetAt || x.info.startAt), ymd = d => `${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일`;
+    const when = !x.album || a.toDateString() === b.toDateString() ? ymd(a) : ymd(a) + ' ~ ' + (a.getFullYear() !== b.getFullYear() ? ymd(b) : a.getMonth() !== b.getMonth() ? `${b.getMonth() + 1}월 ${b.getDate()}일` : `${b.getDate()}일`);
+    if (isCar(x)) { const st = trackStats(trackLoad(x.t), true); return [when, `차로 ${fmtDist(st.d)}`]; }
+    const M = modeOfT(x.t), st = trackStats(trackLoad(x.t), M.car);
+    return [when, [x.album ? x.info.durText : '', st.walk > 0 ? `${M.did} ${fmtDist(st.walk)}` : '', x.album ? '' : fmtDur(st.ms)].filter(Boolean).join(' · ')];
+  };
   const row = x => {
     const M = modeOfT(x.t), k = isCar(x) ? 'car' : x.album ? 'travel' : ls.get('walkMode:' + x.t, null) ? M.k : 'pin', href = `./?my=1&t=${encodeURIComponent(x.t)}`;
     const small = () => el('a', { class: 'n-row', href },
@@ -16859,10 +16869,10 @@ function viewMyList() {
     const big = (ps) => {
       const cid = ls.get('walkCover:' + x.t, null), p = (cid && cid !== 'none' && ps.find(r => r.id === cid)) || ps[Math.floor((ps.length - 1) / 2)] || ps[0];
       const im = el('div', { class: 'im', style: `background-image:url("${phSrc(p)}")` },
-        el('span', { class: 'tag' }, ico(k, 15), x.album ? (x.info.durText || `여행 ${x.info.days}일`) : isCar(x) ? '차로 이동' : M.label),
+        el('span', { class: 'tag', style: x.t === live ? 'max-width:calc(100% - 120px)' : '' }, ico(k, 15), el('b', { text: x.info.name })),
         x.t === live ? el('span', { class: 'lv', text: '● 기록 중' }) : null,
-        el('span', { class: 'cnt', text: `사진 ${ps.length}` }));
-      return el('a', { class: 'n-rc', href }, im, el('h3', { text: x.info.name }), el('p', { text: metaOf(x) }));
+        el('div', { class: 'ft' }, el('span', { class: 'mt' }, ...bigMeta(x).filter(Boolean).map((t, i) => el(i ? 'small' : 'b', { text: t }))), el('span', { class: 'cnt', text: `사진 ${ps.length}` })));
+      return el('a', { class: 'n-rc po', href }, im);   // 판 -455: 이름·기간·거리는 모두 사진 안에
     };
     const ps = PH.get(x.t); if (ps) return ps.length ? big(ps) : small();
     const holder = small();
