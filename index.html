@@ -4100,9 +4100,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.11.30-447-follow';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.12.01-448-resume';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "여행 결과 화면에서 아래로 넘기면 지도가 다닌 길을 따라 다음 곳으로 날아가요 · 지나온 길은 날마다 다른 색으로 진하게 칠해지고 지금 곳 사진만 크게 보여요";
+const UI_NOTES = "앱을 30분 넘게 안 보다가 다시 열면 받아 둔 새 판으로 바뀌어요";
 window.MPD_VER = UI_VER;
 // 판 -296 (사용자 'MPD는 좀 불안해, 가끔씩 딴 화면으로 바뀌고 사진도 바뀌고'): 화면을 한 번이라도 만졌으면 앱이 저절로 다시 불러오지 않아요
 var MD_TOUCHED = false;
@@ -15503,7 +15503,21 @@ async function recUpdate() {
   } catch (e) { try { window.mpdErr && window.mpdErr('새 판 받기(' + step + '): ' + (e && e.message || e)); localStorage.setItem('mdUpErr', step + ' · ' + String(e && e.message || e).slice(0, 60)); } catch {} }
 }
 // 판 -380 (사용자 '기록중에도 업데이트 되게 했는데. 안되는 것 같네?'): 첫 화면 맨 아래 판 번호 옆에 받아 둔 새 판·못 받은 까닭을 보여요
-function updNote() { try { const v = localStorage.getItem('mdWebNextV') || '', er = localStorage.getItem('mdUpErr') || ''; if (v && v !== UI_VER) return ` · 새 판 ${v.split('-')[1] || v} 받아 둠(앱을 껐다 켜면 바뀌어요)`; if (er && IN_NATIVE) return ` · 새 판 못 받음: ${er}`; } catch {} return ''; }
+function updNote() { try { const v = localStorage.getItem('mdWebNextV') || '', er = localStorage.getItem('mdUpErr') || '', vn = x => +((/-(\d+)/.exec(x) || [])[1] || 0); if (v && vn(v) <= vn(UI_VER)) { localStorage.removeItem('mdWebNextV'); } else if (v && v !== UI_VER) return ` · 새 판 ${v.split('-')[1] || v} 받아 둠(앱을 껐다 켜면 바뀌어요)`; if (er && IN_NATIVE) return ` · 새 판 못 받음: ${er}`; } catch {} return ''; }
+// 판 -448 (사용자 첫 화면 캡처 '화면 441 · 새 판 402 받아 둠' — 판 -447이 올라간 지 하루가 지나도 예전 판): 받아 둔 새 판은 '앱을 새로 켤 때'만 들어가는데,
+//   휴대폰은 앱을 닫아도(홈·뒤로) 그대로 살려 두었다가 다시 보여 줘서 새로 켤 일이 거의 없었음 → 앱을 30분 넘게 안 보다가 다시 열면 그때 받아 둔 새 판으로 바꿔요
+//   (보고 있던 화면 주소는 그대로, 기록은 그대로 이어져요). 쓰는 도중에는 바꾸지 않아요. 판 번호 옆 '새 판 n 받아 둠'은 지금보다 새것일 때만
+var UPD_HID = 0;
+async function updResume() {
+  try { if (!IN_NATIVE || GV || document.querySelector('.sheet-bg')) return; const APP = window.MD_APP, nx = localStorage.getItem('mdWebNext'); if (!APP || !nx || nx === APP.h) return;
+    const C = window.Capacitor, P = n => C && ((C.Plugins && C.Plugins[n]) || (C.registerPlugin && C.registerPlugin(n))), FS = P('Filesystem'), MA = P('MdApp'); if (!FS || !MA) return;
+    const dir = 'web/' + nx.slice(0, 16); await FS.stat({ path: dir + '/index.html', directory: 'DATA' });   // 받아 둔 판이 정말 있을 때만
+    const { uri } = await FS.getUri({ path: dir, directory: 'DATA' }), path = decodeURIComponent(uri.replace(/^file:\/\//, ''));
+    try { sessionStorage.setItem('mdBack', location.search + location.hash); sessionStorage.setItem('mdToast', '새 판으로 바꿨어요' + (ls.get('walkNow', null) ? ' · 기록은 그대로 이어져요' : '')); } catch {}
+    await MA.setWeb({ path });
+  } catch (e) { try { window.mpdErr && window.mpdErr('새 판 바꾸기(다시 열 때): ' + (e && e.message || e)); } catch {} }
+}
+if (IN_NATIVE && !LAB_QUIET) document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') UPD_HID = Date.now(); else if (UPD_HID && Date.now() - UPD_HID > 30 * 60000) { UPD_HID = 0; updResume(); } });
 if (IN_NATIVE && !LAB_QUIET) { setTimeout(recUpdate, 3000); setInterval(recUpdate, 30 * 60000); let ru = Date.now(); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Date.now() - ru > 3 * 60000) { ru = Date.now(); recUpdate(); } }); }   // 판 -380: 앱으로 돌아올 때도
 // 첫 화면·설정에 보이는 지금 상태
 function autoStatus() {
