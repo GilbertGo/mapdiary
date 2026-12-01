@@ -705,7 +705,7 @@ await test('내 MPD: 다닌 나라 통계', async page => {
   ok(before === after, '통계는 기록을 고치지 않아요');
   noErr(page, '다닌 나라 자세히');
 });
-await test('여행 나누기 · 둘로 나누고 되돌리기, 찾은 여행은 집에 다녀오면 따로 (판 -453)', async page => {
+await test('여행 나누기 · 둘로 나누고 되돌리기, 찾은 여행은 집에 다녀오면 따로 (판 -454)', async page => {
   await page.goto(BASE + '?my=1'); await sleep(400);
   await page.evaluate(() => { const set = (k, v) => localStorage.setItem(k, JSON.stringify(v)), D = 864e5, t0 = Date.parse('2025-09-15T09:00:00+09:00');
     const P = [[37.75, 128.9], [37.76, 128.88], [36.57, 128.73], [36.56, 128.72]];   // 강릉 둘, 안동 둘
@@ -807,6 +807,32 @@ await test('첫 화면: 아래 단추 줄 덮개 · 끝까지 올려도 단추�
   const r2 = await page.evaluate(() => { const f = document.querySelector('.mh-fab').getBoundingClientRect(), sh = document.querySelector('.mh-sheet'), kids = [...sh.children].filter(e => e.offsetParent && e.getBoundingClientRect().height);
     const last = kids.map(e => e.getBoundingClientRect()).filter(b => b.bottom > 0); return { fb: f.top, lb: Math.max(...last.map(b => b.bottom)) }; });
   ok(r2.lb <= r2.fb + 1, '끝까지 올리면 맨 아래 카드·판 번호가 단추 위에: ' + JSON.stringify(r2));
+});
+
+// 판 -453 (사용자 서귀포 2박 3일 캡처 '이렇게 보이는 건 재미 없는데'): 여러 날을 한 기록에 담은 여행도 결과 화면, 날마다 나눠서
+await test('한 기록 여러 날 여행도 여행 결과 화면 · 날마다 나눔', async page => {
+  await page.goto(BASE + '?my=1');
+  await page.evaluate(async () => { const set = (k, v) => localStorage.setItem(k, JSON.stringify(v)), t = s => new Date(s).getTime(), tr = [];
+    for (const [d, la, ln] of [['2026-07-10', 33.24, 126.41], ['2026-07-11', 33.25, 126.56], ['2026-07-12', 33.45, 126.49]]) for (let i = 0; i < 20; i++) tr.push([la + i * 0.0006, ln + i * 0.0004, t(d + 'T09:00:00+09:00') + i * 600000]);
+    set('track:walk_one3', tr); set('walkMode:walk_one3', 'travel'); set('trackName:walk_one3', '서귀포시 여행'); set('walkTz:walk_one3', 'Asia/Seoul');
+    set('walkSpots:walk_one3', [{ k: 'stay', n: '주상절리', lat: 33.24, lng: 126.41, ts: t('2026-07-10T09:00:00+09:00'), te: t('2026-07-10T10:00:00+09:00') }, { k: 'stay', n: '이중섭 거리', lat: 33.25, lng: 126.56, ts: t('2026-07-11T09:30:00+09:00'), te: t('2026-07-11T11:00:00+09:00') }]);
+    const b = new Blob([new Uint8Array([255, 216, 255, 217])], { type: 'image/jpeg' });
+    await __T.photoPut({ id: 'ph_o1', t: 'walk_one3', ts: t('2026-07-10T09:20:00+09:00'), lat: 33.24, lng: 126.41, blob: b, thumb: b });
+    await __T.photoPut({ id: 'ph_o2', t: 'walk_one3', ts: t('2026-07-11T10:00:00+09:00'), lat: 33.25, lng: 126.56, blob: b, thumb: b });
+    // 하루짜리 여행은 예전 기록 화면 그대로
+    set('track:walk_one1', tr.slice(0, 20)); set('walkMode:walk_one1', 'travel'); set('trackName:walk_one1', '하루 여행'); });
+  const before = await page.evaluate(() => localStorage.getItem('track:walk_one3') + localStorage.getItem('walkSpots:walk_one3'));
+  page.errs = [];
+  await page.goto(BASE + '?my=1&t=walk_one3'); await sleep(2500);
+  noErr(page, '한 기록 여러 날 여행');
+  const r = await page.evaluate(() => ({ ts: document.documentElement.classList.contains('ts-on'), dl: [...document.querySelectorAll('.ts-dl')].map(e => e.textContent.split(' · ').slice(0, 2).join(' · ')), txt: document.querySelector('.ts-tl').textContent }));
+  ok(r.ts && r.dl.length === 3 && /^1일차 · 7월 10일/.test(r.dl[0]) && /^3일차 · 7월 12일/.test(r.dl[2]), '날마다 나눈 여행 화면: ' + JSON.stringify(r.dl));
+  ok(r.txt.indexOf('주상절리') < r.txt.indexOf('2일차') && r.txt.indexOf('이중섭 거리') > r.txt.indexOf('2일차'), '들른 곳은 그날에만');
+  ok(before === await page.evaluate(() => localStorage.getItem('track:walk_one3') + localStorage.getItem('walkSpots:walk_one3')), '기록은 안 바뀜');
+  await page.goto(BASE + '?my=1&t=walk_one1'); await sleep(1500);
+  ok(await page.evaluate(() => !document.documentElement.classList.contains('ts-on')), '하루짜리는 예전 기록 화면');
+  await page.goto(BASE + '?my=1&t=walk_one3&full=1'); await sleep(1500);
+  ok(await page.evaluate(() => !document.documentElement.classList.contains('ts-on')), '기록 숫자(full=1)는 예전 화면');
 });
 
 // ─── 11. 백업을 불러와도 지운 사진·기록이 안 살아남 ───
