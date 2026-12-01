@@ -2811,6 +2811,31 @@ await test('첫 화면 판 글 · 예전 판을 받아 둠이라고 안 보여�
   noErr(page, '판 글');
 });
 
+// ─── 판 -449: 길 없는 날 사진도 여행 결과 화면에 ───
+await test('여행 결과 화면 · 길 없이 사진만 있는 날(출발 공항)도 나와요, 같은 날짜면 그날에 붙어요 (판 -449)', async page => {
+  await page.goto(BASE + '?my=1'); await sleep(300);
+  await page.evaluate(async () => { const set = (k, v) => localStorage.setItem(k, JSON.stringify(v)), t0 = new Date('2026-02-27T10:00:00+09:00').getTime(), tr = [];
+    for (let i = 0; i <= 100; i++) tr.push([32.80 + i * 0.002, 130.70 + i * 0.004, t0 + i * 5 * 60e3]);
+    set('track:kA', tr); set('track:kB', []); set('track:kC', []);
+    ['kA', 'kB', 'kC'].forEach(id => { set('walkAlbum:' + id, 'album_ky'); set('walkMode:' + id, 'travel'); set('walkTz:' + id, 'Asia/Seoul'); });
+    set('albums', [{ id: 'album_ky', name: '큐슈', days: ['kA', 'kB', 'kC'], last: Date.now() }]);
+    const cv = document.createElement('canvas'); cv.width = 64; cv.height = 48;
+    const add = async (id, ts, la, ln, c) => { const x = cv.getContext('2d'); x.fillStyle = c; x.fillRect(0, 0, 64, 48); const b = await new Promise(z => cv.toBlob(z, 'image/jpeg', .9)); const f = new File([b], 'p.jpg', { type: 'image/jpeg', lastModified: ts }); f.mdLL = [la, ln]; await __T.photoAddFiles([id], [f]); };
+    for (let i = 0; i < 3; i++) await add('kB', new Date('2026-02-27T07:00:00+09:00').getTime() + i * 4 * 60e3, 37.449, 126.451, '#a' + i + '0');   // 인천공항(길 없는 날, 같은 날짜)
+    await add('kA', t0 + 60 * 60e3, 32.824, 130.748, '#0b0');
+    for (let i = 0; i < 2; i++) await add('kC', new Date('2026-03-01T09:00:00+09:00').getTime() + i * 60e3, 33.59, 130.40, '#00' + i);   // 다른 날짜, 길 없음
+    set('track:kD', []); set('walkAlbum:kD', 'album_ky'); set('walkMode:kD', 'travel'); const A = JSON.parse(localStorage.getItem('albums')); A[0].days.push('kD'); set('albums', A);
+    for (let i = 0; i < 2; i++) { const x = cv.getContext('2d'); x.fillStyle = '#c' + i + 'c'; x.fillRect(0, 0, 64, 48); const b = await new Promise(z => cv.toBlob(z, 'image/jpeg', .9)); await __T.photoAddFiles(['kD'], [new File([b], 'n.jpg', { type: 'image/jpeg', lastModified: new Date('2026-03-02T09:00:00+09:00').getTime() + i * 60e3 })]); }   // 위치 없는 사진만 있는 날
+  });
+  const r = await page.evaluate(async () => { location.href = './?my=1&t=album_ky'; });
+  await sleep(1800);
+  const o = await page.evaluate(() => ({ days: document.querySelector('.ts-nums b') ? document.querySelector('.ts-nums b').textContent : null, imgs: document.querySelectorAll('.ts-body img, .ts-sc img, .ts-ph img').length, nums: [...document.querySelectorAll('b')].map(b => b.textContent).slice(0, 8) }));
+  const html = await page.evaluate(() => document.body.innerText);
+  ok(o.imgs >= 8, '사진 8장이 다 보여요(위치 없는 날도): ' + JSON.stringify(o));
+  ok(o.nums.includes('3'), '날은 셋(큐슈 하루 + 다른 날짜 하루 + 위치 없는 날): ' + JSON.stringify(o.nums));
+  noErr(page, '길 없는 날');
+});
+
 await browser.close();
 server.close();
 console.log(`\n결과: 통과 ${pass} · 실패 ${fail}` + (fails.length ? '\n실패: ' + fails.join(', ') : ''));

@@ -4100,9 +4100,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.12.01-448-resume';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.12.01-449-phday';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "앱을 30분 넘게 안 보다가 다시 열면 받아 둔 새 판으로 바뀌어요";
+const UI_NOTES = "여행 결과 화면에 길 없이 사진만 있는 날도 나와요 · 공항에서 찍은 사진이나 위치 없는 사진도 빠지지 않아요";
 window.MPD_VER = UI_VER;
 // 판 -296 (사용자 'MPD는 좀 불안해, 가끔씩 딴 화면으로 바뀌고 사진도 바뀌고'): 화면을 한 번이라도 만졌으면 앱이 저절로 다시 불러오지 않아요
 var MD_TOUCHED = false;
@@ -17342,8 +17342,8 @@ function tsLegKind(tr, a, b, modes) {   // 두 곳 사이 이동: ✈ 비행 · 
 function tsTz(id, z0, lat, lng) {
   try { const k = Number.isFinite(lat) ? hzKind(lat, lng) : ''; const z = k === 'cn' ? 'Asia/Shanghai' : k === 'jp' ? 'Asia/Tokyo' : k === 'vn' ? 'Asia/Ho_Chi_Minh' : null; if (z) return z !== devTz() ? z : null; } catch {}
   return ls.get('walkTz:' + id, null) ? recTz(id) : z0; }
-function tsDayData(id, z0, phs) {
-  const tr0 = trackLoad(id), mid = tr0[Math.floor(tr0.length / 2)] || [], tr = tr0, tz = tsTz(id, z0, mid[0], mid[1]), M = modeOfT(id), modes = trackModes(tr, M.car);
+function tsDayData(id, z0, phs, trX) {
+  const tr0 = trX || trackLoad(id), mid = tr0[Math.floor(tr0.length / 2)] || [], tr = tr0, tz = tsTz(id, z0, mid[0], mid[1]), M = modeOfT(id), modes = trackModes(tr, M.car);
   const ps = phs.filter(p => p.t === id).sort((p, q) => p.ts - q.ts);
   // 들른 곳(저절로 남은 곳·별표), 같은 이름이 이어지거나 150m 안이면 한 곳
   let sp = (ls.get('walkSpots:' + id, []) || []).filter(s => s && Number.isFinite(s.lat) && Number.isFinite(s.lng) && Number.isFinite(+s.ts)).map(s => Object.assign({}, s, { ts: +s.ts, te: +s.te || +s.ts })).sort((p, q) => p.ts - q.ts);
@@ -17393,8 +17393,21 @@ async function viewTripStory(x) {
   const fullHref = GV ? `./?v=${GV.r}&full=1${location.hash}` : `./?my=1&t=${encodeURIComponent(aid)}&full=1`;
   const dayHref = id => GV ? `./?v=${GV.r}&d=${encodeURIComponent(id)}${location.hash}` : `./?my=1&t=${encodeURIComponent(id)}`;
   let phs = await photoImgs(aid);
-  const ids = (a.days || []).filter(id => trackLoad(id).length >= 2).sort((p, q) => trackLoad(p)[0][2] - trackLoad(q)[0][2]);
-  let D = ids.map(id => tsDayData(id, z0, phs));
+  // 판 -449 (사용자 큐슈 여행 캡처 둘 '이 두개가 안 맞네 · 인천공항사진이 두번째에선 안 보여'): 길(점 2개 넘음)이 있는 날만 결과 화면에 넣어서,
+  //   사진만 있고 길이 없는 날(인천공항에서 찍고 비행기 탄 날 등)의 사진이 빠졌음 → 길이 없으면 그날 사진 찍은 자리를 차례로 이어 길 대신 써요(화면에서만, 기록은 안 바꿈)
+  const dayTr = id => { const t0 = trackLoad(id); if (t0.length >= 2) return t0; const q = phs.filter(p => p.t === id && Number.isFinite(p.lat) && Number.isFinite(p.lng)).sort((x, y) => x.ts - y.ts).map(p => [p.lat, p.lng, p.ts]);
+    if (!q.length) { const all = phs.filter(p => p.t === id).sort((x, y) => x.ts - y.ts); if (!all.length) return [];   // 위치 있는 사진도 없으면 여행의 다른 자리를 빌려 그날 사진만 줄로
+      const an = phs.find(p => Number.isFinite(p.lat) && Number.isFinite(p.lng)), t1 = (a.days || []).map(trackLoad).find(t => t.length), A = an ? [an.lat, an.lng] : t1 ? [t1[0][0], t1[0][1]] : null;
+      return A ? [[A[0], A[1], all[0].ts], [A[0], A[1], all[all.length - 1].ts + 1000]] : []; }
+    return q.length === 1 ? [q[0], [q[0][0], q[0][1], q[0][2] + 1000]] : q; };
+  //   길 없는 날이 길 있는 날과 같은 날짜(그 자리 현지 날짜)면 따로 날을 만들지 않고 그날에 붙여요(출발 공항 사진이 그날 맨 앞 '길에서 찍은 사진'·들른 곳으로)
+  const tsYmd = ts => { const d = tzAt(ts, z0); return d.getFullYear() * 1e4 + d.getMonth() * 100 + d.getDate(); }, joinTo = {};
+  (a.days || []).forEach(id => { if (trackLoad(id).length >= 2) return; const q = phs.filter(p => p.t === id); if (!q.length) return;
+    const k = tsYmd(q[0].ts), to = (a.days || []).find(o => o !== id && trackLoad(o).length >= 2 && tsYmd(trackLoad(o)[0][2]) === k); if (to) joinTo[id] = to; });
+  if (Object.keys(joinTo).length) phs = phs.map(p => joinTo[p.t] ? Object.assign({}, p, { t: joinTo[p.t] }) : p);
+  const TR = {}; (a.days || []).forEach(id => { TR[id] = joinTo[id] ? [] : dayTr(id); });
+  const ids = (a.days || []).filter(id => TR[id].length >= 2).sort((p, q) => TR[p][0][2] - TR[q][0][2]);
+  let D = ids.map(id => tsDayData(id, z0, phs, TR[id]));
   if (!GV && ids.length) setTimeout(() => phDedupe(a.days || ids), 700);   // 판 -430 겹친 같은 사진 정리
   const live = ls.get('walkNow', null), isLive = ids.includes(live);
   const DOW = '일월화수목금토', hm = (ts, tz) => { const d = tzAt(ts, tz), h = d.getHours(); return `${h < 12 ? '오전' : '오후'} ${h % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}`; };
@@ -17571,7 +17584,7 @@ async function viewTripStory(x) {
   setTimeout(() => { if (!mapEl.isConnected) return;
     m = L.map(mapEl, { zoomControl: false, attributionControl: true }); mdTileLayer({ keep: true }).addTo(m);
     drawMap(); followInit(); setTimeout(() => { if (mapEl.isConnected) { m.invalidateSize(); drawMap(); follow && follow.pick(); } }, 300); }, 0);
-  const re = async () => { if (!hero.isConnected) return removeEventListener('photo-changed', re); phs = await photoImgs(aid); D = ids.map(id => tsDayData(id, z0, phs)); paintTop(); drawAll(); drawMap(); };
+  const re = async () => { if (!hero.isConnected) return removeEventListener('photo-changed', re); phs = await photoImgs(aid); if (Object.keys(joinTo).length) phs = phs.map(p => joinTo[p.t] ? Object.assign({}, p, { t: joinTo[p.t] }) : p); D = ids.map(id => tsDayData(id, z0, phs, trackLoad(id).length < 2 ? dayTr(id) : null)); paintTop(); drawAll(); drawMap(); };
   addEventListener('photo-changed', re);
 }
 async function viewMyOne(t) {
