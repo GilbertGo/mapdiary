@@ -705,6 +705,24 @@ await test('내 MPD: 다닌 나라 통계', async page => {
   ok(before === after, '통계는 기록을 고치지 않아요');
   noErr(page, '다닌 나라 자세히');
 });
+await test('내 MPD 사진 카드 · 여행 이름은 사진 위, 기간(년도)·거리·사진 수도 사진 안 (판 -455)', async page => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(BASE + '?my=1'); await sleep(400);
+  await page.evaluate(async () => { const set = (k, v) => localStorage.setItem(k, JSON.stringify(v)), D = 864e5, t0 = Date.parse('2025-09-15T09:00:00+09:00');
+    const ids = [0, 1, 2, 3].map(i => { const id = 'walk_cd' + i, tr = []; for (let k = 0; k < 10; k++) tr.push([37.75 + k * 0.002, 128.9, t0 + i * D + k * 300000]); set('track:' + id, tr); set('walkMode:' + id, 'travel'); set('trackName:' + id, '워케이션 ' + (i + 1) + '일차'); set('walkAlbum:' + id, 'album_cd'); return id; });
+    set('albums', [{ id: 'album_cd', name: '워케이션', mode: 'travel', days: ids, at: 1 }]);
+    const cv = document.createElement('canvas'); cv.width = 64; cv.height = 48; const g = cv.getContext('2d'); g.fillStyle = '#4a8'; g.fillRect(0, 0, 64, 48); const b = await new Promise(z => cv.toBlob(z, 'image/jpeg', 0.8));
+    for (let i = 0; i < 3; i++) await __T.photoPut({ id: 'pcd' + i, t: ids[0], ts: t0 + i * 60000, lat: 37.75, lng: 128.9, blob: b, thumb: '' }); });
+  await page.goto(BASE + '?my=1'); await sleep(1500);
+  const tabBtn = await page.$('button:has-text("여행")'); if (tabBtn) { await tabBtn.click(); await sleep(2500); }
+  const c = await page.evaluate(() => { const e = [...document.querySelectorAll('.n-rc.po')].find(x => /워케이션/.test(x.textContent)); return e && { tag: e.querySelector('.tag').textContent, mt: (e.querySelector('.ft .mt') || {}).textContent, cnt: (e.querySelector('.ft .cnt') || {}).textContent, h3: !!e.querySelector('h3'), inIm: !!e.querySelector('.im .ft') }; });
+  ok(c, '사진 카드가 있어야 해요');
+  ok(c.tag === '워케이션', '사진 위 알약은 여행 이름: ' + c.tag);
+  ok(/^2025년 9월 15일 ~ 18일3박 4일/.test(c.mt), '기간에 년도: ' + c.mt);
+  ok(c.cnt === '사진 3' && c.inIm && !c.h3, '사진 수·글은 사진 안, 아래 흰 칸 없음: ' + JSON.stringify(c));
+  await page.screenshot({ path: '/tmp/card455.png' });
+});
+
 await test('여행 나누기 · 둘로 나누고 되돌리기, 찾은 여행은 집에 다녀오면 따로 (판 -454)', async page => {
   await page.goto(BASE + '?my=1'); await sleep(400);
   await page.evaluate(() => { const set = (k, v) => localStorage.setItem(k, JSON.stringify(v)), D = 864e5, t0 = Date.parse('2025-09-15T09:00:00+09:00');
