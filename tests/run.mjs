@@ -705,6 +705,20 @@ await test('내 MPD: 다닌 나라 통계', async page => {
   ok(before === after, '통계는 기록을 고치지 않아요');
   noErr(page, '다닌 나라 자세히');
 });
+await test('다닌 나라 수는 나라 기억이 지워져도 줄지 않아요 (판 -451)', async page => {
+  await page.route(u => u.hostname === 'nominatim.openstreetmap.org', r => new Promise(() => {}));   // 다시 찾는 중(답 없음)
+  await page.goto(BASE + '?my=1');
+  await page.evaluate(() => { const set = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+    const mk = (id, la, ln, t0) => { const tr = []; for (let i = 0; i < 20; i++) tr.push([la + i * 0.001, ln + i * 0.001, t0 + i * 120000]); set('track:' + id, tr); set('walkMode:' + id, 'travel'); };
+    mk('walk_c1', 29.05, 110.48, Date.parse('2026-11-24T09:00:00+09:00')); mk('walk_c2', 34.69, 135.5, Date.parse('2026-04-10T10:00:00+09:00')); mk('walk_c3', 37.58, 126.96, Date.parse('2026-10-01T08:00:00+09:00'));
+    set('ccCell', { '29,110.5': 'cn', '34.5,135.5': 'jp', '35,135.5': 'jp', '37.5,127': 'kr', '37.5,126.5': 'kr' }); set('myView', 'trip'); });
+  await page.goto(BASE + '?my=1'); await sleep(1500);
+  const a = await page.evaluate(() => (document.querySelector('.ws-t.a b') || {}).textContent);
+  await page.evaluate(() => { localStorage.setItem('ccCell', JSON.stringify({ '29,110.5': 'cn' })); });   // 저장 칸 비우기로 나라 기억이 거의 지워짐
+  await page.goto(BASE + '?my=1'); await sleep(1500);
+  const b = await page.evaluate(() => ({ n: (document.querySelector('.ws-t.a b') || {}).textContent, cache: __T.LS_CACHE || null }));
+  ok(a === '3' && b.n === '3', '나라 수가 그대로여야 해요: ' + a + ' → ' + JSON.stringify(b));
+});
 
 // 판 -420 내 MPD 모드별: 여행 · 산행 · 운동 · 일상
 await test('내 MPD: 여행·산행·운동·일상으로 나눠 보기', async page => {
