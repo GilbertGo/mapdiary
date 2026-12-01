@@ -334,14 +334,14 @@ await test('사진으로 지난 여행 만들기', async page => {
     const P = (n, d, h, lat, lng) => ({ name: n, wall: [2025, 1, d, h, 0, 0], off: '+08:00', lat, lng });
     const b1 = [P('h1.jpg', 9, 10, 22.30, 114.17), P('h2.jpg', 9, 12, 22.28, 114.16)], b2 = [P('h3.jpg', 9, 15, 22.27, 114.15), P('h4.jpg', 10, 10, 22.29, 114.17), P('h5.jpg', 10, 12, 22.31, 114.18)];
     for (const x of [...b1, ...b2]) x.f = await jpg();
-    const a = await __T.ptMake(b1, '진호와 홍콩', null), b = await __T.ptMake(b2, '진호와 홍콩', null);
-    const al = JSON.parse(localStorage.getItem('albums')).filter(x => x.name === '진호와 홍콩');
+    const a = await __T.ptMake(b1, '준호와 홍콩', null), b = await __T.ptMake(b2, '준호와 홍콩', null);
+    const al = JSON.parse(localStorage.getItem('albums')).filter(x => x.name === '준호와 홍콩');
     const d1 = al[0].days.find(id => JSON.parse(localStorage.getItem('track:' + id))[0][2] < Date.UTC(2025, 0, 9, 12));
     return { same: a.al === b.al, n: al.length, days: al[0].days.length, more: b.more, ph1: (await __T.photoList(d1)).length, last: __T.trackLoad(d1).at(-1).slice(0, 2), names: al[0].days.map(id => JSON.parse(localStorage.getItem('trackName:' + id))).sort() };
   });
   ok(r4.same && r4.n === 1 && r4.days === 2 && r4.more, '나눠 넣어도 한 여행이어야 해요: ' + JSON.stringify(r4));
   ok(r4.ph1 === 3 && r4.last[0] === 22.27, '첫날은 사진 3장이고 길이 세 번째 사진까지 이어져야 해요: ' + JSON.stringify(r4));
-  ok(r4.names.join() === '진호와 홍콩 1일차,진호와 홍콩 2일차', '날 이름이 날짜 차례: ' + r4.names);
+  ok(r4.names.join() === '준호와 홍콩 1일차,준호와 홍콩 2일차', '날 이름이 날짜 차례: ' + r4.names);
   // 위치 없는 사진뿐이면 만들지 않고 까닭을 알려요
   const r3 = await page.evaluate(() => __T.ptMake([{ name: 'z.jpg', wall: [2018, 1, 1, 9, 0, 0], lat: null, lng: null }], '', null));
   ok(r3.err === 'noloc', '위치 없는 사진만이면 noloc: ' + JSON.stringify(r3));
@@ -777,7 +777,7 @@ await test('첫 화면: 아래 단추 줄 덮개 · 끝까지 올려도 단추�
   ok(r2.lb <= r2.fb + 1, '끝까지 올리면 맨 아래 카드·판 번호가 단추 위에: ' + JSON.stringify(r2));
 });
 
-// 판 -452 (사용자 서귀포 2박 3일 캡처 '이렇게 보이는 건 재미 없는데'): 여러 날을 한 기록에 담은 여행도 결과 화면, 날마다 나눠서
+// 판 -453 (사용자 서귀포 2박 3일 캡처 '이렇게 보이는 건 재미 없는데'): 여러 날을 한 기록에 담은 여행도 결과 화면, 날마다 나눠서
 await test('한 기록 여러 날 여행도 여행 결과 화면 · 날마다 나눔', async page => {
   await page.goto(BASE + '?my=1');
   await page.evaluate(async () => { const set = (k, v) => localStorage.setItem(k, JSON.stringify(v)), t = s => new Date(s).getTime(), tr = [];
@@ -1073,12 +1073,12 @@ await test('여행 경비 · 회비(공금) + 내가 쓴 돈 정산 (판 -309)',
 await test('여행 경비 · 가정 이름은 함께 가는 사람으로 (판 -325)', async page => {
   await seed(page); await page.goto(BASE); await sleep(800);
   const r = await page.evaluate(() => {
-    const mem = [{ id: 'a', n: '성식' }, { id: 'b', n: '영희' }, { id: 'c', n: '철수' }, { id: 'd', n: '민지' }];
+    const mem = [{ id: 'a', n: '민석' }, { id: 'b', n: '영희' }, { id: 'c', n: '철수' }, { id: 'd', n: '민지' }];
     const p1 = { id: 'x', mem, fund: { on: 1, per: 300000, hh: [{ id: 'h1', m: ['a', 'b'] }, { id: 'h2', m: ['c', 'd'] }] } };
     const p2 = { id: 'y', fund: { on: 1, per: 300000, hh: [{ id: 'h1' }, { id: 'h2' }, { id: 'h3' }] } };
     return [__T.expWho(p1).map(w => w.n), __T.expWho(p2).map(w => w.n)];
   });
-  ok(JSON.stringify(r[0]) === JSON.stringify(['성식·영희', '철수·민지']), '가정 이름이 사람 이름이어야 해요 ' + JSON.stringify(r[0]));
+  ok(JSON.stringify(r[0]) === JSON.stringify(['민석·영희', '철수·민지']), '가정 이름이 사람 이름이어야 해요 ' + JSON.stringify(r[0]));
   ok(JSON.stringify(r[1]) === JSON.stringify(['우리 집', '가정 2', '가정 3']), '사람이 없으면 우리 집·가정 2·가정 3 ' + JSON.stringify(r[1]));
 });
 
@@ -1107,7 +1107,7 @@ await test('비춰 읽기 탭 · 베트남 계획엔 중국어 메뉴 없음', a
 await test('구경 · 목록에 없는 이름은 보기만, 화면도 좁게', async page => {
   await page.goto(BASE + '?my=1'); await sleep(800);
   const r = await page.evaluate(() => { localStorage.setItem('nick', JSON.stringify('나그네'));
-    const S = { own: { by: 'o' }, perm: { by: 'o', m: { x: { r: 1, v: 1 }, y: { r: 0 } }, def: { r: 1, w: 1, ai: 0 } }, tk: [{ by: 'a', nm: '성 식' }, { by: 'b', nm: '옆집' }], mn: ['성식', '유진'] };
+    const S = { own: { by: 'o' }, perm: { by: 'o', m: { x: { r: 1, v: 1 }, y: { r: 0 } }, def: { r: 1, w: 1, ai: 0 } }, tk: [{ by: 'a', nm: '민 석' }, { by: 'b', nm: '옆집' }], mn: ['민석', '민준'] };
     const a = __T.permOf(S, 'a'), b = __T.permOf(S, 'b'), x = __T.permOf(S, 'x'), y = __T.permOf(S, 'y'), b0 = __T.permOf(Object.assign({}, S, { mn: [] }), 'b'), o = __T.permOf(S, 'o');
     return { a: [a.r, a.w, a.v], b: [b.r, b.w, b.v], x: [x.r, x.w, x.v], y: [y.r], b0: [b0.w, b0.v], o: o.w }; });
   ok(JSON.stringify(r.a) === '[1,1,0]', '목록에 있는 이름(띄어쓰기 달라도)은 일행이어야 해요 ' + r.a);
@@ -1118,7 +1118,7 @@ await test('구경 · 목록에 없는 이름은 보기만, 화면도 좁게', a
   ok(r.o === 1, '주인은 늘 다 돼야 해요');
   // 초대 창에서 목록에 없는 이름을 적으면: 함께 가는 사람에 안 들어가고 구경
   await page.evaluate(() => { localStorage.removeItem('nick'); __T.planSave({ id: 'pview1', name: '오사카', start: '2026-12-01', nd: 2, room: { code: 'tviewertest0001' }, shOn: 1,
-    mem: [{ id: 'm1', n: '성식' }, { id: 'm2', n: '유진' }], it: [{ id: 'a', d: 0, t: '09:00', n: '오사카성', k: 'spot', lat: 34.687, lng: 135.526 }], at: Date.now(), u: Date.now() }); });
+    mem: [{ id: 'm1', n: '민석' }, { id: 'm2', n: '민준' }], it: [{ id: 'a', d: 0, t: '09:00', n: '오사카성', k: 'spot', lat: 34.687, lng: 135.526 }], at: Date.now(), u: Date.now() }); });
   page.errs = [];
   await page.goto(BASE + '?plan=1&p=pview1'); await sleep(1500);
   if (!(await page.$('.iv-in'))) await page.evaluate(() => __T.planAskName(__T.planAll().find(x => x.id === 'pview1'), true));
@@ -1126,15 +1126,15 @@ await test('구경 · 목록에 없는 이름은 보기만, 화면도 좁게', a
   ok(await page.$('.iv-in'), '초대 이름 창이 안 떠요');
   await page.fill('.iv-in', '옆집 아저씨'); await sleep(200);
   ok(await page.isVisible('.iv-vh'), "목록에 없는 이름을 적는데 '구경으로 들어가요' 안내가 안 보여요");   // 판 -323
-  await page.fill('.iv-in', '유진'); await sleep(200);
+  await page.fill('.iv-in', '민준'); await sleep(200);
   ok(!(await page.isVisible('.iv-vh')), '목록에 있는 이름인데 구경 안내가 보여요');
   await page.fill('.iv-in', '옆집 아저씨'); await page.click('.iv-go'); await sleep(800);
   const st = await page.evaluate(() => ({ mem: __T.planAll().find(x => x.id === 'pview1').mem.length, v: __T.permIsV(__T.planAll().find(x => x.id === 'pview1')) }));
   ok(st.mem === 2, '목록에 없는 이름이 함께 가는 사람에 저절로 들어갔어요 ' + st.mem);
   ok(st.v, '목록에 없는 이름이 구경이 아니에요');
   await page.evaluate(async () => { const R = await __T.trRoom('tviewertest0001'), t = Date.now();   // 판 -321: 구경은 '구경에게도'로 켠 일행 위치만
-    await __T.trSet('room:' + R.rid, { v: 1, last: { tc: t, tp: t, tl: t, tm: t }, tc: [{ id: 'c1', by: 'u1', nm: '성식', x: '비밀 대화', t }], tp: [], tm: [],
-      tl: [{ id: 'u1', by: 'u1', nm: '성식', lat: 34.69, lng: 135.5, at: t, t, vw: 1 }, { id: 'u2', by: 'u2', nm: '유진', lat: 34.7, lng: 135.51, at: t, t }] }); });
+    await __T.trSet('room:' + R.rid, { v: 1, last: { tc: t, tp: t, tl: t, tm: t }, tc: [{ id: 'c1', by: 'u1', nm: '민석', x: '비밀 대화', t }], tp: [], tm: [],
+      tl: [{ id: 'u1', by: 'u1', nm: '민석', lat: 34.69, lng: 135.5, at: t, t, vw: 1 }, { id: 'u2', by: 'u2', nm: '민준', lat: 34.7, lng: 135.51, at: t, t }] }); });
   await page.goto(BASE + '?plan=1&p=pview1'); await sleep(1500); noErr(page, '구경 계획 화면');
   await sleep(1500);
   const pins = await page.$$eval('.tr-pin', a => a.length), mapTxt = await page.evaluate(() => (document.querySelector('.mapbox') || document.body).innerText);
@@ -1154,7 +1154,7 @@ await test('구경 · 목록에 없는 이름은 보기만, 화면도 좁게', a
   const prep = await page.evaluate(() => document.body.innerText);
   ok(!/함께 가는 사람|여행 경비|예약 · 항공권|체크리스트/.test(prep), '구경에게 준비·정보의 일행 것(함께 가는 사람·경비·예약·체크리스트)이 보여요');
   // 일행 쪽: 준비·정보에 '🔒 일행만 보는 정보' 묶음, 채팅 칸에 '일행만 봐요'
-  await page.evaluate(() => { localStorage.setItem('planV:pview1', '0'); localStorage.setItem('planMe:pview1', '"m1"'); localStorage.setItem('nick', '"성식"'); localStorage.setItem('cloudOn', 'true'); localStorage.setItem('cloudUid', '"uidTEST"'); });   // 판 -333: 일행은 로그인한 사람
+  await page.evaluate(() => { localStorage.setItem('planV:pview1', '0'); localStorage.setItem('planMe:pview1', '"m1"'); localStorage.setItem('nick', '"민석"'); localStorage.setItem('cloudOn', 'true'); localStorage.setItem('cloudUid', '"uidTEST"'); });   // 판 -333: 일행은 로그인한 사람
   await page.goto(BASE + '?plan=1&p=pview1'); await sleep(1500);
   await page.click('.tv-bar button:has-text("준비·정보")'); await sleep(500);
   ok(/🔒 일행만 보는 정보/.test(await page.evaluate(() => document.body.innerText)), "일행 준비·정보에 '일행만 보는 정보' 묶음이 없어요");
@@ -1204,7 +1204,7 @@ await test('같은 계정이면 여행 일행에서도 같은 사람 · 방 주�
     // PC가 다시 맞춤 → 휴대폰의 '나'와 열쇠를 받아 주인이 됨, 예전 '나'는 남김
     localStorage.clear(); localStorage.setItem('tripMe', '"pcpcpcpc11"'); localStorage.setItem('tripPermC:tx1', S('phph2222ph')); localStorage.setItem('tripTk:r1', '{"nm":"길벗"}');
     const c = await __T.tripMeSync(b.up);
-    const p = { id: 'px', room: { code: 'tx1' }, mem: [{ n: '고성식' }] };
+    const p = { id: 'px', room: { code: 'tx1' }, mem: [{ n: '고민석' }] };
     return { a: a.took, aId: a.up.id, b: b.took, bId: b.up.id, bOwn: b.up.own, c: c.took, me: JSON.parse(localStorage.getItem('tripMe')), samePk: JSON.stringify(JSON.parse(localStorage.getItem('tripPk'))) === JSON.stringify(phPk),
       old: JSON.parse(localStorage.getItem('tripMeOld'))[0].id, tk: localStorage.getItem('tripTk:r1'), v: __T.permIsV(p) };
   });
@@ -1221,7 +1221,7 @@ await test('일행 지도 · 같은 사람은 한 번만 (웹·앱·PC를 오가
   const r = await page.evaluate(() => {
     localStorage.setItem('tripMe', '"nowme1234x"'); localStorage.setItem('tripMeOld', JSON.stringify([{ id: 'oldpc1234x' }]));
     const t = Date.now();
-    const L = [{ by: 'web111', nm: '유진', at: t - 600000, lat: 1, lng: 1 }, { by: 'app222', nm: ' 유 진', at: t - 1000, lat: 2, lng: 2 },
+    const L = [{ by: 'web111', nm: '민준', at: t - 600000, lat: 1, lng: 1 }, { by: 'app222', nm: ' 민 준', at: t - 1000, lat: 2, lng: 2 },
       { by: 'oldpc1234x', nm: '길벗', at: t - 900000, lat: 3, lng: 3 }, { by: 'nowme1234x', nm: '길벗', at: t - 2000, lat: 4, lng: 4 },
       { by: 'mom333', nm: '엄마', at: t - 5000, lat: 5, lng: 5 }];
     return __T.trLocOne(L).map(x => x.by).sort();
@@ -1234,9 +1234,9 @@ await test('여행 일행은 로그인해야 · 안 하면 구경 (판 -333)', a
   await page.goto(BASE + '?my=1');
   const r = await page.evaluate(() => {
     localStorage.setItem('tripMe', '"memb1234xx"');
-    localStorage.setItem('tripPermC:tcode1', JSON.stringify({ own: { by: 'owner1234x', nm: '성식' }, perm: { by: 'owner1234x', m: {}, def: { r: 1, w: 1, ai: 0 } } }));
-    const p = { id: 'pl1', name: '장가계', it: [], room: { code: 'tcode1' }, mem: [{ n: '유진' }] };
-    localStorage.setItem('nick', '"유진"');
+    localStorage.setItem('tripPermC:tcode1', JSON.stringify({ own: { by: 'owner1234x', nm: '민석' }, perm: { by: 'owner1234x', m: {}, def: { r: 1, w: 1, ai: 0 } } }));
+    const p = { id: 'pl1', name: '장가계', it: [], room: { code: 'tcode1' }, mem: [{ n: '민준' }] };
+    localStorage.setItem('nick', '"민준"');
     const a = [__T.trLoginNeed(p), __T.permIsV(p), __T.permIsV0(p)];
     localStorage.setItem('cloudOn', 'true'); localStorage.setItem('cloudUid', '"uidABCD"');
     const b = [__T.trLoginNeed(p), __T.permIsV(p)];
@@ -1311,19 +1311,19 @@ await test('지도 이름 · 나라마다 같은 차례 (판 -327)', async page 
 await test('일행 권한 · 들어온 사람 표(일행 여부·권한·보는 범위)', async page => {
   await page.goto(BASE + '?my=1'); await sleep(800);
   await page.evaluate(() => { const t = Date.now();
-    localStorage.setItem('tripMe', '"ownr"'); localStorage.setItem('nick', '"성식"');
+    localStorage.setItem('tripMe', '"ownr"'); localStorage.setItem('nick', '"민석"');
     __T.planSave({ id: 'ptab1', name: '제주', start: '2026-12-10', nd: 2, room: { code: 'tpermtable00001', mk: 'x' }, shOn: 1,
-      mem: [{ id: 'm1', n: '성식' }, { id: 'm2', n: '유진' }, { id: 'm3', n: '민수' }], it: [], at: t, u: t });
-    localStorage.setItem('tripPermC:tpermtable00001', JSON.stringify({ own: { by: 'ownr', nm: '성식' }, perm: { by: 'ownr', m: { u1: { r: 1, w: 1, ai: 0 } }, def: { r: 1, w: 1, ai: 0 } },
-      tk: [{ by: 'u1', nm: '유진', t: t - 3600e3 }, { by: 'u1pc', nm: '유 진', t: t - 60e3 }, { by: 'u2', nm: '옆집', t }] })); });
+      mem: [{ id: 'm1', n: '민석' }, { id: 'm2', n: '민준' }, { id: 'm3', n: '민수' }], it: [], at: t, u: t });
+    localStorage.setItem('tripPermC:tpermtable00001', JSON.stringify({ own: { by: 'ownr', nm: '민석' }, perm: { by: 'ownr', m: { u1: { r: 1, w: 1, ai: 0 } }, def: { r: 1, w: 1, ai: 0 } },
+      tk: [{ by: 'u1', nm: '민준', t: t - 3600e3 }, { by: 'u1pc', nm: '민 준', t: t - 60e3 }, { by: 'u2', nm: '옆집', t }] })); });
   page.errs = [];
   await page.evaluate(() => __T.permSheet(__T.planAll().find(x => x.id === 'ptab1'), () => {})); await sleep(700);
   noErr(page, '일행 권한 표');
   const rows = await page.$$eval('.pm-tb tbody tr', trs => trs.map(tr => [...tr.querySelectorAll('td')].map(td => td.innerText.replace(/\s+/g, ' ').trim())));
-  ok(rows.length === 4, '줄이 4개(주인·유진·옆집·민수)여야 해요: ' + JSON.stringify(rows));
+  ok(rows.length === 4, '줄이 4개(주인·민준·옆집·민수)여야 해요: ' + JSON.stringify(rows));
   const r = n => rows.find(x => x[0].startsWith(n)) || [];
-  ok(/주인/.test(r('성식')[1]) && r('성식')[4] === '전체', '주인 줄이 이상해요 ' + r('성식'));
-  ok(r('유진')[1] === '일행' && /기기 2대/.test(r('유진')[0]) && r('유진')[4] === '전체', '유진(기기 2대)이 한 줄 일행 전체여야 해요 ' + r('유진'));
+  ok(/주인/.test(r('민석')[1]) && r('민석')[4] === '전체', '주인 줄이 이상해요 ' + r('민석'));
+  ok(r('민준')[1] === '일행' && /기기 2대/.test(r('민준')[0]) && r('민준')[4] === '전체', '민준(기기 2대)이 한 줄 일행 전체여야 해요 ' + r('민준'));
   ok(r('옆집')[1] === '구경' && /목록에 없음/.test(r('옆집')[0]) && r('옆집')[4] === '일정·사진·위치', '옆집은 구경, 일정·사진·위치여야 해요 ' + r('옆집'));
   ok(/아직 안 들어옴/.test(r('민수')[0]), '민수는 아직 안 들어옴이어야 해요 ' + r('민수'));
   await page.screenshot({ path: process.env.SHOT || '/tmp/pm_tab.png' }); await page.evaluate(() => document.querySelector('.pm-scw') && document.querySelector('.pm-scw').scrollIntoView()); await page.screenshot({ path: '/tmp/pm_tab2.png' }); await page.evaluate(() => document.querySelector('.pm-tbw').scrollIntoView());
@@ -1334,12 +1334,12 @@ await test('일행 권한 · 들어온 사람 표(일행 여부·권한·보는 
   ok(/일행/.test(t3) && /전체/.test(t3), '못 봄을 누르면 일행·전체가 돼야 해요 ' + t3);
   ok(await page.evaluate(() => __T.planAll().find(x => x.id === 'ptab1').mem.some(m => m.n === '옆집')), '일행으로 바꾸면 함께 가는 사람에 들어가야 해요');
   // 같은 사람 두 기기는 고치기도 같이
-  ok(await page.getAttribute('.pm-tb tr:has-text("유진") button.pm-sw', 'aria-checked') === 'true', '유진 고치기 스위치가 켜져 있어야 해요');
-  await page.click('.pm-tb tr:has-text("유진") button.pm-sw'); await sleep(300);
-  ok(await page.getAttribute('.pm-tb tr:has-text("유진") button.pm-sw', 'aria-checked') === 'false', '유진 고치기 스위치를 누르면 꺼져야 해요');
+  ok(await page.getAttribute('.pm-tb tr:has-text("민준") button.pm-sw', 'aria-checked') === 'true', '민준 고치기 스위치가 켜져 있어야 해요');
+  await page.click('.pm-tb tr:has-text("민준") button.pm-sw'); await sleep(300);
+  ok(await page.getAttribute('.pm-tb tr:has-text("민준") button.pm-sw', 'aria-checked') === 'false', '민준 고치기 스위치를 누르면 꺼져야 해요');
   // 판 -366: 표·설명에 ✓/✕ 글자가 없어야 해요(✕가 '안 됨'으로 읽혀서)
   ok(!/[✓✕]/.test(await page.innerText('.pm-tb')) && !/[✓✕]/.test(await page.evaluate(() => [...document.querySelectorAll('.pm-scw')].map(x => x.innerText).join(''))), '권한 표나 설명에 ✓/✕가 남아 있어요');
-  ok(await page.$$eval('.pm-tb tbody tr', trs => trs.filter(tr => /유진/.test(tr.innerText)).length) === 1, '같은 사람 두 기기는 한 줄이어야 해요');
+  ok(await page.$$eval('.pm-tb tbody tr', trs => trs.filter(tr => /민준/.test(tr.innerText)).length) === 1, '같은 사람 두 기기는 한 줄이어야 해요');
 });
 
 // ─── 판 -350: 안드로이드 휴대폰 브라우저 첫 화면은 '바탕화면에 추가' 대신 'MPD 앱 받기' ───
@@ -1471,7 +1471,7 @@ await test('영상 첫 사진은 고른 대표 사진 먼저', async page => {
   noErr(page, '영상 첫 사진');
 });
 
-// ─── 판 -359: 차로 다닌 기록 카드에 '걸은 거리'가 두 번(서로 다른 값) 나오지 않게 (지인 장남덕 님 '차량으로 이동한 것인데 통계는 맞는 건지?') ───
+// ─── 판 -359: 차로 다닌 기록 카드에 '걸은 거리'가 두 번(서로 다른 값) 나오지 않게 (지인 '차량으로 이동한 것인데 통계는 맞는 건지?') ───
 await test('차로 다닌 기록 카드 거리 글은 한 번씩', async page => {
   await page.goto(BASE); await sleep(1200);
   const r = await page.evaluate(() => {
@@ -2074,7 +2074,7 @@ await test('일행 사진 · 링크 열쇠로 잠가 올리고 다른 사람이 
     const b = await new Promise(z => cv.toBlob(z, 'image/jpeg', .9)), f = new File([b], 'a.jpg', { type: 'image/jpeg', lastModified: t0 + 1800e3 });
     const kb = crypto.getRandomValues(new Uint8Array(16)), k = btoa(String.fromCharCode(...kb)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
     const room = { r: 'gvcrewtest01', k, owner: false };
-    const n = await __T.mateAdd(room, [f, f], '유진', t);
+    const n = await __T.mateAdd(room, [f, f], '민준', t);
     const raw = [...DB.values()].join('');
     const L = await __T.mateList({ r: 'gvcrewtest01', k, owner: true });
     const big = L[0] ? await __T.mateBig(room, L[0]) : null;
@@ -2082,10 +2082,10 @@ await test('일행 사진 · 링크 열쇠로 잠가 올리고 다른 사람이 
     const after = __T.photoList ? (await __T.photoList(t)).length : 0;
     await __T.mateDel(room, L[0]); const L2 = await __T.mateList({ r: 'gvcrewtest01', k, owner: true });
     window.fetch = f0;
-    return { n, len: L.length, by: L[0] && L[0].by, lat: L[0] && L[0].lat, ts: L[0] && L[0].ts, th: !!(L[0] && L[0].thumb), big: big && big.size, plain: raw.includes('유진'), bad: bad.length, before, after, left: L2.length, docs: DB.size };
+    return { n, len: L.length, by: L[0] && L[0].by, lat: L[0] && L[0].lat, ts: L[0] && L[0].ts, th: !!(L[0] && L[0].thumb), big: big && big.size, plain: raw.includes('민준'), bad: bad.length, before, after, left: L2.length, docs: DB.size };
   });
   ok(r.n === 2 && r.len === 2, '일행 사진 두 장이 올라가고 보여야 해요: ' + JSON.stringify(r));
-  ok(r.by === '유진' && r.th && r.big > 1000, '이름·작은 그림·큰 사진이 풀려야 해요: ' + JSON.stringify(r));
+  ok(r.by === '민준' && r.th && r.big > 1000, '이름·작은 그림·큰 사진이 풀려야 해요: ' + JSON.stringify(r));
   ok(Math.abs(r.lat - 29.355) < 0.002, '위치 없는 사진은 그 시각 길 위 자리에 놓여야 해요: ' + r.lat);
   ok(!r.plain, '서버에 이름이 그대로 보여요(잠가야 해요)');
   ok(r.bad === 0, '열쇠가 다르면 하나도 못 봐야 해요');
