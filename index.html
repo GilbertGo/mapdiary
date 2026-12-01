@@ -1940,6 +1940,48 @@ const foodLine = f => ['🍽 ' + (f.r ? '★'.repeat(f.r) + '☆'.repeat(5 - f.r
 // 별표·들른 곳 목록 (메모가 있으면 같이)
 // ids를 주면(내 기록) 메모를 적거나 고칠 수 있어요
 // 판 -337: 여러 날 여행 화면 '날마다' — 하루치를 날짜 순으로 한 줄씩(누르면 그날 기록), 출발→도착·걸은 거리, 시간대는 그 여행 것
+// 판 -453 (사용자 워케이션 캡처 '두개의 여행이 하나로 합쳐졌어'): 여행 ⋯ → '여행 나누기' — 둘째 여행이 시작하는 날을 누르면 그날부터 새 여행으로(누를 때만, 되돌리기 있음)
+//   기록·사진은 그대로, 여행 묶음(albums)과 날마다 표시(walkAlbum:)만 바꿔요. 예전 모습은 albumSplitUndo에(이 휴대폰), 클라우드 합치기는 다른 여행으로 옮긴 날을 다시 안 붙임
+function albumsMergeIn(arr) {   // 클라우드·받은 자료의 여행 묶음을 합쳐요(날은 더하기만) · 판 -453: 다른 여행으로 옮긴 날·지운 여행은 다시 안 붙임
+  const m = albumsLoad(); arr.forEach(x => { if (!x || !x.id) return; const y = m.find(z => z.id === x.id), own = d => { const w = ls.get('walkAlbum:' + d, null); return !w || w === x.id; };
+    if (y) y.days = [...new Set([...y.days, ...(x.days || []).filter(own)])]; else if (!albumGoneHas(x.id)) m.push(x); }); ls.set('albums', m.slice(0, 30)); }
+function albumGoneHas(id) { return (ls.get('albumGone', []) || []).includes(id); }
+function albumSplitDays(aid) {
+  const a = albumGet(aid); if (!a) return [];
+  const st = new Map(pastTrips().map(x => [x.t, x.info && x.info.startAt]));
+  return (a.days || []).map(id => { const tr = trackLoad(id); return { id, ts: (tr[0] && tr[0][2]) || st.get(id) || 0, tr }; }).sort((p, q) => p.ts - q.ts);
+}
+function albumSplit(aid, fromIdx, name) {
+  const a = albumGet(aid), D = albumSplitDays(aid); if (!a || fromIdx < 1 || fromIdx >= D.length) return null;
+  const keep = D.slice(0, fromIdx).map(o => o.id), move = D.slice(fromIdx).map(o => o.id);
+  ls.set('albumSplitUndo', { at: Date.now(), a: JSON.parse(JSON.stringify(a)), b: null });
+  const B = { ...a, id: 'album_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: name || `${a.name} (2)`, days: move, at: Date.now() };
+  delete B.cover;
+  albumSave({ ...a, days: keep }); albumSave(B); move.forEach(d => ls.set('walkAlbum:' + d, B.id));
+  ls.set('albumSplitUndo', { at: Date.now(), a: JSON.parse(JSON.stringify(a)), b: B.id });
+  try { syncPush(); } catch {}
+  return B.id;
+}
+function albumSplitUndo() {
+  const U = ls.get('albumSplitUndo', null); if (!U || !U.a) return false;
+  ls.set('albums', albumsLoad().filter(x => x.id !== U.b)); albumSave(U.a); (U.a.days || []).forEach(d => ls.set('walkAlbum:' + d, U.a.id));
+  if (U.b) ls.set('albumGone', [...(ls.get('albumGone', []) || []), U.b].slice(-100));
+  ls.set('albumSplitUndo', null); try { syncPush(); } catch {} return true;
+}
+function albumSplitOpen(aid) {
+  const D = albumSplitDays(aid), DOW = '일월화수목금토'; if (D.length < 2) return toast('나눌 날이 둘 넘게 있어야 해요');
+  const sb = el('div', { class: 'sheet-bg', onclick: e => { if (e.target === sb) sb.remove(); } });
+  const row = (o, i) => { const d = o.ts ? tzAt(o.ts, recTz(o.id)) : null, wp = ls.get('walkPlaces:' + o.id, {}), where = [wp.start, wp.end].filter(Boolean), ww = where.length === 2 && where[0] === where[1] ? where[0] : where.join(' → ');
+    return el('button', { class: 'n-row', type: 'button', style: 'width:100%;border:none;font:inherit;text-align:left;cursor:pointer;background:#fff', disabled: i === 0,
+      onclick: async () => { const nm = await askText('나눈 뒤 새 여행 이름', '이름', '', '예: 강릉 여행', `${i + 1}일째부터 새 여행이 돼요. 비워 두면 '${(albumGet(aid) || {}).name} (2)'`, 30, true); if (nm == null) return;
+        const nb = albumSplit(aid, i, nm.trim()); sb.remove(); if (nb) { toastLater('여행을 둘로 나눴어요 · 되돌리기: 여행 ⋯ → 나누기 되돌리기'); location.href = './?my=1&t=' + encodeURIComponent(nb); } } },
+      el('span', { class: 'th', style: 'font-weight:800;font-size:15px;color:#1D9EC0', text: `${i + 1}일` }),
+      el('div', { style: 'min-width:0;flex:1' }, el('h4', { text: d ? `${d.getMonth() + 1}월 ${d.getDate()}일 (${DOW[d.getDay()]})` : (ls.get('trackName:' + o.id, '') || '날짜 모름') }), el('p', { text: i === 0 ? '첫날' : (ww || ' ') })),
+      i ? el('span', { style: 'font-size:13px;font-weight:700;color:#1D9EC0', text: '여기부터 새 여행' }) : null); };
+  sb.append(el('div', { class: 'sheet', role: 'dialog', 'aria-label': '여행 나누기' }, el('h2', { text: '여행 나누기' }),
+    el('p', { class: 'sub', style: 'margin:0', text: '둘째 여행이 시작하는 날을 누르세요. 기록과 사진은 그대로예요.' }), el('div', { class: 'stack', style: 'gap:8px' }, ...D.map(row))));
+  document.body.append(sb);
+}
 function albumDayList(aid) {
   const a = albumGet(aid); if (!a) return null;
   const z = recTz((a.days || [])[0]), ds = (a.days || []).map(id => ({ id, tr: trackLoad(id) })).filter(o => o.tr.length >= 2).sort((p, q) => p.tr[0][2] - q.tr[0][2]);
@@ -4100,9 +4142,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.12.02-452-pubclean';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.12.02-453-tripsplit';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "이름을 적는 칸의 예시 글을 흔한 이름으로 바꿨어요";
+const UI_NOTES = "두 여행이 하나로 묶였을 때 여행 화면 ⋯ 에서 여행 나누기로 둘로 나눌 수 있어요 · 되돌리기도 있어요 · 사진첩에서 찾은 여행은 사이에 집에 다녀왔으면 따로 찾아요";
 window.MPD_VER = UI_VER;
 // 판 -296 (사용자 'MPD는 좀 불안해, 가끔씩 딴 화면으로 바뀌고 사진도 바뀌고'): 화면을 한 번이라도 만졌으면 앱이 저절로 다시 불러오지 않아요
 var MD_TOUCHED = false;
@@ -5856,7 +5898,7 @@ async function cloudSync(quiet) {
       if (full) ls.set('cloudFullAt', Date.now()); }
     // 3) 여행 묶음·모임방 목록·이름 등 (합치기)
     stage = '계획·이름 합치기';
-    if (Array.isArray(one.albums)) { const m = albumsLoad(); one.albums.forEach(x => { if (!x || !x.id) return; const y = m.find(z => z.id === x.id); if (y) y.days = [...new Set([...y.days, ...(x.days || [])])]; else m.push(x); }); ls.set('albums', m.slice(0, 30)); }
+    if (Array.isArray(one.albums)) { albumsMergeIn(one.albums); }   // 판 -453: 나눈 여행의 날을 다시 붙이지 않음
     if (Array.isArray(one.rooms)) ls.set('rooms', [...roomsLoad(), ...one.rooms.filter(x => x && !roomsLoad().some(y => y.code === x.code))]);
     if (Array.isArray(one.myPosts)) ls.set('myPosts', [...new Set([...ls.get('myPosts', []), ...one.myPosts])].slice(-300));
     if (one.nick && !ls.get('nick', '')) ls.set('nick', one.nick);
@@ -15770,7 +15812,7 @@ async function backupLoad(file) {
       const cur = localStorage.getItem(k);
       if (k.startsWith('track:')) { const a = parse(v), b = parse(cur); if (!Array.isArray(a)) continue; if (!Array.isArray(b) || a.length > b.length) { if (!Array.isArray(b)) nRec++; localStorage.setItem(k, v); } }
       else if (cur == null) localStorage.setItem(k, v);
-    } else if (k === 'albums') { const a = parse(v); if (Array.isArray(a)) { const m = albumsLoad(); a.forEach(x => { if (!x || !x.id) return; const y = m.find(z => z.id === x.id); if (y) y.days = [...new Set([...y.days, ...(x.days || [])])]; else m.push(x); }); ls.set('albums', m.slice(0, 30)); } }
+    } else if (k === 'albums') { const a = parse(v); if (Array.isArray(a)) { albumsMergeIn(a); } }   // 판 -453: 나눈 여행의 날을 다시 붙이지 않음
     else if (k === 'rooms') { const a = parse(v); if (Array.isArray(a)) ls.set('rooms', [...roomsLoad(), ...a.filter(x => x && !roomsLoad().some(y => y.code === x.code))]); }
     else if (k === 'phGone') { const a = parse(v); if (a && typeof a === 'object' && !Array.isArray(a)) phGoneAdd([], a); }
     else if (k === 'phGoneTs') { const a = parse(v); if (a && typeof a === 'object' && !Array.isArray(a)) phGoneTsAdd(a); }
@@ -16164,7 +16206,11 @@ function tripFind(S) {
   const hl = tripHome(geo);
   const far = new Map(); for (const g of geo) { const k = tsDay(g[0]), dd = dist(hl[0], hl[1], g[1], g[2]); const o = far.get(k); if (!o || dd > o.d) far.set(k, { d: dd, g }); }
   const away = [...far].filter(([, o]) => o.d > 40000).sort((a, b) => a[0] < b[0] ? -1 : 1), groups = [];
-  for (const [k, o] of away) { const l = groups[groups.length - 1]; if (l && tsDayN(k) - tsDayN(l.b) <= 2) { l.b = k; if (o.d > l.far.d) l.far = o; l.geo++; } else groups.push({ a: k, b: k, far: o, geo: 1 }); }
+  // 판 -453 (사용자 '두개의 여행이 하나로 합쳐졌어'): 이틀 안에 이어져도 그 사이에 집(15km 안)에서 찍은 사진이 있으면 다른 여행
+  const homeTs = geo.filter(g => dist(hl[0], hl[1], g[1], g[2]) < 15000).map(g => g[0]), aw = new Map();
+  for (const g of geo) if (dist(hl[0], hl[1], g[1], g[2]) > 40000) { const k = tsDay(g[0]), o = aw.get(k) || [Infinity, -Infinity]; o[0] = Math.min(o[0], g[0]); o[1] = Math.max(o[1], g[0]); aw.set(k, o); }
+  const wentHome = (b, k) => { const t1 = (aw.get(b) || [0, 0])[1], t2 = (aw.get(k) || [0, 0])[0]; return homeTs.some(t => t > t1 && t < t2); };
+  for (const [k, o] of away) { const l = groups[groups.length - 1]; if (l && tsDayN(k) - tsDayN(l.b) <= 2 && !wentHome(l.b, k)) { l.b = k; if (o.d > l.far.d) l.far = o; l.geo++; } else groups.push({ a: k, b: k, far: o, geo: 1 }); }
   for (const g of groups) { const r = tripGrow(S, far, g.a, g.b); g.a = r[0]; g.b = r[1]; }
   const recDays = new Set(); for (const x of pastTrips()) if (!x.album && x.info && x.info.startAt) recDays.add(tsDay(x.info.startAt));
   const gone = new Set(ls.get('tripSugGone', []) || []), today = tsDay(Date.now()), out = [];
@@ -17737,7 +17783,9 @@ async function viewMyOne(t) {
         go(ls.get('walkNote:' + t, '') ? '메모 고치기' : '메모 쓰기', memoEdit),
         hasPh ? go('대표 사진 바꾸기', () => coverPick(t)) : null,
         gapDays.length ? go('끊긴 길 채우기', gapGo, false, `기록이 끊겨 곧은 줄로 이어진 ${gapDays.reduce((s, d) => s + d[1], 0)}곳을 그때 찍은 사진 위치와 걷는 길로`) : null,   // 판 -389
-        undoDays.length ? go('길 채우기 되돌리기', () => { undoDays.forEach(gapUndo); toastLater('채우기 전 길로 되돌렸어요'); location.reload(); }) : null),
+        undoDays.length ? go('길 채우기 되돌리기', () => { undoDays.forEach(gapUndo); toastLater('채우기 전 길로 되돌렸어요'); location.reload(); }) : null,
+        x.album && !GV && !live && dayIds.length >= 2 ? go('여행 나누기', () => albumSplitOpen(t), false, '두 여행이 하나로 묶였을 때 날짜에서 둘로') : null,   // 판 -453
+        !GV && (U => U && (U.a.id === t || U.b === t))(ls.get('albumSplitUndo', null)) ? go('나누기 되돌리기', () => { const U = ls.get('albumSplitUndo', null); albumSplitUndo(); toastLater('나누기 전 여행으로 되돌렸어요'); location.href = './?my=1&t=' + encodeURIComponent(U.a.id); }) : null),
       live ? null : grp('만들기',
         hasPh ? go('포토스토리', () => photoStory(t), false, '사진 한 장 카드 · 카톡·인스타에 바로') : null,   // 판 -275
         hasPh ? go('포토북', () => photoBook(t), false, '여러 쪽 PDF · 간직하고 인쇄하기') : null,   // 판 -277
