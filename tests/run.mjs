@@ -2569,7 +2569,7 @@ await test('여행 사진 고르기 · 시작부터 끝까지 모두 보이고 �
     const f = new File([jpg], 'a.jpg', { type: 'image/jpeg', lastModified: G[0].ts }); f.mdLL = [29.35, 110.43]; await __T.photoAddFiles(['d1', 'd2'], [f]);
     const dup = (await __T.photoAddFiles(['d1', 'd2'], [new File([jpg], 'a.jpg', { type: 'image/jpeg', lastModified: G[0].ts })])).dup;
     await __T.tripPhotoPick(['d1', 'd2']); await new Promise(z => setTimeout(z, 300));
-    const tiles = [...document.querySelectorAll('.pp-t')], days = [...document.querySelectorAll('.pp-day')].map(e => e.textContent);
+    const tiles = [...document.querySelectorAll('.pp-t')], days = [...document.querySelectorAll('.pp-day')].map(e => e.textContent), hd0 = document.querySelector('.pp-hd').textContent;
     tiles[0].click(); tiles[3].click(); tiles[4].click();   // 이미 있던 사진, 2일차 두 번째 사진, 기록 끝난 뒤 2일차 밤 사진(판 -417 하루 전체)을 빼요
     const btn = document.querySelector('.pp-go button').textContent;
     document.querySelector('.pp-go button').click();
@@ -2578,12 +2578,13 @@ await test('여행 사진 고르기 · 시작부터 끝까지 모두 보이고 �
     localStorage.removeItem('galAutoDay'); await __T.photoLive(true);
     const b2 = (await __T.photoList('d2')).length, b1 = (await __T.photoList('d1')).length;
     delete window.mdNativePhotos;
-    return { day8, dup, n: tiles.length, days, btn, a1: a1.map(x => (x - t0) / 3600e3), a2: a2.map(x => (x - t0 - D) / 3600e3), b1, b2 };
+    return { hd0, day8, dup, n: tiles.length, days, btn, a1: a1.map(x => (x - t0) / 3600e3), a2: a2.map(x => (x - t0 - D) / 3600e3), b1, b2 };
   });
   ok(r.day8 === 'd1', '기록 끝난 뒤 같은 날 밤 사진은 그날(1일차)에 들어가야 해요(예전엔 마지막 날로): ' + r.day8);
   ok(r.dup === 1, '이미 들어간 사진을 또 고르면 빼야 해요: ' + JSON.stringify(r));
   ok(r.n === 5 && !r.days.length, '여행 시작부터 끝까지 사진이 일차로 나누지 않고 한 묶음으로 모두 보여야 해요(판 -416)(여행 밖 사진은 빼고): ' + JSON.stringify(r));
   ok(r.btn === '2장 올리기', '뺀 사진 빼고 올릴 장 수가 단추에: ' + r.btn);
+  ok(/^사진첩 5장 · 이미 들어 있는 1장 · 새 사진 4장/.test(r.hd0), '판 -460 맨 위에 사진첩·이미 들어 있는·새 사진 수: ' + r.hd0);
   ok(JSON.stringify(r.a1) === '[8]' && JSON.stringify(r.a2) === '[1]', '고른 사진만 찍은 날에 들어가고 뺀 사진은 빠져야 해요: ' + JSON.stringify(r));
   ok(r.b1 === 1 && r.b2 === 1, '뺀 사진이 저절로 사진 넣기로 다시 들어오면 안 돼요: ' + JSON.stringify(r));
   noErr(page, '여행 사진 고르기');
