@@ -10,7 +10,7 @@ import { chromium } from 'playwright';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const LEAF = path.join(ROOT, 'tests/node_modules/leaflet/dist');
-const EXPOSE = ['filmAutoSec', 'albumSplitUndo', 'tripFind', 'albumsMergeIn', 'tsLegKind', 'updNote', 'ptSimplify', 'lsRoom', 'trackModesCalc', 'ls', 'lsUse', 'tripGeoThin', 'pfRead', 'pfFind', 'tripHome', 'planNameNear', 'famPick', 'famKr', 'tsDayData', 'addPhotos', 'phDedupe', 'tsSame', 'tripPhotoPick', 'photoDayOf', 'photoAddFiles', 'cloudSync', 'recSig', 'recPack', 'planOwnNear', 'planOwnHero', 'planRealDay', 'planDayOfTs', 'planSeenT', 'planDone', 'tripLocEnd', 'photoReplace', 'photoPlace', 'modeGrid', 'crewGet', 'photoLive', 'icoSvg', 'mateAdd', 'mateList', 'mateDel', 'mateBig', 'origFind', 'origGet', 'origCfg', 'sealRaw', 'openRaw', 'albumDayN', 'dayNameFix', 'albumPlan', 'spotMarkers', 'nmDeclutter', 'gapFill', 'gapUndo', 'trackGaps', 'hzKind', 'planRealSegs', 'tripAutoEnsure', 'albumRoll', 'planPast', 'mapHzArgs', 'destFx', 'cardDistStats', 'trackStats', 'recApply', 'permSheet', 'koNameInfo', 'koPlaceCC', 'koHanjaLoad', 'expWho', 'planAskName', 'permOf', 'permIsV', 'trSet', 'planPhotos', 'filmTripRange', 'filmInset', 'filmAutoStyle', 'photoPut', 'photoDel', 'photoList', 'planSave', 'planDel', 'planAll', 'planMerge', 'errSheet', 'trackAdd', 'trackLoad', 'trackStats', 'trackModes', 'flyFlags', 'planCopy', 'planPack', 'planUnpack', 'backupMake', 'backupLoad', 'goneMark', 'recMerge', 'trRoom', 'trSet', 'autoFix', 'autoSt', 'expCalc', 'expGuess', 'decoSync', 'planHeroAll', 'planHeroTake', 'tripMeSync', 'trLocOne', 'trLoginNeed', 'permIsV0', 'ptMake', 'ptOpen', 'ptWallTs', 'ptRoute', 'cRecordSheet', 'filmSplitSel', 'filmSplitAt', 'filmDirector', 'filmPhotoPlace', 'filmAt', 'FILM_STYLES', 'filmAiHero', 'vtGet', 'koHanjaWire', 'filmPath', 'filmCoverG', 'stepDayFeed', 'guestLink', 'guestDrop', 'shrinkImage', 'mapTiles', 'showPhoto', 'galleryOffer', 'stepSample', 'stepShake', 'gapAuto', 'photoPtsFill', 'ptFixDays'];
+const EXPOSE = ['filmAutoSec', 'pfOpen', 'albSugs', 'sugAll', 'tripScanRun', 'pfAlb', 'albumSplitUndo', 'tripFind', 'albumsMergeIn', 'tsLegKind', 'updNote', 'ptSimplify', 'lsRoom', 'trackModesCalc', 'ls', 'lsUse', 'tripGeoThin', 'pfRead', 'pfFind', 'tripHome', 'planNameNear', 'famPick', 'famKr', 'tsDayData', 'addPhotos', 'phDedupe', 'tsSame', 'tripPhotoPick', 'photoDayOf', 'photoAddFiles', 'cloudSync', 'recSig', 'recPack', 'planOwnNear', 'planOwnHero', 'planRealDay', 'planDayOfTs', 'planSeenT', 'planDone', 'tripLocEnd', 'photoReplace', 'photoPlace', 'modeGrid', 'crewGet', 'photoLive', 'icoSvg', 'mateAdd', 'mateList', 'mateDel', 'mateBig', 'origFind', 'origGet', 'origCfg', 'sealRaw', 'openRaw', 'albumDayN', 'dayNameFix', 'albumPlan', 'spotMarkers', 'nmDeclutter', 'gapFill', 'gapUndo', 'trackGaps', 'hzKind', 'planRealSegs', 'tripAutoEnsure', 'albumRoll', 'planPast', 'mapHzArgs', 'destFx', 'cardDistStats', 'trackStats', 'recApply', 'permSheet', 'koNameInfo', 'koPlaceCC', 'koHanjaLoad', 'expWho', 'planAskName', 'permOf', 'permIsV', 'trSet', 'planPhotos', 'filmTripRange', 'filmInset', 'filmAutoStyle', 'photoPut', 'photoDel', 'photoList', 'planSave', 'planDel', 'planAll', 'planMerge', 'errSheet', 'trackAdd', 'trackLoad', 'trackStats', 'trackModes', 'flyFlags', 'planCopy', 'planPack', 'planUnpack', 'backupMake', 'backupLoad', 'goneMark', 'recMerge', 'trRoom', 'trSet', 'autoFix', 'autoSt', 'expCalc', 'expGuess', 'decoSync', 'planHeroAll', 'planHeroTake', 'tripMeSync', 'trLocOne', 'trLoginNeed', 'permIsV0', 'ptMake', 'ptOpen', 'ptWallTs', 'ptRoute', 'cRecordSheet', 'filmSplitSel', 'filmSplitAt', 'filmDirector', 'filmPhotoPlace', 'filmAt', 'FILM_STYLES', 'filmAiHero', 'vtGet', 'koHanjaWire', 'filmPath', 'filmCoverG', 'stepDayFeed', 'guestLink', 'guestDrop', 'shrinkImage', 'mapTiles', 'showPhoto', 'galleryOffer', 'stepSample', 'stepShake', 'gapAuto', 'photoPtsFill', 'ptFixDays'];
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.json': 'application/json', '.webmanifest': 'application/json', '.txt': 'text/plain; charset=utf-8' };
 
 // 저장소를 /mapdiary/ 주소로 띄움 (GitHub Pages와 같은 모양)
@@ -705,6 +705,54 @@ await test('내 MPD: 다닌 나라 통계', async page => {
   ok(before === after, '통계는 기록을 고치지 않아요');
   noErr(page, '다닌 나라 자세히');
 });
+await test('앨범·폴더 안도 여행 찾기 · 집 근처·위치 없는 사진도 이름 붙인 앨범이면 (판 -457)', async page => {
+  await page.goto(BASE + '?my=1'); await sleep(400);
+  const r = await page.evaluate(async () => {
+    const D = 864e5, day0 = Date.parse('2025-10-15T10:00:00+09:00'), ts = [], bk = [], geo = [];
+    const bn = ['Camera', 'PSSV 팀', '가족 나들이', 'KakaoTalk'];
+    for (let d = 0; d < 400; d += 3) { ts.push(day0 - 300 * D + d * D); bk.push(0); geo.push([day0 - 300 * D + d * D, 37.40, 127.10]); }   // 집에서 찍은 카메라 사진
+    for (const d of [0, 1, 60, 200]) for (let i = 0; i < 12; i++) { ts.push(day0 - d * D + i * 600000); bk.push(1); }   // 1년 가까이 쌓인 팀 앨범(위치 없음)
+    for (let i = 0; i < 15; i++) { ts.push(day0 - 100 * D + i * 900000); bk.push(2); }   // 하루 나들이 앨범(집 근처)
+    for (let i = 0; i < 30; i++) { ts.push(day0 - 50 * D + i * 60000); bk.push(3); }   // 카톡 받은 사진은 앨범으로 안 봐요
+    const order = ts.map((t, i) => i).sort((a, b) => ts[a] - ts[b]);
+    window.mdNativePhotos = { scan: async (f, t) => { const I = order.filter(i => ts[i] >= f && ts[i] <= t); return { perm: true, ts: I.map(i => ts[i]), bk: I.map(i => bk[i]), bn, geo: geo.filter(g => g[0] >= f && g[0] <= t) }; }, between: async () => [], range: async () => ({ items: [] }) };
+    localStorage.removeItem('tripScan');
+    const S = await __T.tripScanRun(false);
+    const all = __T.albSugs(S).map(x => x.nm + '|' + x.days + '|' + x.ph), auto = __T.sugAll(S).map(x => x.nm);
+    // 컴퓨터 폴더: 이름 붙인 폴더 → 앨범, 연도·테이크아웃 폴더는 건너뛰기
+    const pa = ['Takeout/Google 포토/Photos from 2024/a.jpg', '사진/2024/제주 가족여행/a.jpg', '제주 가족여행/2024-05-01/a.jpg', 'DCIM/Camera/a.jpg'].map(__T.pfAlb);
+    const T0 = Date.parse('2024-05-01T10:00:00+09:00'), it = (n, p, d, lat) => ({ name: n, src: { path: p }, ts: T0 + d * D + n.length * 60000, lat: lat == null ? null : lat, lng: lat == null ? null : 127.1, alb: __T.pfAlb(p) });
+    const items = [it('a.jpg', '동네 산책/a.jpg', 0, null), it('bb.jpg', '동네 산책/bb.jpg', 0, null), it('ccc.jpg', '동네 산책/ccc.jpg', 0, 37.4), it('d.jpg', 'Photos from 2024/d.jpg', 30, 37.4)];
+    const pf = __T.pfFind(items).map(x => (x.alb || '-') + '|' + x.nm + '|' + x.ph);
+    return { al: Object.keys(S.al || {}), alv: S.alv, all, auto, pa, pf };
+  });
+  ok(r.alv === 1 && r.al.includes('PSSV 팀') && r.al.includes('가족 나들이') && !r.al.includes('Camera') && !r.al.includes('KakaoTalk'), '앨범 이름을 모아야 해요(카메라·카톡 빼고): ' + JSON.stringify(r.al));
+  ok(r.all.some(x => /^가족 나들이\|1\|15$/.test(x)), '집 근처 하루 나들이 앨범도 통째로: ' + r.all.join(' / '));
+  ok(r.all.filter(x => /^PSSV 팀 · /.test(x)).length === 3 && r.all.some(x => /^PSSV 팀 · .*\|2\|24$/.test(x)), '긴 팀 앨범은 찍은 날 묶음마다: ' + r.all.join(' / '));
+  ok(r.auto.includes('가족 나들이') && !r.auto.some(x => /PSSV/.test(x)), '저절로 카드는 2주 안 앨범만: ' + r.auto.join(' / '));
+  ok(JSON.stringify(r.pa) === JSON.stringify(['', '제주 가족여행', '제주 가족여행', '']), '폴더 이름: ' + JSON.stringify(r.pa));
+  ok(r.pf.some(x => x === '동네 산책|동네 산책|3'), '컴퓨터 폴더 이름으로 묶기(집 근처·위치 없는 사진도): ' + r.pf.join(' / '));
+  const m = await page.evaluate(async () => {
+    const cv = document.createElement('canvas'); cv.width = 32; cv.height = 24; const f = new File([await new Promise(z => cv.toBlob(z, 'image/jpeg', 0.8))], 'x.jpg', { type: 'image/jpeg' });
+    const t = Date.parse('2025-07-05T11:00:00+09:00'), items = [0, 1, 2].map(i => ({ name: 'p' + i + '.jpg', f, ts: t + i * 600000, lat: null, lng: null }));
+    const no = await __T.ptMake(items.map(x => ({ ...x })), '팀 행사', null, () => {});
+    const yes = await __T.ptMake(items, '팀 행사', null, () => {}, [37.4, 127.1]);
+    return { no: no.err, yes: yes.err || '', name: yes.name, ph: yes.ph };
+  });
+  ok(m.no === 'noloc' && !m.yes && m.name === '팀 행사' && m.ph === 3, '위치 없는 앨범 사진은 집 자리에(짐작) 만들어요: ' + JSON.stringify(m));
+  // 화면: 지난 사진에서 여행 찾기 → 이 휴대폰 사진첩 → 앨범 목록 → 앨범을 누르면 그 앨범 이야기 카드
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.evaluate(() => __T.pfOpen()); await sleep(300);
+  await page.evaluate(() => [...document.querySelectorAll('.pf-src')].find(e => /이 휴대폰 사진첩/.test(e.textContent)).click()); await sleep(1500);
+  const rows = await page.evaluate(() => [...document.querySelectorAll('.sheet .pf-src')].map(e => e.querySelector('b').textContent));
+  ok(rows.includes('PSSV 팀') && rows.includes('가족 나들이'), '앨범 목록: ' + rows.join(' / '));
+  await page.screenshot({ path: '/tmp/alb1.png' });
+  await page.evaluate(() => [...document.querySelectorAll('.sheet .pf-src')].find(e => /PSSV 팀/.test(e.textContent)).click()); await sleep(800);
+  const cards = await page.evaluate(() => [...document.querySelectorAll('.sheet .n-rc h3')].map(e => e.textContent));
+  ok(cards.length === 3 && cards.every(c => /^PSSV 팀 · /.test(c)), '앨범 이야기 카드: ' + cards.join(' / '));
+  await page.screenshot({ path: '/tmp/alb2.png' });
+});
+
 await test('내 MPD 사진 카드 · 여행 이름은 사진 위, 기간(년도)·거리·사진 수도 사진 안 (판 -455)', async page => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(BASE + '?my=1'); await sleep(400);
@@ -1005,8 +1053,8 @@ await test('세 칸 영상 · 아래 칸 사진은 늘 지도 머리가 있는 �
   console.log('   ' + JSON.stringify(r));
 });
 
-// 판 -456 (사용자 영상 '상당히 재미없다' — 2.6km·사진 19장 하루에 2분, 1분 반을 머문 자리 50m 위에서 기었음)
-await test('영상 · 머문 곳은 기지 않고 사진을 넘김 · 길이는 기록에 맞게 (판 -456)', async page => {
+// 판 -457 (사용자 영상 '상당히 재미없다' — 2.6km·사진 19장 하루에 2분, 1분 반을 머문 자리 50m 위에서 기었음)
+await test('영상 · 머문 곳은 기지 않고 사진을 넘김 · 길이는 기록에 맞게 (판 -457)', async page => {
   await seed(page); await page.goto(BASE); await sleep(800);
   const r = await page.evaluate(() => {
     const P = []; let d = 0, prev = null; const t0 = Date.UTC(2025, 6, 30, 0, 0);
@@ -2461,7 +2509,7 @@ await test('여행 사진 고르기 · 시작부터 끝까지 모두 보이고 �
   noErr(page, '여행 사진 고르기');
 });
 
-await test('사진 줄 · 가운데 사진 저절로 고르기 · 누르면 가운데로 (판 -444)', async page => {
+await test('사진 줄 · 가운데 사진 저절로 고르기 · 누르면 가운데로 · 지도가 따라감 (판 -444·-456)', async page => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(BASE + '?my=1'); await sleep(500);
   await page.evaluate(async () => {
@@ -2480,12 +2528,16 @@ await test('사진 줄 · 가운데 사진 저절로 고르기 · 누르면 가�
     const centered = mid(tgt) < 20, sel6 = tgt.classList.contains('sel'), big0 = !!document.querySelector('img[alt="찍은 사진"]');
     g.scrollBy({ left: tgt.getBoundingClientRect().width * 2.2 }); await W(700);
     const now = g.querySelector('.sel'), auto = now && now !== tgt && mid(now) < tgt.getBoundingClientRect().width;
+    // 판 -456: 고른 사진 자리로 지도가 따라가요(지도 가운데 가까이에 파란 동그라미)
+    const mp = document.querySelector('.vw-mapw .leaflet-container') || document.querySelector('.leaflet-container'), pin = document.querySelector('.ph-sel'), ma = mp.getBoundingClientRect(), pa = pin.getBoundingClientRect();
+    const follow = Math.hypot(pa.left + pa.width / 2 - (ma.left + ma.width / 2), pa.top + pa.height / 2 - (ma.top + ma.height / 2)) < 30;
     now.click(); await W(400);
-    return { first, centered, sel6, big0, auto, big: !!document.querySelector('img[alt="찍은 사진"]'), same: [...g.querySelectorAll('img[data-pid]')].map(e => e.dataset.pid).join() === ord0, pin: document.querySelectorAll('.ph-sel').length };
+    return { first, centered, sel6, big0, auto, follow, big: !!document.querySelector('img[alt="찍은 사진"]'), same: [...g.querySelectorAll('img[data-pid]')].map(e => e.dataset.pid).join() === ord0, pin: document.querySelectorAll('.ph-sel').length };
   });
   ok(r.first === 1, '처음에 가운데 사진이 골라져 있어야 해요: ' + JSON.stringify(r));
   ok(r.centered && r.sel6 && !r.big0, '누른 사진이 가운데로 오고 골라져야 해요(크게는 아님): ' + JSON.stringify(r));
   ok(r.auto && r.pin === 1, '넘기다 멈추면 가운데 사진이 골라져야 해요: ' + JSON.stringify(r));
+  ok(r.follow, '넘기면 지도가 고른 사진 자리로 따라가야 해요(판 -456): ' + JSON.stringify(r));
   ok(r.big && r.same, '가운데(골라진) 사진을 누르면 크게, 사진 차례는 그대로: ' + JSON.stringify(r));
   noErr(page, '사진 줄 가운데');
 });
