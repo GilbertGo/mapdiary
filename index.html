@@ -1718,7 +1718,7 @@ function rid(n) { const a = new Uint32Array(n); crypto.getRandomValues(a); retur
 var GV = new URLSearchParams(location.search).get('v') ? { kv: new Map(), photos: [], r: '', loading: true } : null;
 const ls = {
   get(k, d) { try { const v = GV ? GV.kv.get(k) : localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } },
-  set(k, v) { try { if (GV) GV.kv.set(k, JSON.stringify(v)); else localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return !GV && lsRescue(k, JSON.stringify(v)); } }
+  set(k, v) { try { if (GV) GV.kv.set(k, JSON.stringify(v)); else localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { if (GV) return false; if (lsRescue(k, JSON.stringify(v))) return true; saveFail(k, e); return false; } }
 };
 // 판 -441b (사용자 '홍성군 만들다 문제가 생겼어요' · 오류 기록이 12:19 뒤로 안 올라옴): 휴대폰 안 저장 칸(localStorage, 약 5MB)이 가득 차면
 //   저장이 소리 없이 안 됐어요(기록 길·오류 기록까지). 판 -434 사진첩 훑기(tripScan)가 사진 위치 수만 개를 넣은 게 까닭으로 봄
@@ -1730,6 +1730,21 @@ function lsRescue(k, s) {
     try { localStorage.setItem(k, s); if (!lsRescue.said) { lsRescue.said = 1; window.mpdErr && window.mpdErr('저장 칸 가득: ' + c + ' 비우고 ' + String(k).split(':')[0] + ' 저장'); } return true; } catch {} }
   if (!lsRescue.bad) { lsRescue.bad = 1; window.mpdErr && window.mpdErr('저장 칸 가득: ' + String(k).split(':')[0] + ' 저장 못 함 · ' + lsUse().slice(0, 200)); }
   return false;
+}
+// 판 -462 (사용자 '안되면 안됐다고. 메세지를 띄워야지. 원인 조치방법까지'): 저장이 안 되면 소리 없이 넘어가지 않고 화면에 — 무엇이 안 됐는지·까닭·할 일
+var SAVE_WHAT = { albums: '여행 묶음(합치기·나누기·되살리기)', track: '기록 길', trackName: '기록 이름', walkPlaces: '기록 장소', walkAlbum: '여행 묶음', tripPlans: '여행 계획', walkNow: '기록 중 표시', homeHero: '첫 화면 사진', myPhoto: '내 사진' };
+function saveFail(k, e) {
+  const p = String(k).split(':')[0], now = Date.now(); saveFail.at = saveFail.at || {};
+  if (now - (saveFail.at[p] || 0) < 60000) return; saveFail.at[p] = now;
+  const full = !e || /quota|exceed|full/i.test(String(e && (e.name + ' ' + e.message)));
+  let use = ''; try { use = lsUse(); } catch {}
+  const NM = { track: '기록 길', trackOrig: '고치기 전 길', homeHero: '첫 화면 사진', runHero: '러닝 첫 화면 사진', myPhoto: '내 사진', plSync: '계획 맞추기', tripPlans: '여행 계획', walkSeries: '기록 숫자', planRt: '길찾기 기억', tripScan: '사진첩 훑은 결과', photoMeta: '사진 정보' };
+  let top = ''; try { const m = {}; let n = 0; const R = LS_O || { len: () => localStorage.length, key: i => localStorage.key(i), get: x => localStorage.getItem(x) };
+    for (let i = 0; i < R.len(); i++) { const x = R.key(i), v = R.get(x) || '', q = NM[x.split(':')[0]] || '그 밖의 것'; m[q] = (m[q] || 0) + x.length + v.length; n += x.length + v.length; }
+    top = `지금 ${Math.round(n / 10000) / 100}백만 자를 쓰고 있어요(많은 것: ${Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([q, c]) => `${q} ${Math.round(c / 10000)}만 자`).join(', ')}).`; } catch {}
+  const what = SAVE_WHAT[p] || '기록 정보', why = full ? `휴대폰 안 작은 저장 칸(약 5백만 자)이 가득 찼어요. ${top}` : `휴대폰이 저장을 막았어요 (${String(e && e.message || e).slice(0, 80)})`;
+  try { window.mpdErr && window.mpdErr(`저장 못 함(화면에 알림): ${p} · ${full ? '칸 가득' : String(e && e.message || e).slice(0, 60)} · ${use.slice(0, 160)}`); } catch {}
+  failSheet(what, why + ' 기록과 사진은 지우지 않았어요.', ['앱을 완전히 껐다가 다시 켜 주세요. 켤 때 기록 길을 큰 저장소로 옮겨 칸이 비어요.', '방금 하던 일(합치기·나누기·이름 바꾸기 등)을 한 번 더 해 주세요.']);
 }
 // 판 -443 (휴대폰 오류 기록 '전체 4950k · track 3366k · planRt 450k …' · 'track 저장 못 함'): 켤 때 저장 칸이 90% 넘게 찼으면 다시 만들 수 있는 것부터 미리 비워요
 function lsRoom() {
@@ -1779,7 +1794,34 @@ async function videoAwake() {
   } catch { return null; }
 }
 const toastLater = msg => { try { sessionStorage.setItem('toastNext', msg); } catch {} };
+// 판 -462 (사용자 '모든 것에 이렇게 해. 사용자 의도대로 안된것은 안됐다고 띄워. 원인과 조치방법까지'): '…못 했어요' 같은 실패 알림은 잠깐 뜨는 글 대신
+//   창으로 — 안 된 것 · 까닭(인터넷·권한·저장 칸·사진 파일·방금 남은 오류 기록) · 할 일. 새 실패 알림도 toast로 쓰면 저절로 이 창이 돼요(failSheet를 바로 불러도 돼요)
+var FAIL_RX = /(지|하지|을|를)? ?못 ?(했|해요|읽|열|보냈|옮|찾|골|받|올렸|올려|만들|누르|쓰|나가|바꾸|없애|지우|내보내|저장)|⚠|실패|안 됐어요|할 수 없어요/;
+var FAIL_OK_RX = /저장했어요|넣었어요|아직 못|아직은|못 올려요|없어요$/;   // 다른 길로 해냈거나 원래 안 되는 것(한계) 알림은 그대로 잠깐 글로
+function failCause(msg) {
+  const m = String(msg || ''), L = (() => { try { return errList().filter(e => Date.now() - (e.t || 0) < 20000).pop(); } catch { return null; } })();
+  if (typeof navigator !== 'undefined' && navigator.onLine === false || /인터넷|연결/.test(m)) return { why: navigator.onLine === false ? '휴대폰이 인터넷에 연결돼 있지 않아요.' : '인터넷 연결이 끊기거나 서버가 답을 안 했어요.', fix: ['와이파이나 모바일 데이터가 켜져 있는지 확인해 주세요.', '연결된 뒤 방금 한 일을 한 번 더 해 주세요.'] };
+  if (/권한|허락/.test(m)) return { why: '휴대폰이 MPD에 필요한 권한을 막고 있어요.', fix: ['설정 → 애플리케이션 → MPD → 권한에서 사진·위치를 허용해 주세요.', 'MPD로 돌아와 다시 해 주세요.'] };
+  if (/저장 공간|저장 칸|가득/.test(m)) return { why: '휴대폰 저장 칸이 가득 찼어요.', fix: ['앱을 완전히 껐다가 다시 켜 주세요(켤 때 칸을 비워요).', '다시 해 주세요.'] };
+  if (/사진|파일|GPX/.test(m) && /읽|열|받/.test(m)) return { why: '파일을 읽지 못했어요. 지원하지 않는 형식이거나 휴대폰에서 지워졌을 수 있어요.', fix: ['사진첩 앱에서 그 사진이 열리는지 확인해 주세요.', '다른 사진·파일로 해 보세요.'] };
+  return { why: L && L.m ? `앱 안에서 문제가 생겼어요: ${String(L.m).slice(0, 90)}` : '앱 안에서 문제가 생겼어요.', fix: ['방금 한 일을 한 번 더 해 주세요.', '그래도 안 되면 앱을 껐다가 다시 켜 주세요.'] };
+}
+function failSheet(what, why, fix) {
+  try { window.mpdErr && window.mpdErr(`안 됨(화면에 알림): ${String(what).slice(0, 60)} · ${String(why).slice(0, 80)}`); } catch {}
+  const show = () => { document.querySelectorAll('.save-fail').forEach(x => x.remove());
+    const sb = el('div', { class: 'sheet-bg save-fail', style: 'z-index:5000', onclick: ev => { if (ev.target === sb) sb.remove(); } });
+    sb.append(el('div', { class: 'sheet', role: 'alertdialog', 'aria-label': '안 됐어요' },
+      el('h2', { text: '안 됐어요' }),
+      el('p', { style: 'margin:0;font-weight:700', text: `안 된 것: ${String(what).replace(/^⚠\s*/, '')}` }),
+      el('p', { class: 'sub', style: 'margin:0', text: `까닭: ${why}` }),
+      el('div', { style: 'font-size:14px;line-height:1.55' }, el('b', { text: '이렇게 해 주세요' }),
+        el('ol', { style: 'margin:6px 0 0;padding-left:20px' }, ...[...fix, '그래도 안 되면 알려 주세요. 오류 기록은 개발 쪽에 저절로 보냈어요.'].map(t => el('li', { text: t })))),
+      el('button', { class: 'btn primary full', type: 'button', text: '알겠어요', onclick: () => sb.remove() })));
+    document.body.append(sb); };
+  document.body ? show() : addEventListener('DOMContentLoaded', show, { once: true });
+}
 function toast(msg, top, ms) {   // top: 위쪽에 (아래 큰 단추를 가리지 않게) · ms: 떠 있는 시간(긴 글)
+  if (FAIL_RX.test(String(msg)) && !FAIL_OK_RX.test(String(msg)) && !toast.plain) { const c = failCause(msg); return failSheet(String(msg).split(' · ')[0], c.why, c.fix); }   // 판 -462
   document.querySelectorAll('.toast').forEach(t => t.remove());
   const t = el('div', { class: 'toast' + (top ? ' top' : ''), role: 'status', text: msg });
   document.body.append(t); clearTimeout(toastT); toastT = setTimeout(() => t.remove(), ms || 3000);
@@ -1985,7 +2027,8 @@ function albumSplit(aid, fromIdx, name) {
   ls.set('albumSplitUndo', { at: Date.now(), a: JSON.parse(JSON.stringify(a)), b: null });
   const B = { ...a, id: 'album_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: name || `${a.name} (2)`, days: move, at: Date.now() };
   delete B.cover;
-  albumSave({ ...a, days: keep }); albumSave(B); move.forEach(d => ls.set('walkAlbum:' + d, B.id));
+  if (!ls.set('albums', [B, { ...a, days: keep }, ...albumsLoad().filter(x => x.id !== a.id)].slice(0, ALB_MAX))) { ls.set('albumSplitUndo', null); return null; }   // 판 -462
+  move.forEach(d => ls.set('walkAlbum:' + d, B.id));
   ls.set('albumSplitUndo', { at: Date.now(), a: JSON.parse(JSON.stringify(a)), b: B.id });
   try { syncPush(); } catch {}
   return B.id;
@@ -2032,7 +2075,8 @@ function albumJoin(ids, name) {
   const T = tgt ? { ...tgt, days: sorted, name: name || tgt.name } : { id: 'album_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: name || joinBase(ls.get('trackName:' + sorted[0], '')) || '여행', mode: ls.get('walkMode:' + sorted[0], 'travel') || 'travel', days: sorted, at: Date.now(), src: 'join' };
   ls.set('albumJoinUndo', { at: Date.now(), A: JSON.parse(JSON.stringify(A)), made: tgt ? null : T.id, id: T.id, wa });
   const drop = new Set(A.filter(a => a.id !== T.id).map(a => a.id));
-  ls.set('albums', albumsLoad().filter(a => !drop.has(a.id))); albumSave(T);
+  const keep0 = ls.get('albums', []);
+  if (!ls.set('albums', [T, ...albumsLoad().filter(a => !drop.has(a.id) && a.id !== T.id)].slice(0, ALB_MAX))) { ls.set('albums', keep0); ls.set('albumJoinUndo', null); return null; }   // 판 -462 못 쓰면 아무것도 안 바꿈(saveFail이 화면에 알림)
   if (drop.size) ls.set('albumGone', [...(ls.get('albumGone', []) || []), ...drop].slice(-100));   // 다른 기기의 예전 목록이 다시 넣지 않게
   sorted.forEach(d => ls.set('walkAlbum:' + d, T.id));
   try { syncPush(); } catch {}
@@ -2198,7 +2242,7 @@ const albumGet = aid => albumsLoad().find(a => a.id === aid) || null;
 // 판 -458 (사용자 산티아고 캡처 '이 여행은 왜 나눠졌지? 묶여있었는데?'): 여행 목록을 30개까지만 남겨서, 지난 사진으로 여행을 많이 만들자
 //   오래된 여행(산티아고 2018·중국 2025.1)이 목록에서 밀려 지워졌어요(하루 기록의 walkAlbum 표시는 남아 있음) → 400개까지 + 켤 때 표시로 되살림(albumHeal)
 var ALB_MAX = 400;
-function albumSave(a) { ls.set('albums', [a, ...albumsLoad().filter(x => x.id !== a.id)].slice(0, ALB_MAX)); }
+function albumSave(a) { return ls.set('albums', [a, ...albumsLoad().filter(x => x.id !== a.id)].slice(0, ALB_MAX)); }
 function albumHeal() {
   if (GV || albumHeal.done) return 0; albumHeal.done = 1;
   const A = albumsLoad(), have = new Set(A.map(a => a.id)), gone = new Set(ls.get('albumGone', []) || []), by = {};
@@ -2208,7 +2252,8 @@ function albumHeal() {
   for (const [aid, ds] of Object.entries(by)) { const at = d => { const tr = trackLoad(d); return (tr[0] && tr[0][2]) || 0; }; ds.sort((p, q) => at(p) - at(q));
     made.push({ id: aid, name: joinBase(ls.get('trackName:' + ds[0], '')) || '여행', mode: ls.get('walkMode:' + ds[0], 'travel') || 'travel', days: ds, at: at(ds[0]) || Date.now(), src: 'heal' }); }
   if (!made.length) return 0;
-  ls.set('albums', [...A, ...made].slice(0, ALB_MAX)); window.mpdErr && window.mpdErr('여행 되살림 ' + made.length + '개: ' + made.map(a => a.name).join(', ').slice(0, 120));
+  if (!ls.set('albums', [...A, ...made].slice(0, ALB_MAX))) return 0;   // 판 -462 못 쓰면 saveFail이 화면에 알림(예전엔 '되살림'만 남기고 실제론 안 됐음)
+  window.mpdErr && window.mpdErr('여행 되살림 ' + made.length + '개: ' + made.map(a => a.name).join(', ').slice(0, 120));
   return made.length;
 }
 // 판 -372 (사용자 '끝내기 안 눌러도 2일차로 자동으로 해'): 여러 날 여행 기록은 휴대폰 날짜가 바뀌면 저절로 다음 날 기록으로
@@ -4248,9 +4293,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.12.03-461-trackidb';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.12.03-462-savefail';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "기록 길을 큰 저장소로 옮겨 휴대폰 저장 칸이 가득 차던 문제를 고쳤어요 · 그래서 안 되던 여행 묶음 되살리기와 합치기가 이제 저장돼요";
+const UI_NOTES = "안 된 일은 모두 무엇이 왜 안 됐는지와 할 일을 창으로 알려요 · 합치기와 나누기는 저장이 안 되면 아무것도 바꾸지 않아요";
 window.MPD_VER = UI_VER;
 // 판 -296 (사용자 'MPD는 좀 불안해, 가끔씩 딴 화면으로 바뀌고 사진도 바뀌고'): 화면을 한 번이라도 만졌으면 앱이 저절로 다시 불러오지 않아요
 var MD_TOUCHED = false;
