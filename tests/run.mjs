@@ -10,7 +10,7 @@ import { chromium } from 'playwright';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const LEAF = path.join(ROOT, 'tests/node_modules/leaflet/dist');
-const EXPOSE = ['pastTrips', 'albumHeal', 'tsGet', 'tsLoad', 'albumJoin', 'albumJoinUndo', 'joinCands', 'filmAutoSec', 'pfOpen', 'albSugs', 'sugAll', 'tripScanRun', 'pfAlb', 'albumSplitUndo', 'tripFind', 'albumsMergeIn', 'tsLegKind', 'updNote', 'ptSimplify', 'lsRoom', 'trackModesCalc', 'ls', 'lsUse', 'tripGeoThin', 'pfRead', 'pfFind', 'tripHome', 'planNameNear', 'famPick', 'famKr', 'tsDayData', 'addPhotos', 'phDedupe', 'tsSame', 'tripPhotoPick', 'photoDayOf', 'photoAddFiles', 'cloudSync', 'recSig', 'recPack', 'planOwnNear', 'planOwnHero', 'planRealDay', 'planDayOfTs', 'planSeenT', 'planDone', 'tripLocEnd', 'photoReplace', 'photoPlace', 'modeGrid', 'crewGet', 'photoLive', 'icoSvg', 'mateAdd', 'mateList', 'mateDel', 'mateBig', 'origFind', 'origGet', 'origCfg', 'sealRaw', 'openRaw', 'albumDayN', 'dayNameFix', 'albumPlan', 'spotMarkers', 'nmDeclutter', 'gapFill', 'gapUndo', 'trackGaps', 'hzKind', 'planRealSegs', 'tripAutoEnsure', 'albumRoll', 'planPast', 'mapHzArgs', 'destFx', 'cardDistStats', 'trackStats', 'recApply', 'permSheet', 'koNameInfo', 'koPlaceCC', 'koHanjaLoad', 'expWho', 'planAskName', 'permOf', 'permIsV', 'trSet', 'planPhotos', 'filmTripRange', 'filmInset', 'filmAutoStyle', 'photoPut', 'photoDel', 'photoList', 'planSave', 'planDel', 'planAll', 'planMerge', 'errSheet', 'trackAdd', 'trackLoad', 'trackStats', 'trackModes', 'flyFlags', 'planCopy', 'planPack', 'planUnpack', 'backupMake', 'backupLoad', 'goneMark', 'recMerge', 'trRoom', 'trSet', 'autoFix', 'autoSt', 'expCalc', 'expGuess', 'decoSync', 'planHeroAll', 'planHeroTake', 'tripMeSync', 'trLocOne', 'trLoginNeed', 'permIsV0', 'ptMake', 'ptOpen', 'ptWallTs', 'ptRoute', 'cRecordSheet', 'filmSplitSel', 'filmSplitAt', 'filmDirector', 'filmPhotoPlace', 'filmAt', 'FILM_STYLES', 'filmAiHero', 'vtGet', 'koHanjaWire', 'filmPath', 'filmCoverG', 'stepDayFeed', 'guestLink', 'guestDrop', 'shrinkImage', 'mapTiles', 'showPhoto', 'galleryOffer', 'stepSample', 'stepShake', 'gapAuto', 'photoPtsFill', 'ptFixDays'];
+const EXPOSE = ['toast', 'pastTrips', 'albumHeal', 'tsGet', 'tsLoad', 'albumJoin', 'albumJoinUndo', 'joinCands', 'filmAutoSec', 'pfOpen', 'albSugs', 'sugAll', 'tripScanRun', 'pfAlb', 'albumSplitUndo', 'tripFind', 'albumsMergeIn', 'tsLegKind', 'updNote', 'ptSimplify', 'lsRoom', 'trackModesCalc', 'ls', 'lsUse', 'tripGeoThin', 'pfRead', 'pfFind', 'tripHome', 'planNameNear', 'famPick', 'famKr', 'tsDayData', 'addPhotos', 'phDedupe', 'tsSame', 'tripPhotoPick', 'photoDayOf', 'photoAddFiles', 'cloudSync', 'recSig', 'recPack', 'planOwnNear', 'planOwnHero', 'planRealDay', 'planDayOfTs', 'planSeenT', 'planDone', 'tripLocEnd', 'photoReplace', 'photoPlace', 'modeGrid', 'crewGet', 'photoLive', 'icoSvg', 'mateAdd', 'mateList', 'mateDel', 'mateBig', 'origFind', 'origGet', 'origCfg', 'sealRaw', 'openRaw', 'albumDayN', 'dayNameFix', 'albumPlan', 'spotMarkers', 'nmDeclutter', 'gapFill', 'gapUndo', 'trackGaps', 'hzKind', 'planRealSegs', 'tripAutoEnsure', 'albumRoll', 'planPast', 'mapHzArgs', 'destFx', 'cardDistStats', 'trackStats', 'recApply', 'permSheet', 'koNameInfo', 'koPlaceCC', 'koHanjaLoad', 'expWho', 'planAskName', 'permOf', 'permIsV', 'trSet', 'planPhotos', 'filmTripRange', 'filmInset', 'filmAutoStyle', 'photoPut', 'photoDel', 'photoList', 'planSave', 'planDel', 'planAll', 'planMerge', 'errSheet', 'trackAdd', 'trackLoad', 'trackStats', 'trackModes', 'flyFlags', 'planCopy', 'planPack', 'planUnpack', 'backupMake', 'backupLoad', 'goneMark', 'recMerge', 'trRoom', 'trSet', 'autoFix', 'autoSt', 'expCalc', 'expGuess', 'decoSync', 'planHeroAll', 'planHeroTake', 'tripMeSync', 'trLocOne', 'trLoginNeed', 'permIsV0', 'ptMake', 'ptOpen', 'ptWallTs', 'ptRoute', 'cRecordSheet', 'filmSplitSel', 'filmSplitAt', 'filmDirector', 'filmPhotoPlace', 'filmAt', 'FILM_STYLES', 'filmAiHero', 'vtGet', 'koHanjaWire', 'filmPath', 'filmCoverG', 'stepDayFeed', 'guestLink', 'guestDrop', 'shrinkImage', 'mapTiles', 'showPhoto', 'galleryOffer', 'stepSample', 'stepShake', 'gapAuto', 'photoPtsFill', 'ptFixDays'];
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.json': 'application/json', '.webmanifest': 'application/json', '.txt': 'text/plain; charset=utf-8' };
 
 // 저장소를 /mapdiary/ 주소로 띄움 (GitHub Pages와 같은 모양)
@@ -707,6 +707,28 @@ await test('내 MPD: 다닌 나라 통계', async page => {
   ok(before === after, '통계는 기록을 고치지 않아요');
   noErr(page, '다닌 나라 자세히');
 });
+await test('저장이 안 되면 화면에 무엇·까닭·할 일 · 합치기는 아무것도 안 바꿈 · 실패 알림은 모두 창으로 (판 -462)', async page => {
+  await page.goto(BASE + '?my=1'); await sleep(600);
+  const r = await page.evaluate(() => { const set = (k, v) => localStorage.setItem(k, JSON.stringify(v)), t0 = Date.parse('2025-01-09T09:00:00+08:00'), D = 864e5;
+    ['walk_f1', 'walk_f2'].forEach((id, i) => { set('track:' + id, [[22.3, 114.1, t0 + i * D], [22.31, 114.11, t0 + i * D + 3600e3]]); set('trackName:' + id, '홍콩 ' + (i + 1) + '일차'); });
+    set('albums', [{ id: 'album_keep', name: '있던 여행', days: [], at: 1 }]);
+    let n = 0; try { for (;; n++) localStorage.setItem('zzF' + n, 'y'.repeat(200000)); } catch {} try { for (let j = 0; ; j++) localStorage.setItem('zzG' + j, 'y'.repeat(500)); } catch {}
+    const id = __T.albumJoin(['walk_f1', 'walk_f2'], '홍콩');
+    const sheet = document.querySelector('.save-fail'), txt = sheet ? sheet.textContent : '';
+    const albums = JSON.parse(localStorage.getItem('albums')), wa = localStorage.getItem('walkAlbum:walk_f1');
+    for (let i = 0; i <= n; i++) localStorage.removeItem('zzF' + i); for (let j = 0; j < 20000; j++) localStorage.removeItem('zzG' + j);
+    document.querySelectorAll('.save-fail').forEach(x => x.remove());
+    __T.toast('링크를 만들지 못했어요 · 인터넷을 확인하고 다시 눌러 주세요'); const t2 = (document.querySelector('.save-fail') || {}).textContent || '';
+    document.querySelectorAll('.save-fail').forEach(x => x.remove());
+    __T.toast('사진 3장을 넣었어요'); const t3 = !!document.querySelector('.save-fail') + '|' + ((document.querySelector('.toast') || {}).textContent || '');
+    return { id, txt, albums: albums.map(a => a.id), wa, t2, t3 };
+  });
+  ok(r.id === null && r.wa == null && JSON.stringify(r.albums) === '["album_keep"]', '저장이 안 되면 합치기는 아무것도 안 바꿔요: ' + JSON.stringify(r));
+  ok(/안 됐어요/.test(r.txt) && /안 된 것: 여행 묶음/.test(r.txt) && /가득 찼어요/.test(r.txt) && /껐다가 다시 켜/.test(r.txt), '화면에 무엇·까닭·할 일: ' + r.txt.slice(0, 200));
+  ok(/안 된 것: 링크를 만들지 못했어요/.test(r.t2) && /까닭: 인터넷/.test(r.t2) && /와이파이/.test(r.t2), '실패 알림은 창으로(까닭·할 일): ' + r.t2.slice(0, 160));
+  ok(r.t3 === 'false|사진 3장을 넣었어요', '된 일은 예전처럼 잠깐 글로: ' + r.t3);
+});
+
 await test('기록 길은 큰 저장소(IndexedDB)로 · 작은 칸이 가득 차도 여행 묶음 저장 (판 -461)', async page => {
   await page.addInitScript(() => { if (sessionStorage.getItem('mig0')) return; sessionStorage.setItem('mig0', 1);
     const t0 = Date.parse('2024-05-01T09:00:00+09:00'), tr = []; for (let i = 0; i < 20; i++) tr.push([37.5 + i * 0.001, 127, t0 + i * 60000]);
@@ -1545,7 +1567,7 @@ await test('지도 이름 · 나라마다 같은 차례 (판 -327)', async page 
 });
 
 // ─── 판 -331: 일행 권한 표 ───
-await test('일행 권한 · 들어온 사람 표(일행 여부·권한·보는 범위)', async page => {
+await test('일행 권한 · 들어온 사람 표(일행 여부·권한·보는 범위)', async page => { await page.addInitScript(() => { new MutationObserver(() => document.querySelectorAll('.save-fail').forEach(x => x.remove())).observe(document, { childList: true, subtree: true }); });   // 판 -462: 인터넷을 막은 시험이라 저장 실패 창은 바로 치움
   await page.goto(BASE + '?my=1'); await sleep(800);
   await page.evaluate(() => { const t = Date.now();
     localStorage.setItem('tripMe', '"ownr"'); localStorage.setItem('nick', '"민석"');
@@ -1565,7 +1587,7 @@ await test('일행 권한 · 들어온 사람 표(일행 여부·권한·보는 
   ok(/아직 안 들어옴/.test(r('민수')[0]), '민수는 아직 안 들어옴이어야 해요 ' + r('민수'));
   await page.screenshot({ path: process.env.SHOT || '/tmp/pm_tab.png' }); await page.evaluate(() => document.querySelector('.pm-scw') && document.querySelector('.pm-scw').scrollIntoView()); await page.screenshot({ path: '/tmp/pm_tab2.png' }); await page.evaluate(() => document.querySelector('.pm-tbw').scrollIntoView());
   // 구분 칸: 구경 → 못 봄 → 일행(이때 함께 가는 사람에 들어감)
-  const tap = async () => { await page.click('.pm-tb tr:has-text("옆집") .pm-rl'); await sleep(300); };
+  const tap = async () => { await page.evaluate(() => document.querySelectorAll('.save-fail').forEach(x => x.remove())); await page.click('.pm-tb tr:has-text("옆집") .pm-rl'); await sleep(300); };   // 판 -462: 시험은 인터넷을 막아 저장 실패 창이 떠요
   await tap(); ok(/못 봄/.test(await page.innerText('.pm-tb tr:has-text("옆집")')), '구경을 누르면 못 봄이 돼야 해요');
   await tap(); const t3 = await page.innerText('.pm-tb tr:has-text("옆집")');
   ok(/일행/.test(t3) && /전체/.test(t3), '못 봄을 누르면 일행·전체가 돼야 해요 ' + t3);
