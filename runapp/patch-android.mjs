@@ -243,18 +243,20 @@ public class MdAppPlugin extends Plugin {
 
     void queryRange(PluginCall call) {
         long from = call.getLong("from", 0L), to = call.getLong("to", 0L);
+        String only = call.getString("bucket", null);   // 판 -456 앨범(폴더) 하나만
         boolean loc = Build.VERSION.SDK_INT >= 24 && (Build.VERSION.SDK_INT < 29 || getPermissionState("mediaLoc") == PermissionState.GRANTED);
         JSArray items = new JSArray();
         Uri base = MediaStore.Images.Media.EXTERNAL_CONTENT_URI;
         String[] proj = { MediaStore.Images.Media._ID, MediaStore.Images.Media.DATE_TAKEN, MediaStore.Images.Media.DISPLAY_NAME, MediaStore.Images.Media.BUCKET_DISPLAY_NAME, MediaStore.Images.Media.MIME_TYPE };
-        String sel = MediaStore.Images.Media.DATE_TAKEN + " >= ? AND " + MediaStore.Images.Media.DATE_TAKEN + " <= ?";
-        try (Cursor c = getContext().getContentResolver().query(base, proj, sel, new String[] { String.valueOf(from), String.valueOf(to) }, MediaStore.Images.Media.DATE_TAKEN + " ASC")) {
+        String sel = MediaStore.Images.Media.DATE_TAKEN + " >= ? AND " + MediaStore.Images.Media.DATE_TAKEN + " <= ?" + (only != null ? " AND " + MediaStore.Images.Media.BUCKET_DISPLAY_NAME + " = ?" : "");
+        String[] args = only != null ? new String[] { String.valueOf(from), String.valueOf(to), only } : new String[] { String.valueOf(from), String.valueOf(to) };
+        try (Cursor c = getContext().getContentResolver().query(base, proj, sel, args, MediaStore.Images.Media.DATE_TAKEN + " ASC")) {
             while (c != null && c.moveToNext() && items.length() < 3000) {
                 String bucket = c.getString(3), b = bucket == null ? "" : bucket.toLowerCase();
                 if (b.equals("mapdiary") || b.contains("screenshot") || b.contains("스크린샷")) continue;
                 Uri u = ContentUris.withAppendedId(base, c.getLong(0));
                 JSObject o = new JSObject();
-                o.put("uri", u.toString()); o.put("ts", c.getLong(1)); o.put("name", c.getString(2)); o.put("type", c.getString(4));
+                o.put("uri", u.toString()); o.put("ts", c.getLong(1)); o.put("name", c.getString(2)); o.put("type", c.getString(4)); o.put("bucket", bucket == null ? "" : bucket);
                 if (loc) {
                     try (InputStream in = getContext().getContentResolver().openInputStream(Build.VERSION.SDK_INT >= 29 ? MediaStore.setRequireOriginal(u) : u)) {
                         if (in != null) { android.media.ExifInterface ex = new android.media.ExifInterface(in); float[] ll = new float[2];
@@ -292,7 +294,8 @@ public class MdAppPlugin extends Plugin {
     void scanQuery(PluginCall call) {
         long from = call.getLong("from", 0L), to = call.getLong("to", 0L), gap = call.getLong("gap", 1800000L);
         boolean loc = Build.VERSION.SDK_INT >= 24 && (Build.VERSION.SDK_INT < 29 || getPermissionState("mediaLoc") == PermissionState.GRANTED);
-        JSArray ts = new JSArray(), geo = new JSArray(); long lastGeo = Long.MIN_VALUE / 2; int reads = 0;
+        JSArray ts = new JSArray(), geo = new JSArray(), bn = new JSArray(), bk = new JSArray(); long lastGeo = Long.MIN_VALUE / 2; int reads = 0;
+        java.util.HashMap<String, Integer> bix = new java.util.HashMap<>();   // 판 -456 사진마다 앨범(폴더) 이름 번호 — 앨범마다 여행 찾기
         Uri base = MediaStore.Images.Media.EXTERNAL_CONTENT_URI;
         String[] proj = { MediaStore.Images.Media._ID, MediaStore.Images.Media.DATE_TAKEN, MediaStore.Images.Media.BUCKET_DISPLAY_NAME };
         String sel = MediaStore.Images.Media.DATE_TAKEN + " >= ? AND " + MediaStore.Images.Media.DATE_TAKEN + " <= ?";
@@ -301,6 +304,7 @@ public class MdAppPlugin extends Plugin {
                 String bucket = c.getString(2), b = bucket == null ? "" : bucket.toLowerCase();
                 if (b.equals("mapdiary") || b.contains("screenshot") || b.contains("스크린샷") || b.contains("kakaotalk") || b.contains("download")) continue;
                 long t = c.getLong(1); ts.put(t);
+                String bnm = bucket == null ? "" : bucket; Integer ix = bix.get(bnm); if (ix == null) { ix = bn.length(); bix.put(bnm, ix); bn.put(bnm); } bk.put(ix);
                 if (loc && t - lastGeo >= gap && reads < 3000) {
                     reads++;
                     Uri u = ContentUris.withAppendedId(base, c.getLong(0));
@@ -311,7 +315,7 @@ public class MdAppPlugin extends Plugin {
                 }
             }
         } catch (Exception e) { call.reject(String.valueOf(e.getMessage())); return; }
-        JSObject r = new JSObject(); r.put("perm", true); r.put("loc", loc); r.put("ts", ts); r.put("geo", geo); call.resolve(r);
+        JSObject r = new JSObject(); r.put("perm", true); r.put("loc", loc); r.put("ts", ts); r.put("geo", geo); r.put("bn", bn); r.put("bk", bk); call.resolve(r);
     }
 
     // 웹 화면이 intent:// 주소로 다른 앱을 열려고 할 때 (2026-10-27 사용자 '앱 안에서도 카톡 보내기 되게 해')
