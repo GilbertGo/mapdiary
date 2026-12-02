@@ -10,7 +10,7 @@ import { chromium } from 'playwright';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const LEAF = path.join(ROOT, 'tests/node_modules/leaflet/dist');
-const EXPOSE = ['tsGet', 'tsLoad', 'albumJoin', 'albumJoinUndo', 'joinCands', 'filmAutoSec', 'pfOpen', 'albSugs', 'sugAll', 'tripScanRun', 'pfAlb', 'albumSplitUndo', 'tripFind', 'albumsMergeIn', 'tsLegKind', 'updNote', 'ptSimplify', 'lsRoom', 'trackModesCalc', 'ls', 'lsUse', 'tripGeoThin', 'pfRead', 'pfFind', 'tripHome', 'planNameNear', 'famPick', 'famKr', 'tsDayData', 'addPhotos', 'phDedupe', 'tsSame', 'tripPhotoPick', 'photoDayOf', 'photoAddFiles', 'cloudSync', 'recSig', 'recPack', 'planOwnNear', 'planOwnHero', 'planRealDay', 'planDayOfTs', 'planSeenT', 'planDone', 'tripLocEnd', 'photoReplace', 'photoPlace', 'modeGrid', 'crewGet', 'photoLive', 'icoSvg', 'mateAdd', 'mateList', 'mateDel', 'mateBig', 'origFind', 'origGet', 'origCfg', 'sealRaw', 'openRaw', 'albumDayN', 'dayNameFix', 'albumPlan', 'spotMarkers', 'nmDeclutter', 'gapFill', 'gapUndo', 'trackGaps', 'hzKind', 'planRealSegs', 'tripAutoEnsure', 'albumRoll', 'planPast', 'mapHzArgs', 'destFx', 'cardDistStats', 'trackStats', 'recApply', 'permSheet', 'koNameInfo', 'koPlaceCC', 'koHanjaLoad', 'expWho', 'planAskName', 'permOf', 'permIsV', 'trSet', 'planPhotos', 'filmTripRange', 'filmInset', 'filmAutoStyle', 'photoPut', 'photoDel', 'photoList', 'planSave', 'planDel', 'planAll', 'planMerge', 'errSheet', 'trackAdd', 'trackLoad', 'trackStats', 'trackModes', 'flyFlags', 'planCopy', 'planPack', 'planUnpack', 'backupMake', 'backupLoad', 'goneMark', 'recMerge', 'trRoom', 'trSet', 'autoFix', 'autoSt', 'expCalc', 'expGuess', 'decoSync', 'planHeroAll', 'planHeroTake', 'tripMeSync', 'trLocOne', 'trLoginNeed', 'permIsV0', 'ptMake', 'ptOpen', 'ptWallTs', 'ptRoute', 'cRecordSheet', 'filmSplitSel', 'filmSplitAt', 'filmDirector', 'filmPhotoPlace', 'filmAt', 'FILM_STYLES', 'filmAiHero', 'vtGet', 'koHanjaWire', 'filmPath', 'filmCoverG', 'stepDayFeed', 'guestLink', 'guestDrop', 'shrinkImage', 'mapTiles', 'showPhoto', 'galleryOffer', 'stepSample', 'stepShake', 'gapAuto', 'photoPtsFill', 'ptFixDays'];
+const EXPOSE = ['pastTrips', 'albumHeal', 'tsGet', 'tsLoad', 'albumJoin', 'albumJoinUndo', 'joinCands', 'filmAutoSec', 'pfOpen', 'albSugs', 'sugAll', 'tripScanRun', 'pfAlb', 'albumSplitUndo', 'tripFind', 'albumsMergeIn', 'tsLegKind', 'updNote', 'ptSimplify', 'lsRoom', 'trackModesCalc', 'ls', 'lsUse', 'tripGeoThin', 'pfRead', 'pfFind', 'tripHome', 'planNameNear', 'famPick', 'famKr', 'tsDayData', 'addPhotos', 'phDedupe', 'tsSame', 'tripPhotoPick', 'photoDayOf', 'photoAddFiles', 'cloudSync', 'recSig', 'recPack', 'planOwnNear', 'planOwnHero', 'planRealDay', 'planDayOfTs', 'planSeenT', 'planDone', 'tripLocEnd', 'photoReplace', 'photoPlace', 'modeGrid', 'crewGet', 'photoLive', 'icoSvg', 'mateAdd', 'mateList', 'mateDel', 'mateBig', 'origFind', 'origGet', 'origCfg', 'sealRaw', 'openRaw', 'albumDayN', 'dayNameFix', 'albumPlan', 'spotMarkers', 'nmDeclutter', 'gapFill', 'gapUndo', 'trackGaps', 'hzKind', 'planRealSegs', 'tripAutoEnsure', 'albumRoll', 'planPast', 'mapHzArgs', 'destFx', 'cardDistStats', 'trackStats', 'recApply', 'permSheet', 'koNameInfo', 'koPlaceCC', 'koHanjaLoad', 'expWho', 'planAskName', 'permOf', 'permIsV', 'trSet', 'planPhotos', 'filmTripRange', 'filmInset', 'filmAutoStyle', 'photoPut', 'photoDel', 'photoList', 'planSave', 'planDel', 'planAll', 'planMerge', 'errSheet', 'trackAdd', 'trackLoad', 'trackStats', 'trackModes', 'flyFlags', 'planCopy', 'planPack', 'planUnpack', 'backupMake', 'backupLoad', 'goneMark', 'recMerge', 'trRoom', 'trSet', 'autoFix', 'autoSt', 'expCalc', 'expGuess', 'decoSync', 'planHeroAll', 'planHeroTake', 'tripMeSync', 'trLocOne', 'trLoginNeed', 'permIsV0', 'ptMake', 'ptOpen', 'ptWallTs', 'ptRoute', 'cRecordSheet', 'filmSplitSel', 'filmSplitAt', 'filmDirector', 'filmPhotoPlace', 'filmAt', 'FILM_STYLES', 'filmAiHero', 'vtGet', 'koHanjaWire', 'filmPath', 'filmCoverG', 'stepDayFeed', 'guestLink', 'guestDrop', 'shrinkImage', 'mapTiles', 'showPhoto', 'galleryOffer', 'stepSample', 'stepShake', 'gapAuto', 'photoPtsFill', 'ptFixDays'];
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.json': 'application/json', '.webmanifest': 'application/json', '.txt': 'text/plain; charset=utf-8' };
 
 // 저장소를 /mapdiary/ 주소로 띄움 (GitHub Pages와 같은 모양)
@@ -47,6 +47,8 @@ async function newPage() {
     return route.abort();   // 그 밖의 바깥 요청(Firestore·지도 조각·날씨…)은 막음
   });
   const page = await ctx.newPage();
+  // 판 -461: 화면 코드가 맨 앞에서 큰 저장소(IndexedDB)를 먼저 읽고(await) 시작해서, 열린 뒤 __T가 생길 때까지 기다려요
+  for (const m of ['goto', 'reload']) { const f = page[m].bind(page); page[m] = async (...a) => { const r = await f(...a); await page.waitForFunction(() => window.__T || !/\/mapdiary\/(index\.html)?(\?|#|$)/.test(location.pathname + location.search.slice(0, 1)), null, { timeout: 8000 }).catch(() => {}); return r; }; }
   page.errs = [];
   page.on('pageerror', e => page.errs.push(String(e && e.message || e)));
   page.ctx = ctx;
@@ -705,6 +707,31 @@ await test('내 MPD: 다닌 나라 통계', async page => {
   ok(before === after, '통계는 기록을 고치지 않아요');
   noErr(page, '다닌 나라 자세히');
 });
+await test('기록 길은 큰 저장소(IndexedDB)로 · 작은 칸이 가득 차도 여행 묶음 저장 (판 -461)', async page => {
+  await page.addInitScript(() => { if (sessionStorage.getItem('mig0')) return; sessionStorage.setItem('mig0', 1);
+    const t0 = Date.parse('2024-05-01T09:00:00+09:00'), tr = []; for (let i = 0; i < 20; i++) tr.push([37.5 + i * 0.001, 127, t0 + i * 60000]);
+    localStorage.setItem('track:walk_mig', JSON.stringify(tr)); localStorage.setItem('trackName:walk_mig', JSON.stringify('옮길 기록')); });
+  await page.goto(BASE + '?my=1'); await sleep(800);
+  const a = await page.evaluate(() => ({ realHas: Object.keys(localStorage).includes('track:walk_mig'), get: !!localStorage.getItem('track:walk_mig'), inList: __T.pastTrips().some(x => x.t === 'walk_mig'), keyed: Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i)).includes('track:walk_mig') }));
+  ok(!a.realHas && a.get && a.inList && a.keyed, '예전 길은 큰 저장소로 옮기고 그대로 읽혀요: ' + JSON.stringify(a));
+  // 큰 길 3백만 자를 써도 작은 칸엔 안 들어가고, 여행 묶음(albums)은 저장돼요
+  const b = await page.evaluate(() => { const t0 = Date.parse('2024-06-01T09:00:00+09:00'), tr = []; for (let i = 0; i < 60000; i++) tr.push([37.123456 + i * 1e-6, 127.123456, t0 + i * 1000, 12.5, 1]);
+    localStorage.setItem('track:walk_big', JSON.stringify(tr)); localStorage.setItem('track:walk_big2', JSON.stringify(tr));
+    const filler = 'x'.repeat(1000000); let n = 0; try { for (; n < 6; n++) localStorage.setItem('zzFill' + n, filler); } catch {}
+    const okSet = __T.ls.set('albums', [{ id: 'album_big', name: '큰 여행', mode: 'travel', days: ['walk_big', 'walk_big2'], at: 1 }]);
+    const r = { okSet, real: Object.keys(localStorage).filter(k => k.startsWith('track:')).length, big: (localStorage.getItem('track:walk_big') || '').length > 2500000, fill: n };
+    for (let i = 0; i < 6; i++) localStorage.removeItem('zzFill' + i); return r; });
+  ok(b.okSet && b.real === 0 && b.big, '작은 칸이 차도 묶음 저장·길은 큰 저장소: ' + JSON.stringify(b));
+  await page.reload(); await sleep(800);
+  const c = await page.evaluate(() => ({ big: (localStorage.getItem('track:walk_big') || '').length > 2500000, mig: !!localStorage.getItem('track:walk_mig') }));
+  ok(c.big && c.mig, '다시 켜도 큰 저장소에서 읽어요: ' + JSON.stringify(c));
+  const d = await page.evaluate(async () => { localStorage.removeItem('track:walk_mig'); await new Promise(z => setTimeout(z, 200)); return localStorage.getItem('track:walk_mig'); });
+  await page.reload(); await sleep(800);
+  const e = await page.evaluate(() => localStorage.getItem('track:walk_mig'));
+  ok(d == null && e == null, '지운 길은 큰 저장소에서도 지워져요');
+  await page.evaluate(() => { localStorage.removeItem('track:walk_big'); localStorage.removeItem('track:walk_big2'); });
+});
+
 await test('사진첩 전체 훑기 · 3년 넘은 사진도, 2년 비면 멈춤 · 큰 결과는 큰 저장소로 (판 -459)', async page => {
   await page.goto(BASE + '?my=1'); await sleep(400);
   const r = await page.evaluate(async () => { const D = 864e5, now = Date.now(), calls = [], ts = [], geo = [];
@@ -1258,7 +1285,7 @@ await test('자동 기록 · 가벼운 저장으로도 기록이 남음', async 
     const moving = writes;
     for (let i = 0; i < 30; i++) { ts += 30000; __T.autoFix(lat, 126.9, 10, 30, ts); }   // 15분 머묾
     Storage.prototype.setItem = set;
-    const ids = Object.keys(localStorage).filter(k => k.startsWith('track:'));
+    const ids = Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i)).filter(k => k.startsWith('track:'));   // 판 -461 길은 큰 저장소(key()로 보임)
     return { moving, n: ids.length, pts: ids.length ? JSON.parse(localStorage.getItem(ids[0])).length : 0, seg: __T.autoSt().seg };
   });
   ok(r.moving < 60, '움직이는 동안 저장이 너무 잦아요: ' + r.moving + '번');
@@ -2870,14 +2897,16 @@ await test('저장 칸이 가득 차도 기록은 저장 · 사진첩 훑은 결
     const big0 = localStorage.getItem('tripScan').length;
     let k = 0; try { for (;; k++) localStorage.setItem('zfill' + k, 'y'.repeat(200000)); } catch {}   // 가득 채움
     try { for (let j = 0; ; j++) localStorage.setItem('zfine' + j, 'y'.repeat(2000)); } catch {}
-    const ok = __T.ls.set('track:walk_full', Array.from({ length: 400 }, (_, i) => [37.5 + i * 1e-4, 127 + i * 1e-4, Date.now() + i * 1000]));
-    const saved = !!localStorage.getItem('track:walk_full'), fam = localStorage.getItem('famNames') == null;
+    const ok = __T.ls.set('walkPlaces:walk_full', { start: 'x'.repeat(8000) });   // 판 -461: 길(track:)은 이제 큰 저장소라 작은 칸 기록 자료로 시험
+    const saved = !!localStorage.getItem('walkPlaces:walk_full'), fam = localStorage.getItem('famNames') == null;
+    const trOk = __T.ls.set('track:walk_full', Array.from({ length: 400 }, (_, i) => [37.5 + i * 1e-4, 127 + i * 1e-4, Date.now() + i * 1000])) && !!localStorage.getItem('track:walk_full');
     window.mpdErr('시험 오류 한 줄');
     const thin = __T.tripGeoThin(geo).length, use = __T.lsUse();
     for (let i = 0; i <= k; i++) localStorage.removeItem('zfill' + i); for (let j = 0; j < 5000; j++) localStorage.removeItem('zfine' + j);
-    return { ok, saved, fam, big0, thin, use, mem: (window.__errMem || []).length + JSON.parse(localStorage.getItem('errLog') || '[]').filter(e => /시험 오류/.test(e.m)).length };
+    localStorage.removeItem('walkPlaces:walk_full'); localStorage.removeItem('track:walk_full');
+    return { ok, saved, fam, trOk, big0, thin, use, mem: (window.__errMem || []).length + JSON.parse(localStorage.getItem('errLog') || '[]').filter(e => /시험 오류/.test(e.m)).length };
   });
-  ok(r.ok && r.saved && r.fam, '가득 찼을 때 캐시를 비우고 기록을 저장해야 해요: ' + JSON.stringify(r));
+  ok(r.ok && r.saved && r.fam && r.trOk, '가득 찼을 때 캐시를 비우고 기록을 저장해야 해요: ' + JSON.stringify(r));
   ok(r.thin < 1000, '사진첩 위치를 날마다 몇 곳만 남겨야 해요: ' + r.thin);
   ok(r.mem >= 1, '가득 차도 오류 기록은 남아야 해요');
   ok(/전체 \d+k/.test(r.use), '저장 칸 쓰임 글: ' + r.use);
