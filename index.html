@@ -2234,7 +2234,10 @@ async function galFile(x) { const b = await galSmall(x.uri), sm = b.type === 'im
 function stripMid(box) { const g = box.getBoundingClientRect(), c = g.left + g.width / 2; let best = null, bd = 1e9;
   for (const e of box.querySelectorAll('[data-pid]')) { const r = e.getBoundingClientRect(); if (r.right < g.left || r.left > g.right) continue; const d = Math.abs(r.left + r.width / 2 - c); if (d < bd) { bd = d; best = e; } } return best; }
 function stripCenterTo(box, e) { if (!box || !e) return; box._tapAt = Date.now(); const g = box.getBoundingClientRect(), r = e.getBoundingClientRect(); box.scrollBy({ left: r.left + r.width / 2 - (g.left + g.width / 2), behavior: 'smooth' }); }
-function stripAuto(box, pick) { let T = 0; box.addEventListener('scroll', () => { clearTimeout(T); T = setTimeout(() => { if (Date.now() - (box._tapAt || 0) < 900) return; const e = stripMid(box); if (e) pick(e.dataset.pid, e); }, 140); }, { passive: true }); }
+// 판 -456 (사용자 '사진을 좌우로 이동시키면 지도에서도 자연스럽게 이동이 되어야하는데. 안되네'): 예전엔 손을 떼고 멈춘 뒤(0.14초)에야 골랐음 → 넘기는 동안에도 가운데 사진이 바뀔 때마다 골라요(지도가 따라감)
+function stripAuto(box, pick) { let T = 0, R = 0, last = '';
+  const go = () => { if (Date.now() - (box._tapAt || 0) < 900) return; const e = stripMid(box); if (e && e.dataset.pid !== last) { last = e.dataset.pid; pick(e.dataset.pid, e); } };
+  box.addEventListener('scroll', () => { if (!R) R = requestAnimationFrame(() => { R = 0; go(); }); clearTimeout(T); T = setTimeout(() => { last = ''; go(); }, 140); }, { passive: true }); }
 // 판 -123: 큰 사진(5천만 화소 등)은 createImageBitmap이 메모리 부족으로 실패할 수 있어 <img>로 한 번 더 시도
 async function imgDecode(file, max) {
   // 판 -440: max를 주면 풀 때부터 작게(5천만 화소 사진 한 장을 그대로 풀면 200MB 넘어 휴대폰 화면이 죽고 처음으로 돌아갔어요)
@@ -4144,9 +4147,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.12.02-455-cardname';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.12.02-456-stripmap';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "내 MPD 사진 카드에 여행 이름을 사진 위에 크게 보여요 · 기간(년도까지)·걸은 거리도 사진 안에 넣었어요";
+const UI_NOTES = "사진 줄을 좌우로 넘기면 지도도 그 사진 찍은 곳으로 부드럽게 따라가요";
 window.MPD_VER = UI_VER;
 // 판 -296 (사용자 'MPD는 좀 불안해, 가끔씩 딴 화면으로 바뀌고 사진도 바뀌고'): 화면을 한 번이라도 만졌으면 앱이 저절로 다시 불러오지 않아요
 var MD_TOUCHED = false;
@@ -17534,7 +17537,7 @@ async function viewTripStory(x) {
     if (!m) return; if (tsSelLy) tsSelLy.remove(); tsSelLy = L.layerGroup().addTo(m); m.getContainer().classList.add('has-sel');
     if (p.lat == null || !Number.isFinite(+p.lat)) return;
     L.marker([p.lat, p.lng], { zIndexOffset: 5000, interactive: false, icon: L.divIcon({ className: 'ph-pin ph-sel', iconSize: [64, 64], iconAnchor: [32, 32], html: `<img src="${p.thumb || phSrc(p)}" alt="">` }) }).addTo(tsSelLy);
-    try { if (m.getZoom() < 11) m.flyTo([p.lat, p.lng], 13, { duration: .6 }); else if (!m.getBounds().pad(-0.1).contains([p.lat, p.lng])) m.panTo([p.lat, p.lng], { animate: true }); } catch {} };   // 판 -446 사용자 캡처(어필봉을 골랐는데 지도는 중국 전체): 멀리 보고 있으면 그곳으로 들어가요
+    try { if (m.getZoom() < 11) m.flyTo([p.lat, p.lng], 13, { duration: .6 }); else m.panTo([p.lat, p.lng], { animate: true, duration: .45, easeLinearity: .4 }); } catch {} };   // 판 -446 사용자 캡처(어필봉을 골랐는데 지도는 중국 전체): 멀리 보고 있으면 그곳으로 들어가요
   const tap = (p, all) => function () { const now = Date.now();
     if (tapP === p) return showPhoto(p, all, GV ? undefined : aid);   // 판 -426 사용자 '사진 한 번 누르면 선택, 한 번 더누르면 확대'(시간 제한 없음)
     tapP = p; tapT = now; tsSel(p, this); stripCenterTo(this.parentNode, this); };   // 판 -444: 누른 사진은 줄 가운데로
@@ -17896,7 +17899,8 @@ async function viewMyOne(t) {
       const e = gal.querySelector(`[data-pid="${CSS.escape(String(r.id))}"]`); if (e) e.classList.add('sel');
       if (r.lat == null || !Number.isFinite(+r.lat)) return;
       L.marker([r.lat, r.lng], { zIndexOffset: 5000, interactive: false, icon: L.divIcon({ className: 'ph-pin ph-sel', iconSize: [64, 64], iconAnchor: [32, 32], html: `<img src="${r.thumb}" alt="">` }) }).addTo(selLyr);
-      try { const b = m.getBounds().pad(-0.08); if (!b.contains([r.lat, r.lng])) m.panTo([r.lat, r.lng], { animate: true }); } catch {}
+      // 판 -456: 고른 사진 자리로 지도가 늘 부드럽게 따라가요(예전엔 화면 밖일 때만 옮겨서 넘겨도 지도가 가만히 있었음)
+      try { if (keep) m.panTo([r.lat, r.lng], { animate: true, duration: .45, easeLinearity: .4 }); else { const b = m.getBounds().pad(-0.08); if (!b.contains([r.lat, r.lng])) m.panTo([r.lat, r.lng], { animate: true }); } } catch {}
     };
     // 판 -444: 넘기다 멈추면 가운데 사진이 저절로 골라짐(판 -426 '넘기기만으로는 안 고름'을 사용자 말로 바꿈), 누르면 가운데로 와서 골라짐, 골라진 걸 또 누르면 크게
     const phTap = (r, ps, e) => { if (phSelR && phSelR.id === r.id) return showPhoto(r, ps, GV || isVid(r) ? undefined : t); phSel(r, true); stripCenterTo(gal, e); };
