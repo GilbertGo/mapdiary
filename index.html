@@ -965,7 +965,7 @@ html.n-page .btn.line{background:#fff;color:#15202B;border-color:#E3E7EB;box-sha
 .n-rc .tag{position:absolute;left:12px;top:12px;background:rgba(255,255,255,.94);border-radius:20px;padding:4px 10px 4px 8px;font-size:12px;font-weight:700;display:flex;gap:5px;align-items:center;color:#15202B}
 .n-rc .tag svg{stroke:#15202B}
 .n-rc .cnt{position:absolute;right:12px;bottom:12px;background:rgba(0,0,0,.5);color:#fff;border-radius:20px;padding:3px 9px;font-size:12px;font-weight:600}.n-rc .ft .cnt{position:static;flex:none;background:rgba(0,0,0,.42);color:#fff;border-radius:20px;padding:3px 9px;font-size:12px;font-weight:600}
-.n-rc.po{padding-bottom:0}.n-rc.po .im{height:224px}.n-rc.po .tag{max-width:calc(100% - 24px);padding:6px 13px 6px 10px;font-size:15px;font-weight:800;letter-spacing:-.3px}.n-rc .tag b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.n-rc .tag svg{flex:none}
+.jn-list .n-row{background:#fff}.jn-ck{width:26px;height:26px;flex:none;border-radius:50%;border:2px solid #cfd6dc;color:transparent;display:grid;place-items:center;font-weight:800;font-size:14px}.jn-list .n-row.on .jn-ck{background:#1D9EC0;border-color:#1D9EC0;color:#fff}.pf-old{display:flex;align-items:center;gap:10px;justify-content:space-between;padding:12px 14px;border-radius:14px;background:#FFF7E8;color:#8a5a00;font-size:13.5px}.n-rc.po{padding-bottom:0}.n-rc.po .im{height:224px}.n-rc.po .tag{max-width:calc(100% - 24px);padding:6px 13px 6px 10px;font-size:15px;font-weight:800;letter-spacing:-.3px}.n-rc .tag b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.n-rc .tag svg{flex:none}
 .n-rc .ft{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:flex-end;gap:8px;padding:34px 12px 12px 14px;background:linear-gradient(transparent,rgba(0,0,0,.55))}.n-rc .mt{flex:1;min-width:0;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.45);line-height:1.35}.n-rc .mt b{display:block;font-size:14px;font-weight:700}.n-rc .mt small{display:block;font-size:12.5px;font-weight:600;opacity:.92}
 .n-rc .lv{position:absolute;right:12px;top:12px;background:#E5383B;color:#fff;border-radius:20px;padding:4px 10px;font-size:12px;font-weight:800}
 .n-rc h3{margin:11px 14px 2px;font-size:18px;font-weight:800;letter-spacing:-.4px;color:#15202B}.n-rc p{margin:0 14px;font-size:13px;color:#6B7684}
@@ -1946,7 +1946,7 @@ const foodLine = f => ['🍽 ' + (f.r ? '★'.repeat(f.r) + '☆'.repeat(5 - f.r
 //   기록·사진은 그대로, 여행 묶음(albums)과 날마다 표시(walkAlbum:)만 바꿔요. 예전 모습은 albumSplitUndo에(이 휴대폰), 클라우드 합치기는 다른 여행으로 옮긴 날을 다시 안 붙임
 function albumsMergeIn(arr) {   // 클라우드·받은 자료의 여행 묶음을 합쳐요(날은 더하기만) · 판 -454: 다른 여행으로 옮긴 날·지운 여행은 다시 안 붙임
   const m = albumsLoad(); arr.forEach(x => { if (!x || !x.id) return; const y = m.find(z => z.id === x.id), own = d => { const w = ls.get('walkAlbum:' + d, null); return !w || w === x.id; };
-    if (y) y.days = [...new Set([...y.days, ...(x.days || []).filter(own)])]; else if (!albumGoneHas(x.id)) m.push(x); }); ls.set('albums', m.slice(0, 30)); }
+    if (y) y.days = [...new Set([...y.days, ...(x.days || []).filter(own)])]; else if (!albumGoneHas(x.id)) m.push(x); }); ls.set('albums', m.slice(0, ALB_MAX)); }
 function albumGoneHas(id) { return (ls.get('albumGone', []) || []).includes(id); }
 function albumSplitDays(aid) {
   const a = albumGet(aid); if (!a) return [];
@@ -1982,6 +1982,66 @@ function albumSplitOpen(aid) {
       i ? el('span', { style: 'font-size:13px;font-weight:700;color:#1D9EC0', text: '여기부터 새 여행' }) : null); };
   sb.append(el('div', { class: 'sheet', role: 'dialog', 'aria-label': '여행 나누기' }, el('h2', { text: '여행 나누기' }),
     el('p', { class: 'sub', style: 'margin:0', text: '둘째 여행이 시작하는 날을 누르세요. 기록과 사진은 그대로예요.' }), el('div', { class: 'stack', style: 'gap:8px' }, ...D.map(row))));
+  document.body.append(sb);
+}
+// 판 -458 (사용자 '중국 여행 1·2·3일차' 따로 뜬 캡처 '그리고 합치기도 가능하게 해' → 설명 → '해'): 기록·여행 ⋯ → '여행으로 합치기'
+//   앞뒤 2주 안 기록·여행을 날짜 차례로 → 고른 것을 여행 하나로(이미 있던 여행이 있으면 그 여행에 붙임). 기록·사진은 그대로, 묶음만. '합치기 되돌리기'로 예전 모습
+function joinOwn(t) { const a = albumsLoad().find(a => (a.days || []).includes(t)); return a ? a.id : t; }   // 여행 안 하루 기록이면 그 여행으로
+function joinCands(t) {
+  t = joinOwn(t); const L = pastTrips(), me = L.find(x => x.t === t), t0 = me && me.info.startAt; if (!me || !t0) return [];
+  const albs = albumsLoad(), inA = new Set(albs.flatMap(a => a.days || []));
+  return L.filter(x => x.info && x.info.startAt && Math.abs(x.info.startAt - t0) <= 14 * 864e5 && (x.album || !inA.has(x.t)) && x.t !== walkNowId())
+    .sort((p, q) => p.info.startAt - q.info.startAt);
+}
+function walkNowId() { return ls.get('walkNow', null); }
+function joinBase(nm) { return String(nm || '').replace(/\s*\d+\s*일\s*차\s*$/, '').replace(/\s*\(\d+\)\s*$/, '').trim(); }
+function albumJoin(ids, name) {
+  const albs = albumsLoad(), pick = ids.map(id => albs.find(a => a.id === id) || id);
+  const A = pick.filter(x => typeof x === 'object'), R = pick.filter(x => typeof x === 'string');
+  const days = [...new Set([...A.flatMap(a => a.days || []), ...R])]; if (days.length < 2) return null;
+  const tgt = A.slice().sort((p, q) => (p.at || 0) - (q.at || 0))[0];
+  const wa = Object.fromEntries(days.map(d => [d, ls.get('walkAlbum:' + d, null)]));
+  const st = new Map(pastTrips().map(x => [x.t, x.info && x.info.startAt])), at = d => { const tr = trackLoad(d); return (tr[0] && tr[0][2]) || st.get(d) || 0; };
+  const sorted = days.slice().sort((p, q) => at(p) - at(q));
+  const T = tgt ? { ...tgt, days: sorted, name: name || tgt.name } : { id: 'album_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: name || joinBase(ls.get('trackName:' + sorted[0], '')) || '여행', mode: ls.get('walkMode:' + sorted[0], 'travel') || 'travel', days: sorted, at: Date.now(), src: 'join' };
+  ls.set('albumJoinUndo', { at: Date.now(), A: JSON.parse(JSON.stringify(A)), made: tgt ? null : T.id, id: T.id, wa });
+  const drop = new Set(A.filter(a => a.id !== T.id).map(a => a.id));
+  ls.set('albums', albumsLoad().filter(a => !drop.has(a.id))); albumSave(T);
+  if (drop.size) ls.set('albumGone', [...(ls.get('albumGone', []) || []), ...drop].slice(-100));   // 다른 기기의 예전 목록이 다시 넣지 않게
+  sorted.forEach(d => ls.set('walkAlbum:' + d, T.id));
+  try { syncPush(); } catch {}
+  return T.id;
+}
+function albumJoinUndo() {
+  const U = ls.get('albumJoinUndo', null); if (!U) return false;
+  ls.set('albums', albumsLoad().filter(a => a.id !== U.made && !(U.A || []).some(b => b.id === a.id)));
+  for (const a of U.A || []) albumSave(a);
+  const back = new Set((U.A || []).map(a => a.id)); ls.set('albumGone', (ls.get('albumGone', []) || []).filter(id => !back.has(id)));
+  if (U.made) ls.set('albumGone', [...(ls.get('albumGone', []) || []), U.made].slice(-100));
+  for (const [d, v] of Object.entries(U.wa || {})) { if (v) ls.set('walkAlbum:' + d, v); else localStorage.removeItem('walkAlbum:' + d); }
+  ls.set('albumJoinUndo', null); try { syncPush(); } catch {} return (U.A || [])[0] ? U.A[0].id : Object.keys(U.wa || {})[0];
+}
+function albumJoinOpen(t) {
+  t = joinOwn(t); const C = joinCands(t); if (C.length < 2) return toast('앞뒤 2주 안에 합칠 기록이 없어요');
+  const me = C.find(x => x.t === t), base = joinBase(me.info.name), on = new Set(C.filter(x => x.t === t || (base && joinBase(x.info.name) === base)).map(x => x.t));
+  const sb = el('div', { class: 'sheet-bg', onclick: e => { if (e.target === sb) sb.remove(); } });
+  const btn = el('button', { class: 'btn primary', type: 'button' }), DOW = '일월화수목금토';
+  const upd = () => { btn.textContent = `${on.size}개 합치기`; btn.disabled = on.size < 2; };
+  const row = x => { const d = new Date(x.info.startAt), e2 = x.info.meetAt && new Date(x.info.meetAt);
+    const r = el('button', { class: 'n-row' + (on.has(x.t) ? ' on' : ''), type: 'button', style: 'width:100%;border:none;font:inherit;text-align:left;cursor:pointer',
+      onclick: () => { if (x.t === t) return; on.has(x.t) ? on.delete(x.t) : on.add(x.t); r.classList.toggle('on', on.has(x.t)); upd(); } },
+      el('span', { class: 'jn-ck', text: '✓' }),
+      el('div', { style: 'min-width:0;flex:1' }, el('h4', { text: x.info.name }),
+        el('p', { text: `${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일 (${DOW[d.getDay()]})` + (x.album && e2 && e2.toDateString() !== d.toDateString() ? ` ~ ${e2.getMonth() + 1}월 ${e2.getDate()}일` : '') + (x.album ? ' · 여행' : '') })));
+    return r; };
+  btn.onclick = async () => { if (on.size < 2) return;
+    const sel = C.filter(x => on.has(x.t)), alb = sel.find(x => x.album), def = alb ? alb.info.name : (joinBase(sel[0].info.name) || sel[0].info.name);
+    const nm = await askText('합친 여행 이름', '이름', def, '예: 중국 여행', '기록과 사진은 그대로예요. 되돌리기: 여행 ⋯ → 합치기 되돌리기', 30, true); if (nm == null) return;
+    const id = albumJoin(sel.map(x => x.t), nm.trim() || def); sb.remove();
+    if (id) { toastLater(`${sel.length}개를 여행 하나로 합쳤어요 · 되돌리기: 여행 ⋯ → 합치기 되돌리기`); location.href = './?my=1&t=' + encodeURIComponent(id); } };
+  upd();
+  sb.append(el('div', { class: 'sheet', role: 'dialog', 'aria-label': '여행으로 합치기' }, el('h2', { text: '여행으로 합치기' }),
+    el('p', { class: 'sub', style: 'margin:0', text: '한 여행으로 묶을 기록을 고르세요. 기록과 사진은 그대로예요.' }), el('div', { class: 'stack jn-list', style: 'gap:8px' }, ...C.map(row)), btn));
   document.body.append(sb);
 }
 function albumDayList(aid) {
@@ -2109,7 +2169,22 @@ function guideWhere(route, lat, lng, from = 0) {
 // albums: [{ id: 'album_…', name, mode, days: [기록 ID…], at(만든 때), last(마지막으로 붙인 때) }]
 const albumsLoad = () => ls.get('albums', []);
 const albumGet = aid => albumsLoad().find(a => a.id === aid) || null;
-function albumSave(a) { ls.set('albums', [a, ...albumsLoad().filter(x => x.id !== a.id)].slice(0, 30)); }
+// 판 -458 (사용자 산티아고 캡처 '이 여행은 왜 나눠졌지? 묶여있었는데?'): 여행 목록을 30개까지만 남겨서, 지난 사진으로 여행을 많이 만들자
+//   오래된 여행(산티아고 2018·중국 2025.1)이 목록에서 밀려 지워졌어요(하루 기록의 walkAlbum 표시는 남아 있음) → 400개까지 + 켤 때 표시로 되살림(albumHeal)
+var ALB_MAX = 400;
+function albumSave(a) { ls.set('albums', [a, ...albumsLoad().filter(x => x.id !== a.id)].slice(0, ALB_MAX)); }
+function albumHeal() {
+  if (GV || albumHeal.done) return 0; albumHeal.done = 1;
+  const A = albumsLoad(), have = new Set(A.map(a => a.id)), gone = new Set(ls.get('albumGone', []) || []), by = {};
+  for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (!k || !k.startsWith('walkAlbum:')) continue;
+    const d = k.slice(10), aid = ls.get(k, null); if (!aid || have.has(aid) || gone.has(aid) || localStorage.getItem('track:' + d) == null) continue; (by[aid] = by[aid] || []).push(d); }
+  const made = [];
+  for (const [aid, ds] of Object.entries(by)) { const at = d => { const tr = trackLoad(d); return (tr[0] && tr[0][2]) || 0; }; ds.sort((p, q) => at(p) - at(q));
+    made.push({ id: aid, name: joinBase(ls.get('trackName:' + ds[0], '')) || '여행', mode: ls.get('walkMode:' + ds[0], 'travel') || 'travel', days: ds, at: at(ds[0]) || Date.now(), src: 'heal' }); }
+  if (!made.length) return 0;
+  ls.set('albums', [...A, ...made].slice(0, ALB_MAX)); window.mpdErr && window.mpdErr('여행 되살림 ' + made.length + '개: ' + made.map(a => a.name).join(', ').slice(0, 120));
+  return made.length;
+}
 // 판 -372 (사용자 '끝내기 안 눌러도 2일차로 자동으로 해'): 여러 날 여행 기록은 휴대폰 날짜가 바뀌면 저절로 다음 날 기록으로
 //   자정 뒤 점·사진·들른 곳은 새 날로 옮기고, 앞날은 자정 앞 점까지로 끝(지우는 것 없음) · 같은 여행(album)에 n일차로 붙음
 function albumRoll(id, now) {
@@ -4147,9 +4222,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.12.02-457-film';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.12.03-458-join';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "영상 길이를 기록마다 알맞게 골라요(짧은 하루는 30초) · 한자리에 오래 머문 곳은 지도가 기지 않고 그곳 사진을 넘겨요 · 세 칸 영상 아래 칸이 비지 않아요 · 지난 여행 찾기가 사진첩 앨범과 컴퓨터 폴더 안도 봐요 · 집 근처 나들이나 위치 없는 사진도 이름 붙인 앨범이면 추천해요 · 사진첩 앨범 목록에서 골라 이야기로 만들 수 있어요(새 MPD 앱)";
+const UI_NOTES = "목록에서 빠져 날마다 따로 보이던 예전 여행을 다시 하나로 묶었어요 · 기록이나 여행 ⋯ 에서 여행으로 합치기를 할 수 있어요(되돌리기도 있어요) · 지난 사진에서 여행 찾기 창을 열면 찾은 여행과 앨범이 바로 보여요 · 새 앱을 깔면 앨범을 바로 다시 찾아요";
 window.MPD_VER = UI_VER;
 // 판 -296 (사용자 'MPD는 좀 불안해, 가끔씩 딴 화면으로 바뀌고 사진도 바뀌고'): 화면을 한 번이라도 만졌으면 앱이 저절로 다시 불러오지 않아요
 var MD_TOUCHED = false;
@@ -15283,6 +15358,7 @@ if (!IN_NATIVE) { try { const t = sessionStorage.getItem('mdToast'); if (t) { se
 // =====================================================================
 // 이 휴대폰에 남아 있는 내 기록 (여러 날 여행은 한 줄로)
 function pastTrips() {
+  albumHeal();   // 판 -458 목록에서 밀려 지워진 여행 되살리기(한 번)
   const byT = {};
   // 같은 주소(gilbertgo.github.io)를 쓰는 다왔나의 단체 나들이 기록은 빼요
   const dawatna = new Set([...ls.get('myTrips', []).map(m => m.t), ...Object.keys(ls.get('joined', {})), ...ls.get('plans', []).map(p => p.id)]);
@@ -16207,8 +16283,11 @@ async function tripScanRun(ask) {
   if (tripScanRun.p) return tripScanRun.p;
   return tripScanRun.p = (async () => {
     const S = ls.get('tripScan', null) || { to: 0, geo: [], n: {} }, now = Date.now();
-    // 판 -457 앨범마다 찾기: 앨범 이름(bn·bk)을 처음 받을 때는 3년 치를 다시 훑어요(예전 앱이면 일주일에 한 번만 다시 봐요)
-    const full = S.alv !== 1 && (S.alv !== -1 || now - (S.alvAt || 0) > 7 * 864e5);
+    // 판 -457 앨범마다 찾기: 앨범 이름(bn·bk)을 처음 받을 때는 3년 치를 다시 훑어요
+    // 판 -458: 새 앱인지 먼저 한 달 치로 물어봐요(예전엔 예전 앱 때 한 번 열면 새 앱을 깔아도 일주일 동안 다시 안 훑어서 앨범이 안 나왔음)
+    let full = false;
+    if (S.alv !== 1) { let pr = null; try { pr = await G.scan(now - 30 * 864e5, now, ask); } catch {} if (pr && pr.perm === false) return { perm: false };
+      if (pr && Array.isArray(pr.bn)) full = true; else { S.alv = -1; } }
     const d0 = new Date(S.to && !full ? S.to - 2 * 864e5 : now - 3 * 365 * 864e5); d0.setHours(0, 0, 0, 0); const from = +d0;
     const geo = [], n = {}, al = {}; let gotAl = false;
     for (let b = now; b > from; b -= 182 * 864e5) {   // 반년씩 새것부터(한 번에 위치는 3000번까지 읽어요)
@@ -16227,7 +16306,7 @@ async function tripScanRun(ask) {
       for (const a of Object.keys(al)) A[a] = Object.assign(A[a] || {}, al[a]);
       const big = Object.entries(A).map(([a, o]) => [a, Object.values(o).reduce((x, y) => x + y, 0)]).filter(e => e[1] >= 3).sort((x, y) => y[1] - x[1]).slice(0, 60).map(e => e[0]);
       S.al = Object.fromEntries(big.map(a => [a, A[a]])); S.alv = 1; }
-    else if (full) { S.alv = -1; S.alvAt = now; }
+
     S.geo = tripGeoThin((S.geo || []).filter(g => g[0] < from).concat(geo));
     for (const k of Object.keys(S.n || {})) if (k >= fk) delete S.n[k];
     S.n = Object.assign(S.n || {}, n); S.to = now; S.at = now;
@@ -16399,6 +16478,11 @@ async function albPic(s) {   // 앨범 카드 사진: 그 앨범 첫날 사진 �
   const r = await G.range(Date.parse(s.a + 'T00:00:00Z') - 15 * 3600000, Date.parse(s.a + 'T00:00:00Z') + 15 * 3600000, s.alb);
   const x = (r && r.items || []).find(y => y.bucket == null || y.bucket === s.alb); return x ? galSmall(x.uri, 640) : null;
 }
+function pfLabel() {   // 판 -458 여행 칸엔 찾은 여행 카드 대신 이 한 줄에 찾은 수(카드는 '지난 사진에서 여행 찾기' 창 안에) — 뒤에서 12시간마다 새로 훑는 건 그대로
+  const G = window.mdNativePhotos, S = G && G.scan ? ls.get('tripScan', null) : null;
+  if (G && G.scan && (!S || Date.now() - (S.at || 0) > 12 * 3600000)) tripScanRun(false);
+  const n = S ? sugAll(S).length : 0; return n ? `지난 사진에서 여행 찾기 · ${n}곳 찾음` : '지난 사진에서 여행 찾기';
+}
 function tripSugBox() {
   const G = window.mdNativePhotos, box = el('div', { class: 'stack', style: 'gap:12px' }); if (!G || !G.scan) return box;
   const card = s => tripSugCard(s, box, s.alb ? () => albPic(s) : () => G.between(s.ts - 60000, s.ts + 60000).then(async L => { const x = (L || [])[0]; return x ? galSmall(x.uri, 640) : null; }));
@@ -16512,22 +16596,27 @@ function pfOpen() {
     if (!window.showDirectoryPicker) return din.click();
     let d; try { d = await showDirectoryPicker({ id: 'mpdPhotos', mode: 'read' }); } catch { return; }
     busy = true; prog('파일 살펴보는 중…'); let L = []; try { L = await pfWalk(d, [], prog, isStop); } catch { prog('그 폴더를 못 읽었어요.'); } busy = false; if (L.length) fromList(L); else if (!isStop()) prog('그 폴더에 사진이 없어요.'); };
-  const phone = async () => { if (busy) return; busy = true; res.replaceChildren(); prog('사진첩을 훑는 중… (처음엔 1~2분)');
-    try { const R = await tripScanRun(true); if (!R || R.perm === false) return prog('사진·사진 위치를 허락해야 찾을 수 있어요 (설정 → 애플리케이션 → MPD → 권한 → 사진)');
-      const L = sugAll(R); viewMyList.sug && viewMyList.sug.isConnected && viewMyList.sug.replaceWith(viewMyList.sug = tripSugBox());
+  // 판 -458 (사용자 '찾은 여행은 … 여기에 넣으면 좋을 듯' → '맞아'): 창을 열면 지난번 훑은 결과(찾은 여행·앨범)를 바로 보여 주고, '이 휴대폰 사진첩'은 다시 훑기
+  let view = 'main';
+  const phoneDraw = R => { if (!R || !R.geo) return;
+      const L = sugAll(R);
       const card = s => tripSugCard(s, res, s.alb ? () => albPic(s) : () => G.between(s.ts - 60000, s.ts + 60000).then(L2 => (L2 || [])[0] ? galSmall(L2[0].uri, 640) : null));
       // 판 -457 앨범 목록: 누르면 그 앨범 사진으로 만들 수 있는 이야기(2주 안이면 통째로, 긴 앨범은 많이 찍은 날 묶음마다)
       const albs = Object.entries(R.al || {}).map(([a, o]) => { const ks = Object.keys(o).sort(); return { a, n: ks.reduce((x, k) => x + o[k], 0), f: ks[0], l: ks[ks.length - 1] }; }).filter(x => x.n >= 10).sort((x, y) => x.l < y.l ? 1 : -1);
       const ymd = k => { const d = new Date(k + 'T12:00:00'); return `${d.getFullYear()}.${d.getMonth() + 1}.${d.getDate()}`; };
       const albRow = x => el('button', { class: 'pf-src', type: 'button', onclick: () => {
         const G2 = albSugs({ al: { [x.a]: R.al[x.a] } }), sec = el('div', { class: 'stack', style: 'gap:12px' }, el('div', { class: 'ml-mh', text: `${x.a} · 만들 수 있는 이야기 ${G2.length}` }), ...G2.slice(0, 30).map(card));
-        res.replaceChildren(sec, el('button', { class: 'btn line small', type: 'button', text: '‹ 앨범 목록', onclick: () => draw() }));
+        view = 'alb'; res.replaceChildren(sec, el('button', { class: 'btn line small', type: 'button', text: '‹ 앨범 목록', onclick: () => { view = 'main'; draw(); } }));
         prog(G2.length ? '' : '이 앨범은 이미 기록으로 만들었거나, 하루·이틀에 10장 넘게 찍은 날이 없어요.'); sec.scrollIntoView({ block: 'start', behavior: 'smooth' }); } },
         el('span', { class: 'pf-i', text: '🗂' }), el('span', { class: 'pf-t' }, el('b', { text: x.a }), el('small', { text: `사진 ${x.n}장 · ${ymd(x.f)}${x.f !== x.l ? ' ~ ' + ymd(x.l) : ''}` })), el('i', { text: '›' }));
+      const oldApk = R.alv !== 1 ? el('div', { class: 'pf-old' }, el('span', { text: '앨범도 보려면 새 MPD 앱이 필요해요' }), el('button', { class: 'btn line small', type: 'button', text: '새 MPD 앱 받기', onclick: apkGet })) : null;
       const draw = () => res.replaceChildren(...(L.length ? [el('div', { class: 'ml-mh', text: `찾은 여행 ${L.length}` }), ...L.map(card)] : []),
-        ...(albs.length ? [el('div', { class: 'ml-mh', text: `앨범 ${albs.length}` }), el('div', { class: 'pf-list' }, ...albs.slice(0, 40).map(albRow))] : []));
-      draw();
-      prog(L.length || albs.length ? '' : R.alv === 1 ? '아직 기록으로 만들지 않은 여행을 못 찾았어요.' : '아직 기록으로 만들지 않은 여행을 못 찾았어요. 새 MPD 앱을 받으면 앨범마다도 찾아요.'); } finally { busy = false; } };
+        ...(albs.length ? [el('div', { class: 'ml-mh', text: `앨범 ${albs.length}` }), el('div', { class: 'pf-list' }, ...albs.slice(0, 40).map(albRow))] : []), ...(oldApk ? [oldApk] : []));
+      view = 'main'; draw();
+      return L.length || albs.length; };
+  const phone = async () => { if (busy) return; busy = true; prog('사진첩을 훑는 중… (처음엔 1~2분)');
+    try { const R = await tripScanRun(true); if (!R || R.perm === false) return prog('사진·사진 위치를 허락해야 찾을 수 있어요 (설정 → 애플리케이션 → MPD → 권한 → 사진)');
+      const n = phoneDraw(R); prog(n ? '' : '아직 기록으로 만들지 않은 여행을 못 찾았어요.'); } finally { busy = false; } };
   const row = (icon, t, d, on) => el('button', { class: 'pf-src', type: 'button', onclick: on }, el('span', { class: 'pf-i', text: icon }), el('span', { class: 'pf-t' }, el('b', { text: t }), el('small', { text: d })), el('i', { text: '›' }));
   const andWeb = /Android/i.test(navigator.userAgent) && !window.MD_NATIVE, oldApp = window.MD_NATIVE && !(G && G.scan);   // 안드로이드 웹·예전 앱은 고른 사진의 위치가 지워져요(판 -348)
   const srcs = [
@@ -16546,6 +16635,8 @@ function pfOpen() {
     el('p', { class: 'sub', style: 'margin:0', text: '찍은 날짜와 장소로 아직 정리 안 한 여행을 찾아 드려요. 원본 사진은 그대로예요.' }),
     el('div', { class: 'pf-list' }, ...srcs), help, msg, res, fin, din));
   document.body.append(sb);
+  if (G && G.scan) { const S0 = ls.get('tripScan', null); if (S0) phoneDraw(S0);   // 판 -458 지난번 결과 바로
+    if (!S0 || Date.now() - (S0.at || 0) > 12 * 3600000) tripScanRun(false).then(R => { if (R && R.geo && sb.isConnected && !busy && view === 'main') phoneDraw(R); }); }
 }
 function ptOpen() {
   const G = window.mdNativePhotos, app = !!(G && G.range);
@@ -17059,7 +17150,7 @@ function viewMyList() {
   const sumEl = t => el('div', { class: 'ml-sum', text: t });
   const linkEl = (t, on) => el('button', { class: 'ml-link', type: 'button', onclick: on }, el('span', { text: t }), el('i', { text: '›' }));
   function tripView() { const L = byG.trip, nd = L.reduce((s0, x) => s0 + (x.album ? x.info.days || 1 : 1), 0);
-    return [wsCard(WS(), () => { mode = 'world'; draw(); }), sumEl(`${L.length}번의 여행 · ${nd}일`), linkEl('지난 사진에서 여행 찾기', pfOpen), viewMyList.sug || (viewMyList.sug = tripSugBox()), ...listRows(L)]; }   // 판 -439: 찾은 여행 카드 위로(카드가 많으면 맨 아래에 묻혔음)
+    return [wsCard(WS(), () => { mode = 'world'; draw(); }), sumEl(`${L.length}번의 여행 · ${nd}일`), linkEl(pfLabel(), pfOpen), ...listRows(L)]; }   // 판 -439: 찾은 여행 카드 위로(카드가 많으면 맨 아래에 묻혔음)
   // 판 -424 다닌 나라: 처음 그릴 때 모르는 칸을 찾고, 다 찾으면 여행 칸·나라 칸을 다시 그려요
   let wsS = null; const WS = () => { if (wsS) return wsS; wsS = wsStats(list);
     if (wsS.need.size) { const run = wsLookup(wsS.need, (i, n) => { if (i === n || i % 8 === 0) { wsS = null; if (['trip', 'world'].includes(mode) && body.isConnected) draw(); } }); }
@@ -17109,7 +17200,7 @@ function viewMyList() {
     const on = mode === 'world' ? 'trip' : mode === 'peaks' ? 'hike' : mode === 'food' ? 'life' : mode;
     tabs.replaceChildren(...GRP.filter(([g]) => byG[g].length || g === on).map(([g, nm]) => { const b = tab(g, nm); if (on === g) { b.className = 'on'; b.setAttribute('aria-pressed', 'true'); } return b; }), tab('cal', '달력'));
     const back = (g, nm) => el('button', { class: 'ml-back', type: 'button', text: `‹ ${nm}`, onclick: () => { mode = g; ls.set('myView', g); draw(); } });
-    body.replaceChildren(...(!list.length ? [el('div', { class: 'card sub center', text: '아직 저장한 기록이 없어요. 첫 화면에서 기록을 시작하거나, 예전 사진으로 지난 여행을 만들어 보세요.' }), viewMyList.sug || (viewMyList.sug = tripSugBox()), linkEl('지난 사진에서 여행 찾기', pfOpen)]
+    body.replaceChildren(...(!list.length ? [el('div', { class: 'card sub center', text: '아직 저장한 기록이 없어요. 첫 화면에서 기록을 시작하거나, 예전 사진으로 지난 여행을 만들어 보세요.' }), linkEl(pfLabel(), pfOpen)]
       : mode === 'world' ? [back('trip', '여행'), ...wsView(WS())] : mode === 'peaks' ? [back('hike', '산행'), ...peaksView(() => { if (mode === 'peaks') draw(); })] : mode === 'food' ? [back('life', '일상'), ...foodView()] : mode === 'cal' ? calendar()
       : mode === 'hike' ? hikeView() : mode === 'run' ? runView() : mode === 'life' ? lifeView() : tripView()).filter(Boolean));
   }
@@ -17911,6 +18002,8 @@ async function viewMyOne(t) {
         gapDays.length ? go('끊긴 길 채우기', gapGo, false, `기록이 끊겨 곧은 줄로 이어진 ${gapDays.reduce((s, d) => s + d[1], 0)}곳을 그때 찍은 사진 위치와 걷는 길로`) : null,   // 판 -389
         undoDays.length ? go('길 채우기 되돌리기', () => { undoDays.forEach(gapUndo); toastLater('채우기 전 길로 되돌렸어요'); location.reload(); }) : null,
         x.album && !GV && !live && dayIds.length >= 2 ? go('여행 나누기', () => albumSplitOpen(t), false, '두 여행이 하나로 묶였을 때 날짜에서 둘로') : null,   // 판 -454
+        !GV && !live && joinCands(t).length >= 2 ? go('여행으로 합치기', () => albumJoinOpen(t), false, '따로 된 날들을 여행 하나로') : null,   // 판 -458
+        !GV && (U => U && (U.id === t || Object.keys(U.wa || {}).includes(t)))(ls.get('albumJoinUndo', null)) ? go('합치기 되돌리기', () => { const b = albumJoinUndo(); toastLater('합치기 전으로 되돌렸어요'); location.href = './?my=1' + (b ? '&t=' + encodeURIComponent(b) : ''); }) : null,
         !GV && (U => U && (U.a.id === t || U.b === t))(ls.get('albumSplitUndo', null)) ? go('나누기 되돌리기', () => { const U = ls.get('albumSplitUndo', null); albumSplitUndo(); toastLater('나누기 전 여행으로 되돌렸어요'); location.href = './?my=1&t=' + encodeURIComponent(U.a.id); }) : null),
       live ? null : grp('만들기',
         hasPh ? go('포토스토리', () => photoStory(t), false, '사진 한 장 카드 · 카톡·인스타에 바로') : null,   // 판 -275
