@@ -4147,9 +4147,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.12.02-457-albumfind';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.12.02-457-film';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "지난 여행 찾기가 사진첩 앨범과 컴퓨터 폴더 안도 봐요 · 집 근처 나들이나 위치 없는 사진도 이름 붙인 앨범이면 추천해요 · 사진첩 앨범 목록에서 골라 이야기로 만들 수 있어요(새 MPD 앱)";
+const UI_NOTES = "영상 길이를 기록마다 알맞게 골라요(짧은 하루는 30초) · 한자리에 오래 머문 곳은 지도가 기지 않고 그곳 사진을 넘겨요 · 세 칸 영상 아래 칸이 비지 않아요 · 지난 여행 찾기가 사진첩 앨범과 컴퓨터 폴더 안도 봐요 · 집 근처 나들이나 위치 없는 사진도 이름 붙인 앨범이면 추천해요 · 사진첩 앨범 목록에서 골라 이야기로 만들 수 있어요(새 MPD 앱)";
 window.MPD_VER = UI_VER;
 // 판 -296 (사용자 'MPD는 좀 불안해, 가끔씩 딴 화면으로 바뀌고 사진도 바뀌고'): 화면을 한 번이라도 만졌으면 앱이 저절로 다시 불러오지 않아요
 var MD_TOUCHED = false;
@@ -7257,6 +7257,14 @@ async function filmAiHero(t, cand) {
 //   이제는 ① 사진 위치(GPS)로 길 위 자리를 다시 맞추고(시각으로 잡은 자리가 1km 넘게 어긋나면 찍은 곳에서 가장 가까운 길로, 길에서 3km 넘으면 안 씀)
 //   ② 가까운 사진(길 위 400m 안)끼리 한 '자리'로 묶고 ③ 영상 길이 안에 들어가는 만큼만 자리를 골라(날마다 한 곳 먼저, 사진 많은·★·메모 있는 곳)
 //   ④ 그 자리에서 카메라가 멈춰 있는 동안(phHolds) 아래 칸에 2×2로 넘겨 보여 줘요 → 화면에 나온 사진은 늘 지도 머리가 있는 곳에서 찍은 것
+// 판 -457 (사용자 '2분 골라져있었어' — 지난 영상 길이를 기억해 2.6km 하루에도 2분): 기록 영상 길이는 기록마다 내용에 맞게 앱이 골라요
+//   사진 4장 한 쪽(1.6초)씩 모두 넘길 시간 + 여러 날이면 날마다 5초 + 멀리 간 길이면 조금 더 → 15·30·45·60·90초 중 바로 위. 손으로 고른 길이는 그 영상에만
+function filmAutoSec(t, nPh) {
+  const days = String(t).startsWith('album_') ? ((albumGet(t) || {}).days || []) : [t];
+  let km = 0; for (const d of days) { const tr = trackLoad(d); for (let i = 1; i < tr.length; i++) km += dist(tr[i - 1][0], tr[i - 1][1], tr[i][0], tr[i][1]) / 1000; }
+  const want = 10 + Math.ceil((nPh || 0) / 4) * 1.6 + Math.max(0, days.length - 1) * 5 + (km > 5 ? 6 : 0) + (km > 50 ? 6 : 0);
+  return [15, 30, 45, 60, 90].find(v => v >= want) || 90;
+}
 var FILM_SP_PAGE = 1.6, FILM_SP_NEAR = 1000, FILM_SP_FAR = 3000, FILM_SP_GAP = 800;
 function filmSplitSel(F, P, D, o) {
   const { T, st } = o, days = o.days || [], runs = o.runs || [];
@@ -7291,7 +7299,7 @@ function filmSplitSel(F, P, D, o) {
   const firstOfDay = new Map(); for (const c of byScore) if (!firstOfDay.has(c.day)) firstOfDay.set(c.day, c);
   for (const c of [...firstOfDay.values()].sort((a, b) => b.score - a.score)) { if (pages <= 0) break; c.pg = 1; pages--; }
   for (const c of byScore) { if (pages <= 0) break; if (!c.pg) { c.pg = 1; pages--; } }
-  for (let more = true; more && pages > 0;) { more = false; for (const c of byScore) { if (pages <= 0) break; if (c.pg && c.pg < 3 && c.n > c.pg * 4) { c.pg++; pages--; more = true; } } }
+  for (let more = true; more && pages > 0;) { more = false; for (const c of byScore) { if (pages <= 0) break; if (c.pg && c.n > c.pg * 4) { c.pg++; pages--; more = true; } } }   // 판 -457 한 자리 3쪽 한도 뺌: 머문 곳 사진을 다 넘겨요
   // ④ 자리마다 보여 줄 사진(★·메모 먼저, 나머지는 고르게) → 찍은 차례로 쪽 나누기
   const holds = [], sel = cl.filter(c => c.pg);
   for (const c of sel) {
@@ -7365,6 +7373,15 @@ function filmDirector(o) {
     const e = Math.min(d, D - d) / (Math.min(D, runs.length ? walkL : D) * 0.08), rf = st.ramp + (1 - st.ramp) * filmEase(Math.min(1, e));
     raw[k] = 1 / Math.max(0.06, slowF * rf); W += raw[k];
   }
+  // 판 -457 (사용자 영상 '상당히 재미없다' — 2분 중 1분 반을 머문 자리 50m 위에서 기었음): 사진·들른 곳에서 늦추는 시간을
+  //   고르게 갈 때보다 50% 넘게 더 쓰지 않게 — 머문 곳은 카메라가 기지 않고 멈춰서 사진을 넘겨요(phHolds)
+  //   + 한자리에서 오래 머물며 생긴 GPS 흔들림(앞뒤 150m를 가도 곧은 거리 60m 안)은 거리만 늘리니 거의 건너뛰어요(0.08배)
+  const still = new Uint8Array(K + 1);
+  if (o.P && o.P.length > 2) for (let k = 1; k <= K; k++) { if (rk[k]) continue; const d = D * (k - 0.5) / K; if (d < 150 || d > D - 150) continue;
+    const a = filmAt(o.P, d - 150), b = filmAt(o.P, d + 150); if (a && b && dist(a.lat, a.lng, b.lat, b.lng) < 60) still[k] = 1; }
+  { let n0 = 0, ex = 0; for (let k = 1; k <= K; k++) if (!rk[k] && !still[k]) { n0++; ex += raw[k] - 1; }
+    const f = n0 && ex > n0 * 0.5 ? n0 * 0.5 / ex : 1; W = 0;
+    for (let k = 1; k <= K; k++) if (!rk[k]) { raw[k] = still[k] ? 0.08 : 1 + (raw[k] - 1) * f; W += raw[k]; } }
   const cell = D / K, walkT = avail - Tf;
   for (let k = 1; k <= K; k++) { const r = rk[k]; c[k] = c[k - 1] + (r ? r.T * cell / Math.max(cell, r.b - r.a) : W ? raw[k] * walkT / W : 0); }
   { const f = avail / (c[K] || 1); for (let k = 1; k <= K; k++) c[k] *= f; }   // 칸 끝이 덩어리에 걸친 만큼 어긋난 것을 맞춤 (초 단위)
@@ -7734,9 +7751,10 @@ html.n-page .fm .fm-card:not(.dk) h2,html.n-page .fm-keep h2{color:#15202B!impor
   if (IN_KAKAO && !FILM_TEST && S.plan) { try { if (!sessionStorage.getItem('filmKakaoOut')) { sessionStorage.setItem('filmKakaoOut', '1'); setTimeout(() => filmKakaoOut(S.plan), 400); } } catch {} }   // 계획 영상 주소인데 이 휴대폰(이 브라우저)에 그 계획이 없을 때 → 기록으로 넘어가지 않게
   if (planMiss) S.rec = '';
   if (S.rec && !S.plan) opt.style = styMan()[S.rec] || filmAutoStyle(S.rec);
+  if (!S.plan) opt.sec = 30;   // 판 -457 사진 수를 알면 drawPhs에서 filmAutoSec로
   if (S.plan) { S.rec = ''; const po = ls.get('filmOptPlan', null); if (po) Object.assign(opt, po); else { opt.style = 'trip'; opt.sec = Math.max(opt.sec, 60); } opt.hide = false; }   // 🗓 계획 영상: 처음엔 여행 스타일·1분
   const KEEP = ['style', 'ratio', 'map', 'sec', 'vol', 'title', 'date', 'stats', 'elev', 'places', 'photos', 'rhythm', 'height', 'phTime', 'info'];
-  const save = () => { const o = {}; KEEP.forEach(k => { o[k] = opt[k]; }); o.music = opt.music === 'file' ? 'auto' : opt.music; ls.set(S.plan ? 'filmOptPlan' : 'filmOpt', o); };   // 계획 영상 설정은 따로
+  const save = () => { const o = {}; KEEP.forEach(k => { if (k === 'sec' && !S.plan) return; o[k] = opt[k]; }); o.music = opt.music === 'file' ? 'auto' : opt.music; ls.set(S.plan ? 'filmOptPlan' : 'filmOpt', o); };   // 계획 영상 설정은 따로   // 판 -457 기록 영상 길이는 기억하지 않음(기록마다 앱이 골라요)
   const cv = el('canvas', { width: FILM_W, height: FILM_H }), stage = el('div', { class: 'fm-stage' + (FILM_W > FILM_H ? ' land' : '') }, cv);
   const board = el('canvas', { class: 'fm-board', width: 640, height: 250 });
   const redraw = () => { filmDims(opt); stage.classList.toggle('land', FILM_W > FILM_H); if (!S.busy) { if (!stage.contains(cv)) stage.replaceChildren(cv); cv.width = FILM_W; cv.height = FILM_H; filmPoster(S, opt, cv); } filmBoard(S, opt, board); };
@@ -7749,6 +7767,10 @@ html.n-page .fm .fm-card:not(.dk) h2,html.n-page .fm-keep h2{color:#15202B!impor
   styPaint();
   const bar = el('i'), prog = el('div', { class: 'sub', text: '' }), result = el('div', { class: 'fm-card', style: 'display:none' });
   const go = el('button', { class: 'fm-go', type: 'button', text: '🎬 영상 만들기', onclick: () => { if (!S.busy) stage.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); filmMake(S, opt, { cv, bar, prog, result, go, stage }); } });
+  // 판 -457 길이: 기록 영상은 앱이 고른 길이에 '추천', 손으로 고르면 이 영상에만
+  const lenBox = el('div');
+  const lenPaint = () => { const rec = S.plan ? 60 : S.autoSec || 30; lenBox.replaceChildren(chips([[15, '15초'], [30, '30초'], [45, '45초'], [60, '1분'], [90, '1분 30초'], [120, '2분']].map(([v, tx]) => [v, v === rec ? tx + ' · 추천' : tx]), () => opt.sec, v => { opt.sec = v; S.secMan = true; })); };
+  lenPaint();
   // 강조할 사진(★): 누르면 크게·길게, 카메라도 그 자리에서 더 천천히 (기록마다 따로 기억)
   const phCard = el('div', { class: 'fm-card', style: 'display:none' });
   const drawPhs = async () => {
@@ -7756,6 +7778,7 @@ html.n-page .fm .fm-card:not(.dk) h2,html.n-page .fm-keep h2{color:#15202B!impor
     if (!S.ph[t]) S.ph[t] = await filmPhotos(t);
     const L = S.ph[t]; if (t !== (S.gpx ? null : S.rec)) return;
     pickPaint(L.length);
+    if (!S.plan) { S.autoSec = filmAutoSec(t, L.length); if (!S.secMan) opt.sec = S.autoSec; lenPaint(); filmBoard(S, opt, board); }
     const offNote = opt.photos ? null : el('div', { class: 'fm-warn', text: "'보여 줄 것'에서 '그 자리에서 찍은 사진'이 꺼져 있어요. 켜야 영상에 사진이 들어가요." });
     if (!L.length) { phCard.style.display = ''; phCard.replaceChildren(el('h2', { text: '사진' }), el('div', { class: 'fm-warn', text: '이 기록에는 이 휴대폰에 저장된 사진이 없어요. 사진이 있는 기록을 고르거나, 사진이 든 백업 파일을 불러와 주세요.' }), ...(offNote ? [offNote] : [])); return; }
     const star = new Set(ls.get('filmStar:' + t, []) || []);
@@ -7768,7 +7791,7 @@ html.n-page .fm .fm-card:not(.dk) h2,html.n-page .fm-keep h2{color:#15202B!impor
       L.length > 10 ? el('button', { class: 'fm-more', type: 'button', text: `사진 ${L.length}장 모두 보기 ›`, onclick: e => { grid.classList.remove('cut'); e.currentTarget.remove(); } }) : null);
   };
   // 어떤 길로: 한 줄 카드(누르면 기록 고르기). 고르기 창은 휴대폰 기본 목록
-  const recSel = el('select', { 'aria-label': '기록 고르기', onchange: e => { S.rec = e.target.value; S.gpx = null; opt.style = styMan()[S.rec] || filmAutoStyle(S.rec); save(); styPaint(); redraw(); drawPhs(); pickPaint(); } },
+  const recSel = el('select', { 'aria-label': '기록 고르기', onchange: e => { S.rec = e.target.value; S.gpx = null; S.secMan = false; opt.style = styMan()[S.rec] || filmAutoStyle(S.rec); save(); styPaint(); redraw(); drawPhs(); pickPaint(); } },
     recs.map(r => el('option', { value: r.t, selected: r.t === S.rec ? true : null, text: `${new Date(r.at).toLocaleDateString('ko-KR')} · ${r.name}` })));
   let phN = null; const pickTx = el('div', { class: 'tx' }), pickIc = el('div', { class: 'ic' });
   const pickPaint = n => { if (n != null) phN = n; const r = recs.find(x => x.t === S.rec);
@@ -7799,7 +7822,7 @@ html.n-page .fm .fm-card:not(.dk) h2,html.n-page .fm-keep h2{color:#15202B!impor
     S.plan ? null : el('div', { class: 'fm-pick' }, pickIc, pickTx, el('span', { class: 'ch', text: recs.length ? '바꾸기 ›' : '' }), recs.length ? recSel : null),
     el('div', { class: 'fm-card' }, el('h2', { text: '스타일' }), styleBox),
     el('div', { class: 'fm-card' },
-      opt1('길이', chips([[15, '15초'], [30, '30초 · 추천'], [45, '45초'], [60, '1분'], [90, '1분 30초'], [120, '2분']], () => opt.sec, v => { opt.sec = v; })),
+      opt1('길이', lenBox),
       opt1('화면', chips([['9:16', '세로 · 휴대폰'], ['16:9', '가로 · TV'], ['split', '세 칸 · 지도와 사진']], () => opt.ratio, v => { opt.ratio = v; })),
       opt1('지도', chips([['sat', '🛰 위성 사진'], ['map', '🗺 일반 지도'], ['dark', '🌙 어두운 지도']], () => opt.map, v => { opt.map = v; }))),
     phCard,
@@ -7834,7 +7857,7 @@ async function filmBoard(S, opt, cv) {
   let F = { intro: [], outro: [], route: [] };
   if (opt.photos && src.t) { S.ph = S.ph || {}; if (!S.ph[src.t]) S.ph[src.t] = await filmPhotos(src.t); if (seq !== filmBoard.n) return; const star = new Set(ls.get('filmStar:' + src.t, []) || []); F = filmPhotoPlace(S.ph[src.t], P, D); [...F.intro, ...F.route, ...F.outro].forEach(g => { g.star = star.has(g.p.id); }); }
   const labels = filmLabels(src, P, D, opt, st), marks = filmMarks(src, P, D, TOT);
-  const plan = filmDirector({ D, T, st, adv, hl: filmHighlights(F.route, labels, marks, st), runs: filmRuns(P, D, filmDays(src, P).map(x => x.d)), days: filmDays(src, P) }), photos = filmPhotoTimes(F, plan, st, adv, T, src.t ? ls.get('walkPhOrder:' + src.t, null) : null);
+  const plan = filmDirector({ D, T, P, st, adv, hl: filmHighlights(F.route, labels, marks, st), runs: filmRuns(P, D, filmDays(src, P).map(x => x.d)), days: filmDays(src, P) }), photos = filmPhotoTimes(F, plan, st, adv, T, src.t ? ls.get('walkPhOrder:' + src.t, null) : null);
   const x0 = 24, x1 = Wd - 24, X = t => x0 + (x1 - x0) * t / T, F2 = (w, s) => `${w} ${s}px Pretendard, 'Noto Sans KR', sans-serif`;
   c.fillStyle = '#fff'; c.font = F2(800, 28); c.textAlign = 'left'; c.fillText(`${st.name} · ${T}초`, x0, 36);
   c.font = F2(600, 22); c.fillStyle = '#AEAEB2'; c.textAlign = 'right'; c.fillText(`사진 ${photos.length} · 장소 ${labels.length}`, x1, 36);
@@ -8378,11 +8401,11 @@ async function filmMake(S, opt, U) {
       let ai = null;   // 판 -349: ★가 없으면 AI가 사진을 보고 첫 사진을 골라요
       if (!cvG && !cand.some(g => g.star) && src.t && st.k !== 'sport') { say('AI가 첫 사진을 고르는 중…'); try { ai = await filmAiHero(src.t, cand); } catch (e) { toast('⚠ AI가 첫 사진을 못 골랐어요' + (e && e.message ? ` (${String(e.message).slice(0, 50)})` : ''), true); } }
       const aiG = ai ? cand.find(g => String(g.p.id) === String(ai.id)) : null; if (aiG) aiG.why = ai.why;
-      if (SPLIT) { spHero = cvG || cand.find(g => g.star) || aiG || null; heroG = null; }   // 세 칸: 화면 가득 대신 처음 장면 동안 아래 칸에
+      if (SPLIT) { spHero = cvG || cand.find(g => g.star) || aiG || cand[Math.floor(cand.length / 2)] || null; heroG = null; }   // 판 -457 고른 사진이 없어도 가운데 사진으로(아래 칸을 비워 두지 않게)   // 세 칸: 화면 가득 대신 처음 장면 동안 아래 칸에
       else heroG = cvG || cand.find(g => g.star) || aiG || big.find(g => g.p.m) || big[0] || cand[Math.floor(cand.length / 2)] || null;
     }
     const hero0 = (heroG ? FILM_HERO : 0) + (OPEN ? 1.4 : 0), spSel = SPLIT ? filmSplitSel(F, P, D, { T, st, hero: hero0, days, runs: runs0 }) : null;   // 판 -349 세 칸: 사진은 찍은 자리에서 멈춰서
-    const plan = filmDirector({ D, T, st, adv, hl: filmHighlights(spSel ? spSel.sel.map(c => ({ d: c.hd, star: true })) : F.route, labels, marks, st), runs: runs0, days, hero: hero0, phHolds: spSel ? spSel.holds : null });
+    const plan = filmDirector({ D, T, P, st, adv, hl: filmHighlights(spSel ? spSel.sel.map(c => ({ d: c.hd, star: true })) : F.route, labels, marks, st), runs: runs0, days, hero: hero0, phHolds: spSel ? spSel.holds : null });
     plan.tHero = heroG ? FILM_HERO : 0;
     let heroBm = null; if (heroG) { try { heroBm = await createImageBitmap(heroG.p.blob, { resizeWidth: 1080, resizeQuality: 'high' }); } catch { plan.tHero = 0; } }
     days.forEach(x => { const nx = days.find(q => q.n === x.n + 1), d1 = nx ? nx.d : D; x.names = labels.filter(l => l.d >= x.d && l.d < d1 && !l.stay && l.plan !== 'fly' && l.plan !== 'stay').concat(labels.filter(l => l.d >= x.d && l.d < d1 && l.stay)).map(l => l.name).filter((v, i, L) => v && L.indexOf(v) === i).slice(0, 3); });
@@ -8961,10 +8984,10 @@ async function filmMake(S, opt, U) {
             if (g0.p.ts) { const q = tzF(g0.p.ts); g2.fillStyle = 'rgba(255,255,255,.55)'; g2.font = FN(500, 22); g2.fillText(`${q.getMonth() + 1}월 ${q.getDate()}일 (${'일월화수목금토'[q.getDay()]}) ${q.getHours() < 12 ? '오전' : '오후'} ${(q.getHours() % 12) || 12}:${String(q.getMinutes()).padStart(2, '0')}`, tx, yy + 4); }
             const pa = Math.min(sp.a, Math.max(0.35, Math.min(1, (tt - sp.s) / 0.3)));
             c.fillStyle = '#0E1218'; c.fillRect(0, y0, W, SC); c.globalAlpha = sa * pa; c.drawImage(spPan, 0, y0); c.globalAlpha = sa;
-          } else if (spHero && tt < plan.tIn) {   // 판 -349 처음 장면: AI(또는 ★)가 고른 대표 사진 — 지도는 하늘에서 내려오는 중이라 '대표 사진'이라고 밝혀요
+          } else if (spHero && (tt < plan.tIn || !(plan.phHolds || []).some(h => h.t0 <= tt))) {   // 판 -457 첫 사진 자리 전까지 대표 사진(아래 칸을 비워 두지 않게)   // 판 -349 처음 장면: AI(또는 ★)가 고른 대표 사진 — 지도는 하늘에서 내려오는 중이라 '대표 사진'이라고 밝혀요
             if (spHeroBm === null) { try { spHeroBm = await createImageBitmap(spHero.p.blob, { resizeWidth: 640, resizeQuality: 'high' }); } catch { spHeroBm = 0; } }
             c.fillStyle = '#0E1218'; c.fillRect(0, y0, W, SC);
-            if (spHeroBm) { const m = 24, sq = SC - m * 2, k2 = Math.max(sq / spHeroBm.width, sq / spHeroBm.height), ha = Math.max(0, Math.min(1, (plan.tIn - tt) / 0.3));   // 첫 장(갤러리·카톡 미리보기)부터 보이게
+            if (spHeroBm) { const m = 24, sq = SC - m * 2, k2 = Math.max(sq / spHeroBm.width, sq / spHeroBm.height), ha = (plan.phHolds || []).length ? Math.max(0, Math.min(1, ((plan.phHolds[0].t0) - tt) / 0.3)) : Math.max(0, Math.min(1, (plan.tIn - tt) / 0.3));   // 첫 장(갤러리·카톡 미리보기)부터 보이게
               c.save(); c.globalAlpha = sa * ha; c.beginPath(); c.roundRect(m, y0 + m, sq, sq, 16); c.clip(); c.drawImage(spHeroBm, m + (sq - spHeroBm.width * k2) / 2, y0 + m + (sq - spHeroBm.height * k2) / 2, spHeroBm.width * k2, spHeroBm.height * k2); c.restore();
               const tx = m + sq + 26, tw = W - tx - m; c.save(); c.globalAlpha = sa * ha; c.textAlign = 'left';
               c.fillStyle = col; c.font = FN(800, 22); c.fillText('대표 사진', tx, y0 + m + 30);
@@ -8978,6 +9001,11 @@ async function filmMake(S, opt, U) {
             c.textAlign = 'left'; c.fillStyle = col; c.font = FN(800, 24); c.fillText(lb ? '지나는 곳' : days.length ? `${(dayAt(dh) || { n: 1 }).n}일차` : '오늘의 길', 32, y0 + 70);
             c.fillStyle = '#fff'; c.font = FN(800, 40); c.fillText(filmFit(c, lb ? lb.n : src.name, W - 64), 32, y0 + 126);
             c.fillStyle = 'rgba(255,255,255,.6)'; c.font = FN(600, 28); c.fillText(filmKm(shownAt(dh)), 32, y0 + 180);
+            // 판 -457 아래 칸을 글자만으로 두지 않게: 방금 지나온 사진 자리의 사진을 작게(지금 자리 사진이라고 하지 않음)
+            const ims = spImg && spImg.ims ? spImg.ims.filter(Boolean).slice(0, 4) : [];
+            if (ims.length && SC > 300) { const gap = 10, sz = Math.min(150, (W - 64 - gap * 3) / 4, SC - 250); if (sz > 60) {
+              c.fillStyle = 'rgba(255,255,255,.55)'; c.font = FN(600, 20); c.fillText('방금 지나온 곳', 32, y0 + 222);
+              ims.forEach((im, i) => { const x = 32 + i * (sz + gap), y = y0 + 236, k2 = Math.max(sz / im.width, sz / im.height); c.save(); c.globalAlpha = sa * 0.85; c.beginPath(); c.roundRect(x, y, sz, sz, 10); c.clip(); c.drawImage(im, x + (sz - im.width * k2) / 2, y + (sz - im.height * k2) / 2, im.width * k2, im.height * k2); c.restore(); }); } }
           }
           c.restore();
         }
