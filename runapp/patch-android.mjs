@@ -243,7 +243,7 @@ public class MdAppPlugin extends Plugin {
 
     void queryRange(PluginCall call) {
         long from = call.getLong("from", 0L), to = call.getLong("to", 0L);
-        String only = call.getString("bucket", null);   // 판 -456 앨범(폴더) 하나만
+        String only = call.getString("bucket", null);   // 판 -457 앨범(폴더) 하나만
         boolean loc = Build.VERSION.SDK_INT >= 24 && (Build.VERSION.SDK_INT < 29 || getPermissionState("mediaLoc") == PermissionState.GRANTED);
         JSArray items = new JSArray();
         Uri base = MediaStore.Images.Media.EXTERNAL_CONTENT_URI;
@@ -295,7 +295,7 @@ public class MdAppPlugin extends Plugin {
         long from = call.getLong("from", 0L), to = call.getLong("to", 0L), gap = call.getLong("gap", 1800000L);
         boolean loc = Build.VERSION.SDK_INT >= 24 && (Build.VERSION.SDK_INT < 29 || getPermissionState("mediaLoc") == PermissionState.GRANTED);
         JSArray ts = new JSArray(), geo = new JSArray(), bn = new JSArray(), bk = new JSArray(); long lastGeo = Long.MIN_VALUE / 2; int reads = 0;
-        java.util.HashMap<String, Integer> bix = new java.util.HashMap<>();   // 판 -456 사진마다 앨범(폴더) 이름 번호 — 앨범마다 여행 찾기
+        java.util.HashMap<String, Integer> bix = new java.util.HashMap<>();   // 판 -457 사진마다 앨범(폴더) 이름 번호 — 앨범마다 여행 찾기
         Uri base = MediaStore.Images.Media.EXTERNAL_CONTENT_URI;
         String[] proj = { MediaStore.Images.Media._ID, MediaStore.Images.Media.DATE_TAKEN, MediaStore.Images.Media.BUCKET_DISPLAY_NAME };
         String sel = MediaStore.Images.Media.DATE_TAKEN + " >= ? AND " + MediaStore.Images.Media.DATE_TAKEN + " <= ?";

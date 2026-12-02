@@ -705,7 +705,7 @@ await test('내 MPD: 다닌 나라 통계', async page => {
   ok(before === after, '통계는 기록을 고치지 않아요');
   noErr(page, '다닌 나라 자세히');
 });
-await test('앨범·폴더 안도 여행 찾기 · 집 근처·위치 없는 사진도 이름 붙인 앨범이면 (판 -456)', async page => {
+await test('앨범·폴더 안도 여행 찾기 · 집 근처·위치 없는 사진도 이름 붙인 앨범이면 (판 -457)', async page => {
   await page.goto(BASE + '?my=1'); await sleep(400);
   const r = await page.evaluate(async () => {
     const D = 864e5, day0 = Date.parse('2025-10-15T10:00:00+09:00'), ts = [], bk = [], geo = [];
@@ -2477,7 +2477,7 @@ await test('여행 사진 고르기 · 시작부터 끝까지 모두 보이고 �
   noErr(page, '여행 사진 고르기');
 });
 
-await test('사진 줄 · 가운데 사진 저절로 고르기 · 누르면 가운데로 (판 -444)', async page => {
+await test('사진 줄 · 가운데 사진 저절로 고르기 · 누르면 가운데로 · 지도가 따라감 (판 -444·-456)', async page => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(BASE + '?my=1'); await sleep(500);
   await page.evaluate(async () => {
@@ -2496,12 +2496,16 @@ await test('사진 줄 · 가운데 사진 저절로 고르기 · 누르면 가�
     const centered = mid(tgt) < 20, sel6 = tgt.classList.contains('sel'), big0 = !!document.querySelector('img[alt="찍은 사진"]');
     g.scrollBy({ left: tgt.getBoundingClientRect().width * 2.2 }); await W(700);
     const now = g.querySelector('.sel'), auto = now && now !== tgt && mid(now) < tgt.getBoundingClientRect().width;
+    // 판 -456: 고른 사진 자리로 지도가 따라가요(지도 가운데 가까이에 파란 동그라미)
+    const mp = document.querySelector('.vw-mapw .leaflet-container') || document.querySelector('.leaflet-container'), pin = document.querySelector('.ph-sel'), ma = mp.getBoundingClientRect(), pa = pin.getBoundingClientRect();
+    const follow = Math.hypot(pa.left + pa.width / 2 - (ma.left + ma.width / 2), pa.top + pa.height / 2 - (ma.top + ma.height / 2)) < 30;
     now.click(); await W(400);
-    return { first, centered, sel6, big0, auto, big: !!document.querySelector('img[alt="찍은 사진"]'), same: [...g.querySelectorAll('img[data-pid]')].map(e => e.dataset.pid).join() === ord0, pin: document.querySelectorAll('.ph-sel').length };
+    return { first, centered, sel6, big0, auto, follow, big: !!document.querySelector('img[alt="찍은 사진"]'), same: [...g.querySelectorAll('img[data-pid]')].map(e => e.dataset.pid).join() === ord0, pin: document.querySelectorAll('.ph-sel').length };
   });
   ok(r.first === 1, '처음에 가운데 사진이 골라져 있어야 해요: ' + JSON.stringify(r));
   ok(r.centered && r.sel6 && !r.big0, '누른 사진이 가운데로 오고 골라져야 해요(크게는 아님): ' + JSON.stringify(r));
   ok(r.auto && r.pin === 1, '넘기다 멈추면 가운데 사진이 골라져야 해요: ' + JSON.stringify(r));
+  ok(r.follow, '넘기면 지도가 고른 사진 자리로 따라가야 해요(판 -456): ' + JSON.stringify(r));
   ok(r.big && r.same, '가운데(골라진) 사진을 누르면 크게, 사진 차례는 그대로: ' + JSON.stringify(r));
   noErr(page, '사진 줄 가운데');
 });
