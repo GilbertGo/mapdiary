@@ -10,7 +10,7 @@ import { chromium } from 'playwright';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const LEAF = path.join(ROOT, 'tests/node_modules/leaflet/dist');
-const EXPOSE = ['albumSplitUndo', 'tripFind', 'albumsMergeIn', 'tsLegKind', 'updNote', 'ptSimplify', 'lsRoom', 'trackModesCalc', 'ls', 'lsUse', 'tripGeoThin', 'pfRead', 'pfFind', 'tripHome', 'planNameNear', 'famPick', 'famKr', 'tsDayData', 'addPhotos', 'phDedupe', 'tsSame', 'tripPhotoPick', 'photoDayOf', 'photoAddFiles', 'cloudSync', 'recSig', 'recPack', 'planOwnNear', 'planOwnHero', 'planRealDay', 'planDayOfTs', 'planSeenT', 'planDone', 'tripLocEnd', 'photoReplace', 'photoPlace', 'modeGrid', 'crewGet', 'photoLive', 'icoSvg', 'mateAdd', 'mateList', 'mateDel', 'mateBig', 'origFind', 'origGet', 'origCfg', 'sealRaw', 'openRaw', 'albumDayN', 'dayNameFix', 'albumPlan', 'spotMarkers', 'nmDeclutter', 'gapFill', 'gapUndo', 'trackGaps', 'hzKind', 'planRealSegs', 'tripAutoEnsure', 'albumRoll', 'planPast', 'mapHzArgs', 'destFx', 'cardDistStats', 'trackStats', 'recApply', 'permSheet', 'koNameInfo', 'koPlaceCC', 'koHanjaLoad', 'expWho', 'planAskName', 'permOf', 'permIsV', 'trSet', 'planPhotos', 'filmTripRange', 'filmInset', 'filmAutoStyle', 'photoPut', 'photoDel', 'photoList', 'planSave', 'planDel', 'planAll', 'planMerge', 'errSheet', 'trackAdd', 'trackLoad', 'trackStats', 'trackModes', 'flyFlags', 'planCopy', 'planPack', 'planUnpack', 'backupMake', 'backupLoad', 'goneMark', 'recMerge', 'trRoom', 'trSet', 'autoFix', 'autoSt', 'expCalc', 'expGuess', 'decoSync', 'planHeroAll', 'planHeroTake', 'tripMeSync', 'trLocOne', 'trLoginNeed', 'permIsV0', 'ptMake', 'ptOpen', 'ptWallTs', 'ptRoute', 'cRecordSheet', 'filmSplitSel', 'filmSplitAt', 'filmDirector', 'filmPhotoPlace', 'filmAt', 'FILM_STYLES', 'filmAiHero', 'vtGet', 'koHanjaWire', 'filmPath', 'filmCoverG', 'stepDayFeed', 'guestLink', 'guestDrop', 'shrinkImage', 'mapTiles', 'showPhoto', 'galleryOffer', 'stepSample', 'stepShake', 'gapAuto', 'photoPtsFill', 'ptFixDays'];
+const EXPOSE = ['filmAutoSec', 'albumSplitUndo', 'tripFind', 'albumsMergeIn', 'tsLegKind', 'updNote', 'ptSimplify', 'lsRoom', 'trackModesCalc', 'ls', 'lsUse', 'tripGeoThin', 'pfRead', 'pfFind', 'tripHome', 'planNameNear', 'famPick', 'famKr', 'tsDayData', 'addPhotos', 'phDedupe', 'tsSame', 'tripPhotoPick', 'photoDayOf', 'photoAddFiles', 'cloudSync', 'recSig', 'recPack', 'planOwnNear', 'planOwnHero', 'planRealDay', 'planDayOfTs', 'planSeenT', 'planDone', 'tripLocEnd', 'photoReplace', 'photoPlace', 'modeGrid', 'crewGet', 'photoLive', 'icoSvg', 'mateAdd', 'mateList', 'mateDel', 'mateBig', 'origFind', 'origGet', 'origCfg', 'sealRaw', 'openRaw', 'albumDayN', 'dayNameFix', 'albumPlan', 'spotMarkers', 'nmDeclutter', 'gapFill', 'gapUndo', 'trackGaps', 'hzKind', 'planRealSegs', 'tripAutoEnsure', 'albumRoll', 'planPast', 'mapHzArgs', 'destFx', 'cardDistStats', 'trackStats', 'recApply', 'permSheet', 'koNameInfo', 'koPlaceCC', 'koHanjaLoad', 'expWho', 'planAskName', 'permOf', 'permIsV', 'trSet', 'planPhotos', 'filmTripRange', 'filmInset', 'filmAutoStyle', 'photoPut', 'photoDel', 'photoList', 'planSave', 'planDel', 'planAll', 'planMerge', 'errSheet', 'trackAdd', 'trackLoad', 'trackStats', 'trackModes', 'flyFlags', 'planCopy', 'planPack', 'planUnpack', 'backupMake', 'backupLoad', 'goneMark', 'recMerge', 'trRoom', 'trSet', 'autoFix', 'autoSt', 'expCalc', 'expGuess', 'decoSync', 'planHeroAll', 'planHeroTake', 'tripMeSync', 'trLocOne', 'trLoginNeed', 'permIsV0', 'ptMake', 'ptOpen', 'ptWallTs', 'ptRoute', 'cRecordSheet', 'filmSplitSel', 'filmSplitAt', 'filmDirector', 'filmPhotoPlace', 'filmAt', 'FILM_STYLES', 'filmAiHero', 'vtGet', 'koHanjaWire', 'filmPath', 'filmCoverG', 'stepDayFeed', 'guestLink', 'guestDrop', 'shrinkImage', 'mapTiles', 'showPhoto', 'galleryOffer', 'stepSample', 'stepShake', 'gapAuto', 'photoPtsFill', 'ptFixDays'];
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.json': 'application/json', '.webmanifest': 'application/json', '.txt': 'text/plain; charset=utf-8' };
 
 // 저장소를 /mapdiary/ 주소로 띄움 (GitHub Pages와 같은 모양)
@@ -1002,6 +1002,38 @@ await test('세 칸 영상 · 아래 칸 사진은 늘 지도 머리가 있는 �
   ok(r.days >= 22, '사진이 안 나오는 날이 있어요 ' + r.days + '/22');
   ok(r.shown >= 80, '사진이 너무 적게 나와요 ' + r.shown);
   ok(r.lastT1 <= r.tEnd + 0.01, '사진 멈춤이 끝 장면을 넘어가요');
+  console.log('   ' + JSON.stringify(r));
+});
+
+// 판 -456 (사용자 영상 '상당히 재미없다' — 2.6km·사진 19장 하루에 2분, 1분 반을 머문 자리 50m 위에서 기었음)
+await test('영상 · 머문 곳은 기지 않고 사진을 넘김 · 길이는 기록에 맞게 (판 -456)', async page => {
+  await seed(page); await page.goto(BASE); await sleep(800);
+  const r = await page.evaluate(() => {
+    const P = []; let d = 0, prev = null; const t0 = Date.UTC(2025, 6, 30, 0, 0);
+    const add = (lat, lng, t) => { if (prev) d += Math.hypot((lat - prev.lat) * 111000, (lng - prev.lng) * 85000); P.push({ lat, lng, ts: t, d, g: d }); prev = { lat, lng }; };
+    for (let i = 0; i <= 30; i++) add(35.15 + i * 0.0004, 128.20, t0 + i * 60000);   // 1.3km 걸어 들어가서
+    for (let i = 1; i <= 300; i++) add(35.162 + Math.sin(i) * 0.00008, 128.20 + Math.cos(i * 1.7) * 0.0001, t0 + 30 * 60000 + i * 72000);   // 6시간 머묾(흔들림)
+    const n0 = P.length; for (let i = 1; i <= 30; i++) add(35.162 + i * 0.0004, 128.20 + i * 0.0001, P[n0 - 1].ts + i * 60000);   // 다시 1.3km
+    const D = P[P.length - 1].d, L = [];
+    for (let j = 0; j < 18; j++) { const q = P[31 + j * 15]; L.push({ id: 'p' + j, lat: q.lat, lng: q.lng, ts: q.ts, blob: 1 }); }
+    L.push({ id: 'p18', lat: P[P.length - 1].lat, lng: P[P.length - 1].lng, ts: P[P.length - 1].ts, blob: 1 });
+    const F = __T.filmPhotoPlace(L, P, D), st = __T.FILM_STYLES.trip, out = {};
+    // 기록 한 줄로 앱이 고르는 길이
+    const tr = P.map(q => [q.lat, q.lng, q.ts]); localStorage.setItem('track:walk_bor1', JSON.stringify(tr));
+    out.auto = __T.filmAutoSec('walk_bor1', 19);
+    for (const T of [out.auto, 120]) {
+      const sel = __T.filmSplitSel(F, P, D, { T, st, hero: 1.4, days: [], runs: [] });
+      const plan = __T.filmDirector({ D, T, P, st, adv: { rh: 1.3, z: 0, phK: 1, info: 1 }, hl: F.route.map(g => ({ d: g.d, w: 1 })), runs: [], days: [], hero: 1.4, phHolds: sel.holds });
+      const a = P[31].d, b = P[n0 - 1].d; let crawl = 0, ids = new Set();
+      for (let f = 0; f < T * 30; f++) { const tt = f / 30, at = __T.filmSplitAt(plan, tt); if (at) { at.ps.forEach(g => ids.add(g.p.id)); continue; }
+        if (tt < plan.tIn || tt > plan.tIn + plan.tRun) continue; const dd = plan.dOfT(tt); if (dd >= a && dd <= b) crawl++; }
+      out['T' + T] = { crawl: +(crawl / 30 / plan.tRun).toFixed(2), shown: ids.size, stay: +(D && (b - a) / D).toFixed(2) };
+    }
+    return out;
+  });
+  ok(r.auto === 30, '2.6km·사진 19장 하루는 30초: ' + r.auto);
+  ok(r.T30.crawl <= 0.4 && r.T120.crawl <= 0.4, '머문 자리 위를 기는 시간이 따라가기의 40% 넘지 않아요: ' + JSON.stringify(r));
+  ok(r.T30.shown >= 16 && r.T120.shown >= 18, '머문 곳 사진을 거의 다 넘겨요: ' + JSON.stringify(r));
   console.log('   ' + JSON.stringify(r));
 });
 
