@@ -10,7 +10,7 @@ import { chromium } from 'playwright';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const LEAF = path.join(ROOT, 'tests/node_modules/leaflet/dist');
-const EXPOSE = ['albumJoin', 'albumJoinUndo', 'joinCands', 'filmAutoSec', 'pfOpen', 'albSugs', 'sugAll', 'tripScanRun', 'pfAlb', 'albumSplitUndo', 'tripFind', 'albumsMergeIn', 'tsLegKind', 'updNote', 'ptSimplify', 'lsRoom', 'trackModesCalc', 'ls', 'lsUse', 'tripGeoThin', 'pfRead', 'pfFind', 'tripHome', 'planNameNear', 'famPick', 'famKr', 'tsDayData', 'addPhotos', 'phDedupe', 'tsSame', 'tripPhotoPick', 'photoDayOf', 'photoAddFiles', 'cloudSync', 'recSig', 'recPack', 'planOwnNear', 'planOwnHero', 'planRealDay', 'planDayOfTs', 'planSeenT', 'planDone', 'tripLocEnd', 'photoReplace', 'photoPlace', 'modeGrid', 'crewGet', 'photoLive', 'icoSvg', 'mateAdd', 'mateList', 'mateDel', 'mateBig', 'origFind', 'origGet', 'origCfg', 'sealRaw', 'openRaw', 'albumDayN', 'dayNameFix', 'albumPlan', 'spotMarkers', 'nmDeclutter', 'gapFill', 'gapUndo', 'trackGaps', 'hzKind', 'planRealSegs', 'tripAutoEnsure', 'albumRoll', 'planPast', 'mapHzArgs', 'destFx', 'cardDistStats', 'trackStats', 'recApply', 'permSheet', 'koNameInfo', 'koPlaceCC', 'koHanjaLoad', 'expWho', 'planAskName', 'permOf', 'permIsV', 'trSet', 'planPhotos', 'filmTripRange', 'filmInset', 'filmAutoStyle', 'photoPut', 'photoDel', 'photoList', 'planSave', 'planDel', 'planAll', 'planMerge', 'errSheet', 'trackAdd', 'trackLoad', 'trackStats', 'trackModes', 'flyFlags', 'planCopy', 'planPack', 'planUnpack', 'backupMake', 'backupLoad', 'goneMark', 'recMerge', 'trRoom', 'trSet', 'autoFix', 'autoSt', 'expCalc', 'expGuess', 'decoSync', 'planHeroAll', 'planHeroTake', 'tripMeSync', 'trLocOne', 'trLoginNeed', 'permIsV0', 'ptMake', 'ptOpen', 'ptWallTs', 'ptRoute', 'cRecordSheet', 'filmSplitSel', 'filmSplitAt', 'filmDirector', 'filmPhotoPlace', 'filmAt', 'FILM_STYLES', 'filmAiHero', 'vtGet', 'koHanjaWire', 'filmPath', 'filmCoverG', 'stepDayFeed', 'guestLink', 'guestDrop', 'shrinkImage', 'mapTiles', 'showPhoto', 'galleryOffer', 'stepSample', 'stepShake', 'gapAuto', 'photoPtsFill', 'ptFixDays'];
+const EXPOSE = ['tsGet', 'tsLoad', 'albumJoin', 'albumJoinUndo', 'joinCands', 'filmAutoSec', 'pfOpen', 'albSugs', 'sugAll', 'tripScanRun', 'pfAlb', 'albumSplitUndo', 'tripFind', 'albumsMergeIn', 'tsLegKind', 'updNote', 'ptSimplify', 'lsRoom', 'trackModesCalc', 'ls', 'lsUse', 'tripGeoThin', 'pfRead', 'pfFind', 'tripHome', 'planNameNear', 'famPick', 'famKr', 'tsDayData', 'addPhotos', 'phDedupe', 'tsSame', 'tripPhotoPick', 'photoDayOf', 'photoAddFiles', 'cloudSync', 'recSig', 'recPack', 'planOwnNear', 'planOwnHero', 'planRealDay', 'planDayOfTs', 'planSeenT', 'planDone', 'tripLocEnd', 'photoReplace', 'photoPlace', 'modeGrid', 'crewGet', 'photoLive', 'icoSvg', 'mateAdd', 'mateList', 'mateDel', 'mateBig', 'origFind', 'origGet', 'origCfg', 'sealRaw', 'openRaw', 'albumDayN', 'dayNameFix', 'albumPlan', 'spotMarkers', 'nmDeclutter', 'gapFill', 'gapUndo', 'trackGaps', 'hzKind', 'planRealSegs', 'tripAutoEnsure', 'albumRoll', 'planPast', 'mapHzArgs', 'destFx', 'cardDistStats', 'trackStats', 'recApply', 'permSheet', 'koNameInfo', 'koPlaceCC', 'koHanjaLoad', 'expWho', 'planAskName', 'permOf', 'permIsV', 'trSet', 'planPhotos', 'filmTripRange', 'filmInset', 'filmAutoStyle', 'photoPut', 'photoDel', 'photoList', 'planSave', 'planDel', 'planAll', 'planMerge', 'errSheet', 'trackAdd', 'trackLoad', 'trackStats', 'trackModes', 'flyFlags', 'planCopy', 'planPack', 'planUnpack', 'backupMake', 'backupLoad', 'goneMark', 'recMerge', 'trRoom', 'trSet', 'autoFix', 'autoSt', 'expCalc', 'expGuess', 'decoSync', 'planHeroAll', 'planHeroTake', 'tripMeSync', 'trLocOne', 'trLoginNeed', 'permIsV0', 'ptMake', 'ptOpen', 'ptWallTs', 'ptRoute', 'cRecordSheet', 'filmSplitSel', 'filmSplitAt', 'filmDirector', 'filmPhotoPlace', 'filmAt', 'FILM_STYLES', 'filmAiHero', 'vtGet', 'koHanjaWire', 'filmPath', 'filmCoverG', 'stepDayFeed', 'guestLink', 'guestDrop', 'shrinkImage', 'mapTiles', 'showPhoto', 'galleryOffer', 'stepSample', 'stepShake', 'gapAuto', 'photoPtsFill', 'ptFixDays'];
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.json': 'application/json', '.webmanifest': 'application/json', '.txt': 'text/plain; charset=utf-8' };
 
 // 저장소를 /mapdiary/ 주소로 띄움 (GitHub Pages와 같은 모양)
@@ -705,6 +705,25 @@ await test('내 MPD: 다닌 나라 통계', async page => {
   ok(before === after, '통계는 기록을 고치지 않아요');
   noErr(page, '다닌 나라 자세히');
 });
+await test('사진첩 전체 훑기 · 3년 넘은 사진도, 2년 비면 멈춤 · 큰 결과는 큰 저장소로 (판 -459)', async page => {
+  await page.goto(BASE + '?my=1'); await sleep(400);
+  const r = await page.evaluate(async () => { const D = 864e5, now = Date.now(), calls = [], ts = [], geo = [];
+    for (let y = 0; y < 8; y++) for (let d = 0; d < 365; d += 2) { const t = now - (y * 365 + d) * D; ts.push(t); geo.push([t, 37.4 + (d % 7) * 0.05, 127.1 + (y % 3) * 0.05]); }   // 8년 치
+    for (let i = 0; i < 30; i++) { const t = now - 6 * 365 * D + i * 3600000; ts.push(t); geo.push([t, 42.88, -8.54]); }   // 6년 전 산티아고
+    localStorage.removeItem('tripScan');
+    window.mdNativePhotos = { scan: async (f, t) => { calls.push([f, t]); const I = ts.filter(x => x >= f && x <= t); return { perm: true, ts: I, bk: I.map(() => 0), bn: ['Camera'], geo: geo.filter(g => g[0] >= f && g[0] <= t) }; }, between: async () => [], range: async () => ({ items: [] }) };
+    const S = await __T.tripScanRun(false), old = Math.min(...Object.keys(S.n).map(k => Date.parse(k)));
+    const inLs = !!localStorage.getItem('tripScan'), mem = __T.tsGet();
+    return { years: (now - old) / D / 365, all: S.all, chunks: calls.length, inLs, memDays: Object.keys(mem.n).length, sant: S.geo.some(g => g[1] > 42) };
+  });
+  ok(r.years > 7.5 && r.all === 1 && r.sant, '3년 넘은 사진까지: ' + JSON.stringify(r));
+  ok(r.chunks < 30, '사진 없는 해는 2년 비면 멈춰요: ' + r.chunks);
+  ok(!r.inLs && r.memDays > 1000, '큰 결과는 작은 저장 칸 말고 큰 저장소로: ' + JSON.stringify(r));
+  await page.goto(BASE + '?my=1'); await sleep(600);
+  const back = await page.evaluate(async () => { const S = await __T.tsLoad(); return S && Object.keys(S.n).length; });
+  ok(back > 1000, '다시 켜도 큰 저장소에서 읽어요: ' + back);
+});
+
 await test('여행으로 합치기 · 따로 된 날을 여행 하나로, 되돌리기 · 사진첩 창에 찾은 여행·앨범 바로 · 새 앱 깔면 앨범 다시 훑기 (판 -458)', async page => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(BASE + '?my=1'); await sleep(400);

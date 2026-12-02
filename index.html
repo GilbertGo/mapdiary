@@ -4222,9 +4222,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.12.03-458-join';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.12.03-459-scanall';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "목록에서 빠져 날마다 따로 보이던 예전 여행을 다시 하나로 묶었어요 · 기록이나 여행 ⋯ 에서 여행으로 합치기를 할 수 있어요(되돌리기도 있어요) · 지난 사진에서 여행 찾기 창을 열면 찾은 여행과 앨범이 바로 보여요 · 새 앱을 깔면 앨범을 바로 다시 찾아요";
+const UI_NOTES = "지난 사진에서 여행 찾기가 사진첩 전체를 훑어요(예전엔 3년 치만) · 처음 한 번은 몇 분 걸려요";
 window.MPD_VER = UI_VER;
 // 판 -296 (사용자 'MPD는 좀 불안해, 가끔씩 딴 화면으로 바뀌고 사진도 바뀌고'): 화면을 한 번이라도 만졌으면 앱이 저절로 다시 불러오지 않아요
 var MD_TOUCHED = false;
@@ -16282,17 +16282,21 @@ async function tripScanRun(ask) {
   const G = window.mdNativePhotos; if (!G || !G.scan) return null;
   if (tripScanRun.p) return tripScanRun.p;
   return tripScanRun.p = (async () => {
-    const S = ls.get('tripScan', null) || { to: 0, geo: [], n: {} }, now = Date.now();
+    await tsLoad(); const S = tsGet() || { to: 0, geo: [], n: {} }, now = Date.now();
     // 판 -457 앨범마다 찾기: 앨범 이름(bn·bk)을 처음 받을 때는 3년 치를 다시 훑어요
     // 판 -458: 새 앱인지 먼저 한 달 치로 물어봐요(예전엔 예전 앱 때 한 번 열면 새 앱을 깔아도 일주일 동안 다시 안 훑어서 앨범이 안 나왔음)
     let full = false;
     if (S.alv !== 1) { let pr = null; try { pr = await G.scan(now - 30 * 864e5, now, ask); } catch {} if (pr && pr.perm === false) return { perm: false };
       if (pr && Array.isArray(pr.bn)) full = true; else { S.alv = -1; } }
-    const d0 = new Date(S.to && !full ? S.to - 2 * 864e5 : now - 3 * 365 * 864e5); d0.setHours(0, 0, 0, 0); const from = +d0;
-    const geo = [], n = {}, al = {}; let gotAl = false;
+    // 판 -459 (사용자 '왜 3년치만하지?' → '전체로 해'): 사진첩 전체(25년까지, 3년 넘어 2년 동안 사진이 없으면 멈춤). 예전 3년 치만 훑은 휴대폰도 한 번 전체로
+    if (!S.all) full = true;
+    const d0 = new Date(S.to && !full ? S.to - 2 * 864e5 : now - 25 * 365 * 864e5); d0.setHours(0, 0, 0, 0); let from = +d0;
+    const geo = [], n = {}, al = {}; let gotAl = false, empty = 0;
     for (let b = now; b > from; b -= 182 * 864e5) {   // 반년씩 새것부터(한 번에 위치는 3000번까지 읽어요)
       let r; try { r = await G.scan(Math.max(from, b - 182 * 864e5), b, ask); } catch { return { perm: false, err: 1 }; }
       if (!r || r.perm === false) return { perm: false };
+      empty = (r.ts || []).length ? 0 : empty + 1;
+      if (full && empty >= 4 && now - b > 3 * 365 * 864e5) { from = Math.max(from, b - 182 * 864e5); break; }
       for (const g of r.geo || []) if (isFinite(g[1]) && isFinite(g[2])) geo.push([+g[0], +(+g[1]).toFixed(4), +(+g[2]).toFixed(4)]);
       const T = r.ts || [], bk = r.bk, bn = r.bn;
       for (let i = 0; i < T.length; i++) { const k = tsDay(+T[i]); n[k] = (n[k] || 0) + 1;
@@ -16309,10 +16313,16 @@ async function tripScanRun(ask) {
 
     S.geo = tripGeoThin((S.geo || []).filter(g => g[0] < from).concat(geo));
     for (const k of Object.keys(S.n || {})) if (k >= fk) delete S.n[k];
-    S.n = Object.assign(S.n || {}, n); S.to = now; S.at = now;
-    ls.set('tripScan', S); return S;
+    S.n = Object.assign(S.n || {}, n); S.to = now; S.at = now; if (full) S.all = 1;
+    tsSet(S); return S;
   })().finally(() => { tripScanRun.p = null; });
 }
+// 판 -459: 사진첩 훑은 결과는 크면 큰 저장소(IndexedDB mpdTrip 'tripScan')에 — 작은 저장 칸(localStorage)이 차서 기록이 저장 안 되던 사고(판 -441b·-443) 때문
+var TS_MEM = null;
+function tsGet() { return ls.get('tripScan', null) || TS_MEM; }
+function tsLoad() { if (GV) return Promise.resolve(tsGet()); return tsLoad.p || (tsLoad.p = trGet('tripScan').then(v => { if (v && !TS_MEM && !ls.get('tripScan', null)) TS_MEM = v; return tsGet(); }).catch(() => tsGet())); }
+function tsSet(S) { TS_MEM = S; let j = ''; try { j = JSON.stringify(S); } catch {}
+  if (j.length < 40000) { ls.set('tripScan', S); trSet('tripScan', null); } else { try { localStorage.removeItem('tripScan'); } catch {} trSet('tripScan', S); } }
 // 판 -441b: 사진첩 훑은 위치는 날마다 2km 넘게 떨어진 곳만(하루 12곳까지) 남겨요 — 예전엔 30분마다 하나씩 수만 개를 저장 칸에 넣어 가득 찼어요
 function tripGeoThin(geo) {
   const out = [], day = new Map();
@@ -16390,7 +16400,7 @@ function tripFar(S) {   // 날마다 집에서 가장 먼 위치(tripFind와 같
 }
 // 판 -439: 이미 사진으로 만든 여행(빠진 날이 있을 수 있음)은 앱을 켤 때 한 번 그 앞뒤 날을 다시 보고 빠진 날을 채워요(묻지 않음, 지운 날·사진은 안 살아남)
 async function ptFixDays() {
-  const G = window.mdNativePhotos, S = ls.get('tripScan', null); if (!G || !G.range || !S || ptFixDays.on) return; ptFixDays.on = 1;
+  const G = window.mdNativePhotos, S = await tsLoad(); if (!G || !G.range || !S || ptFixDays.on) return; ptFixDays.on = 1;
   try { const far = tripFar(S);
     const sug = (ls.get('tripSugGone', []) || []).map(k => String(k).split('~')).filter(k => k.length === 2);   // 찾은 여행 카드로 만든 것만(날짜를 손으로 고른 여행은 그대로)
     for (const al of albumsLoad().filter(a => a.src === 'photos' && !a.ptv)) {
@@ -16438,7 +16448,7 @@ function tripSugMake(s, nm, card, getItems) {   // getItems: 사진첩 말고 �
       if (getItems) ({ items, rng } = await getItems());
       else { const r0 = await G.range(Date.parse(s.a + 'T00:00:00Z') - 15 * 3600000, Date.parse(s.b + 'T00:00:00Z') + 39 * 3600000, s.alb);
         items = (r0.items || []).filter(x => !s.alb || x.bucket == null || x.bucket === s.alb).map(x => ({ name: x.name, uri: x.uri, ts: +x.ts || 0, lat: isFinite(x.lat) && x.lat !== 0 ? +x.lat : null, lng: isFinite(x.lng) && x.lng !== 0 ? +x.lng : null })); }
-      const S0 = s.alb && ls.get('tripScan', null), fb = s.fb || (S0 && S0.geo && S0.geo.length >= 5 ? tripHome(S0.geo) : null);   // 판 -457 앨범은 위치 없는 사진뿐이어도 집 자리에(짐작)
+      const S0 = s.alb && tsGet(), fb = s.fb || (S0 && S0.geo && S0.geo.length >= 5 ? tripHome(S0.geo) : null);   // 판 -457 앨범은 위치 없는 사진뿐이어도 집 자리에(짐작)
       const r = await ptMake(items, nm ? (s.alb ? nm : `${nm} 여행`) : '', rng, prog, fb);
       ls.set('ptJob', null);
       try { window.mpdErr && (r.bad || r.err) && window.mpdErr(`찾은 여행 만들기 ${r.err || '끝'} · 사진 ${r.ph}장 · 못 넣음 ${r.bad || 0} · heic ${r.heic || 0}`); } catch {}
@@ -16479,7 +16489,7 @@ async function albPic(s) {   // 앨범 카드 사진: 그 앨범 첫날 사진 �
   const x = (r && r.items || []).find(y => y.bucket == null || y.bucket === s.alb); return x ? galSmall(x.uri, 640) : null;
 }
 function pfLabel() {   // 판 -458 여행 칸엔 찾은 여행 카드 대신 이 한 줄에 찾은 수(카드는 '지난 사진에서 여행 찾기' 창 안에) — 뒤에서 12시간마다 새로 훑는 건 그대로
-  const G = window.mdNativePhotos, S = G && G.scan ? ls.get('tripScan', null) : null;
+  const G = window.mdNativePhotos; tsLoad(); const S = G && G.scan ? tsGet() : null;
   if (G && G.scan && (!S || Date.now() - (S.at || 0) > 12 * 3600000)) tripScanRun(false);
   const n = S ? sugAll(S).length : 0; return n ? `지난 사진에서 여행 찾기 · ${n}곳 찾음` : '지난 사진에서 여행 찾기';
 }
@@ -16487,8 +16497,8 @@ function tripSugBox() {
   const G = window.mdNativePhotos, box = el('div', { class: 'stack', style: 'gap:12px' }); if (!G || !G.scan) return box;
   const card = s => tripSugCard(s, box, s.alb ? () => albPic(s) : () => G.between(s.ts - 60000, s.ts + 60000).then(async L => { const x = (L || [])[0]; return x ? galSmall(x.uri, 640) : null; }));
   const draw = S => { const L = sugAll(S); box.replaceChildren(...(L.length ? [el('div', { class: 'ml-mh', text: `사진첩에서 찾은 여행 ${L.length}` }), ...L.map(card)] : [])); };
-  const S = ls.get('tripScan', null); if (S) draw(S);
-  addEventListener('pageshow', e => { if (e.persisted && box.isConnected) { tripSugMake.busy = false; const S2 = ls.get('tripScan', null); if (S2) draw(S2); } });   // 판 -436 뒤로 와도 새로
+  const S = tsGet(); if (S) draw(S);
+  addEventListener('pageshow', e => { if (e.persisted && box.isConnected) { tripSugMake.busy = false; const S2 = tsGet(); if (S2) draw(S2); } });   // 판 -436 뒤로 와도 새로
   if (!S || Date.now() - (S.at || 0) > 12 * 3600000) tripScanRun(false).then(R => {
     if (R && R.geo && box.isConnected) draw(R);   // 판 -438: 권한이 없을 때 '찾아보기' 단추는 뺐어요('지난 사진에서 여행 찾기' 안 '이 휴대폰 사진첩'이 물어요)
   });
@@ -16538,7 +16548,7 @@ var PF_GEN = /^(photos from \d{4}|\d{4}([-_. ]?\d{1,2}){0,2}|\d{4}년( ?\d{1,2}�
 function pfAlb(path) { const seg = String(path || '').split('/').slice(0, -1); for (let i = seg.length - 1; i >= 0; i--) { const n = seg[i].trim(); if (n && !PF_GEN.test(n)) return n.slice(0, 40); } return ''; }
 // 읽은 사진 → 여행 묶음(tripFind와 같은 생각). 집은 이 휴대폰 사진첩 훑기(tripScan)나 내 기록 시작점에서 짐작, 모르면 날짜로만 묶어요
 function pfFind(items) {
-  const at = x => x.ts || x.gts, home = (() => { const S = ls.get('tripScan', null); if (S && S.geo && S.geo.length >= 5) return tripHome(S.geo);
+  const at = x => x.ts || x.gts, home = (() => { const S = tsGet(); if (S && S.geo && S.geo.length >= 5) return tripHome(S.geo);
     const g = []; for (const x of pastTrips()) if (!x.album) { const p = (ls.get('track:' + x.t, []) || [])[0]; if (p) g.push([p[2], p[0], p[1]]); }
     const h = g.length >= 3 && tripHome(g); if (!h) return null; return g.filter(q => dist(h[0], h[1], q[1], q[2]) < 10000).length >= 3 ? h : null; })();
   // 판 -457 이름 붙인 폴더의 사진은 그 폴더끼리(집 근처여도, 위치가 없어도) — 2주 안이면 통째로, 긴 폴더는 많이 찍은 날 묶음마다
@@ -16614,7 +16624,7 @@ function pfOpen() {
         ...(albs.length ? [el('div', { class: 'ml-mh', text: `앨범 ${albs.length}` }), el('div', { class: 'pf-list' }, ...albs.slice(0, 40).map(albRow))] : []), ...(oldApk ? [oldApk] : []));
       view = 'main'; draw();
       return L.length || albs.length; };
-  const phone = async () => { if (busy) return; busy = true; prog('사진첩을 훑는 중… (처음엔 1~2분)');
+  const phone = async () => { if (busy) return; busy = true; prog('사진첩을 훑는 중… (처음엔 사진 양에 따라 몇 분)');
     try { const R = await tripScanRun(true); if (!R || R.perm === false) return prog('사진·사진 위치를 허락해야 찾을 수 있어요 (설정 → 애플리케이션 → MPD → 권한 → 사진)');
       const n = phoneDraw(R); prog(n ? '' : '아직 기록으로 만들지 않은 여행을 못 찾았어요.'); } finally { busy = false; } };
   const row = (icon, t, d, on) => el('button', { class: 'pf-src', type: 'button', onclick: on }, el('span', { class: 'pf-i', text: icon }), el('span', { class: 'pf-t' }, el('b', { text: t }), el('small', { text: d })), el('i', { text: '›' }));
@@ -16635,8 +16645,8 @@ function pfOpen() {
     el('p', { class: 'sub', style: 'margin:0', text: '찍은 날짜와 장소로 아직 정리 안 한 여행을 찾아 드려요. 원본 사진은 그대로예요.' }),
     el('div', { class: 'pf-list' }, ...srcs), help, msg, res, fin, din));
   document.body.append(sb);
-  if (G && G.scan) { const S0 = ls.get('tripScan', null); if (S0) phoneDraw(S0);   // 판 -458 지난번 결과 바로
-    if (!S0 || Date.now() - (S0.at || 0) > 12 * 3600000) tripScanRun(false).then(R => { if (R && R.geo && sb.isConnected && !busy && view === 'main') phoneDraw(R); }); }
+  if (G && G.scan) tsLoad().then(S0 => { if (S0 && sb.isConnected && !busy && view === 'main') phoneDraw(S0);   // 판 -458 지난번 결과 바로
+    if (!S0 || Date.now() - (S0.at || 0) > 12 * 3600000) tripScanRun(false).then(R => { if (R && R.geo && sb.isConnected && !busy && view === 'main') phoneDraw(R); }); });
 }
 function ptOpen() {
   const G = window.mdNativePhotos, app = !!(G && G.range);
