@@ -1028,6 +1028,7 @@ details.n-fold>.n-fb .card{box-shadow:none;background:#F7F8FA}
 
 .ts-hero{margin:0 -20px;height:46vh;max-height:420px;background:#E9EDF1;overflow:hidden}.ts-hero.none{display:none}
 .ts-hero img{width:100%;height:100%;object-fit:cover;display:block;cursor:zoom-in}
+.hfit{position:relative}.hfit::before{content:'';position:absolute;inset:-30px;background:var(--hbg) center/cover;filter:blur(22px) brightness(.8)}.hfit img{position:relative;object-fit:contain!important}
 /* 판 -447 지도 따라가기: 지금 곳만 크게 · 지나온 길 진하게 · 달리는 점 */
 .ts-map.ts-fol .leaflet-overlay-pane{opacity:.32;transition:opacity .4s}
 .ts-map .ts-pin b{transition:transform .35s,opacity .35s}.ts-map.ts-fol .ts-pin:not(.cur) b{transform:scale(.55);opacity:.75}
@@ -4392,9 +4393,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.12.04-470-predays';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.12.04-471-herofit';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "여행이 2일차나 3일차부터 기록돼 있으면 사진 + 창에서 앞날 사진을 찾아 그날 기록을 만들어 붙여요";
+const UI_NOTES = "대표 사진이 가로 사진이면 잘리지 않고 사진 전체가 보여요";
 window.MPD_VER = UI_VER;
 // 판 -296 (사용자 'MPD는 좀 불안해, 가끔씩 딴 화면으로 바뀌고 사진도 바뀌고'): 화면을 한 번이라도 만졌으면 앱이 저절로 다시 불러오지 않아요
 var MD_TOUCHED = false;
@@ -17893,6 +17894,16 @@ function tsDayData(id, z0, phs, trX, win) {
   const st = trackStats(tr, M.car);
   return { id, tr, tz, modes, ps, sp, legs, rest, restB, st, d0: tzAt(tr[0][2], tz), part: win ? win[2] : 0 };
 }
+// 판 -471 (사용자 대표 사진 캡처 '대표사진을 골랐는데, 확대되어 얼굴이 안보임'): 큰 사진 칸은 세로로 길어서 가로 사진은 가운데만 크게 잘렸어요
+//   → 기록 화면은 칸 높이를 사진 모양에 맞추고(가로 사진은 낮게, 사진 전체가 보임), 글이 얹힌 여행 화면 칸은 사진 전체를 보이고 남는 자리는 같은 사진을 흐리게 깔아요. 세로 사진은 위쪽(얼굴 자리)을 더 남겨요
+function heroFit(img, box, shrink) {
+  let k = 0; const go = () => { const r = img.naturalWidth / img.naturalHeight; if (!(r > 0)) return; if (!shrink && !box.clientHeight && k++ < 30) return setTimeout(go, 100);   // 아직 화면에 안 붙었으면 붙은 뒤에
+    if (r < 1) { img.style.objectPosition = 'center 30%'; return; }
+    if (shrink) { box.style.height = `min(52vh, 440px, ${(100 / r).toFixed(1)}vw)`; return; }
+    const bw = box.clientWidth, bh = box.clientHeight; if (bw && bh && r > (bw / bh) * 1.25) { box.classList.add('hfit'); box.style.setProperty('--hbg', `url("${img.src}")`); } };
+  if (img.complete && img.naturalWidth) go(); else img.addEventListener('load', go, { once: true });
+  return img;
+}
 async function viewTripStory(x) {
   // 판 -424 폴라스텝스식(사용자 '폴라스텝스식으로 해봐', 그림 compare.png·mock_full.png): 맨 위 큰 사진 위에 이름·날짜·숫자 넷,
   //   사진 동그라미 지도(모든 날), 날 탭 없이 왼쪽 선 하나로 '여행 시작 → 날마다 장소 카드(큰 이름·세로 사진 줄) → 여행 끝'을 이어 읽기.
@@ -17942,7 +17953,7 @@ async function viewTripStory(x) {
   const paintTop = () => {
     const cid = coverId(aid, phs), cv = cid && phs.find(p => p.id === cid);
     top.classList.toggle('ph', !!cv); hero.classList.toggle('none', !cv);
-    hero.replaceChildren(cv ? el('img', { src: phSrc(cv), alt: '대표 사진', decoding: 'async', onclick: () => showPhoto(cv, phs, GV ? undefined : aid) }) : '');
+    hero.classList.remove('hfit'); hero.replaceChildren(cv ? heroFit(el('img', { src: phSrc(cv), alt: '대표 사진', decoding: 'async', onclick: () => showPhoto(cv, phs, GV ? undefined : aid) }), hero) : '');
     const nPl = D.reduce((s, d) => s + d.sp.length, 0), km = D.reduce((s, d) => s + d.st.d, 0);
     const n = (v, k) => el('div', {}, el('b', { text: v }), el('small', { text: k }));
     nums.replaceChildren(n(`${D.length}`, '일'), n(`${nPl}`, '곳'), n(`${phs.length}`, '사진'), n(km >= 1000 ? `${Math.round(km / 1000).toLocaleString()}` : fmtDist(km), km >= 1000 ? 'km' : '거리'));
@@ -18358,7 +18369,7 @@ async function viewMyOne(t) {
       if (!phSelR && ps.length) requestAnimationFrame(() => { const e = stripMid(gal), r = e && ps.find(q => String(q.id) === e.dataset.pid); if (r && !phSelR) phSel(r, true); });   // 처음엔 가운데(보이는) 사진
       { const cid = coverId(t, ps), cv = cid && ps.find(r => r.id === cid);
         heroEl.hidden = !cv; heroEl.closest('.tv-sheet')?.classList.toggle('has-hero', !!cv);
-        heroEl.replaceChildren(cv ? el('img', { src: phSrc(cv), alt: '대표 사진', decoding: 'async', onclick: () => showPhoto(cv, ps, GV ? undefined : t) }) : ''); }
+        heroEl.style.height = ''; heroEl.replaceChildren(cv ? heroFit(el('img', { src: phSrc(cv), alt: '대표 사진', decoding: 'async', onclick: () => showPhoto(cv, ps, GV ? undefined : t) }), heroEl, true) : ''); }
       if (phBtn) { phBtn.style.display = ps.length ? '' : 'none'; phBtn.textContent = phOn ? '🗺 길만 보기' : `📷 사진 보기 ${ps.length}`; }
     };
     // 판 -240 '길만 보기' 단추 없앰 (사용자 '길만보기 기능은 없애자. 복잡하다'): 사진은 늘 지도에
