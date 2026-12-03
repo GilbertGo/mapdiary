@@ -279,6 +279,7 @@ body.noscroll{overflow:hidden}
 html.vw-lt .gallery .ph-add{width:104px;height:104px}
 .pp-sheet .sheet{padding-bottom:0}
 .pp-hd{font-size:14px;color:#6B7684;margin:-4px 0 10px}
+.pp-pre{background:#EEF7FB;border-radius:14px;padding:12px 14px;margin:-4px 0 12px;display:flex;flex-direction:column;gap:6px}.pp-pre b{font-size:15px;color:#191F28}.pp-pre p{margin:0;font-size:13px;color:#4E5968;line-height:1.45}.pp-pre .btn{align-self:flex-start}
 .pp-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:3px}
 .pp-day{grid-column:1/-1;font-weight:700;font-size:14px;margin:12px 2px 4px}
 .pp-day:first-child{margin-top:0}
@@ -4391,9 +4392,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.12.03-469-satalways';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.12.04-470-predays';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "여행 결과 지도는 아주 가까이 당겨도 계속 위성사진으로 보여요";
+const UI_NOTES = "여행이 2일차나 3일차부터 기록돼 있으면 사진 + 창에서 앞날 사진을 찾아 그날 기록을 만들어 붙여요";
 window.MPD_VER = UI_VER;
 // 판 -296 (사용자 'MPD는 좀 불안해, 가끔씩 딴 화면으로 바뀌고 사진도 바뀌고'): 화면을 한 번이라도 만졌으면 앱이 저절로 다시 불러오지 않아요
 var MD_TOUCHED = false;
@@ -15986,12 +15987,46 @@ async function phPickList(days) {
   L.sort((p, q) => p.ts - q.ts);
   return { L, rg, goneN, all: g.length };
 }
+// 판 -470 (사용자 아소 여행 '이거 사진 더 많은데. 어떻게 찾는다구?' → '고쳐'): 여행이 'n일차'부터 시작하면(앞날 기록이 없음) '+' 창이 앞날 사진첩 사진을 찾아
+//   '1·2일차 사진 n장이 더 있어요 · 만들어 붙이기'를 보여 줘요. 누를 때만 사진으로 그날 기록을 만들어 이 여행 앞에 붙임(지난 날 기록하기와 같음, 되돌리기 있음)
+function kAdd(k, n) { return new Date(Date.parse(k + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10); }
+function preLab(N) { return N - 1 > 4 ? `1~${N - 1}일차` : Array.from({ length: N - 1 }, (_, i) => i + 1).join('·') + '일차'; }
+async function phPre(days) {
+  const f = days[0], nm = String(ls.get('trackName:' + f, '') || ''), m = nm.match(/(\d+)\s*일\s*차\s*$/), N = m ? +m[1] : 0;
+  if (!(N >= 2 && N <= 31) || f === walkNowId()) return null;
+  const R = recDayRange(f), tr = trackLoad(f); if (!R || !tr.length) return null;
+  let g = []; try { g = (await galBetween(R[0] - (N - 1) * 864e5, R[0])).filter(x => x && x.uri); } catch { return null; }
+  if (!g.length) return null;
+  const k1 = ptDay(R[0] + 12 * 3600e3, recTz(f));
+  return { N, g, f, aid: ls.get('walkAlbum:' + f, null), base: joinBase(nm) || nm, rng: [kAdd(k1, -(N - 1)), kAdd(k1, -1)], dayNo: k => N - (tsDayN(k1) - tsDayN(k)), fb: [tr[0][0], tr[0][1]], a: R[0] - (N - 1) * 864e5, b: R[0] - 1 };
+}
+async function phPreMake(P, prog) {
+  const items = P.g.map(x => ({ name: x.name, uri: x.uri, ts: +x.ts || 0, lat: x.lat, lng: x.lng }));
+  const r = await ptMake(items, P.base, P.rng, prog, P.fb, { al: P.aid, dayNo: P.dayNo });
+  if (r.err === 'save') return { fail: '휴대폰 저장 칸이 가득 차서 여행에 붙이지 못했어요' };
+  if (r.err || !(r.newIds || []).length) return { fail: r.old ? '그날 기록이 이미 있어요' : '그날 사진으로 기록을 만들지 못했어요' };
+  let al = r.al;
+  if (!P.aid) { const j = albumJoin([r.al, P.f], P.base); if (!j) { goneMark(r.newIds); for (const id of r.newIds) await recWipe(id); return { fail: '휴대폰 저장 칸이 가득 차서 여행에 붙이지 못했어요' }; } al = j; }
+  ls.set('preAddUndo', { al, ids: r.newIds, f: P.f, made: !P.aid, at: Date.now() });
+  try { window.mpdErr && window.mpdErr(`앞날 붙임: ${P.base.slice(0, 20)} · ${r.newIds.length}일 · 사진 ${r.ph}장`); } catch {}
+  try { syncPush(); } catch {}
+  return { al, n: r.newIds.length, ph: r.ph, bad: r.bad + r.heic };
+}
+async function phPreUndo() {
+  const U = ls.get('preAddUndo', null); if (!U) return null;
+  goneMark(U.ids); { const A = albumGet(U.al); if (A) albumSave({ ...A, days: (A.days || []).filter(d => !U.ids.includes(d)) }); }   // recWipe는 여행 표시를 먼저 지워서 여행에서 못 빼요
+  for (const id of U.ids) try { await recWipe(id); } catch {}
+  if (U.made) { ls.set('albums', albumsLoad().filter(a => a.id !== U.al)); try { localStorage.removeItem('walkAlbum:' + U.f); } catch {} ls.set('albumGone', [...(ls.get('albumGone', []) || []), U.al].slice(-100)); }
+  ls.set('preAddUndo', null); try { syncPush(); } catch {}
+  return U.made ? U.f : U.al;
+}
 async function tripPhotoPick(days, done) {
   if (!window.mdNativePhotos) return false;
   days = phPickDays(days);
   toast('여행 동안 찍은 사진을 찾는 중이에요…');
   let r; try { r = await phPickList(days); } catch { toast('사진을 볼 수 있게 허락해 주세요 (설정 → 애플리케이션 → 권한 → 사진)'); return true; }
-  if (!r.L.length) { toast('이 기록 동안 휴대폰으로 찍은 사진이 없어요'); return true; }
+  const pre = await phPre(days).catch(() => null);
+  if (!r.L.length && !pre) { toast('이 기록 동안 휴대폰으로 찍은 사진이 없어요'); return true; }
   const L = r.L, off = new Set();   // 뺄 사진(번호)
   const grid = el('div', { class: 'pp-grid' }), hd = el('div', { class: 'pp-hd' });
   const go = el('button', { class: 'btn primary full big' });
@@ -16016,7 +16051,18 @@ async function tripPhotoPick(days, done) {
       el('img', { src: o.src, loading: 'lazy', decoding: 'async', alt: '' }), el('i', { 'aria-hidden': 'true' }));
     grid.append(b); });
   paint();
-  const sb = labSheet('여행 사진', hd, grid, el('div', { class: 'pp-go' }, go)); sb.classList.add('pp-sheet');
+  let preBox = null;
+  if (pre) { const lab = preLab(pre.N), pb = el('button', { class: 'btn primary', type: 'button', text: `${lab} 만들어 붙이기` });
+    pb.onclick = async () => { if (pb.disabled) return; pb.disabled = true; go.disabled = true;
+      const x = await phPreMake(pre, t => { pb.textContent = t; });
+      if (x.fail) { pb.disabled = false; go.disabled = false; pb.textContent = `${lab} 만들어 붙이기`; return failSheet(`${lab}를 못 붙였어요`, x.fail, ['잠시 뒤 다시 눌러 주세요', '그래도 안 되면 알려 주세요(오류 기록은 저절로 보내요)']); }
+      toastLater(`${lab} ${x.n}일을 사진 ${x.ph}장으로 만들어 이 여행에 붙였어요${x.bad ? ` · 못 읽은 사진 ${x.bad}장` : ''} · 되돌리기: ⋯ → 앞날 붙이기 되돌리기`);
+      sb.remove(); try { if (cloudUser) await Promise.race([cloudSync(true), new Promise(z => setTimeout(z, 1500))]); } catch {}
+      location.href = './?my=1&t=' + encodeURIComponent(x.al); };
+    preBox = el('div', { class: 'pp-pre' }, el('b', { text: `${lab} 사진 ${pre.g.length}장이 더 있어요` }),
+      el('p', { text: `이 여행은 ${pre.N}일차부터 기록돼 있어요. ${md(pre.a)}~${md(pre.b)}에 찍은 사진으로 그날 기록을 만들어 앞에 붙여요. 사진첩 원본은 그대로예요.` }), pb); }
+  if (!L.length) { hd.textContent = ''; go.textContent = '닫기'; }
+  const sb = labSheet('여행 사진', preBox, hd, grid, el('div', { class: 'pp-go' }, go)); sb.classList.add('pp-sheet');
   go.onclick = async () => {
     if (go.disabled) return;
     if (!off.size && !fresh) { sb.remove(); return; }   // 판 -463 '닫기': 바꿀 것 없음
@@ -16391,7 +16437,7 @@ function ptPlace(tr, ts) {   // 위치 없는 사진: 그 시각에 있었을 �
   return tr[tr.length - 1];
 }
 // items: [{ name, f(File) 또는 uri, ts(진짜 시각, 앱 사진첩) 또는 wall·off(EXIF), lat, lng }] · rng: ['YYYY-MM-DD','YYYY-MM-DD'] 그 현지 날짜만
-async function ptMake(items, name, rng, prog = () => {}, fb = null) {   // fb: 위치 있는 사진이 하나도 없을 때 둘 자리 [lat, lng] (판 -457 앨범 — 받은 사진은 위치가 없어요, 짐작)
+async function ptMake(items, name, rng, prog = () => {}, fb = null, opt = null) {   // opt(판 -470): { al: 붙일 여행, dayNo: 날짜 → n일차 } — 있는 여행 앞날을 사진으로 만들어 붙일 때   // fb: 위치 있는 사진이 하나도 없을 때 둘 자리 [lat, lng] (판 -457 앨범 — 받은 사진은 위치가 없어요, 짐작)
   const G = window.mdNativePhotos, out = { days: 0, ph: 0, old: 0, noLoc: 0, bad: 0, heic: 0 };
   let loc = items.filter(x => x.lat != null && isFinite(x.lat) && isFinite(x.lng));
   if (!loc.length && fb && isFinite(fb[0]) && isFinite(fb[1])) { const t0 = items.map(x => x.ts || 0).filter(Boolean).sort((a, b) => a - b)[0] || 0; loc = [{ ts: t0, lat: +fb[0], lng: +fb[1], fb: 1 }]; }
@@ -16410,9 +16456,10 @@ async function ptMake(items, name, rng, prog = () => {}, fb = null) {   // fb: �
   // 판 -346 (사용자 '100개만 선택가능?' — 안드로이드 사진 고르기는 100장까지라 나눠 넣으면 여행이 따로 생겼음): 사진으로 만든 같은 이름 여행이 10일 안쪽에 있으면 거기에 이어 붙여요
   const span = a => { const t = (a.days || []).map(id => ls.get('track:' + id, [])).filter(t => t.length).map(t => [t[0][2], t[t.length - 1][2]]); return t.length ? [Math.min(...t.map(x => x[0])), Math.max(...t.map(x => x[1]))] : null; };
   const mine = ls.get('albums', []).find(a => a.src === 'photos' && a.name === nm && (sp => sp && list[0].ts < sp[1] + 10 * 864e5 && list[list.length - 1].ts > sp[0] - 10 * 864e5)(span(a)));
-  const AL = mine ? mine.id : 'album_' + hash32(nm + keys[0] + keys[keys.length - 1]), dayIds = [], total = list.length; let n = 0, dn = 0;
+  const AL = opt && opt.al ? opt.al : mine ? mine.id : 'album_' + hash32(nm + keys[0] + keys[keys.length - 1]), dayIds = [], total = list.length; let n = 0, dn = 0; out.newIds = [];
   for (const k of keys) {
-    dn++; const id = 'walk_' + hash32(AL + k), day = byDay.get(k);
+    dn++; let id = 'walk_' + hash32(AL + k); const day = byDay.get(k);
+    if (opt && opt.dayNo) for (let z = 1; isGone(id) && z < 9; z++) id = 'walk_' + hash32(AL + k + 'r' + z);   // 판 -470: 되돌린 뒤 다시 만들 때도 새로
     if (isGone(id)) { n += day.length; continue; }   // 지운 기록은 다시 안 만들어요
     // 판 -346: 사진으로 만든 그날 기록이 이미 있으면(나눠 넣기) 있던 사진 자리까지 합쳐 길을 다시 그려요(사용자가 손댄 기록은 안 건드림)
     const had = Array.isArray(ls.get('track:' + id, null)), ours = had && ls.get('walkAlbum:' + id, null) === AL && /거꾸로 만든 기록/.test(ls.get('walkNote:' + id, '') || '');
@@ -16427,15 +16474,15 @@ async function ptMake(items, name, rng, prog = () => {}, fb = null) {   // fb: �
     if (ours) { ls.set('track:' + id, tr); ls.set('walkNote:' + id, `📷 사진 ${all.length}장으로 거꾸로 만든 기록이에요(위치 있는 사진 ${all.filter(x => x.lat != null).length}장). ${st.road ? PT_NOTE2 : PT_NOTE}`); out.old++; }
     else if (!had) {   // 이미 있는 기록(다시 만들기)은 길·이름을 건드리지 않고 빠진 사진만 넣어요
       const located = day.filter(x => x.lat != null).length;
-      ls.set('track:' + id, tr); ls.set('walkMode:' + id, 'travel'); ls.set('trackName:' + id, `${nm} ${dn}일차`); ls.set('walkAlbum:' + id, AL); ls.set('walkTz:' + id, tz);
+      ls.set('track:' + id, tr); ls.set('walkMode:' + id, 'travel'); ls.set('trackName:' + id, `${nm} ${opt && opt.dayNo ? opt.dayNo(k) : dn}일차`); ls.set('walkAlbum:' + id, AL); ls.set('walkTz:' + id, tz);
       ls.set('walkNote:' + id, `📷 사진 ${day.length}장으로 거꾸로 만든 기록이에요(위치 있는 사진 ${located}장). ${st.guess ? '이날 사진엔 위치가 없어서 가장 가까운 시각 사진 자리에 두었어요(짐작).' : st.road ? PT_NOTE2 : PT_NOTE}`);
-      out.days++;
+      out.days++; out.newIds.push(id);
     } else out.old++;
     dayIds.push(id);
     const tr1 = ls.get('track:' + id, tr);
     for (const x of day) {
       n++; prog(`사진 넣는 중 ${n}/${total}`);
-      const pid = 'pt' + hash32((x.name || '') + '|' + Math.round(x.ts / 1000)) + hash32(String(Math.round(x.ts / 1000)));
+      const pid = 'pt' + hash32((opt && opt.dayNo ? id + '|' : '') + (x.name || '') + '|' + Math.round(x.ts / 1000)) + hash32(String(Math.round(x.ts / 1000)));   // 판 -470: 앞날 붙이기는 기록마다 새 번호(되돌린 뒤 다시 만들 때 지운 표시에 안 걸리게)
       if (phIsGone(pid) || phGoneTsOf(id).some(h => Math.abs(h - x.ts) < 3000)) continue;   // 지운 사진(번호·찍은 시각)은 다시 안 넣어요
       // 판 -437 (사용자 '사진 넣는 중 1/17'에서 멈춤 · '그렇게 안되는 것 같아. 확인해'): 사진 한 장이 끝나지 않으면 전체가 멈췄어요
       //   → 단계마다 시간 제한(받기 20초·풀기 20초·저장 15초), 넘으면 그 사진만 건너뛰고 오류 기록에 어느 단계였는지 남겨요
@@ -16449,9 +16496,15 @@ async function ptMake(items, name, rng, prog = () => {}, fb = null) {   // fb: �
   }
   if (!dayIds.length) return { ...out, err: 'none' };
   const old = albumGet(AL);
+  if (opt && opt.al && old) {   // 판 -470: 있던 여행은 이름·출처를 그대로 두고 날만 시각 차례로 더해요
+    const t0 = id => (ls.get('track:' + id, [])[0] || [])[2] || 0;
+    if (!albumSave({ ...old, days: [...new Set([...(old.days || []), ...dayIds])].sort((p, q) => t0(p) - t0(q)), last: Date.now() })) return { ...out, err: 'save' };
+    dayIds.forEach(id => ls.set('walkAlbum:' + id, AL));
+    return { ...out, al: AL, name: old.name, tz, n: keys.length, more: true };
+  }
   albumSave({ ...(old || {}), id: AL, name: old ? old.name : nm, mode: 'travel', days: [...new Set([...(old ? old.days : []), ...dayIds])], at: old ? old.at : Date.now(), last: Date.now(), src: 'photos', ptv: 2 });
   ls.set('walkMode:' + AL, 'travel');
-  { const a = albumGet(AL), re = new RegExp('^' + nm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' \\d+일차$');   // 판 -346: 나눠 넣어도 날 이름은 날짜 차례로(자동으로 지은 이름만)
+  if (!(opt && opt.dayNo)) { const a = albumGet(AL), re = new RegExp('^' + nm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' \\d+일차$');   // 판 -346: 나눠 넣어도 날 이름은 날짜 차례로(자동으로 지은 이름만)
     (a.days || []).map(id => ({ id, t: (ls.get('track:' + id, [])[0] || [])[2] || 0 })).sort((p, q) => p.t - q.t).forEach((o, i) => { if (re.test(ls.get('trackName:' + o.id, '') || '')) ls.set('trackName:' + o.id, `${nm} ${i + 1}일차`); }); }
   return { ...out, al: AL, name: nm, tz, n: keys.length, more: !!mine };
 }
@@ -18199,6 +18252,7 @@ async function viewMyOne(t) {
         x.album && !GV && !live && dayIds.length >= 2 ? go('여행 나누기', () => albumSplitOpen(t), false, '두 여행이 하나로 묶였을 때 날짜에서 둘로') : null,   // 판 -454
         !GV && !live && joinCands(t).length >= 2 ? go('여행으로 합치기', () => albumJoinOpen(t), false, '따로 된 날들을 여행 하나로') : null,   // 판 -458
         !GV && (U => U && (U.id === t || Object.keys(U.wa || {}).includes(t)))(ls.get('albumJoinUndo', null)) ? go('합치기 되돌리기', () => { const b = albumJoinUndo(); toastLater('합치기 전으로 되돌렸어요'); location.href = './?my=1' + (b ? '&t=' + encodeURIComponent(b) : ''); }) : null,
+        !GV && (U => U && (U.al === t || U.f === t || (U.ids || []).includes(t)))(ls.get('preAddUndo', null)) ? go('앞날 붙이기 되돌리기', async () => { const b = await phPreUndo(); toastLater('붙인 앞날 기록을 뺐어요 · 사진첩 원본은 그대로예요'); location.href = './?my=1' + (b ? '&t=' + encodeURIComponent(b) : ''); }) : null,   // 판 -470
         !GV && (U => U && (U.a.id === t || U.b === t))(ls.get('albumSplitUndo', null)) ? go('나누기 되돌리기', () => { const U = ls.get('albumSplitUndo', null); albumSplitUndo(); toastLater('나누기 전 여행으로 되돌렸어요'); location.href = './?my=1&t=' + encodeURIComponent(U.a.id); }) : null),
       live ? null : grp('만들기',
         hasPh ? go('포토스토리', () => photoStory(t), false, '사진 한 장 카드 · 카톡·인스타에 바로') : null,   // 판 -275
