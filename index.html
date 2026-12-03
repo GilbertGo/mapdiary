@@ -1165,6 +1165,7 @@ html.vw-lt .gallery img{width:104px;height:104px;border-radius:14px;box-shadow:n
 .pf-st>div{flex:1;display:flex;flex-direction:column;padding:12px 0}.pf-st>div+div{border-left:1px solid #ECEEF1}
 .pf-st b{font-size:20px;font-weight:800;color:#15202B}.pf-st span{font-size:12px;color:#6B7684;margin-top:2px}
 .pf-ed{margin-top:10px;border:none;background:#E9EDF1;color:#15202B;font:700 14px Pretendard,sans-serif;border-radius:999px;padding:9px 18px;cursor:pointer}
+.js-card{background:#fff;border-radius:18px;padding:16px;margin:4px 0 12px;box-shadow:0 1px 3px rgba(0,0,0,.08)}.js-card h4{margin:0 0 4px;font:800 16px Pretendard,sans-serif;color:#1a2332}.js-card p{margin:0 0 12px;color:#667;font:14px/1.45 Pretendard,sans-serif}.js-ph{display:flex;gap:6px;margin-bottom:12px}.js-ph div{flex:1;aspect-ratio:1;border-radius:10px;background:#e6edf2 center/cover;position:relative;max-width:33%}.js-ph span{position:absolute;left:6px;bottom:6px;color:#fff;font:700 12px Pretendard,sans-serif;text-shadow:0 1px 3px rgba(0,0,0,.8)}.js-bt{display:flex;gap:8px}.js-bt button{flex:1;height:44px;border-radius:12px;font:700 15px Pretendard,sans-serif;border:none;cursor:pointer}.js-bt .a{background:#1D9EC0;color:#fff}.js-bt .b{background:#f1f3f5;color:#333}
 .pf-lnk{border:none;background:none;color:#1D9EC0;font:700 14px Pretendard,sans-serif;cursor:pointer}
 .pf-lb{font-size:13px;font-weight:700;color:#6B7684;margin:8px 2px 4px}
 .pf-in{width:100%;box-sizing:border-box;border:1px solid #E1E5EA;border-radius:12px;padding:12px 14px;font:16px Pretendard,sans-serif}
@@ -2113,6 +2114,59 @@ function albumJoinOpen(t) {
   sb.append(el('div', { class: 'sheet', role: 'dialog', 'aria-label': '여행으로 합치기' }, el('h2', { text: '여행으로 합치기' }),
     el('p', { class: 'sub', style: 'margin:0', text: '한 여행으로 묶을 기록을 고르세요. 기록과 사진은 그대로예요.' }), el('div', { class: 'stack jn-list', style: 'gap:8px' }, ...C.map(row)), btn));
   document.body.append(sb);
+}
+// 판 -464 (사용자 '저절로 합치거나 분리하는 거 좋아. 근데 사용자에게 물어보는 과정은 꼭 넣어' → 시안 → '해봐' · '한번더 찾아보기 기능 있어야되는 거 아니야?' → '해봐'): 나뉜 여행·붙은 여행을 앱이 찾아 카드로 물어요
+//   합치기 = 같은 이름(…n일차 뗀 이름)의 기록·여행이 2.5일 안으로 이어지는데 따로 있음(n일차 이름이거나 여행 묶음이 있을 때만) · 나누기 = 한 여행 안에서 날과 날 사이가 4일 넘게 빔
+//   '합치기'·'나누기'를 눌러야만 바뀌고(되돌리기 그대로), '그대로 두기'는 jsNo에 남겨 다시 안 물음 · '지난 사진에서 여행 찾기' 창 '나뉜 여행 다시 찾기'가 jsNo를 비우고 다시 훑음
+//   묶음 열쇠(k)는 들어 있는 기록 아이디라 기록이 새로 생기거나 바뀌면 새 카드로 다시 물어요
+function jsAll() {
+  const out = [], D = 864e5;
+  try {
+    const L = pastTrips(), albs = albumsLoad(), inA = new Set(albs.flatMap(a => a.days || [])), now = walkNowId();
+    const live = x => x.t === now || (x.album && ((albumGet(x.t) || {}).days || []).includes(now));   // 기록 중인 여행은 묻지 않음
+    const U = L.filter(x => x.info && x.info.startAt && (x.album || !inA.has(x.t)) && !live(x))
+      .map(x => ({ t: x.t, album: !!x.album, nm: String(x.info.name || ''), b: joinBase(x.info.name), s: x.info.startAt, e: x.info.meetAt || x.info.startAt })).filter(u => u.b);
+    const by = {}; U.forEach(u => (by[u.b] = by[u.b] || []).push(u));
+    for (const g of Object.values(by)) { if (g.length < 2) continue; g.sort((p, q) => p.s - q.s); let cur = [g[0]];
+      const flush = () => { if (cur.length > 1 && cur.some(u => u.album || /\d+\s*일\s*차\s*$/.test(u.nm)))
+        out.push({ k: 'j:' + cur.map(u => u.t).sort().join(','), kind: 'join', ids: cur.map(u => u.t), name: (cur.find(u => u.album) || {}).nm || cur[0].b, s: cur[0].s, e: Math.max(...cur.map(u => u.e)), units: cur }); };
+      for (let i = 1; i < g.length; i++) { if (g[i].s - Math.max(...cur.map(u => u.e)) <= 2.5 * D) cur.push(g[i]); else { flush(); cur = [g[i]]; } }
+      flush(); }
+    for (const a of albs) { const all = a.days || [], ds = all.map(id => { const tr = trackLoad(id); return { id, ts: (tr[0] && tr[0][2]) || 0 }; }).filter(o => o.ts).sort((p, q) => p.ts - q.ts);
+      if (ds.length < 2 || ds.length !== all.length || all.includes(now)) continue;   // 날짜 모르는 날이 섞이면 묻지 않음(나누는 자리가 albumSplitDays와 어긋날 수 있어서)
+      for (let i = 1; i < ds.length; i++) if (ds[i].ts - ds[i - 1].ts > 4 * D) {
+        out.push({ k: 's:' + a.id + ':' + ds[i].id, kind: 'split', aid: a.id, i, name: a.name || '여행', a0: ds[i - 1], b0: ds[i], s: ds[i].ts, gap: Math.floor((ds[i].ts - ds[i - 1].ts) / D) - 1 }); break; } }
+  } catch (e) { window.mpdErr && window.mpdErr('나뉜 여행 찾기: ' + (e && e.message || e)); }
+  return out.sort((p, q) => q.s - p.s);
+}
+function jsSugs() { const no = new Set(ls.get('jsNo', []) || []); return jsAll().filter(x => !no.has(x.k)); }
+function jsCard() {
+  const box = el('div', { class: 'js-wrap' });
+  const md = t => { const d = new Date(t); return `${d.getMonth() + 1}월 ${d.getDate()}일`; };
+  const pic = async id0 => { const a = albumGet(id0), ds = a ? a.days || [] : [id0];
+    for (const d of ds) { try { const ps = await photoList(d), id = coverId(d, ps), p = ps.find(x => x.id === id); if (p) return p; } catch {} } return null; };
+  const draw = () => {
+    const S = jsSugs(); box.replaceChildren(); if (!S.length) return;
+    const x = S[0], ph = el('div', { class: 'js-ph' });
+    const cells = x.kind === 'join' ? x.units.map(u => [u.t, u.album && u.e - u.s > 864e5 / 2 ? `${md(u.s)}~` : md(u.s)]) : [[x.a0.id, md(x.a0.ts)], [x.b0.id, md(x.b0.ts)]];
+    cells.slice(0, 3).forEach(([id, lab]) => { const c = el('div', {}, el('span', { text: lab })); ph.append(c); pic(id).then(p => { if (p) c.style.backgroundImage = `url("${phSrc(p)}")`; }); });
+    const no = () => { ls.set('jsNo', [...(ls.get('jsNo', []) || []), x.k].slice(-300)); draw(); };
+    const yes = () => {
+      if (x.kind === 'join') { const id = albumJoin(x.ids, x.name);
+        if (!id) return failSheet('여행을 합치지 못했어요', '휴대폰 저장 칸이 모자라거나 합칠 날이 둘보다 적어요. 아무것도 바뀌지 않았어요.', ['조금 뒤 다시 눌러 주세요', '그래도 안 되면 알려 주세요(오류 기록은 저절로 보내요)']);
+        window.mpdErr && window.mpdErr(`나뉜 여행 합침: ${x.name} · ${x.ids.length}개`);
+        toastLater(`${x.ids.length}개를 '${x.name}' 여행 하나로 합쳤어요 · 되돌리기: 여행 ⋯ → 합치기 되돌리기`); location.href = './?my=1&t=' + encodeURIComponent(id); }
+      else { const nb = albumSplit(x.aid, x.i, `${x.name} (2)`);
+        if (!nb) return failSheet('여행을 나누지 못했어요', '휴대폰 저장 칸이 모자라요. 아무것도 바뀌지 않았어요.', ['조금 뒤 다시 눌러 주세요', '그래도 안 되면 알려 주세요(오류 기록은 저절로 보내요)']);
+        window.mpdErr && window.mpdErr(`붙은 여행 나눔: ${x.name}`);
+        toastLater(`'${x.name}'을 둘로 나눴어요 · 이름은 ⋯ → 수정하기에서 · 되돌리기: 여행 ⋯ → 나누기 되돌리기`); location.href = './?my=1&t=' + encodeURIComponent(nb); } };
+    box.append(el('div', { class: 'js-card' },
+      el('h4', { text: x.kind === 'join' ? '한 여행으로 합칠까요?' : '두 여행으로 나눌까요?' }),
+      el('p', {}, x.kind === 'join' ? `${x.name} 기록이 ${x.ids.length}곳에 따로 있어요` : `${x.name} 중간에 ${x.gap}일이 비어 있어요`, el('br'),
+        x.kind === 'join' ? `${md(x.s)} ~ ${md(x.e)}` : `${md(x.a0.ts)}까지 / ${md(x.b0.ts)}부터`),
+      ph, el('div', { class: 'js-bt' }, el('button', { type: 'button', class: 'b', text: '그대로 두기', onclick: no }),
+        el('button', { type: 'button', class: 'a', text: x.kind === 'join' ? '합치기' : '나누기', onclick: yes })))); };
+  draw(); return box;
 }
 function albumDayList(aid) {
   const a = albumGet(aid); if (!a) return null;
@@ -4293,9 +4347,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.12.03-463-picknone';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.12.03-464-joinask';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "사진 넣기 창에서 새 사진이 없으면 그렇다고 알리고 찾아본 날짜와 까닭을 보여요 · 단추는 새로 올릴 사진 수만 세요";
+const UI_NOTES = "한 여행이 나뉘었거나 두 여행이 붙은 곳을 찾아 카드로 물어요 · 합치기나 나누기를 눌러야만 바뀌어요 · 지난 사진에서 여행 찾기 창에서 다시 찾을 수 있어요";
 window.MPD_VER = UI_VER;
 // 판 -296 (사용자 'MPD는 좀 불안해, 가끔씩 딴 화면으로 바뀌고 사진도 바뀌고'): 화면을 한 번이라도 만졌으면 앱이 저절로 다시 불러오지 않아요
 var MD_TOUCHED = false;
@@ -16716,6 +16770,9 @@ function pfOpen() {
   const andWeb = /Android/i.test(navigator.userAgent) && !window.MD_NATIVE, oldApp = window.MD_NATIVE && !(G && G.scan);   // 안드로이드 웹·예전 앱은 고른 사진의 위치가 지워져요(판 -348)
   const srcs = [
     G && G.scan ? row('📱', '이 휴대폰 사진첩', '휴대폰에 있는 사진을 모두 훑어요', phone) : null,
+    row('🧩', '나뉜 여행 다시 찾기', '한 여행이 여러 개로 나뉘었거나 두 여행이 붙은 곳을 다시 찾아요(그대로 두기 한 것도)', () => { const n = jsAll().length;   // 판 -464
+      if (!n) return prog('나뉘었거나 붙은 여행을 못 찾았어요. 같은 이름(…n일차)으로 날짜가 이어지는 기록이 없어요. 기록 ⋯ → 여행으로 합치기로 직접 고를 수 있어요.');
+      ls.set('jsNo', []); toastLater(`나뉘었거나 붙은 여행 ${n}곳을 찾았어요 · 여행 칸 위 카드에서 골라 주세요`); location.href = './?my=1'; }),
     andWeb || oldApp ? row('📲', andWeb ? 'MPD 앱에서 찾기' : '새 MPD 앱 받기', '안드로이드는 앱에서만 사진 위치를 읽을 수 있어요. 앱은 휴대폰 사진을 모두 훑어요', () => { location.href = 'https://github.com/GilbertGo/mapdiary/releases/latest/download/MPD.apk'; }) : null,
     dirOk ? row('💻', '컴퓨터 폴더', '사진 폴더, 외장 하드, 구글 드라이브·원드라이브·MYBOX를 PC에 동기화한 폴더', pickDir) : null,
     andWeb || oldApp ? null : row('📷', G && G.scan ? '사진 파일 직접 고르기' : '사진 고르기', '고른 사진의 날짜와 장소로 여행을 찾아요', () => { if (!busy) fin.click(); }),
@@ -17245,7 +17302,7 @@ function viewMyList() {
   const sumEl = t => el('div', { class: 'ml-sum', text: t });
   const linkEl = (t, on) => el('button', { class: 'ml-link', type: 'button', onclick: on }, el('span', { text: t }), el('i', { text: '›' }));
   function tripView() { const L = byG.trip, nd = L.reduce((s0, x) => s0 + (x.album ? x.info.days || 1 : 1), 0);
-    return [wsCard(WS(), () => { mode = 'world'; draw(); }), sumEl(`${L.length}번의 여행 · ${nd}일`), linkEl(pfLabel(), pfOpen), ...listRows(L)]; }   // 판 -439: 찾은 여행 카드 위로(카드가 많으면 맨 아래에 묻혔음)
+    return [wsCard(WS(), () => { mode = 'world'; draw(); }), sumEl(`${L.length}번의 여행 · ${nd}일`), jsCard(), linkEl(pfLabel(), pfOpen), ...listRows(L)]; }   // 판 -439: 찾은 여행 카드 위로(카드가 많으면 맨 아래에 묻혔음)
   // 판 -424 다닌 나라: 처음 그릴 때 모르는 칸을 찾고, 다 찾으면 여행 칸·나라 칸을 다시 그려요
   let wsS = null; const WS = () => { if (wsS) return wsS; wsS = wsStats(list);
     if (wsS.need.size) { const run = wsLookup(wsS.need, (i, n) => { if (i === n || i % 8 === 0) { wsS = null; if (['trip', 'world'].includes(mode) && body.isConnected) draw(); } }); }
