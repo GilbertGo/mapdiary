@@ -2640,7 +2640,7 @@ await test('여행 사진 고르기 · 시작부터 끝까지 모두 보이고 �
 });
 
 // ─── 판 -464: 나뉜 여행·붙은 여행 찾아 묻기 (사용자 '저절로 합치거나 분리하는 거 좋아. 근데 사용자에게 물어보는 과정은 꼭 넣어') ───
-await test('나뉜 여행 카드 · 묻기만 하고 안 바꿈 · 합치기 누르면 합침 · 그대로 두기는 다시 안 물음 · 다시 찾기 (판 -464)', async page => {
+await test('나뉜 여행 카드 · 묻기만 하고 안 바꿈 · 합치기 누르면 합침 · 그대로 두기는 목록에서 다시 안 물음 · 그 여행을 열면 한 줄 (판 -464·-465)', async page => {
   await page.goto(BASE + '?my=1'); await sleep(500);
   await page.evaluate(() => { const set = (k, v) => localStorage.setItem(k, JSON.stringify(v)), D = 864e5, t = Date.now() - 300 * D;
     [['k1', 0, '1일차'], ['k2', 1, '2일차'], ['k3', 2, '3일차']].forEach(([id, i, n]) => { set('track:' + id, [[32.8, 130.7 + i * .2, t + i * D], [32.88, 131 + i * .2, t + i * D + 8 * 3600e3]]); set('trackName:' + id, '일본 아소군 여행 ' + n); set('walkMode:' + id, 'travel'); });
@@ -2654,7 +2654,7 @@ await test('나뉜 여행 카드 · 묻기만 하고 안 바꿈 · 합치기 누
   await page.reload(); await sleep(900);
   const r0 = await page.evaluate(() => ({ all: __T.jsAll().map(x => x.kind + ':' + x.name + ':' + (x.ids || []).length), card: (document.querySelector('.js-card') || {}).textContent || '', alb: JSON.parse(localStorage.getItem('albums')).map(a => a.id + ':' + a.days.length).join(',') }));
   ok(r0.all.length === 2 && r0.all.includes('join:일본 아소군 여행:3') && r0.all.some(x => x.startsWith('split:봄 여행')), '나뉜 아소 여행 하나·붙은 봄 여행 하나만 찾아야 해요(산책·먼 날은 빼고): ' + JSON.stringify(r0.all));
-  ok(/한 여행으로 합칠까요\?/.test(r0.card) && /3곳에 따로/.test(r0.card), '여행 칸에 합칠까요 카드: ' + r0.card);
+  ok(/한 여행으로 합칠까요\?/.test(r0.card) && /3개로 나뉘어/.test(r0.card), '여행 칸에 합칠까요 카드: ' + r0.card);
   ok(r0.alb === 'aso:1,sp:2', '묻기만 하고 아무것도 안 바꿔야 해요: ' + r0.alb);
   await page.click('.js-card .js-bt .a'); await sleep(900);
   const r1 = await page.evaluate(() => { const a = JSON.parse(localStorage.getItem('albums')).find(a => a.id === 'aso'); return { days: a && a.days.join(','), wa: ['k1', 'k2', 'k3'].map(d => JSON.parse(localStorage.getItem('walkAlbum:' + d))).join(','), undo: !!localStorage.getItem('albumJoinUndo') }; });
@@ -2665,10 +2665,16 @@ await test('나뉜 여행 카드 · 묻기만 하고 안 바꿈 · 합치기 누
   await page.click('.js-card .js-bt .b'); await sleep(300);
   const r3 = await page.evaluate(() => ({ card: !!document.querySelector('.js-card'), sp: JSON.parse(localStorage.getItem('albums')).find(a => a.id === 'sp').days.length, sug: __T.jsSugs().length }));
   ok(!r3.card && r3.sp === 2 && r3.sug === 0, '그대로 두기는 안 바꾸고 다시 안 물어요: ' + JSON.stringify(r3));
-  await page.evaluate(() => __T.pfOpen()); await sleep(300);
-  await page.evaluate(() => [...document.querySelectorAll('.pf-src')].find(b => /나뉜 여행 다시 찾기/.test(b.textContent)).click()); await sleep(900);
-  const r4 = await page.evaluate(() => (document.querySelector('.js-card') || {}).textContent || '');
-  ok(/두 여행으로 나눌까요\?/.test(r4), "'나뉜 여행 다시 찾기'는 그대로 두기 한 것도 다시 물어요: " + r4);
+  // 판 -465: 그대로 두기 한 뒤에도 그 여행을 열면 맨 위 한 줄로 다시 보이고, 거기서 나누기
+  await page.goto(BASE + '?my=1&t=sp&full=1'); await sleep(900);
+  const r4 = await page.evaluate(() => (document.querySelector('.js-line') || {}).textContent || '');
+  ok(/중간에 \d+일이 비어 있어요/.test(r4) && /나누기/.test(r4), '그 여행을 열면 맨 위 한 줄로 다시: ' + r4);
+  await page.click('.js-line .a'); await sleep(900);
+  const r5 = await page.evaluate(() => JSON.parse(localStorage.getItem('albums')).filter(a => (a.days || []).includes('s1') || (a.days || []).includes('s2')).map(a => a.days.join(',')).sort().join(' | '));
+  ok(r5 === 's1 | s2', '한 줄에서 나누기를 누르면 두 여행으로: ' + r5);
+  await page.goto(BASE + '?my=1&t=k2'); await sleep(900);
+  const r6 = await page.evaluate(() => !!document.querySelector('.js-line'));
+  ok(!r6, '이미 합친 여행엔 한 줄이 없어야 해요');
   noErr(page, '나뉜 여행 카드');
 });
 
