@@ -4393,9 +4393,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.12.04-471-herofit';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.12.04-472-backup';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "대표 사진이 가로 사진이면 잘리지 않고 사진 전체가 보여요";
+const UI_NOTES = "사진이 많아도 백업 파일이 끝까지 만들어져요 · 백업이 안 되면 까닭과 할 일을 알려 줘요";
 window.MPD_VER = UI_VER;
 // 판 -296 (사용자 'MPD는 좀 불안해, 가끔씩 딴 화면으로 바뀌고 사진도 바뀌고'): 화면을 한 번이라도 만졌으면 앱이 저절로 다시 불러오지 않아요
 var MD_TOUCHED = false;
@@ -16114,24 +16114,71 @@ async function galleryOffer(days, manual) {
   toast(recs.length ? `그 시간에 찍은 사진 ${recs.length}장을 기록에 넣었어요 · 사진첩 원본은 그대로예요` : '사진을 넣지 못했어요');
   return recs;
 }
+// 판 -472 (사용자 '백업 파일을 만드는 중이에요… 이러더니 메세지 사라지고 아무일 안 일어나네'): 예전엔 사진 전부를 글자로 바꿔 한 덩어리로 만들어서
+// 사진이 많으면(수백 장·동영상) 메모리가 모자라 소리 없이 멈췄어요 → 사진 한 장씩 이어 쓰고(앱은 파일에 바로, 웹은 조각 Blob), 안 되면 '안 됐어요' 창
+async function backupWrite(prog) {
+  const ids = backupIds(), n = pastTrips().filter(x => !x.album).length;
+  const head = JSON.stringify({ app: 'mapdiary', v: 1, at: Date.now(), ls: backupLs(ids) }).slice(0, -1) + ',"photos":[';
+  const all = []; for (const id of ids) for (const ph of await photoList(id)) all.push(ph);
+  const d = new Date(), pad = x => String(x).padStart(2, '0');
+  const name = `MapDiary_backup_${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}.json`;
+  const C = window.Capacitor, FS = IN_NATIVE && C && (C.Plugins && C.Plugins.Filesystem || (C.registerPlugin && C.registerPlugin('Filesystem')));
+  let put = 0, big = 0;
+  if (FS) {   // 앱: 내 파일 > Documents > MapDiary 에 조금씩 이어 써요
+    const path = 'MapDiary/' + name + '.part', dir = 'DOCUMENTS', enc = 'utf8';
+    await FS.writeFile({ path, data: head, directory: dir, encoding: enc, recursive: true });
+    let buf = '';
+    for (let i = 0; i < all.length; i++) {
+      const b = await backupPh(all[i]); if (!b) { big++; continue; }
+      buf += (put ? ',' : '') + JSON.stringify(b); put++;
+      if (buf.length > 4e6) { await FS.appendFile({ path, data: buf, directory: dir, encoding: enc }); buf = ''; }
+      prog && prog(i + 1, all.length);
+    }
+    await FS.appendFile({ path, data: buf + ']}', directory: dir, encoding: enc });
+    await FS.deleteFile({ path: 'MapDiary/' + name, directory: dir }).catch(() => {});
+    await FS.rename({ from: path, to: 'MapDiary/' + name, directory: dir, toDirectory: dir });
+    const st = await FS.stat({ path: 'MapDiary/' + name, directory: dir });
+    if (!st || !(st.size > head.length)) throw new Error('파일이 다 써지지 않았어요');
+    return { n, put, big, name, size: st.size, uri: st.uri || (await FS.getUri({ path: 'MapDiary/' + name, directory: dir })).uri };
+  }
+  const parts = [head];   // 웹: 한 덩어리 글자 대신 사진마다 조각으로 모아 파일 하나로
+  for (let i = 0; i < all.length; i++) {
+    const b = await backupPh(all[i]); if (!b) { big++; continue; }
+    parts.push((put ? ',' : '') + JSON.stringify(b)); put++; prog && prog(i + 1, all.length);
+  }
+  parts.push(']}');
+  const file = new File(parts, name, { type: 'application/json' });
+  return { n, put, big, name, size: file.size, file };
+}
 async function backupSave() {
-  toast('백업 파일을 만드는 중이에요…');
-  let r; try { r = await backupMake(); } catch { return toast('백업 파일을 만들지 못했어요'); }
-  const d = new Date(), pad = n => String(n).padStart(2, '0');
-  const file = new File([JSON.stringify(r.data)], `MapDiary_backup_${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}.json`, { type: 'application/json' });
-  const mb = (file.size / 1048576).toFixed(1);
-  const done = () => { ls.set('lastBackup', Date.now()); };
+  if (backupSave.busy) return; backupSave.busy = true;
+  toast('백업 파일을 만드는 중이에요…', false, 60000);
+  let r;
+  try { r = await backupWrite((i, n) => { if (i % 10 === 0 || i === n) toast(`백업 파일을 만드는 중이에요… 사진 ${i}/${n}`, false, 60000); }); }
+  catch (e) {
+    backupSave.busy = false;
+    const m = String(e && e.message || e || '');
+    return failSheet('백업 파일 만들기', /memory|allocation|Invalid string length|quota|space|ENOSPC/i.test(m) ? `휴대폰 메모리나 저장 공간이 모자라요 (${m.slice(0, 60)})` : `파일을 쓰다가 멈췄어요 (${m.slice(0, 80) || '까닭 모름'})`,
+      ['휴대폰 저장 공간이 넉넉한지 확인해 주세요 (설정 > 배터리 및 디바이스 케어 > 저장공간)', '다른 앱을 닫고 백업하기를 한 번 더 눌러 주세요']);
+  }
+  backupSave.busy = false;
+  ls.set('lastBackup', Date.now()); toast('백업 파일을 만들었어요', false, 2500);
+  const mb = (r.size / 1048576).toFixed(1);
   const sb = el('div', { class: 'sheet-bg', onclick: e => { if (e.target === sb) sb.remove(); } });
+  const shareFail = e => failSheet('백업 파일 보내기', String(e && e.message || e || '공유 창을 열지 못했어요').slice(0, 80), [r.uri ? '내 파일 > 문서(Documents) > MapDiary 에서 파일을 길게 눌러 공유해 주세요' : '휴대폰에 저장을 누른 뒤 내 파일 > 다운로드에서 보내 주세요']);
   sb.append(el('div', { class: 'sheet', role: 'dialog', 'aria-label': '백업 파일' },
-    el('h2', { text: '백업 파일이 준비됐어요' }),
-    el('p', { class: 'sub', style: 'margin:0', text: `기록 ${r.n}개 · 사진 ${r.data.photos.length}장 · ${mb}MB. 휴대폰에 저장하거나, 카톡 "나와의 채팅"이나 드라이브로 보내 두세요. 새 휴대폰에서 '백업 불러오기'로 그대로 되살릴 수 있어요.` }),
-    el('button', { class: 'btn primary full', text: '휴대폰에 저장', onclick: () => {
-      if (window.mdNativeSave) { window.mdNativeSave(file, file.name); done(); sb.remove(); return; }
-      const a = el('a', { href: URL.createObjectURL(file), download: file.name }); document.body.append(a); a.click(); a.remove();
-      done(); sb.remove(); toast(`"내 파일 > 다운로드"에 ${file.name}(으)로 저장했어요`);
+    el('h2', { text: r.uri ? '백업 파일을 저장했어요' : '백업 파일이 준비됐어요' }),
+    el('p', { class: 'sub', style: 'margin:0', text: `기록 ${r.n}개 · 사진 ${r.put}장 · ${mb}MB${r.big ? ` · 60MB 넘는 동영상 ${r.big}개는 빠졌어요` : ''}. ${r.uri ? `내 파일 > 문서(Documents) > MapDiary > ${r.name}` : ''}${r.uri ? '. ' : ''}카톡 "나와의 채팅"이나 드라이브로도 보내 두세요. 새 휴대폰에서 '백업 불러오기'로 그대로 되살릴 수 있어요.` }),
+    r.uri ? null : el('button', { class: 'btn primary full', text: '휴대폰에 저장', onclick: () => {
+      const a = el('a', { href: URL.createObjectURL(r.file), download: r.name }); document.body.append(a); a.click(); a.remove();
+      sb.remove(); toast(`"내 파일 > 다운로드"에 ${r.name}(으)로 저장했어요`);
     } }),
-    navigator.canShare && navigator.canShare({ files: [file] }) ? el('button', { class: 'btn line full', text: '카톡·드라이브로 보내기', onclick: async () => {
-      try { await navigator.share({ files: [file] }); done(); sb.remove(); } catch (e) { if (!(e && e.name === 'AbortError')) toast('보내지 못했어요. 휴대폰에 저장을 눌러 주세요'); }
+    (r.uri || (navigator.canShare && navigator.canShare({ files: [r.file] }))) ? el('button', { class: r.uri ? 'btn primary full' : 'btn line full', text: '카톡·드라이브로 보내기', onclick: async () => {
+      try {
+        if (r.uri) { const C = window.Capacitor, SH = C.Plugins.Share || (C.registerPlugin && C.registerPlugin('Share')); await SH.share({ title: r.name, files: [r.uri], dialogTitle: '백업 파일 보내기' }); }
+        else await navigator.share({ files: [r.file] });
+        sb.remove();
+      } catch (e) { if (!(e && (e.name === 'AbortError' || /cancel/i.test(String(e.message || e))))) shareFail(e); }
     } }) : null,
     el('button', { class: 'btn line small', text: '닫기', onclick: () => sb.remove() })));
   document.body.append(sb);
