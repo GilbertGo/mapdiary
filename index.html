@@ -4293,9 +4293,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.12.03-462-savefail';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.12.03-463-picknone';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "안 된 일은 모두 무엇이 왜 안 됐는지와 할 일을 창으로 알려요 · 합치기와 나누기는 저장이 안 되면 아무것도 바꾸지 않아요";
+const UI_NOTES = "사진 넣기 창에서 새 사진이 없으면 그렇다고 알리고 찾아본 날짜와 까닭을 보여요 · 단추는 새로 올릴 사진 수만 세요";
 window.MPD_VER = UI_VER;
 // 판 -296 (사용자 'MPD는 좀 불안해, 가끔씩 딴 화면으로 바뀌고 사진도 바뀌고'): 화면을 한 번이라도 만졌으면 앱이 저절로 다시 불러오지 않아요
 var MD_TOUCHED = false;
@@ -15899,7 +15899,16 @@ async function tripPhotoPick(days, done) {
   // 판 -460 (사용자 '이미 기록이 있는 여행인데. 사진이 적은것 같아서 더 찾아보려면?' → 사진첩·기록 맞대 보기 '해봐'): 이미 들어 있는 것과 새로 넣을 것을 나눠 보이고 오류 기록에도 남김
   const have = L.filter(o => o.rec).length, fresh = L.length - have;
   try { window.mpdErr && window.mpdErr(`사진 맞대기: ${String(ls.get('trackName:' + days[0], '') || '').slice(0, 24)} · ${days.length}일 · 사진첩 ${L.length}장 · 기록에 ${have}장 · 새로 ${fresh}장 · 지운 ${r.goneN || 0}장`); } catch {}
-  const paint = () => { const n = L.length - off.size; hd.textContent = (off.size ? `${n}장 올려요 · ${off.size}장 빼요` : `사진첩 ${L.length}장 · 이미 들어 있는 ${have}장 · 새 사진 ${fresh}장 · 뺄 사진만 눌러 주세요`) + (r.goneN ? ` · 예전에 지운 ${r.goneN}장은 빼고 보여요` : ''); go.textContent = n ? `${n}장 올리기` : '모두 빼기'; };
+  // 판 -463 (사용자 '+눌렀는데, 모두 이미 올라간 사진 만 보이네'): 새 사진이 없는데도 '36장 올리기'라 헷갈렸음 → 단추는 새로 올릴 것·뺄 것만 세고, 없으면 '새 사진이 없어요'와 찾아본 날짜·까닭·할 일
+  const md = t => { const d = new Date(t); return `${d.getMonth() + 1}월 ${d.getDate()}일`; };
+  const span = r.rg ? (md(r.rg[0] + 5 * 60000) === md(r.rg[1] - 5 * 60000) ? md(r.rg[0] + 5 * 60000) : `${md(r.rg[0] + 5 * 60000)}~${md(r.rg[1] - 5 * 60000)}`) : '';
+  const paint = () => { const nAdd = L.filter((o, i) => !off.has(i) && !o.rec).length, nDel = L.filter((o, i) => off.has(i) && o.rec).length, nSkip = L.filter((o, i) => off.has(i) && !o.rec).length;
+    if (!fresh && !off.size) { hd.textContent = '';
+      hd.append(el('b', { text: '새 사진이 없어요' }), el('br'),
+        `${span ? span + ' ' : ''}사진첩 사진 ${L.length}장이 모두 이미 들어 있어요.` + (r.goneN ? ` 예전에 지운 ${r.goneN}장은 빼고 보여요.` : ''), el('br'),
+        days.length < 2 ? '다른 날 사진이 없는 건 이 여행에 그날 기록이 안 붙어 있어서예요. ⋯ → 여행으로 합치기로 그날을 붙이면 그날 사진도 찾아요. 빼고 싶은 사진만 눌러 주세요.' : '빼고 싶은 사진만 눌러 주세요.');
+    } else hd.textContent = `${span ? span + ' · ' : ''}사진첩 ${L.length}장 · 이미 들어 있는 ${have}장 · 새 사진 ${fresh}장` + (off.size ? ` · ${off.size}장 빼요` : ' · 뺄 사진만 눌러 주세요') + (r.goneN ? ` · 예전에 지운 ${r.goneN}장은 빼고 보여요` : '');
+    go.textContent = nAdd && nDel ? `${nAdd}장 올리고 ${nDel}장 빼기` : nAdd ? `새 사진 ${nAdd}장 올리기` : nDel ? `${nDel}장 빼기` : nSkip ? '빼고 닫기' : '닫기'; };
   const dayN = d => {   // 판 -416: 창에서는 날마다 나누지 않음(사용자 '장가계여행을 일차별로 나누지 말고 묶어') · 사진은 찍은 날 기록에 들어감
    const i = days.indexOf(d); if (days.length < 2 || i < 0) return ''; const m = String(ls.get('trackName:' + d, '') || '').match(/(\d+)일차\s*$/); return `${m ? m[1] : i + 1}일차`; };   // 기록 이름의 계획 날짜(판 -397)를 따름
   let last = null;
@@ -15910,7 +15919,9 @@ async function tripPhotoPick(days, done) {
   paint();
   const sb = labSheet('여행 사진', hd, grid, el('div', { class: 'pp-go' }, go)); sb.classList.add('pp-sheet');
   go.onclick = async () => {
-    if (go.disabled) return; go.disabled = true;
+    if (go.disabled) return;
+    if (!off.size && !fresh) { sb.remove(); return; }   // 판 -463 '닫기': 바꿀 것 없음
+    go.disabled = true;
     let del = 0; const skip = {};
     for (const i of off) { const o = L[i]; if (o.rec) { try { await photoDel(o.rec.id); del++; } catch {} } else skip['pp' + o.ts] = [o.day, o.ts]; }
     if (Object.keys(skip).length) phGoneTsAdd(skip);   // 뺀 사진은 '그 시간 사진 넣기'가 다시 넣지 않게

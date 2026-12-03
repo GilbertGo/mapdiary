@@ -2632,11 +2632,35 @@ await test('여행 사진 고르기 · 시작부터 끝까지 모두 보이고 �
   ok(r.day8 === 'd1', '기록 끝난 뒤 같은 날 밤 사진은 그날(1일차)에 들어가야 해요(예전엔 마지막 날로): ' + r.day8);
   ok(r.dup === 1, '이미 들어간 사진을 또 고르면 빼야 해요: ' + JSON.stringify(r));
   ok(r.n === 5 && !r.days.length, '여행 시작부터 끝까지 사진이 일차로 나누지 않고 한 묶음으로 모두 보여야 해요(판 -416)(여행 밖 사진은 빼고): ' + JSON.stringify(r));
-  ok(r.btn === '2장 올리기', '뺀 사진 빼고 올릴 장 수가 단추에: ' + r.btn);
-  ok(/^사진첩 5장 · 이미 들어 있는 1장 · 새 사진 4장/.test(r.hd0), '판 -460 맨 위에 사진첩·이미 들어 있는·새 사진 수: ' + r.hd0);
+  ok(r.btn === '2장 올리고 1장 빼기', '판 -463 단추는 새로 올릴 것·뺄 것만 세요: ' + r.btn);
+  ok(/사진첩 5장 · 이미 들어 있는 1장 · 새 사진 4장/.test(r.hd0), '판 -460 맨 위에 사진첩·이미 들어 있는·새 사진 수: ' + r.hd0);
   ok(JSON.stringify(r.a1) === '[8]' && JSON.stringify(r.a2) === '[1]', '고른 사진만 찍은 날에 들어가고 뺀 사진은 빠져야 해요: ' + JSON.stringify(r));
   ok(r.b1 === 1 && r.b2 === 1, '뺀 사진이 저절로 사진 넣기로 다시 들어오면 안 돼요: ' + JSON.stringify(r));
   noErr(page, '여행 사진 고르기');
+});
+
+// ─── 판 -463: 사진 넣기 창에 새 사진이 없을 때 (사용자 '+눌렀는데, 모두 이미 올라간 사진 만 보이네') ───
+await test('사진 넣기 창 · 새 사진이 없으면 그렇다고 알리고 단추는 닫기 · 아무것도 안 바뀜 (판 -463)', async page => {
+  await page.goto(BASE + '?my=1'); await sleep(600);
+  const r = await page.evaluate(async () => {
+    const m = new Date(); m.setHours(0, 0, 0, 0); const t0 = m.getTime() - 2 * 864e5 + 9 * 3600e3, set = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+    set('track:n1', [[32.88, 131.08, t0], [32.89, 131.09, t0 + 5 * 3600e3]]); set('trackName:n1', '아소 3일차');
+    const cv = document.createElement('canvas'); cv.width = 64; cv.height = 48; cv.getContext('2d').fillRect(0, 0, 64, 48);
+    const jpg = await new Promise(z => cv.toBlob(z, 'image/jpeg', .9));
+    const G = [t0 + 3600e3, t0 + 2 * 3600e3].map((ts, i) => ({ uri: 'n' + i, ts, name: 'n' + i + '.jpg', lat: 32.88, lng: 131.08 + i * .01 }));
+    window.mdNativePhotos = { range: async (a, b) => ({ items: G.filter(x => x.ts >= a && x.ts <= b) }), blob: async () => jpg, between: async () => [] };
+    for (const x of G) { const f = new File([jpg], x.name, { type: 'image/jpeg', lastModified: x.ts }); f.mdLL = [x.lat, x.lng]; await __T.photoAddFiles(['n1'], [f]); }
+    const n0 = (await __T.photoList('n1')).length;
+    await __T.tripPhotoPick(['n1']); await new Promise(z => setTimeout(z, 300));
+    const hd = document.querySelector('.pp-hd').textContent, btn = document.querySelector('.pp-go button').textContent;
+    document.querySelector('.pp-go button').click(); await new Promise(z => setTimeout(z, 200));
+    const open = !!document.querySelector('.pp-sheet'), n1 = (await __T.photoList('n1')).length;
+    delete window.mdNativePhotos; return { hd, btn, open, n0, n1 };
+  });
+  ok(/^새 사진이 없어요/.test(r.hd) && /2장이 모두 이미 들어 있어요/.test(r.hd) && /여행으로 합치기/.test(r.hd), '새 사진이 없다는 것과 까닭·할 일이 맨 위에: ' + r.hd);
+  ok(r.btn === '닫기', '새 사진이 없으면 단추는 닫기(예전엔 2장 올리기): ' + r.btn);
+  ok(!r.open && r.n0 === 2 && r.n1 === 2, '닫기는 창만 닫고 사진은 그대로: ' + JSON.stringify(r));
+  noErr(page, '새 사진 없음');
 });
 
 await test('사진 줄 · 가운데 사진 저절로 고르기 · 누르면 가운데로 · 지도가 따라감 (판 -444·-456)', async page => {
