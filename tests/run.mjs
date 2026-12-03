@@ -2654,7 +2654,7 @@ await test('위성 지도 · 지명 글자 아래에 깔고 아주 가까이 당
   ok(r.log.add && r.log.add[0] === 'mdsat' && r.log.add[1] === 'highway-shield' && /17.5,1,18.5,0/.test(r.log.add[2]), '위성은 첫 글자 층 아래, 줌 18.5에서 사라짐(판 -467): ' + JSON.stringify(r.log.add));
   ok(/#ffffff/.test(r.log.paint['label_village.text-color'] || '') && /13.5,0,14.5,1/.test(r.log.paint['highway-shield.text-opacity'] || ''), '지명은 흰 글씨, 도로 번호는 위성일 때 숨김: ' + JSON.stringify(r.log.paint));
   const src = await page.evaluate(() => [...document.scripts].map(s => s.textContent).join('\n'));
-  ok((src.match(/sat: true/g) || []).length === 1 && /mdTileLayer\(\{ keep: true, sat: true \}\)/.test(src), '위성은 여행 결과 화면 지도 하나에만');
+  ok(/c\.style\.zIndex = '2'/.test(src), '판 -468 선명한 지도(위성)는 밑에 남긴 그림 지도 위에'); ok((src.match(/sat: true/g) || []).length === 1 && /mdTileLayer\(\{ keep: true, sat: true \}\)/.test(src), '위성은 여행 결과 화면 지도 하나에만');
   noErr(page, '위성 지도');
 });
 
