@@ -3889,22 +3889,27 @@ function mapHzArgs(opt) { if (opt && opt.ko) return ['kr', 'off'];   // 판 -394
   if (opt && opt.hzLate) return ['kr', 'late'];   // 판 -386: late = 이름 붙이기는 늘 준비, 漢 단추는 나중에(기록 지도가 외국에 있을 때)
   return [(opt && opt.hz) || 'kr', !!(opt && opt.hz)]; }   // 판 -367: ko = 한글만(첫 화면, 사용자 '첫화면은 한글로만 보여줘')
 // 판 -466 위성 지도(사용자 '지도가 좀더 보기 좋으려면? 위성사진?' → 세 지도 견줘 봄 → 산·도시 그림 → '그렇게 해 보세'):
-//   여행 결과 화면(viewTripStory) 지도만 넓게 볼 때(줌 13 아래)는 위성사진, 도시 골목까지 당기면(줌 15) 깔끔한 일반 지도로 저절로 바뀜(단추 없음).
+//   여행 결과 화면(viewTripStory) 지도만 위성사진, 건물 하나까지 아주 가까이 당기면(판 -467부터 줌 18.5) 일반 지도로 저절로 바뀜(단추 없음).
 //   위성은 선명한 지도 안에 깔아(길·건물 위, 지명 글자 아래) 지명은 흰 글씨에 그림자로 읽히게. 위성 조각을 못 받으면 일반 지도가 그대로 보임
 var SAT_URL = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
 function satWire(mm, lm) {
+  // 판 -467 (사용자 순례길 캡처 '위성사진이 안보이는데?'): 판 -466은 줌 15에서 일반 지도로 바꿨는데, 여행 결과 화면은 곳에서 곳으로 따라가며
+  //   줌 15~17로 가까이 보는 때가 대부분이라 위성이 거의 안 보였음 → 줌 17.5까지 위성(Esri는 동네 지붕까지 보임), 18.5에서 일반 지도.
+  //   위성 위엔 길 이름도 흰 글씨로(줌 14부터, 그 아래는 도로 번호가 어수선해 숨김), 흰 입체 건물은 위성일 때 숨김
   if (!mm || mm._mdSat) return; mm._mdSat = true;
+  const Z = (a, b) => ['interpolate', ['linear'], ['zoom'], 17.5, a, 18.5, b];
   const go = () => { try {
     const L0 = mm.getStyle().layers, sym = L0.find(l => l.type === 'symbol');
-    if (!mm.getSource('mdsat')) mm.addSource('mdsat', { type: 'raster', tiles: [SAT_URL], tileSize: 256, maxzoom: 18, attribution: '' });
-    if (!mm.getLayer('mdsat')) mm.addLayer({ id: 'mdsat', type: 'raster', source: 'mdsat', paint: { 'raster-opacity': ['interpolate', ['linear'], ['zoom'], 13, 1, 15, 0], 'raster-fade-duration': 200 } }, sym && sym.id);
-    for (const l of L0) if (l.type === 'symbol') {
-      if (/place|label_(city|town|village|other|state|country)|water_name/.test(l.id)) {
-        mm.setPaintProperty(l.id, 'text-color', ['interpolate', ['linear'], ['zoom'], 13, '#ffffff', 15, '#3a3a3a']);
-        mm.setPaintProperty(l.id, 'text-halo-color', ['interpolate', ['linear'], ['zoom'], 13, 'rgba(0,0,0,0.6)', 15, 'rgba(255,255,255,0.9)']);
-        mm.setPaintProperty(l.id, 'text-halo-width', 1.5);
-      } else mm.setPaintProperty(l.id, 'text-opacity', ['interpolate', ['linear'], ['zoom'], 13, 0, 15, 1]);   // 도로 번호·가게 이름은 위성일 땐 숨김
-      if (l.layout && l.layout['icon-image'] != null) try { mm.setPaintProperty(l.id, 'icon-opacity', ['interpolate', ['linear'], ['zoom'], 13, 0, 15, 1]); } catch {}
+    if (!mm.getSource('mdsat')) mm.addSource('mdsat', { type: 'raster', tiles: [SAT_URL], tileSize: 256, maxzoom: 19, attribution: '' });
+    if (!mm.getLayer('mdsat')) mm.addLayer({ id: 'mdsat', type: 'raster', source: 'mdsat', paint: { 'raster-opacity': Z(1, 0), 'raster-fade-duration': 200 } }, sym && sym.id);
+    for (const l of L0) {
+      if (l.type === 'fill-extrusion') { try { mm.setPaintProperty(l.id, 'fill-extrusion-opacity', Z(0, 0.6)); } catch {} continue; }
+      if (l.type !== 'symbol') continue;
+      mm.setPaintProperty(l.id, 'text-color', Z('#ffffff', '#3a3a3a'));
+      mm.setPaintProperty(l.id, 'text-halo-color', Z('rgba(0,0,0,0.65)', 'rgba(255,255,255,0.9)'));
+      mm.setPaintProperty(l.id, 'text-halo-width', 1.5);
+      if (!/place|label_(city|town|village|other|state|country)|water_name/.test(l.id)) mm.setPaintProperty(l.id, 'text-opacity', ['interpolate', ['linear'], ['zoom'], 13.5, 0, 14.5, 1]);   // 넓게 볼 땐 도로 번호·가게 이름 숨김
+      if (l.layout && l.layout['icon-image'] != null) try { mm.setPaintProperty(l.id, 'icon-opacity', Z(0, 1)); } catch {}
     }
     try { lm && lm.attributionControl && lm.attributionControl.addAttribution('위성 © Esri'); } catch {}
   } catch (e) { try { window.mpdErr && window.mpdErr('위성 지도: ' + (e && e.message || e)); } catch {} } };
@@ -4385,9 +4390,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.12.03-466-sat';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.12.03-467-satclose';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "여행 결과 지도가 넓게 볼 땐 위성사진으로 보여요 · 도시 골목까지 당기면 일반 지도로 바뀌어요";
+const UI_NOTES = "여행 결과 지도를 가까이 볼 때도 위성사진으로 보여요 · 길 이름은 흰 글씨로 보여요";
 window.MPD_VER = UI_VER;
 // 판 -296 (사용자 'MPD는 좀 불안해, 가끔씩 딴 화면으로 바뀌고 사진도 바뀌고'): 화면을 한 번이라도 만졌으면 앱이 저절로 다시 불러오지 않아요
 var MD_TOUCHED = false;
