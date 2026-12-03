@@ -4410,7 +4410,7 @@ const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
 const UI_VER = '2026.12.04-472-edgedays';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "여행 앞뒤 날에도 사진이 있으면 여행 화면 맨 위에 알려 주고 날을 골라 여행에 더할 수 있어요";
+const UI_NOTES = "여행 앞뒤 날에도 사진이 있으면 여행 화면 맨 위에 알려 주고 날을 골라 여행에 더할 수 있어요 · 사진이 많아도 백업 파일을 만들 수 있어요";
 window.MPD_VER = UI_VER;
 // 판 -296 (사용자 'MPD는 좀 불안해, 가끔씩 딴 화면으로 바뀌고 사진도 바뀌고'): 화면을 한 번이라도 만졌으면 앱이 저절로 다시 불러오지 않아요
 var MD_TOUCHED = false;
@@ -16169,10 +16169,31 @@ async function galleryOffer(days, manual) {
   return recs;
 }
 async function backupSave() {
+  // 판 -472 (오류 기록 '(약속) Invalid string length · backupSave' — 사진이 많아 백업 전체를 글자 하나로 만들 수 없었고, 화면엔 아무 표시가 없었음):
+  //   사진을 한 장씩 따로 이어 붙여요. 앱은 휴대폰 파일에 바로 이어 쓰고(저절로 백업과 같은 길), 웹은 조각 묶음(Blob)으로. 안 되면 '안 됐어요' 창
   toast('백업 파일을 만드는 중이에요…');
-  let r; try { r = await backupMake(); } catch { return toast('백업 파일을 만들지 못했어요'); }
-  const d = new Date(), pad = n => String(n).padStart(2, '0');
-  const file = new File([JSON.stringify(r.data)], `MapDiary_backup_${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}.json`, { type: 'application/json' });
+  const ids = backupIds(), nRec = pastTrips().filter(x => !x.album).length, head = JSON.stringify({ app: 'mapdiary', v: 1, at: Date.now(), ls: backupLs(ids) }).slice(0, -1) + ',"photos":[';
+  const why = e => /quota|space|full|ENOSPC|저장 공간/i.test(String(e && (e.message || e))) ? '휴대폰 저장 공간이 모자라요' : '백업 파일을 쓰다 문제가 생겼어요 (' + String(e && (e.message || e)).slice(0, 60) + ')';
+  const B = window.mdNativeBackup;
+  if (B) {
+    let k = 0;
+    try { await B.start(head);
+      for (const id of ids) for (const ph of await photoList(id)) { const b = await backupPh(ph); if (!b) continue; await B.add((k ? ',' : '') + JSON.stringify(b)); k++; if (k % 25 === 0) toast(`백업 파일 만드는 중… 사진 ${k}장`); }
+      const where = await B.end(']}'); if (!where) throw new Error('파일을 마무리하지 못함');
+      ls.set('lastBackup', Date.now()); ls.set('lastAutoBackup', Date.now());
+      const sb0 = el('div', { class: 'sheet-bg', onclick: e => { if (e.target === sb0) sb0.remove(); } });
+      sb0.append(el('div', { class: 'sheet', role: 'dialog', 'aria-label': '백업 파일' }, el('h2', { text: '백업 파일을 저장했어요' }),
+        el('p', { class: 'sub', style: 'margin:0', text: `기록 ${nRec}개 · 사진·동영상 ${k}장. 휴대폰 '내 파일 > ${where.replace(/\/[^/]+$/, '').split('/').join(' > ')}'에 있어요(${where.split('/').pop()}). 새 휴대폰으로 옮기려면 내 파일 앱에서 이 파일을 카톡 "나와의 채팅"이나 드라이브로 보내 두세요. 새 휴대폰에서 '백업 불러오기'로 그대로 되살릴 수 있어요.` }),
+        el('button', { class: 'btn line small', text: '닫기', onclick: () => sb0.remove() })));
+      document.body.append(sb0);
+    } catch (e) { failSheet('백업 파일을 만들지 못했어요', why(e), ['휴대폰 저장 공간을 확인해 주세요', '잠시 뒤 다시 눌러 주세요', '그래도 안 되면 알려 주세요(오류 기록은 저절로 보내요)']); }
+    return;
+  }
+  const d = new Date(), pad = n => String(n).padStart(2, '0'), parts = [new Blob([head])]; let nPh = 0;
+  try { for (const id of ids) for (const ph of await photoList(id)) { const b = await backupPh(ph); if (!b) continue; parts.push(new Blob([(nPh ? ',' : '') + JSON.stringify(b)])); nPh++; } parts.push(']}'); }
+  catch (e) { return failSheet('백업 파일을 만들지 못했어요', why(e), ['잠시 뒤 다시 눌러 주세요', '그래도 안 되면 알려 주세요(오류 기록은 저절로 보내요)']); }
+  const r = { n: nRec, data: { photos: { length: nPh } } };
+  const file = new File(parts, `MapDiary_backup_${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}.json`, { type: 'application/json' });
   const mb = (file.size / 1048576).toFixed(1);
   const done = () => { ls.set('lastBackup', Date.now()); };
   const sb = el('div', { class: 'sheet-bg', onclick: e => { if (e.target === sb) sb.remove(); } });

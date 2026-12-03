@@ -10,7 +10,7 @@ import { chromium } from 'playwright';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const LEAF = path.join(ROOT, 'tests/node_modules/leaflet/dist');
-const EXPOSE = ['toast', 'heroFit', 'phEdge', 'phEdgeMake', 'phPreUndo', 'satWire', 'jsAll', 'jsSugs', 'pastTrips', 'albumHeal', 'tsGet', 'tsLoad', 'albumJoin', 'albumJoinUndo', 'joinCands', 'filmAutoSec', 'pfOpen', 'albSugs', 'sugAll', 'tripScanRun', 'pfAlb', 'albumSplitUndo', 'tripFind', 'albumsMergeIn', 'tsLegKind', 'updNote', 'ptSimplify', 'lsRoom', 'trackModesCalc', 'ls', 'lsUse', 'tripGeoThin', 'pfRead', 'pfFind', 'tripHome', 'planNameNear', 'famPick', 'famKr', 'tsDayData', 'addPhotos', 'phDedupe', 'tsSame', 'tripPhotoPick', 'photoDayOf', 'photoAddFiles', 'cloudSync', 'recSig', 'recPack', 'planOwnNear', 'planOwnHero', 'planRealDay', 'planDayOfTs', 'planSeenT', 'planDone', 'tripLocEnd', 'photoReplace', 'photoPlace', 'modeGrid', 'crewGet', 'photoLive', 'icoSvg', 'mateAdd', 'mateList', 'mateDel', 'mateBig', 'origFind', 'origGet', 'origCfg', 'sealRaw', 'openRaw', 'albumDayN', 'dayNameFix', 'albumPlan', 'spotMarkers', 'nmDeclutter', 'gapFill', 'gapUndo', 'trackGaps', 'hzKind', 'planRealSegs', 'tripAutoEnsure', 'albumRoll', 'planPast', 'mapHzArgs', 'destFx', 'cardDistStats', 'trackStats', 'recApply', 'permSheet', 'koNameInfo', 'koPlaceCC', 'koHanjaLoad', 'expWho', 'planAskName', 'permOf', 'permIsV', 'trSet', 'planPhotos', 'filmTripRange', 'filmInset', 'filmAutoStyle', 'photoPut', 'photoDel', 'photoList', 'planSave', 'planDel', 'planAll', 'planMerge', 'errSheet', 'trackAdd', 'trackLoad', 'trackStats', 'trackModes', 'flyFlags', 'planCopy', 'planPack', 'planUnpack', 'backupMake', 'backupLoad', 'goneMark', 'recMerge', 'trRoom', 'trSet', 'autoFix', 'autoSt', 'expCalc', 'expGuess', 'decoSync', 'planHeroAll', 'planHeroTake', 'tripMeSync', 'trLocOne', 'trLoginNeed', 'permIsV0', 'ptMake', 'ptOpen', 'ptWallTs', 'ptRoute', 'cRecordSheet', 'filmSplitSel', 'filmSplitAt', 'filmDirector', 'filmPhotoPlace', 'filmAt', 'FILM_STYLES', 'filmAiHero', 'vtGet', 'koHanjaWire', 'filmPath', 'filmCoverG', 'stepDayFeed', 'guestLink', 'guestDrop', 'shrinkImage', 'mapTiles', 'showPhoto', 'galleryOffer', 'stepSample', 'stepShake', 'gapAuto', 'photoPtsFill', 'ptFixDays'];
+const EXPOSE = ['toast', 'backupSave', 'heroFit', 'phEdge', 'phEdgeMake', 'phPreUndo', 'satWire', 'jsAll', 'jsSugs', 'pastTrips', 'albumHeal', 'tsGet', 'tsLoad', 'albumJoin', 'albumJoinUndo', 'joinCands', 'filmAutoSec', 'pfOpen', 'albSugs', 'sugAll', 'tripScanRun', 'pfAlb', 'albumSplitUndo', 'tripFind', 'albumsMergeIn', 'tsLegKind', 'updNote', 'ptSimplify', 'lsRoom', 'trackModesCalc', 'ls', 'lsUse', 'tripGeoThin', 'pfRead', 'pfFind', 'tripHome', 'planNameNear', 'famPick', 'famKr', 'tsDayData', 'addPhotos', 'phDedupe', 'tsSame', 'tripPhotoPick', 'photoDayOf', 'photoAddFiles', 'cloudSync', 'recSig', 'recPack', 'planOwnNear', 'planOwnHero', 'planRealDay', 'planDayOfTs', 'planSeenT', 'planDone', 'tripLocEnd', 'photoReplace', 'photoPlace', 'modeGrid', 'crewGet', 'photoLive', 'icoSvg', 'mateAdd', 'mateList', 'mateDel', 'mateBig', 'origFind', 'origGet', 'origCfg', 'sealRaw', 'openRaw', 'albumDayN', 'dayNameFix', 'albumPlan', 'spotMarkers', 'nmDeclutter', 'gapFill', 'gapUndo', 'trackGaps', 'hzKind', 'planRealSegs', 'tripAutoEnsure', 'albumRoll', 'planPast', 'mapHzArgs', 'destFx', 'cardDistStats', 'trackStats', 'recApply', 'permSheet', 'koNameInfo', 'koPlaceCC', 'koHanjaLoad', 'expWho', 'planAskName', 'permOf', 'permIsV', 'trSet', 'planPhotos', 'filmTripRange', 'filmInset', 'filmAutoStyle', 'photoPut', 'photoDel', 'photoList', 'planSave', 'planDel', 'planAll', 'planMerge', 'errSheet', 'trackAdd', 'trackLoad', 'trackStats', 'trackModes', 'flyFlags', 'planCopy', 'planPack', 'planUnpack', 'backupMake', 'backupLoad', 'goneMark', 'recMerge', 'trRoom', 'trSet', 'autoFix', 'autoSt', 'expCalc', 'expGuess', 'decoSync', 'planHeroAll', 'planHeroTake', 'tripMeSync', 'trLocOne', 'trLoginNeed', 'permIsV0', 'ptMake', 'ptOpen', 'ptWallTs', 'ptRoute', 'cRecordSheet', 'filmSplitSel', 'filmSplitAt', 'filmDirector', 'filmPhotoPlace', 'filmAt', 'FILM_STYLES', 'filmAiHero', 'vtGet', 'koHanjaWire', 'filmPath', 'filmCoverG', 'stepDayFeed', 'guestLink', 'guestDrop', 'shrinkImage', 'mapTiles', 'showPhoto', 'galleryOffer', 'stepSample', 'stepShake', 'gapAuto', 'photoPtsFill', 'ptFixDays'];
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.json': 'application/json', '.webmanifest': 'application/json', '.txt': 'text/plain; charset=utf-8' };
 
 // 저장소를 /mapdiary/ 주소로 띄움 (GitHub Pages와 같은 모양)
@@ -2621,6 +2621,31 @@ await test('대표 사진 · 가로 사진은 칸 높이를 맞추거나 전체�
   ok(r.fit2 && r.fitImg === 'contain', '글이 얹힌 여행 화면 칸은 사진 전체 + 흐린 바탕: ' + JSON.stringify(r));
   ok(r.pos3 === 'center 30%' && r.h3 === 440, '세로 사진은 칸 그대로, 위쪽을 더 남김: ' + JSON.stringify(r));
   noErr(page, '대표 사진 칸');
+});
+
+// ─── 판 -472: 사진이 많아도 백업 (오류 기록 '(약속) Invalid string length · backupSave') ───
+await test('백업 파일 · 사진을 한 장씩 이어 붙여 만들고(웹·앱) · 안 되면 안 됐어요 창 (판 -472)', async page => {
+  await page.goto(BASE + '?my=1'); await sleep(600);
+  const r = await page.evaluate(async () => {
+    const set = (k, v) => localStorage.setItem(k, JSON.stringify(v)), t0 = Date.now() - 864e5;
+    set('track:b1', [[37.5, 127, t0], [37.51, 127.01, t0 + 600000]]); set('trackName:b1', '백업 시험');
+    const cv = document.createElement('canvas'); cv.width = 32; cv.height = 32; cv.getContext('2d').fillRect(0, 0, 32, 32);
+    const jpg = await new Promise(z => cv.toBlob(z, 'image/jpeg', .9));
+    for (let i = 0; i < 3; i++) await __T.photoPut({ id: 'bp' + i, t: 'b1', ts: t0 + i * 1000, lat: 37.5, lng: 127, blob: jpg, thumb: cv.toDataURL() });
+    let got = null; const oc = URL.createObjectURL; URL.createObjectURL = b => { got = b; return oc.call(URL, b); };
+    await __T.backupSave(); const sv = [...document.querySelectorAll('.sheet button')].find(b => /휴대폰에 저장/.test(b.textContent)); sv && sv.click(); URL.createObjectURL = oc;
+    const web = got ? JSON.parse(await got.text()) : null; document.querySelectorAll('.sheet-bg').forEach(x => x.remove());
+    let out = ''; window.mdNativeBackup = { start: async h => { out = h; }, add: async c => { out += c; }, end: async t => { out += t; return 'Documents/MapDiary/x.json'; } };
+    await __T.backupSave(); const nat = JSON.parse(out), okT = (document.querySelector('.sheet h2') || {}).textContent; document.querySelectorAll('.sheet-bg').forEach(x => x.remove());
+    window.mdNativeBackup = { start: async () => {}, add: async () => { throw new Error('ENOSPC'); }, end: async () => '' };
+    await __T.backupSave(); await new Promise(z => setTimeout(z, 300)); const fail = (document.querySelector('.save-fail') || {}).textContent || '';
+    delete window.mdNativeBackup; document.querySelectorAll('.sheet-bg').forEach(x => x.remove());
+    return { web: web && [web.app, web.photos.length, !!web.ls['track:b1']], nat: [nat.app, nat.photos.length], okT, fail };
+  });
+  ok(JSON.stringify(r.web) === '["mapdiary",3,true]', '웹 백업 파일에 기록·사진 3장: ' + JSON.stringify(r));
+  ok(JSON.stringify(r.nat) === '["mapdiary",3]' && r.okT === '백업 파일을 저장했어요', '앱 백업은 파일에 이어 쓰고 저장했다고 알림: ' + JSON.stringify(r));
+  ok(/백업 파일을 만들지 못했어요/.test(r.fail) && /저장 공간/.test(r.fail), '안 되면 까닭과 할 일 창: ' + r.fail);
+  noErr(page, '백업 파일');
 });
 
 // ─── 판 -470·-472: 여행 앞뒤 날 (사용자 아소 '이거 사진 더 많은데' → '3박 여행인데… 자동으로 2박으로만 찾아짐 · 수동으로 1박 추가하기도 어려움') ───
