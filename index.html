@@ -1060,7 +1060,7 @@ details.n-fold>.n-fb .card{box-shadow:none;background:#F7F8FA}
 .ts-head h1{font:800 27px/1.25 Pretendard,sans-serif;letter-spacing:-.03em;color:#14253B;margin:4px 0 14px;word-break:keep-all}
 .ts-nums{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:12px 0;border-top:1px solid #EEF1F4;border-bottom:1px solid #EEF1F4}
 .ts-nums div{text-align:center}.ts-nums b{display:block;font:800 21px Pretendard,sans-serif;color:#14253B}.ts-nums small{font:500 12.5px Pretendard,sans-serif;color:#8291A2}
-.ts-map .leaflet-control-attribution{font-size:9px;opacity:.75}.ts-mapw{margin:16px -20px 0}.ts-map{height:38vh;min-height:240px;background:#E9EDF1}
+.ts-map .leaflet-control-attribution{font-size:8px;opacity:.7;line-height:1.3;max-width:70%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ts-mapw{margin:16px -20px 0}.ts-map{height:38vh;min-height:240px;background:#E9EDF1}
 .ts-pin{display:flex;align-items:center;justify-content:center}.ts-pin b{width:24px;height:24px;border-radius:50%;background:#14253B;color:#fff;border:2px solid #fff;font:700 12.5px/20px Pretendard,sans-serif;text-align:center;box-shadow:0 1px 4px rgba(0,0,0,.35)}
 .ts-tabs{position:sticky;top:calc(52px + env(safe-area-inset-top,0px));z-index:30;display:flex;gap:8px;overflow-x:auto;margin:0 -20px;padding:12px 20px;background:#fff;scrollbar-width:none}.ts-tabs::-webkit-scrollbar{display:none}
 .ts-tabs button{flex:none;display:flex;align-items:baseline;gap:5px;height:38px;padding:0 14px;border-radius:999px;border:1px solid #DDE3E9;background:#fff;color:#33475B;cursor:pointer}
@@ -3888,6 +3888,28 @@ async function tileBlob(url) {
 function mapHzArgs(opt) { if (opt && opt.ko) return ['kr', 'off'];   // 판 -394: off = 한자 쓰는 중국권만 우리 한자 읽기 한 줄(朝天观 → 조천관), 네 줄·단추는 없음
   if (opt && opt.hzLate) return ['kr', 'late'];   // 판 -386: late = 이름 붙이기는 늘 준비, 漢 단추는 나중에(기록 지도가 외국에 있을 때)
   return [(opt && opt.hz) || 'kr', !!(opt && opt.hz)]; }   // 판 -367: ko = 한글만(첫 화면, 사용자 '첫화면은 한글로만 보여줘')
+// 판 -466 위성 지도(사용자 '지도가 좀더 보기 좋으려면? 위성사진?' → 세 지도 견줘 봄 → 산·도시 그림 → '그렇게 해 보세'):
+//   여행 결과 화면(viewTripStory) 지도만 넓게 볼 때(줌 13 아래)는 위성사진, 도시 골목까지 당기면(줌 15) 깔끔한 일반 지도로 저절로 바뀜(단추 없음).
+//   위성은 선명한 지도 안에 깔아(길·건물 위, 지명 글자 아래) 지명은 흰 글씨에 그림자로 읽히게. 위성 조각을 못 받으면 일반 지도가 그대로 보임
+var SAT_URL = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
+function satWire(mm, lm) {
+  if (!mm || mm._mdSat) return; mm._mdSat = true;
+  const go = () => { try {
+    const L0 = mm.getStyle().layers, sym = L0.find(l => l.type === 'symbol');
+    if (!mm.getSource('mdsat')) mm.addSource('mdsat', { type: 'raster', tiles: [SAT_URL], tileSize: 256, maxzoom: 18, attribution: '' });
+    if (!mm.getLayer('mdsat')) mm.addLayer({ id: 'mdsat', type: 'raster', source: 'mdsat', paint: { 'raster-opacity': ['interpolate', ['linear'], ['zoom'], 13, 1, 15, 0], 'raster-fade-duration': 200 } }, sym && sym.id);
+    for (const l of L0) if (l.type === 'symbol') {
+      if (/place|label_(city|town|village|other|state|country)|water_name/.test(l.id)) {
+        mm.setPaintProperty(l.id, 'text-color', ['interpolate', ['linear'], ['zoom'], 13, '#ffffff', 15, '#3a3a3a']);
+        mm.setPaintProperty(l.id, 'text-halo-color', ['interpolate', ['linear'], ['zoom'], 13, 'rgba(0,0,0,0.6)', 15, 'rgba(255,255,255,0.9)']);
+        mm.setPaintProperty(l.id, 'text-halo-width', 1.5);
+      } else mm.setPaintProperty(l.id, 'text-opacity', ['interpolate', ['linear'], ['zoom'], 13, 0, 15, 1]);   // 도로 번호·가게 이름은 위성일 땐 숨김
+      if (l.layout && l.layout['icon-image'] != null) try { mm.setPaintProperty(l.id, 'icon-opacity', ['interpolate', ['linear'], ['zoom'], 13, 0, 15, 1]); } catch {}
+    }
+    try { lm && lm.attributionControl && lm.attributionControl.addAttribution('위성 © Esri'); } catch {}
+  } catch (e) { try { window.mpdErr && window.mpdErr('위성 지도: ' + (e && e.message || e)); } catch {} } };
+  if (mm.isStyleLoaded()) go(); else mm.once('idle', go);   // load는 이미 지났을 수 있어 idle을 기다림
+}
 function mdTileLayer(opt) {
   const T = L.TileLayer.extend({
     createTile(coords, done) {
@@ -3915,7 +3937,7 @@ function mdTileLayer(opt) {
       // 판 -401 (사용자 장가계 4일차 첫 화면 캡처 '지도가 왜 이렇게 됐어?' — 그림 지도에 중국 글자): 판 -394에서 첫 화면도 중국 이름 읽기를 붙였는데, 그 일이
       //   선명한 지도가 자료를 받는 중에 같이 돌아 12초 안에 못 그리면 선명한 지도를 아예 빼 버렸어요 → 이름 읽기는 자료가 들어온 뒤(ly._mdOk)에만,
       //   12초가 지나도 빼지 않고 숨겨 두었다가 늦게라도 자료가 오면 다시 보여요
-      const ok = () => { if (got) return; got = true; ly._mdOk = true; try { const c = ly.getContainer && ly.getContainer(); if (c) c.style.opacity = ''; } catch {} try { ly._mdKick && ly._mdKick(); } catch {}
+      const ok = () => { if (got) return; got = true; ly._mdOk = true; if (opt && opt.sat) satWire(mm, m); try { const c = ly.getContainer && ly.getContainer(); if (c) c.style.opacity = ''; } catch {} try { ly._mdKick && ly._mdKick(); } catch {}
         if (!(opt && opt.keep)) setTimeout(() => { if (base._map) m.removeLayer(base); }, 300); };
       if (mm) { mm.on('idle', () => { if (has()) ok(); }); let hx = 0; mm.on('sourcedata', e => { if (got || hx || !e || e.sourceId !== 'openmaptiles') return; hx = setTimeout(() => { hx = 0; if (has()) ok(); }, 600); }); mm.on('error', e => { try { window.mpdErr && window.mpdErr('지도: ' + String(e && e.error && e.error.message || e && e.message || e).slice(0, 120)); } catch {} }); }
       setTimeout(() => { if (got || !ly._map) return; if (has()) return ok(); try { window.mpdErr && window.mpdErr('지도: 12초 지나도 선명한 지도 자료를 못 받아 그림 지도로'); } catch {}
@@ -4363,9 +4385,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.12.03-465-jsline';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.12.03-466-sat';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "나뉜 여행은 그 여행을 열면 맨 위에서 바로 합칠 수 있어요 · 안내 글을 쉬운 말로 바꿨어요";
+const UI_NOTES = "여행 결과 지도가 넓게 볼 땐 위성사진으로 보여요 · 도시 골목까지 당기면 일반 지도로 바뀌어요";
 window.MPD_VER = UI_VER;
 // 판 -296 (사용자 'MPD는 좀 불안해, 가끔씩 딴 화면으로 바뀌고 사진도 바뀌고'): 화면을 한 번이라도 만졌으면 앱이 저절로 다시 불러오지 않아요
 var MD_TOUCHED = false;
@@ -18020,7 +18042,7 @@ async function viewTripStory(x) {
   }
   drawAll();
   setTimeout(() => { if (!mapEl.isConnected) return;
-    m = L.map(mapEl, { zoomControl: false, attributionControl: true }); mdTileLayer({ keep: true }).addTo(m);
+    m = L.map(mapEl, { zoomControl: false, attributionControl: true }); mdTileLayer({ keep: true, sat: true }).addTo(m);   // 판 -466 위성
     drawMap(); followInit(); setTimeout(() => { if (mapEl.isConnected) { m.invalidateSize(); drawMap(); follow && follow.pick(); } }, 300); }, 0);
   const re = async () => { if (!hero.isConnected) return removeEventListener('photo-changed', re); phs = await photoImgs(aid); if (Object.keys(joinTo).length) phs = phs.map(p => joinTo[p.t] ? Object.assign({}, p, { t: joinTo[p.t] }) : p); D = one ? mkD() : ids.map(id => tsDayData(id, z0, phs, trackLoad(id).length < 2 ? dayTr(id) : null)); paintTop(); drawAll(); drawMap(); };
   addEventListener('photo-changed', re);
