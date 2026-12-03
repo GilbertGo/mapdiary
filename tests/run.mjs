@@ -2640,7 +2640,7 @@ await test('여행 사진 고르기 · 시작부터 끝까지 모두 보이고 �
 });
 
 // ─── 판 -466: 여행 결과 지도 위성사진 (사용자 '지도가 좀더 보기 좋으려면? 위성사진?' → '그렇게 해 보세') ───
-await test('위성 지도 · 지명 글자 아래에 깔고 가까이 당기면 사라짐 · 여행 결과 화면만 (판 -466)', async page => {
+await test('위성 지도 · 지명 글자 아래에 깔고 아주 가까이 당기면 사라짐 · 여행 결과 화면만 (판 -466·-467)', async page => {
   await page.goto(BASE + '?my=1'); await sleep(400);
   const r = await page.evaluate(() => {
     const layers = [{ id: 'water', type: 'fill' }, { id: 'road', type: 'line' }, { id: 'highway-shield', type: 'symbol', layout: { 'icon-image': 'x' } }, { id: 'label_village', type: 'symbol' }];
@@ -2651,8 +2651,8 @@ await test('위성 지도 · 지명 글자 아래에 깔고 가까이 당기면 
     return { before, waits: Object.keys(ev), log };
   });
   ok(!r.before && r.waits.includes('idle'), '지도가 아직 그리는 중이면 기다렸다가(idle) 깔아요: ' + JSON.stringify(r.waits));
-  ok(r.log.add && r.log.add[0] === 'mdsat' && r.log.add[1] === 'highway-shield' && /13,1,15,0/.test(r.log.add[2]), '위성은 첫 글자 층 아래, 줌 15에서 사라짐: ' + JSON.stringify(r.log.add));
-  ok(/#ffffff/.test(r.log.paint['label_village.text-color'] || '') && /13,0,15,1/.test(r.log.paint['highway-shield.text-opacity'] || ''), '지명은 흰 글씨, 도로 번호는 위성일 때 숨김: ' + JSON.stringify(r.log.paint));
+  ok(r.log.add && r.log.add[0] === 'mdsat' && r.log.add[1] === 'highway-shield' && /17.5,1,18.5,0/.test(r.log.add[2]), '위성은 첫 글자 층 아래, 줌 18.5에서 사라짐(판 -467): ' + JSON.stringify(r.log.add));
+  ok(/#ffffff/.test(r.log.paint['label_village.text-color'] || '') && /13.5,0,14.5,1/.test(r.log.paint['highway-shield.text-opacity'] || ''), '지명은 흰 글씨, 도로 번호는 위성일 때 숨김: ' + JSON.stringify(r.log.paint));
   const src = await page.evaluate(() => [...document.scripts].map(s => s.textContent).join('\n'));
   ok((src.match(/sat: true/g) || []).length === 1 && /mdTileLayer\(\{ keep: true, sat: true \}\)/.test(src), '위성은 여행 결과 화면 지도 하나에만');
   noErr(page, '위성 지도');
