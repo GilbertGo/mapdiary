@@ -96,6 +96,7 @@ import java.nio.charset.StandardCharsets;
 @CapacitorPlugin(name = "MdApp", permissions = {
     @Permission(strings = { "android.permission.READ_MEDIA_IMAGES" }, alias = "photos"),
     @Permission(strings = { "android.permission.READ_EXTERNAL_STORAGE" }, alias = "photosOld"),
+    @Permission(strings = { "android.permission.READ_MEDIA_VIDEO" }, alias = "videos"),
     @Permission(strings = { "android.permission.ACCESS_MEDIA_LOCATION" }, alias = "mediaLoc"),
     @Permission(strings = { "android.permission.ACTIVITY_RECOGNITION" }, alias = "steps")
 })
@@ -192,7 +193,14 @@ public class MdAppPlugin extends Plugin {
         android.graphics.Bitmap bm = null;
         try {
             Uri u = Uri.parse(us);
-            if (Build.VERSION.SDK_INT >= 28) {
+            String mt = getContext().getContentResolver().getType(u);
+            if (mt != null && mt.startsWith("video/")) {   // 판 -487 동영상: 첫 장면 작은 그림
+                if (Build.VERSION.SDK_INT >= 29) bm = getContext().getContentResolver().loadThumbnail(u, new android.util.Size(M, M), null);
+                else { android.media.MediaMetadataRetriever mr = new android.media.MediaMetadataRetriever();
+                    try { mr.setDataSource(getContext(), u); android.graphics.Bitmap f0 = mr.getFrameAtTime(0); if (f0 == null) throw new IOException("frame");
+                        float k = Math.min(1f, (float) M / Math.max(f0.getWidth(), f0.getHeight())); bm = android.graphics.Bitmap.createScaledBitmap(f0, Math.max(1, Math.round(f0.getWidth() * k)), Math.max(1, Math.round(f0.getHeight() * k)), true); if (bm != f0) f0.recycle();
+                    } finally { try { mr.release(); } catch (Exception ignore) {} } }
+            } else if (Build.VERSION.SDK_INT >= 28) {
                 android.graphics.ImageDecoder.Source src = android.graphics.ImageDecoder.createSource(getContext().getContentResolver(), u);
                 bm = android.graphics.ImageDecoder.decodeBitmap(src, (dec, info, so) -> {
                     int w = info.getSize().getWidth(), h = info.getSize().getHeight(); float k = Math.min(1f, (float) M / Math.max(w, h));
@@ -235,11 +243,23 @@ public class MdAppPlugin extends Plugin {
 
     void rangeLoc(PluginCall call) {
         if (Build.VERSION.SDK_INT >= 29 && getPermissionState("mediaLoc") != PermissionState.GRANTED) { requestPermissionForAlias("mediaLoc", call, "rangeLocPerm"); return; }
+        rangeVid(call);
+    }
+
+    @PermissionCallback
+    private void rangeLocPerm(PluginCall call) { rangeVid(call); }
+
+    // 판 -487 (사용자 '자동으로 여행 만들 때 동영상까지 다 긁어서 만들었나?' → '고치자'): vid:true면 동영상도. 안드로이드 13부터는 '동영상' 권한이 따로라 한 번만 물어요(거절해도 사진은 그대로)
+    void rangeVid(PluginCall call) {
+        if (call.getBoolean("vid", false) && Build.VERSION.SDK_INT >= 33 && getPermissionState("videos") != PermissionState.GRANTED) {
+            android.content.SharedPreferences sp = getContext().getSharedPreferences("mdapp", Context.MODE_PRIVATE);
+            if (!sp.getBoolean("vidAsked", false)) { sp.edit().putBoolean("vidAsked", true).apply(); requestPermissionForAlias("videos", call, "rangeVidPerm"); return; }
+        }
         queryRange(call);
     }
 
     @PermissionCallback
-    private void rangeLocPerm(PluginCall call) { queryRange(call); }
+    private void rangeVidPerm(PluginCall call) { queryRange(call); }
 
     void queryRange(PluginCall call) {
         long from = call.getLong("from", 0L), to = call.getLong("to", 0L);
@@ -268,7 +288,35 @@ public class MdAppPlugin extends Plugin {
                 items.put(o);
             }
         } catch (Exception e) { call.reject(String.valueOf(e.getMessage())); return; }
-        JSObject r = new JSObject(); r.put("items", items); r.put("loc", loc); call.resolve(r);
+        // 판 -487 동영상(vid:true, 권한이 있을 때만): 찍은 시각·길이(dur ms)·크기(size)·위치(동영상 속 위치 글자 '+37.5665+126.9780/') · v:1
+        boolean vidOk = call.getBoolean("vid", false) && (Build.VERSION.SDK_INT < 33 || getPermissionState("videos") == PermissionState.GRANTED);
+        if (vidOk) {
+            java.util.ArrayList<JSObject> all = new java.util.ArrayList<>();
+            for (int i = 0; i < items.length(); i++) try { all.add(JSObject.fromJSONObject(items.getJSONObject(i))); } catch (Exception ignore) {}
+            Uri vb = MediaStore.Video.Media.EXTERNAL_CONTENT_URI; int nv = 0;
+            String[] vp = { MediaStore.Video.Media._ID, MediaStore.Video.Media.DATE_TAKEN, MediaStore.Video.Media.DISPLAY_NAME, MediaStore.Video.Media.BUCKET_DISPLAY_NAME, MediaStore.Video.Media.MIME_TYPE, MediaStore.Video.Media.DURATION, MediaStore.Video.Media.SIZE };
+            String vs = MediaStore.Video.Media.DATE_TAKEN + " >= ? AND " + MediaStore.Video.Media.DATE_TAKEN + " <= ?" + (only != null ? " AND " + MediaStore.Video.Media.BUCKET_DISPLAY_NAME + " = ?" : "");
+            try (Cursor c = getContext().getContentResolver().query(vb, vp, vs, args, MediaStore.Video.Media.DATE_TAKEN + " ASC")) {
+                while (c != null && c.moveToNext() && nv < 300) {
+                    String bucket = c.getString(3), b = bucket == null ? "" : bucket.toLowerCase();
+                    if (b.equals("mapdiary") || b.contains("screenshot") || b.contains("스크린샷") || b.contains("screen record") || b.contains("화면 녹화")) continue;
+                    Uri u = ContentUris.withAppendedId(vb, c.getLong(0)); nv++;
+                    JSObject o = new JSObject();
+                    o.put("uri", u.toString()); o.put("ts", c.getLong(1)); o.put("name", c.getString(2)); o.put("type", c.getString(4)); o.put("bucket", bucket == null ? "" : bucket);
+                    o.put("v", 1); o.put("dur", c.getLong(5)); o.put("size", c.getLong(6));
+                    if (loc) { android.media.MediaMetadataRetriever mr = new android.media.MediaMetadataRetriever();
+                        try { mr.setDataSource(getContext(), Build.VERSION.SDK_INT >= 29 ? MediaStore.setRequireOriginal(u) : u);
+                            String l = mr.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_LOCATION);
+                            java.util.regex.Matcher mm = l == null ? null : java.util.regex.Pattern.compile("([+-][0-9]+(?:[.][0-9]+)?)([+-][0-9]+(?:[.][0-9]+)?)").matcher(l);
+                            if (mm != null && mm.find()) { double la = Double.parseDouble(mm.group(1)), ln = Double.parseDouble(mm.group(2)); if (la != 0 || ln != 0) { o.put("lat", la); o.put("lng", ln); } }
+                        } catch (Exception ignore) {} finally { try { mr.release(); } catch (Exception ignore) {} } }
+                    all.add(o);
+                }
+            } catch (Exception ignore) {}
+            all.sort((x, y) -> Long.compare(x.optLong("ts"), y.optLong("ts")));
+            items = new JSArray(); for (JSObject o : all) items.put(o);
+        }
+        JSObject r = new JSObject(); r.put("items", items); r.put("loc", loc); r.put("vid", vidOk); call.resolve(r);
     }
 
     // 판 -434 지난 여행 찾기 (2026-11-30 사용자 '자동으로 찾아서 추천해주는 방식으로 해봐'): from~to 사진을 훑어 찍은 시각 전부(ts)와
@@ -522,7 +570,7 @@ const mf = 'android/app/src/main/AndroidManifest.xml', PERM = 'io.github.gilbert
 let m = readFileSync(mf, 'utf8');
 if (!m.includes('</application>') || !m.includes('</manifest>')) throw new Error('AndroidManifest 모양이 달라요');
 m = m.replace('</application>', `    <receiver android:name="${appId}.MdUpdateReceiver" android:exported="false" />\n    <provider android:name="${appId}.MdSyncProvider" android:authorities="${appId}.mdsync" android:exported="true" android:readPermission="${PERM}" />\n    </application>`)
-  .replace('</manifest>', `    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />\n    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />\n    <uses-permission android:name="android.permission.ACCESS_MEDIA_LOCATION" />\n    <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />\n    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />\n    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />\n    <permission android:name="${PERM}" android:protectionLevel="signature" />\n    <uses-permission android:name="${PERM}" />\n    <queries>\n${Object.values(JSON.parse(readFileSync('apps.json', 'utf8'))).map(a => `        <package android:name="${a.appId}" />`).join('\n')}\n    </queries>\n</manifest>`);
+  .replace('</manifest>', `    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />\n    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />\n    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />\n    <uses-permission android:name="android.permission.ACCESS_MEDIA_LOCATION" />\n    <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />\n    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />\n    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />\n    <permission android:name="${PERM}" android:protectionLevel="signature" />\n    <uses-permission android:name="${PERM}" />\n    <queries>\n${Object.values(JSON.parse(readFileSync('apps.json', 'utf8'))).map(a => `        <package android:name="${a.appId}" />`).join('\n')}\n    </queries>\n</manifest>`);
 writeFileSync(mf, m);
 console.log('앱 고정·화면 바꾸기·기록 넘기기 플러그인 넣음 ·', jdir);
 // 시계 기록 받기 (2026-10-20 사용자 '와치에 러닝 데이터 폰으로 보내기 어렵다' → '저절로 연결'): 시계 MPD Run(같은 이름 io.github.gilbertgo.mdrun·같은 서명)이
