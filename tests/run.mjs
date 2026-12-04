@@ -2438,7 +2438,7 @@ await test('여행 날 이름 · 여행 이름이 계획 이름보다 길어도 
 
 // ─── 판 -395: 받은 링크 화면 (사용자 '보기 좋게. 관심가게 좀 해라. 이거 누가 보겠냐!!') ───
 await test('받은 링크 · 이름 붙은 곳만 짧게 · 같은 이름은 한 번 · 길찾기는 접기 · 기록 중에도 들어와서 보기 (판 -395)', async page => {
-  await page.addInitScript(() => { try { localStorage.setItem('sbNames', JSON.stringify({ '29.3980_110.4320': '天子山街道', '29.4070_110.4380': '天子山街道', '29.4160_110.4440': '袁家界' })); } catch {} });
+  await page.addInitScript(() => { try { localStorage.setItem('sbNames', JSON.stringify({ '29.3980_110.4320': '天子山街道', '29.4070_110.4380': '天子山街道', '29.4160_110.4440': '袁家界' })); localStorage.setItem('sbJpV', '2'); } catch {} });
   const R = []; for (let i = 0; i < 40; i++) R.push([29.395 + i * 0.0006, 110.43 + i * 0.0004]);
   const o = { name: '장가계 3일차', dateText: '11월 26일', modeLabel: '여행', modeK: 'travel', stats: ['걸은 거리 8.2km'], route: R,
     spots: [{ n: '08:51 들른 곳', lat: 29.398, lng: 110.432, k: 'stay' }, { n: '10:35 들른 곳', lat: 29.407, lng: 110.438, k: 'stay' }, { n: '11:00 들른 곳', lat: 29.41, lng: 110.5, k: 'stay' }, { n: '12:19 들른 곳', lat: 29.416, lng: 110.444, k: 'stay' }] };
