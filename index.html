@@ -4553,9 +4553,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.12.05-485-recvfix';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.12.05-486-photobook';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "일행에게 받은 사진이 받은 시각에 놓여 여행 끝에 다시 나오던 것을 찍은 자리 차례로 보여요 · 기록까지 고치려면 맨 위 옮기기를 눌러요(되돌리기 있음)";
+const UI_NOTES = "포토북 오른쪽 위 ⋯ 넣을 사진 고르기에서 빼고 싶은 사진을 누르면 이 포토북에서만 빠져요 · 사진으로 만든 기록에 앱이 붙인 안내 글은 포토북에 안 써요 · 차로 간 길이 길면 지도는 사진 찍은 곳에 맞춰요";
 window.MPD_VER = UI_VER;
 // 판 -296 (사용자 'MPD는 좀 불안해, 가끔씩 딴 화면으로 바뀌고 사진도 바뀌고'): 화면을 한 번이라도 만졌으면 앱이 저절로 다시 불러오지 않아요
 var MD_TOUCHED = false;
@@ -11706,7 +11706,7 @@ async function pbSource(t, plan) {
       vids.push({ id: r.id, ts: r.ts, m: String(r.m || '').trim(), la: r.gs ? NaN : r.lat, ln: r.gs ? NaN : r.lng, blob: tb, vid: r.blob, v: 1, rec: r }); }
     allPh.push(...ph);
     let made = 0; tr.forEach(q => { if (!Number.isFinite(q[3])) made++; });
-    days.push({ id, vids, date: new Date(tr.length ? tr[0][2] : (ph[0] || {}).ts || Date.now()), ph, segs: tr.length > 1 ? [tr] : [], names, pts, note: String(ls.get('walkNote:' + id, '') || '').trim(),
+    days.push({ id, vids, date: new Date(tr.length ? tr[0][2] : (ph[0] || {}).ts || Date.now()), ph, segs: tr.length > 1 ? [tr] : [], names, pts, note: ((n => /거꾸로 만든 기록|^📷/.test(n) ? '' : n)(String(ls.get('walkNote:' + id, '') || '').trim())),   // 판 -486: 앱이 붙인 '📷 사진 n장으로 거꾸로 만든 기록이에요…'는 포토북 글로 안 씀
       mk: (modeOfT(id) || {}).k || '', car: (modeOfT(id) || {}).car || 15, made: tr.length > 1 && made > tr.length * .5 });
     // 판 -484: 걸은·달린 거리는 걷는 모드 GPS 기록에서, 그것도 그 기록 길의 30% 넘게 걸었을 때만(차로 간 날을 '달린 거리 1.3km'로 쓰지 않게)
     const d = days[days.length - 1]; d.fw = 0;
@@ -11781,10 +11781,10 @@ async function photoBook(t, plan) {
       if (j < 0) K.push(r); else if (K[j] !== cover && !K[j].m && (r === cover || r.m || fSc(fOf(r)) > fSc(fOf(K[j])))) K[j] = r; }
     d.twin = d.ph.length - K.length; d.ph = K; });
   // 판 -484: AI가 빼라고 한 사진(영수증·서류·화면·안내판·인터넷 그림 등 기록용) — 누르면 고르기를 다시 함
-  const XS = new Set();
+  const XS = new Set((ls.get('pbHide:' + (plan ? 'p' + (plan.id || '') : t), []) || []).map(String));   // 판 -486: 포토북에서 뺄 사진(사진 아이디) — ⋯ '사진 고르기'·AI가 고른 것
   const realLL = r => Number.isFinite(r.la) && Number.isFinite(r.ln);
   function prep() {
-    days.forEach(d => { const ph = d.ph.filter(r => !XS.has(r) && !(r !== cover && twin(r, cover))), nv = Math.min(8, d.vids.length);
+    days.forEach(d => { const ph = d.ph.filter(r => !XS.has(String(r.id)) && !(r !== cover && twin(r, cover))), nv = Math.min(8, d.vids.length);
       d.pick = [...evenPick(ph, 24 - nv), ...d.vids.slice().sort((a, b) => a.ts - b.ts).slice(0, nv)].sort((a, b) => a.ts - b.ts);
       if (!d.aiX) d.text = d.note ? d.note.split('\n').slice(0, 3).join(' ') : (d.pick.map(r => r.m).filter(Boolean).slice(0, 2).join(' · ') || (d.names.length ? d.names.slice(0, 4).join(' · ') + (d.names.length > 4 ? ' …' : '') : '')); });   // 판 -482: 동영상은 날마다 8개까지 늘 넣음
     // 판 -479 사진 묶음(같은 곳 300m·2시간 안) = 지도 번호 하나 = 사진 밑 장소 이름 하나 (사용자 '사진 아래 시간표시보다는 다른정보가 필요')
@@ -11793,11 +11793,16 @@ async function photoBook(t, plan) {
       // 비행기로 간 날은 지도를 도착한 곳에 맞춤(출발 공항까지 넣으면 여행지가 작은 점이 됨): 비행·80km 넘게 끊긴 곳으로 나뉜 조각 가운데 사진이 가장 많은 조각. 판 -484: 한 날 여러 기록도
       // 지도는 사진 찍은 곳에 맞춤(d.win = 시간 창 목록): 비행·80km 넘게 끊긴 날은 사진이 가장 많은 조각 하나, 한 날에 기록이 여럿이면(판 -484 같은 날 합침) 사진 있는 기록만(차로만 간 기록은 그려도 지도는 안 맞춤)
       d.win = null; const ch = []; let jumped = false; const nIn = c => d.ph.filter(r => r.ts >= c[0] - 18e5 && r.ts <= c[1] + 18e5).length;
-      for (const tr of d.segs) { let md = []; try { md = trackModes(tr, d.car || 15); } catch {}
+      const MDs = [];
+      for (const tr of d.segs) { let md = []; try { md = trackModes(tr, d.car || 15); } catch {} MDs.push(md);
         const jump = i => md[i] === 'f' || (md[i] === 'g' && dist(tr[i - 1][0], tr[i - 1][1], tr[i][0], tr[i][1]) > 80000);   // 비행기 안은 GPS가 없어 비행으로 못 셀 때가 많아요
         let a = 0; for (let i = 1; i <= tr.length; i++) if (i === tr.length || jump(i)) { if (i < tr.length) jumped = true; if (i - a > 1) ch.push([tr[a][2], tr[i - 1][2]]); a = i; } }
       if (ch.length > 1) { if (jumped) d.win = [ch.reduce((b, c) => nIn(c) > nIn(b) || (nIn(c) === nIn(b) && c[1] - c[0] > b[1] - b[0]) ? c : b)];
         else { const w = ch.filter(c => nIn(c) > 0); if (w.length && w.length < ch.length) d.win = w; } }
+      // 판 -486 (사용자 태안 포토북 — 1일차 지도가 평택에서 차로 간 길까지 넣어 사진 번호가 작게 몰림): 사진 찍은 시간(앞뒤 1시간) 밖 길이 꽤 길고(20% 넘음) 거의 차로 간 길(70% 넘음)이면 지도는 사진 찍은 시간 길에 맞춰요(길은 다 그림)
+      if (!d.win) { const T = d.ph.filter(r => realLL(r)).map(r => r.ts); if (T.length > 1) { const a = Math.min(...T) - 36e5, b = Math.max(...T) + 36e5; let all = 0, out = 0, outCar = 0;
+        d.segs.forEach((tr, k) => { const md = MDs[k] || []; for (let i = 1; i < tr.length; i++) { const dd = dist(tr[i - 1][0], tr[i - 1][1], tr[i][0], tr[i][1]); all += dd; if (tr[i][2] < a || tr[i][2] > b) { out += dd; if (md[i] && md[i] !== 'w') outCar += dd; } } });
+        if (all && out > all * .2 && outCar > out * .7) d.win = [[a, b]]; } }
       const G = []; let cur = null;
       d.rest.forEach(r => { const ll = realLL(r);
         if (cur && (ll ? cur.la != null && dist(cur.la, cur.ln, r.la, r.ln) < 300 && r.ts - cur.te < 2 * 36e5 : r.ts - cur.te < 30 * 6e4)) { cur.ph.push(r); cur.te = r.ts; }
@@ -11983,7 +11988,7 @@ async function photoBook(t, plan) {
       const drop = (Array.isArray(j.drop) ? j.drop : []).map(v => cand[+v - 1]).filter(r => r && r !== cover && !r.m && !(r.rec && r.rec.star));   // 내가 고른 대표·메모·별표 사진은 빼지 않아요
       const cv = cand[+j.cover - 1];
       let chg = false; if (src.coverId == null && cv && cv !== cover && !drop.includes(cv)) { cover = cv; chg = true; }
-      if (drop.length || chg) { drop.forEach(r => XS.add(r)); prep(); await fillNames(false); }
+      if (drop.length || chg) { drop.forEach(r => XS.add(String(r.id))); prep(); await fillNames(false); }
       if (drop.length) toast(`기록용으로 보이는 사진 ${drop.length}장(영수증·안내문 등)은 포토북에서 뺐어요 · 사진은 그대로 있어요`);
       S.stale = true; busy(false); prog.textContent = ''; webBuild();
     } catch (e) { busy(false); prog.textContent = '⚠ AI 글을 못 받았어요 · 기록 글로 만들었어요' + (e && e.message ? ` (${String(e.message).slice(0, 60)})` : ''); }
@@ -11998,10 +12003,23 @@ async function photoBook(t, plan) {
     const m = await fileSaveAny(b, fbase() + '.pdf', 'application/pdf'); m && toast(m + ' · 공유 창을 못 열었어요'); };
   const save = async () => { const m = await fileSaveAny(pdf || await makePdf(), fbase() + '.pdf', 'application/pdf'); m && toast(m); };
   const row = (txt, on) => el('button', { class: 'n-row', style: 'width:100%;border:none;font:inherit;font-weight:600;text-align:left', onclick: on }, txt);
+  // 판 -486 (사용자 태안 포토북 — AI 열쇠가 없으면 손글씨 메모·와이파이 안내·인터넷 그림이 그대로 들어감): ⋯ '넣을 사진 고르기' — 누르면 빼기/다시 넣기, 사진 자체는 그대로(이 포토북에서만)
+  const hideKey = 'pbHide:' + (plan ? 'p' + (plan.id || '') : t);
+  function pickOpen() {
+    const L = days.flatMap(d => d.ph), on = new Set(XS), cell = r => { const im = el('img', { alt: '', style: 'width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;display:block' }); if (r.rec && r.rec.thumb) im.src = r.rec.thumb; else blobOf(r).then(b => { if (b) im.src = uOf(b); }).catch(() => {});
+      const mk = el('span', { style: 'position:absolute;top:6px;right:6px;width:22px;height:22px;border-radius:50%;border:2px solid #fff;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;color:#fff' });
+      const box = el('div', { style: 'position:relative;cursor:pointer' }, im, mk), sync = () => { const x = on.has(String(r.id)); im.style.opacity = x ? '.3' : ''; mk.textContent = x ? '' : '✓'; mk.style.background = x ? 'rgba(0,0,0,.35)' : '#FF6B4A'; };
+      box.onclick = () => { const k = String(r.id); on.has(k) ? on.delete(k) : on.add(k); sync(); cnt.textContent = `${L.length - on.size}장 넣기`; }; sync(); return box; };
+    const cnt = el('button', { class: 'btn primary full', type: 'button', style: 'margin-top:12px', text: `${L.length - on.size}장 넣기` });
+    const m = labSheet('넣을 사진 고르기', el('div', { class: 'sub', style: 'font-size:13px;margin-bottom:10px', text: '누르면 이 포토북에서 빼요(사진은 그대로 있어요)' }),
+      el('div', { style: 'display:grid;grid-template-columns:repeat(4,1fr);gap:6px;max-height:60vh;overflow:auto' }, ...L.map(cell)), cnt);
+    cnt.onclick = async () => { if (!ls.set(hideKey, [...on])) return; XS.clear(); on.forEach(k => XS.add(k)); m.remove(); prep(); await fillNames(false); S.stale = true; webBuild(); };
+  }
   const more = () => { const m = labSheet('포토북',
       row('PDF로 보내기', () => { m.remove(); send(); }),
       row('PDF로 저장', () => { m.remove(); save(); }),
       row('쪽마다 사진으로 저장', async () => { m.remove(); const P = await pdfPages(); savePhotos(P.map(p => ({ blob: p.blob })), fbase()); }),
+      row('넣을 사진 고르기', () => { m.remove(); pickOpen(); }),
       row('표지 제목 고치기', () => { m.remove(); const v = prompt('표지 제목', S.title); if (v == null || !v.trim()) return; S.title = v.trim(); S.stale = true; webBuild(); }),
       trBotKey() ? row(S.ai ? 'AI로 다시 쓰기' : 'AI로 글 쓰기', () => { m.remove(); aiWrite(); }) : null,
       el('div', { class: 'sub', style: 'font-size:12.5px;padding:10px 4px 0;line-height:1.5', text: 'PDF에선 동영상이 첫 장면 사진(▶)으로 들어가요 · 종이 포토북: 저장한 PDF나 쪽 사진을 인쇄 업체(스냅스·포토몬 등) 앱에 올려 주문하세요' })); };

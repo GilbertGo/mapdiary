@@ -3632,6 +3632,29 @@ await test('포토북 · 같은 날 합치기·닮은 사진 한 장 (판 -484)'
   noErr(page, '포토북 같은 날');
 });
 
+// ─── 판 -486: 포토북 — 앱이 붙인 '거꾸로 만든 기록' 글은 안 씀, 뺀 사진은 안 넣음, 차로 간 길은 지도 맞추기에서 뺌 ───
+await test('포토북 · 앱 글 빼기·뺀 사진·차 길 지도 (판 -486)', async page => {
+  await page.goto(BASE + '?my=1'); await sleep(800);
+  const r = await page.evaluate(async () => {
+    const set = (k, v) => localStorage.setItem(k, JSON.stringify(v)), t0 = new Date('2026-10-18T09:00:00+09:00').getTime(), id = 'walk_pb486', tr = [];
+    for (let i = 0; i < 60; i++) tr.push([36.99 - i * 0.008, 126.9 - i * 0.004, t0 + i * 60e3, 20, 0]);                                   // 차로 1시간
+    for (let i = 0; i < 200; i++) tr.push([36.51 + i * 2e-5 + (i % 3) * 2e-6, 126.66 + (i % 5) * 3e-6, t0 + 4 * 36e5 + i * 30e3, 10 + (i % 7), 1]);   // 그다음 걷기
+    set('track:' + id, tr); set('walkMode:' + id, 'travel'); set('trackName:' + id, '앱 글 시험'); set('walkNote:' + id, '📷 사진 3장으로 거꾸로 만든 기록이에요(위치 있는 사진 3장).');
+    const cv = document.createElement('canvas'); cv.width = 64; cv.height = 48; const x = cv.getContext('2d');
+    for (let i = 0; i < 4; i++) { x.fillStyle = `hsl(${i * 80},70%,50%)`; x.fillRect(0, 0, 64, 48); x.fillStyle = '#000'; x.fillRect(i * 12, 5, 10, 30); const b = await new Promise(z => cv.toBlob(z, 'image/jpeg', .9));
+      await __T.photoPut({ id: 'p486_' + i, t: id, ts: t0 + 4 * 36e5 + (10 + i * 20) * 60e3, lat: 36.51 + i * 1e-3, lng: 126.66, blob: b, thumb: cv.toDataURL('image/jpeg', .8) }); }
+    set('pbHide:' + id, ['p486_2']);
+    await __T.photoBook(id);
+    for (let k = 0; k < 60 && !(__T.photoBook._last && __T.photoBook._last.book.children.length); k++) await new Promise(z => setTimeout(z, 500));
+    const L = __T.photoBook._last, d = L.days[0];
+    return { story: L.S.story, text: d.text, picks: d.pick.map(r => r.id), win: !!d.win };
+  });
+  ok(!/거꾸로/.test((r.story || '') + (r.text || '')), "앱이 붙인 글은 포토북 글로 안 써요: " + JSON.stringify(r));
+  ok(!r.picks.includes('p486_2') && r.picks.length === 3, '뺀 사진은 안 넣어요: ' + JSON.stringify(r));
+  ok(r.win, '차로 간 길은 지도 맞추기에서 빼요: ' + JSON.stringify(r));
+  noErr(page, '포토북 486');
+});
+
 await browser.close();
 server.close();
 console.log(`\n결과: 통과 ${pass} · 실패 ${fail}` + (fails.length ? '\n실패: ' + fails.join(', ') : ''));
