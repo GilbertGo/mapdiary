@@ -2222,24 +2222,27 @@ async function edgeLine(t, mount) {
 }
 // 판 -476: 이미 넣은 내려받은 사진(받은 시각으로 들어감)을 찍은 차례로 — 여행·기록 맨 위 한 줄, 누를 때만 옮기고(사진첩 원래 시각은 ots) 되돌리기 있음
 async function tsFixFind(days) {
-  const rg = phPickRange(days); if (!rg) return [];
-  const g = (await galBetween(rg[0], rg[1])).filter(x => x.ots && Math.abs(x.ts - x.ots) > 10 * 60000), out = [];
-  if (!g.length) return out;
-  for (const d of days) for (const p of await photoList(d).catch(() => [])) { if (p.v || p.ots) continue;
-    const x = g.find(x => Math.abs(x.ots - p.ts) < 3000); if (x) out.push({ p, ts: x.ts, tq: x.tq }); }
+  const rg = phPickRange(days), out = [], all = [];
+  for (const d of days) for (const p of await photoList(d).catch(() => [])) all.push(p);
+  let g = []; if (rg && window.mdNativePhotos && window.mdNativePhotos.range) try { g = (await galBetween(rg[0], rg[1])).filter(x => x.ots && Math.abs(x.ts - x.ots) > 10 * 60000); } catch {}
+  for (const p of all) { if (p.v || p.ots) continue; const x = g.find(x => Math.abs(x.ots - p.ts) < 3000); if (x) out.push({ p, ts: x.ts, tq: x.tq }); }
+  // 판 -485 사진첩에서 못 알아봐도(예전 앱·시각이 지워진 사진) 받은 때 시각으로 다녀온 곳에 다시 놓인 사진
+  for (const r of recvSus(all, c => trackLoad((all.find(q => q === c) || c).t))) if (!out.some(o => o.p.id === r.x.id)) out.push({ p: r.x, ts: r.ts, tq: 'near', cut: r.cut });
   return out;
 }
 async function tsFixLine(t, mount) {
-  if (GV || !t || !mount || !(window.mdNativePhotos && window.mdNativePhotos.range)) return;
+  if (GV || !t || !mount) return;   // 판 -485 사진첩 없이도(받은 때 시각 짐작)
   const own = joinOwn(t), A = albumGet(own), days = phPickDays(A ? A.days || [] : [t]);
   let L = []; try { L = await tsFixFind(days); } catch {} if (!L.length || !mount.isConnected) return;
   const key = own + '|' + L.map(x => x.p.id).sort().join(',').slice(0, 300); if ((ls.get('tsFixNo', []) || []).includes(key)) return;
   const row = el('div', { class: 'js-line' },
-    el('span', { text: `받은 사진 ${L.length}장이 받은 시각에 놓여 있어요 · 찍은 차례로 옮길까요?` }),
+    el('span', { text: `받은 사진 ${L.length}장이 받은 시각에 놓여 있어요 · 찍은 차례로 옮길까요?${L.some(x => x.cut) ? ' (화면엔 벌써 찍은 자리로 보여요)' : ''}` }),
     el('button', { type: 'button', class: 'a', text: '옮기기', onclick: async e => { e.target.disabled = true; const done = [];
       for (const x of L) { try { if (await photoPut({ ...x.p, ts: x.ts, ots: x.p.ts }) !== false) done.push([x.p.id, x.p.t, x.p.ts]); } catch {} }
+      const cut = {};   // 판 -485 받은 사진을 따라 사진으로 그린 길이 그 자리로 되돌아간 조각도 빼요(되돌리기에 남김)
+      if (done.length) for (const x of L) if (x.cut && done.some(d => d[0] === x.p.id)) { const tr = trackLoad(x.p.t), keep = recvTrim(tr, [x.cut]); if (keep.length >= 2 && keep.length < tr.length) { const gone = tr.filter(p => !keep.includes(p)); if (ls.set('track:' + x.p.t, keep)) (cut[x.p.t] = cut[x.p.t] || []).push(...gone); } }
       if (!done.length) { e.target.disabled = false; return failSheet('사진 차례를 옮기지 못했어요', '휴대폰 저장 공간이 모자라거나 사진을 저장하지 못했어요', ['잠시 뒤 다시 눌러 주세요', '그래도 안 되면 알려 주세요(오류 기록은 저절로 보내요)']); }
-      ls.set('tsFixUndo', { own, L: done, at: Date.now() }); try { window.mpdErr && window.mpdErr(`받은 사진 차례: ${done.length}장`); } catch {} try { syncPush(); } catch {}
+      ls.set('tsFixUndo', { own, L: done, cut, at: Date.now() }); try { window.mpdErr && window.mpdErr(`받은 사진 차례: ${done.length}장`); } catch {} try { syncPush(); } catch {}
       dispatchEvent(new Event('photo-changed')); toastLater(`받은 사진 ${done.length}장을 찍은 차례로 옮겼어요${done.length < L.length ? ` · ${L.length - done.length}장은 저장이 안 돼 그대로예요` : ''} · 되돌리기: ⋯ → 사진 차례 되돌리기`); location.reload(); } }),
     el('button', { type: 'button', class: 'x', 'aria-label': '이 안내 숨기기', text: '✕', onclick: () => { ls.set('tsFixNo', [...(ls.get('tsFixNo', []) || []), key].slice(-200)); row.remove(); } }));
   mount.after(row);
@@ -2247,6 +2250,7 @@ async function tsFixLine(t, mount) {
 async function tsFixUndo() {
   const U = ls.get('tsFixUndo', null); if (!U) return null;
   for (const [id, rec, ts] of U.L) { try { const p = (await photoList(rec)).find(q => q.id === id); if (p) { const q = { ...p, ts }; delete q.ots; await photoPut(q); } } catch {} }
+  for (const [id, pts] of Object.entries(U.cut || {})) { const tr = trackLoad(id).concat(pts).sort((a, b) => a[2] - b[2]); ls.set('track:' + id, tr); }   // 판 -485 뺀 길도 제자리
   ls.set('tsFixUndo', null); try { syncPush(); } catch {} dispatchEvent(new Event('photo-changed')); return U.own;
 }
 function jsSugs() { const no = new Set(ls.get('jsNo', []) || []); return jsAll().filter(x => !no.has(x.k)); }
@@ -2581,6 +2585,27 @@ async function shrinkImage(file, max, type, q) {
 //   ③ 예전 앱(사진 속 시각을 못 읽음)은 파일 이름(KakaoTalk_·received·FB_IMG·-WA)으로 받은 사진을 알아봐요
 var RECV_RX = /^(KakaoTalk_|received_|FB_IMG_|IMG-\d{8}-WA|Screenshot_|images?\(|download|다운로드)/i;
 function exifUtc(d) { const m = /^(\d{4}):(\d\d):(\d\d)[ T](\d\d):(\d\d):(\d\d)/.exec(String(d || '')); return m ? Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6]) : null; }
+// 판 -485 (사용자 큐슈 3일차 캡처 '아직 해변사진이. 마지막이네. 공항이 마지막인데' → '고쳐'): 일행에게 받은 사진은 사진첩 시각이 받은 때(초가 딱 떨어짐,
+//   직접 찍은 사진은 1000분의 1초까지)라 공항 뒤 '해변'이 생겼음. 사진 속 시각을 못 읽는 경우(예전 앱·시각이 지워진 사진)도 알아보게:
+//   초가 딱 떨어지고 + 같은 자리(300m)에 먼저 직접 찍은 사진이 있고 + 그 사이 1.5km 넘게 다른 곳에 다녀왔고 + 그때 그 자리에 직접 찍은 사진·실제 GPS가 없으면
+//   받은 사진으로 보고 그 자리 마지막 직접 찍은 사진 바로 뒤로. gal: 사진첩 목록(galTime) — ots 칸을 안 봄
+function recvSus(L, trOf, gal) {
+  const P = L.filter(x => x && Number.isFinite(x.lat) && Number.isFinite(x.lng) && !x.gs && !x.v).sort((a, b) => a.ts - b.ts);
+  const own = P.filter(x => x.ts % 1000 !== 0); if (own.length < 5 || own.length < P.length * 0.3) return [];
+  const sus = P.filter(x => x.ts % 1000 === 0 && (gal || (!x.ots && !x.tq)));
+  const G = []; for (const x of sus) { const g = G[G.length - 1]; if (g && dist(g[0].lat, g[0].lng, x.lat, x.lng) < 300 && x.ts - g[g.length - 1].ts < 2 * 3600e3) g.push(x); else G.push([x]); }
+  const out = [];
+  for (const g of G) { const c = g[0], t0 = c.ts, t1 = g[g.length - 1].ts, near = q => dist(q.lat, q.lng, c.lat, c.lng) < 300;
+    if (own.some(y => y.ts > t0 - 30 * 60000 && y.ts < t1 + 30 * 60000 && near(y))) continue;   // 그때 그 자리에서 직접 찍은 사진이 있으면 정말 다시 간 것
+    const before = own.filter(y => y.ts < t0 && t0 - y.ts < 20 * 3600e3 && near(y)); if (!before.length) continue;
+    const y = before[before.length - 1]; if (!own.some(z => z.ts > y.ts && z.ts < t0 && dist(z.lat, z.lng, c.lat, c.lng) > 1500)) continue;
+    const tr = trOf ? trOf(c) : null; if (tr && tr.some(p => p[2] >= t0 - 60000 && p[2] <= t1 + 60000 && p[3] != null && dist(p[0], p[1], c.lat, c.lng) < 300)) continue;   // 실제 GPS가 그 자리
+    const prev = P.filter(z => z.ts < t0 && !g.includes(z)).pop();
+    g.forEach((x, i) => out.push({ x, ts: y.ts + (i + 1) * 1000, cut: [prev ? prev.ts : t0 - 1, t1 + 60000] })); }
+  return out;
+}
+// 받은 사진을 빼고 남은 길: 받은 사진을 따라 사진으로 그린 길(고도 없는 점)이 그 자리로 되돌아간 조각을 뺌
+function recvTrim(tr, cuts) { if (!cuts.length) return tr; return tr.filter(p => !(p[3] == null && cuts.some(([a, b]) => p[2] > a && p[2] <= b))); }
 function galTime(L) {
   for (const x of L) { x.ots = x.ts;
     let t = null; const n = exifUtc(x.dto), gd = /^(\d{4}):(\d\d):(\d\d)/.exec(String(x.gd || '')), gt = /^(\d\d):(\d\d):(\d\d)/.exec(String(x.gt || ''));
@@ -2592,6 +2617,7 @@ function galTime(L) {
     else if (gd && gt) { t = Date.UTC(+gd[1], gd[2] - 1, +gd[3], +gt[1], +gt[2], +gt[3]); if (!(t > 9e11)) t = null; }
     if (t != null) { if (Math.abs(t - x.ts) > 120000) { x.ts = t; x.tq = 'exif'; } }
     else if (x.ex ? true : RECV_RX.test(String(x.name || ''))) x.nt = 1; }   // 사진 속 시각이 없어요(내려받은·받은 사진)
+  for (const r of recvSus(L.filter(x => !x.nt && x.tq !== 'exif'), null, true)) r.x.nt = 1;   // 판 -485 받은 때 시각(초가 딱 떨어짐)으로 다녀온 곳에 다시 놓인 사진
   // 시각 없는 사진 짐작(받은 때는 늘 찍은 때보다 늦어요): ① 같은 자리(300m)에서 찍은 다른 사진 때 ② 다닌 길(시각 있는 사진들) 사이에서 가장 덜 돌아가는 곳
   const C = L.filter(x => !x.nt && x.lat != null).sort((a, b) => a.ts - b.ts);
   const G = []; for (const x of L.filter(x => x.nt && x.lat != null).sort((a, b) => a.ts - b.ts)) { const g = G.find(g => dist(g[0].lat, g[0].lng, x.lat, x.lng) < 300 && Math.abs(g[0].ts - x.ts) < 6 * 3600e3); g ? g.push(x) : G.push([x]); }
@@ -4527,9 +4553,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.12.05-484-photobook';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.12.05-485-recvfix';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "포토북에서 같은 날 기록은 한 날로 묶어요 · 몇 초 사이 찍은 거의 같은 사진은 한 장만 넣어요 · AI 열쇠가 있으면 영수증이나 안내문 같은 기록용 사진은 빼요 · 사진 밑 이름은 동네 이름 대신 근처 이름난 곳을 찾아 써요";
+const UI_NOTES = "일행에게 받은 사진이 받은 시각에 놓여 여행 끝에 다시 나오던 것을 찍은 자리 차례로 보여요 · 기록까지 고치려면 맨 위 옮기기를 눌러요(되돌리기 있음)";
 window.MPD_VER = UI_VER;
 // 판 -296 (사용자 'MPD는 좀 불안해, 가끔씩 딴 화면으로 바뀌고 사진도 바뀌고'): 화면을 한 번이라도 만졌으면 앱이 저절로 다시 불러오지 않아요
 var MD_TOUCHED = false;
@@ -18787,9 +18813,14 @@ async function viewTripStory(x) {
   const fullHref = GV ? `./?v=${GV.r}&full=1${location.hash}` : `./?my=1&t=${encodeURIComponent(aid)}&full=1`;
   const dayHref = id => GV ? `./?v=${GV.r}&d=${encodeURIComponent(id)}${location.hash}` : `./?my=1&t=${encodeURIComponent(id)}`;
   let phs = await photoImgs(aid);
+  // 판 -485 받은 때 시각으로 다녀온 곳에 다시 놓인 받은 사진은 화면에서만 찍은 자리 차례로, 그 사진 따라 되돌아간 사진 길도 화면에서만 빼요(기록은 '옮기기'를 눌러야)
+  const rcvCut = {}, rcvFix = L => { for (const k in rcvCut) delete rcvCut[k]; try { const R = GV ? [] : recvSus(L, c => trackLoad(c.t)); if (!R.length) return L; const m = new Map(R.map(r => [r.x, r]));
+    R.forEach(r => (rcvCut[r.x.t] = rcvCut[r.x.t] || []).push(r.cut)); return L.map(p => m.has(p) ? Object.assign({}, p, { ts: m.get(p).ts }) : p); } catch { return L; } };
+  phs = rcvFix(phs);
+  const trOf = id => rcvCut[id] ? recvTrim(trackLoad(id), rcvCut[id]) : trackLoad(id);
   // 판 -449 (사용자 큐슈 여행 캡처 둘 '이 두개가 안 맞네 · 인천공항사진이 두번째에선 안 보여'): 길(점 2개 넘음)이 있는 날만 결과 화면에 넣어서,
   //   사진만 있고 길이 없는 날(인천공항에서 찍고 비행기 탄 날 등)의 사진이 빠졌음 → 길이 없으면 그날 사진 찍은 자리를 차례로 이어 길 대신 써요(화면에서만, 기록은 안 바꿈)
-  const dayTr = id => { const t0 = trackLoad(id); if (t0.length >= 2) return t0; const q = phs.filter(p => p.t === id && Number.isFinite(p.lat) && Number.isFinite(p.lng)).sort((x, y) => x.ts - y.ts).map(p => [p.lat, p.lng, p.ts]);
+  const dayTr = id => { const t0 = trOf(id); if (t0.length >= 2) return t0; const q = phs.filter(p => p.t === id && Number.isFinite(p.lat) && Number.isFinite(p.lng)).sort((x, y) => x.ts - y.ts).map(p => [p.lat, p.lng, p.ts]);
     if (!q.length) { const all = phs.filter(p => p.t === id).sort((x, y) => x.ts - y.ts); if (!all.length) return [];   // 위치 있는 사진도 없으면 여행의 다른 자리를 빌려 그날 사진만 줄로
       const an = phs.find(p => Number.isFinite(p.lat) && Number.isFinite(p.lng)), t1 = (a.days || []).map(trackLoad).find(t => t.length), A = an ? [an.lat, an.lng] : t1 ? [t1[0][0], t1[0][1]] : null;
       return A ? [[A[0], A[1], all[0].ts], [A[0], A[1], all[all.length - 1].ts + 1000]] : []; }
@@ -18999,7 +19030,7 @@ async function viewTripStory(x) {
   setTimeout(() => { if (!mapEl.isConnected) return;
     m = L.map(mapEl, { zoomControl: false, attributionControl: true }); mdTileLayer({ keep: true, sat: true }).addTo(m);   // 판 -466 위성
     drawMap(); followInit(); setTimeout(() => { if (mapEl.isConnected) { m.invalidateSize(); drawMap(); follow && follow.pick(); } }, 300); }, 0);
-  const re = async () => { if (!hero.isConnected) return removeEventListener('photo-changed', re); phs = await photoImgs(aid); if (Object.keys(joinTo).length) phs = phs.map(p => joinTo[p.t] ? Object.assign({}, p, { t: joinTo[p.t] }) : p); D = dayNums(one ? mkD() : ids.map(id => tsDayData(id, z0, phs, trackLoad(id).length < 2 ? dayTr(id) : null))); paintTop(); await phPrep(D.flatMap(d => d.sp.map(s => s.ph))); drawAll(); drawMap(); if (svEl && svEl.isConnected && svEl._re) svEl._re(); };
+  const re = async () => { if (!hero.isConnected) return removeEventListener('photo-changed', re); phs = rcvFix(await photoImgs(aid)); if (Object.keys(joinTo).length) phs = phs.map(p => joinTo[p.t] ? Object.assign({}, p, { t: joinTo[p.t] }) : p); D = dayNums(one ? mkD() : ids.map(id => tsDayData(id, z0, phs, trackLoad(id).length < 2 ? dayTr(id) : trOf(id)))); paintTop(); await phPrep(D.flatMap(d => d.sp.map(s => s.ph))); drawAll(); drawMap(); if (svEl && svEl.isConnected && svEl._re) svEl._re(); };
   addEventListener('photo-changed', re);
 }
 async function viewMyOne(t) {
