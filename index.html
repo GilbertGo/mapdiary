@@ -4570,9 +4570,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.12.05-487-galvideo';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.12.05-488-pblink';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "새 앱이면 휴대폰 사진첩의 동영상도 같이 넣어요 · 기록 시간에 찍은 동영상은 저절로 · 사진 넣기 + 창에도 동영상이 ▶ 표시로 보여요 · 지난 사진으로 여행을 만들 때도 · 그래서 포토북에서도 동영상이 그 자리에서 움직여요 · 200MB 넘는 동영상은 휴대폰 저장 공간 때문에 빼요 · 새 앱을 받아야 해요(MPD.apk)";
+const UI_NOTES = "포토북 위 오른쪽 보내기를 누르면 링크 하나가 만들어져요 · 받은 사람이 링크를 열면 같은 포토북을 옆으로 넘겨 봐요 · 앱이 없어도 돼요 · 고친 제목과 AI 글과 뺀 사진도 그대로 가요 · 처음 한 번은 사진을 올리느라 조금 걸려요 · 동영상은 아직 링크에 안 들어가요 · PDF는 더보기 안에 있어요";
 window.MPD_VER = UI_VER;
 // 판 -296 (사용자 'MPD는 좀 불안해, 가끔씩 딴 화면으로 바뀌고 사진도 바뀌고'): 화면을 한 번이라도 만졌으면 앱이 저절로 다시 불러오지 않아요
 var MD_TOUCHED = false;
@@ -4728,6 +4728,8 @@ async function guestPut(g, prog) {
   const kv = {};
   for (const id of [...ids, ...(A ? [t] : [])]) for (const [k, v] of Object.entries(recPack(id))) if (!GV_SKIP.includes(k)) kv[k + id] = v;
   if (A) kv.albums = JSON.stringify([A]);
+  { const B = ls.get('pbBook:' + t, null), X = ls.get('pbHide:' + t, null);   // 판 -488 포토북 링크: 제목·글·표지·뺀 사진(받은 쪽 사진 아이디는 gv_)
+    if (B) kv['pbBook:' + t] = JSON.stringify({ ...B, cv: B.cv ? 'gv_' + B.cv : '' }); if (Array.isArray(X) && X.length) kv['pbHide:' + t] = JSON.stringify(X.map(x => 'gv_' + x)); }
   // 🏠 집 가리기: 첫날 출발·마지막 날 도착 둘레 500m 점은 빼요(길이 너무 짧으면 앞뒤 1/3), 그 안 별표는 빼고 사진은 위치만 빼요
   let zone = [];
   if (st.hide) {
@@ -4926,7 +4928,13 @@ async function viewGuest() {
   // 큰 사진: 대표 사진 먼저, 그다음 차례대로 · 몇 장마다 화면을 새로
   const cid = ls.get('walkCover:' + man.t, null), order = GV.photos.slice().sort((a, b) => (b.id === cid) - (a.id === cid));
   let got = 0;
+  // 판 -488 포토북 링크(&pb=1): 사진을 다 받은 뒤 웹 포토북으로 바로 열어요(그동안 표지 대신 받는 중 화면)
+  const pbGo = qs.get('pb') ? el('div', { style: 'position:fixed;inset:0;z-index:3200;background:#111;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;font-weight:700;text-align:center;padding:24px' },
+    el('div', { style: 'font-size:22px', text: '📖 포토북 여는 중' }), el('div', { class: 'pbg-n', style: 'font-size:14px;opacity:.8', text: `사진 0/${order.length}` })) : null;
+  if (pbGo) document.body.append(pbGo);
+  let seen = 0;
   for (const p of order) {
+    if (pbGo) pbGo.querySelector('.pbg-n').textContent = `사진 ${++seen}/${order.length}`;
     if (p._big) continue;   // 판 -399 이미 원본을 받았으면 그대로
     try { let s = ''; for (let i = 0; i < p._n; i++) { const d = await fsGet(`rooms/${r}/p/${p._h}_${i}`); if (typeof d !== 'string') throw 0; s += d; }
       if (p._big) continue; p.blob = new Blob([await openBytes(s, key)], { type: 'image/jpeg' }); if (phSrc.m) { const u = phSrc.m.get(p.id); if (u) URL.revokeObjectURL(u); phSrc.m.delete(p.id); }
@@ -4934,6 +4942,7 @@ async function viewGuest() {
     } catch {}
   }
   if (got) dispatchEvent(new Event('photo-changed'));
+  if (pbGo) { pbGo.remove(); photoBook(man.t); }
 }
 // 보내는 사람에게 비밀코드를 보여줘요
 function showCode(code) {
@@ -11849,6 +11858,10 @@ async function photoBook(t, plan) {
     return net > 0 && got > 0;
   }
   const S = { title: src.title, sub: [nn && !String(src.title).replace(/\s/g, '').includes(nn.replace(/\s/g, '')) ? nn : '', src.where].filter(Boolean).join(' · '), pages: [], ai: false, story: (days.find(d => d.note) || {}).note ? days.find(d => d.note).note.split('\n').slice(0, 3).join(' ') : (allPh.map(r => r.m).filter(Boolean).slice(0, 3).join(' · ') || days[0].text || ''), end: '' };
+  if (!plan) { const B = ls.get('pbBook:' + t, null);   // 판 -488 보낸 사람이 링크로 보낸 제목·글(받은 링크에서, 또는 내가 다시 열 때)
+    if (B && typeof B === 'object') { if (B.title) S.title = String(B.title).slice(0, 40); if (B.story) S.story = String(B.story).slice(0, 240); if (B.end) S.end = String(B.end).slice(0, 160);
+      (Array.isArray(B.dt) ? B.dt : []).forEach((x, i) => { if (!x || !days[i]) return; days[i].aiX = days[i].aiT = true; if (x[0]) days[i].title = String(x[0]).slice(0, 40); days[i].text = String(x[1] || '').slice(0, 200); });
+      if (B.cv && src.coverId == null) { const c = allPh.find(r => r.rec && String(r.rec.id) === String(B.cv)); if (c) { cover = c; prep(); } } } }
   const blobOf = async r => r.blob || (r._b || (r._b = await r.get()));
   const W = 1080, H = 1920, P = 48, F = `'Pretendard Variable',Pretendard,-apple-system,'Apple SD Gothic Neo',sans-serif`, CO = '#FF6B4A', INK = '#1B2B3A', MU = '#7B8794', BG = '#FBF8F3';
   const bmOf = async r => { try { return await createImageBitmap(await blobOf(r)); } catch { return null; } };
@@ -12019,6 +12032,31 @@ async function photoBook(t, plan) {
     try { if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: S.title }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
     const m = await fileSaveAny(b, fbase() + '.pdf', 'application/pdf'); m && toast(m + ' · 공유 창을 못 열었어요'); };
   const save = async () => { const m = await fileSaveAny(pdf || await makePdf(), fbase() + '.pdf', 'application/pdf'); m && toast(m); };
+  // 판 -488 📖 포토북 링크 (사용자 '뚱꼬떡이 감동할 만한 웹 포토북을 하나 만들어 봅시다' → 큐슈): 위 오른쪽 보내기 = 링크 하나.
+  //   '들어와서 보기' 링크(guestLink, 잠근 사진 1280px)에 &pb=1을 붙여 받은 사람도 이 웹 포토북으로 바로 열려요. 제목·AI 글·뺀 사진·표지는 pbBook:{기록}에 남겨 같이 보내요
+  //   동영상은 아직 안 실려요(올릴 창구가 있어야 함) — 받은 쪽은 사진만. 계획 포토북은 예전대로 PDF
+  const pbShare = async () => {
+    if (plan) return send();
+    const nPh = days.reduce((s, d) => s + d.pick.filter(r => !r.v).length, 0), nV = days.reduce((s, d) => s + d.pick.filter(r => r.v).length, 0);
+    const out = async url => { const txt = `📖 ${S.title}\n${range}${nn ? ' · ' + nn : ''} · 사진 ${nPh}장\n👉 눌러서 옆으로 넘겨 보세요\n${url}`;
+      try { if (navigator.share) { await navigator.share({ title: S.title, text: txt }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+      let ok = false; try { await navigator.clipboard.writeText(txt); ok = true; } catch {}
+      const inp = el('input', { value: url, readonly: true, style: 'width:100%;font-size:14px;padding:10px;border-radius:10px;border:1px solid #DDE3E8' });
+      labSheet('포토북 링크', el('div', { class: 'sub', style: 'font-size:13.5px;margin-bottom:10px', text: ok ? '링크를 복사했어요 · 카톡·문자에 붙여 넣으면 받은 사람도 이 포토북을 넘겨 봐요' : '아래 링크를 길게 눌러 복사해 보내 주세요' }), inp,
+        el('button', { class: 'btn primary full', type: 'button', style: 'margin-top:10px', text: '복사', onclick: () => navigator.clipboard.writeText(txt).then(() => toast('복사했어요'), () => { inp.select(); }) })); };
+    if (GV) return out(location.href);
+    if (!navigator.onLine) return failSheet('포토북 링크를 만들지 못했어요', '인터넷이 연결되어 있지 않아요', ['와이파이나 데이터를 켜고 위 오른쪽 보내기를 다시 눌러 주세요']);
+    const B = { title: S.title, story: S.story || '', end: S.end || '', dt: days.map(d => d.aiX || d.aiT ? [d.title || '', d.text || ''] : null), cv: cover && cover.rec ? String(cover.rec.id) : '' };
+    if (!ls.set('pbBook:' + t, B)) return;
+    const old = (ls.get('guestLinks', {}) || {})[t];
+    prog.textContent = '포토북 링크 만드는 중…'; busy(true);
+    let url = null, why = '';
+    try { url = await guestLink({ t, hide: old ? old.hide : 1, ph: 1 }, (i, n) => { waitTx.textContent = `포토북 사진 올리는 중 ${i}/${n} · 처음 한 번만 오래 걸려요`; }); } catch (e) { why = String(e && e.message || e || ''); }
+    busy(false); prog.textContent = '';
+    if (!url) return failSheet('포토북 링크를 만들지 못했어요', /fs 429|RESOURCE|quota/i.test(why) ? '오늘 서버 사용량이 다 찼어요(무료 한도)' : `서버에 올리다 멈췄어요${why ? ` (${why.slice(0, 40)})` : ''}`, ['잠시 뒤 위 오른쪽 보내기를 다시 눌러 주세요 · 이미 올린 사진은 다시 안 올려요', '그래도 안 되면 알려 주세요(오류 기록은 저절로 보내요)']);
+    if (nV) toast(`동영상 ${nV}개는 아직 링크에 안 들어가요 · 받은 사람에겐 사진만 보여요`, true, 5000);
+    await out(addQuery(url, '&pb=1'));
+  };
   const row = (txt, on) => el('button', { class: 'n-row', style: 'width:100%;border:none;font:inherit;font-weight:600;text-align:left', onclick: on }, txt);
   // 판 -486 (사용자 태안 포토북 — AI 열쇠가 없으면 손글씨 메모·와이파이 안내·인터넷 그림이 그대로 들어감): ⋯ '넣을 사진 고르기' — 누르면 빼기/다시 넣기, 사진 자체는 그대로(이 포토북에서만)
   const hideKey = 'pbHide:' + (plan ? 'p' + (plan.id || '') : t);
@@ -12153,7 +12191,7 @@ async function photoBook(t, plan) {
   const close = () => { try { io && io.disconnect(); } catch {} maps.forEach(o => { try { o.m && o.m.remove(); } catch {} }); book.querySelectorAll('video').forEach(v => { try { v.pause(); v.removeAttribute('src'); v.load(); } catch {} }); bg.remove(); setTimeout(() => URLS.forEach(u => URL.revokeObjectURL(u)), 500); };
   const ib = (lab, ic, on) => el('button', { type: 'button', 'aria-label': lab, onclick: on }, cSvg(ic, 20));
   prog.className = 'pbw-prog'; prog.removeAttribute('style');
-  bg.append(book, el('div', { class: 'pbw-top' }, ib('닫기', 'x', close), el('span', { style: 'flex:1' }), ib('보내기', 'share', send), ib('더보기', 'more', more)), pill, prog, wait);
+  bg.append(book, el('div', { class: 'pbw-top' }, ib('닫기', 'x', close), el('span', { style: 'flex:1' }), ib('보내기', 'share', pbShare), ib('더보기', 'more', more)), pill, prog, wait);
   document.body.append(bg);
   photoBook._last = { days, S, capFor, book, pdfPages };   // 시험이 들여다봄
   await fillNames(false); webBuild();   // 판 -482: 웹 포토북을 바로(PDF는 보내기·저장 때). 기억해 둔 이름으로 먼저, 모르는 곳은 인터넷으로 찾아 다시
