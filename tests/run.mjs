@@ -10,7 +10,7 @@ import { chromium } from 'playwright';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const LEAF = path.join(ROOT, 'tests/node_modules/leaflet/dist');
-const EXPOSE = ['toast', 'phBest', 'phPrep', 'phFeat', 'galTime', 'tsFixFind', 'tsFixLine', 'tsFixUndo', 'phPickList', 'kanaKo', 'jaRead', 'stayKo', 'famKr', 'postRevName', 'backupSave', 'backupWrite', 'heroFit', 'phEdge', 'phEdgeMake', 'phPreUndo', 'satWire', 'jsAll', 'jsSugs', 'pastTrips', 'albumHeal', 'tsGet', 'tsLoad', 'albumJoin', 'albumJoinUndo', 'joinCands', 'filmAutoSec', 'pfOpen', 'albSugs', 'sugAll', 'tripScanRun', 'pfAlb', 'albumSplitUndo', 'tripFind', 'albumsMergeIn', 'tsLegKind', 'updNote', 'ptSimplify', 'lsRoom', 'trackModesCalc', 'ls', 'lsUse', 'tripGeoThin', 'pfRead', 'pfFind', 'tripHome', 'planNameNear', 'famPick', 'famKr', 'tsDayData', 'addPhotos', 'phDedupe', 'tsSame', 'tripPhotoPick', 'photoDayOf', 'photoAddFiles', 'cloudSync', 'recSig', 'recPack', 'planOwnNear', 'planOwnHero', 'planRealDay', 'planDayOfTs', 'planSeenT', 'planDone', 'tripLocEnd', 'photoReplace', 'photoPlace', 'modeGrid', 'crewGet', 'photoLive', 'icoSvg', 'mateAdd', 'mateList', 'mateDel', 'mateBig', 'origFind', 'origGet', 'origCfg', 'sealRaw', 'openRaw', 'albumDayN', 'dayNameFix', 'albumPlan', 'spotMarkers', 'nmDeclutter', 'gapFill', 'gapUndo', 'trackGaps', 'hzKind', 'planRealSegs', 'tripAutoEnsure', 'albumRoll', 'planPast', 'mapHzArgs', 'destFx', 'cardDistStats', 'trackStats', 'recApply', 'permSheet', 'koNameInfo', 'koPlaceCC', 'koHanjaLoad', 'expWho', 'planAskName', 'permOf', 'permIsV', 'trSet', 'planPhotos', 'filmTripRange', 'filmInset', 'filmAutoStyle', 'photoPut', 'photoDel', 'photoList', 'planSave', 'planDel', 'planAll', 'planMerge', 'errSheet', 'trackAdd', 'trackLoad', 'trackStats', 'trackModes', 'flyFlags', 'planCopy', 'planPack', 'planUnpack', 'backupMake', 'backupLoad', 'goneMark', 'recMerge', 'trRoom', 'trSet', 'autoFix', 'autoSt', 'expCalc', 'expGuess', 'decoSync', 'planHeroAll', 'planHeroTake', 'tripMeSync', 'trLocOne', 'trLoginNeed', 'permIsV0', 'ptMake', 'ptOpen', 'ptWallTs', 'ptRoute', 'cRecordSheet', 'filmSplitSel', 'filmSplitAt', 'filmDirector', 'filmPhotoPlace', 'filmAt', 'FILM_STYLES', 'filmAiHero', 'vtGet', 'koHanjaWire', 'filmPath', 'filmCoverG', 'stepDayFeed', 'guestLink', 'guestDrop', 'shrinkImage', 'mapTiles', 'showPhoto', 'galleryOffer', 'stepSample', 'stepShake', 'gapAuto', 'photoPtsFill', 'ptFixDays'];
+const EXPOSE = ['photoBook', 'toast', 'phBest', 'phPrep', 'phFeat', 'galTime', 'tsFixFind', 'tsFixLine', 'tsFixUndo', 'phPickList', 'kanaKo', 'jaRead', 'stayKo', 'famKr', 'postRevName', 'backupSave', 'backupWrite', 'heroFit', 'phEdge', 'phEdgeMake', 'phPreUndo', 'satWire', 'jsAll', 'jsSugs', 'pastTrips', 'albumHeal', 'tsGet', 'tsLoad', 'albumJoin', 'albumJoinUndo', 'joinCands', 'filmAutoSec', 'pfOpen', 'albSugs', 'sugAll', 'tripScanRun', 'pfAlb', 'albumSplitUndo', 'tripFind', 'albumsMergeIn', 'tsLegKind', 'updNote', 'ptSimplify', 'lsRoom', 'trackModesCalc', 'ls', 'lsUse', 'tripGeoThin', 'pfRead', 'pfFind', 'tripHome', 'planNameNear', 'famPick', 'famKr', 'tsDayData', 'addPhotos', 'phDedupe', 'tsSame', 'tripPhotoPick', 'photoDayOf', 'photoAddFiles', 'cloudSync', 'recSig', 'recPack', 'planOwnNear', 'planOwnHero', 'planRealDay', 'planDayOfTs', 'planSeenT', 'planDone', 'tripLocEnd', 'photoReplace', 'photoPlace', 'modeGrid', 'crewGet', 'photoLive', 'icoSvg', 'mateAdd', 'mateList', 'mateDel', 'mateBig', 'origFind', 'origGet', 'origCfg', 'sealRaw', 'openRaw', 'albumDayN', 'dayNameFix', 'albumPlan', 'spotMarkers', 'nmDeclutter', 'gapFill', 'gapUndo', 'trackGaps', 'hzKind', 'planRealSegs', 'tripAutoEnsure', 'albumRoll', 'planPast', 'mapHzArgs', 'destFx', 'cardDistStats', 'trackStats', 'recApply', 'permSheet', 'koNameInfo', 'koPlaceCC', 'koHanjaLoad', 'expWho', 'planAskName', 'permOf', 'permIsV', 'trSet', 'planPhotos', 'filmTripRange', 'filmInset', 'filmAutoStyle', 'photoPut', 'photoDel', 'photoList', 'planSave', 'planDel', 'planAll', 'planMerge', 'errSheet', 'trackAdd', 'trackLoad', 'trackStats', 'trackModes', 'flyFlags', 'planCopy', 'planPack', 'planUnpack', 'backupMake', 'backupLoad', 'goneMark', 'recMerge', 'trRoom', 'trSet', 'autoFix', 'autoSt', 'expCalc', 'expGuess', 'decoSync', 'planHeroAll', 'planHeroTake', 'tripMeSync', 'trLocOne', 'trLoginNeed', 'permIsV0', 'ptMake', 'ptOpen', 'ptWallTs', 'ptRoute', 'cRecordSheet', 'filmSplitSel', 'filmSplitAt', 'filmDirector', 'filmPhotoPlace', 'filmAt', 'FILM_STYLES', 'filmAiHero', 'vtGet', 'koHanjaWire', 'filmPath', 'filmCoverG', 'stepDayFeed', 'guestLink', 'guestDrop', 'shrinkImage', 'mapTiles', 'showPhoto', 'galleryOffer', 'stepSample', 'stepShake', 'gapAuto', 'photoPtsFill', 'ptFixDays'];
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.json': 'application/json', '.webmanifest': 'application/json', '.txt': 'text/plain; charset=utf-8' };
 
 // 저장소를 /mapdiary/ 주소로 띄움 (GitHub Pages와 같은 모양)
@@ -2646,7 +2646,7 @@ await test('대표 사진 · 가로 사진은 칸 높이를 맞추거나 전체�
 });
 
 // ─── 판 -477: 한 곳 큰 사진은 사진을 보고 (사용자 벳푸 캡처 '대표사진 선정로직이 이상한가보다? 결과가 안좋다' — 시간상 첫 장 간판이 큰 사진) ───
-await test('한 곳 큰 사진 · 간판 한 장보다 여러 번 찍은 사람 사진 · 아직 못 본 사진이면 예전대로 (판 -477)', async page => {
+await test('한 곳 큰 사진 · 간판 한 장보다 여러 번 찍은 사람 사진 · 아직 못 본 사진이면 예전대로 (판 -478)', async page => {
   await page.goto(BASE + '?my=1'); await sleep(600);
   const r = await page.evaluate(async () => {
     const pic = (f) => { const c = document.createElement('canvas'); c.width = 160; c.height = 120; const x = c.getContext('2d'); f(x); return c.toDataURL('image/jpeg', .8); };
@@ -3416,6 +3416,33 @@ await test('여행 결과 화면 · 오래 머문 뒤 차로 간 이동은 차, 
     return { k: car.k, min: Math.round(car.ms / 60000), wk: walk.k, made: made.k, mmin: Math.round(made.ms / 60000), real: real.k }; });
   ok(r.k === 'c' && r.min >= 25 && r.min <= 40 && r.wk === 'w' && r.made === 'c' && r.mmin < 60 && r.real === 'w', '이동 종류·시간: ' + JSON.stringify(r));
   noErr(page, '이동 종류');
+});
+
+// ─── 판 -478: 포토북 — 사진 밑은 시각 대신 곳 이름, 지도 번호는 곳마다, 차·비행기로 간 날은 걸은 거리 없음·도착지에 지도 맞춤 ───
+await test('포토북 · 곳 이름·곳 번호·걸은 거리 (판 -478)', async page => {
+  await page.goto(BASE + '?my=1'); await sleep(800);
+  const r = await page.evaluate(async () => {
+    const id = 'walk_pbook1', set = (k, v) => localStorage.setItem(k, JSON.stringify(v)), t0 = new Date('2026-02-26T08:00:00+09:00').getTime(), tr = [];
+    for (let i = 0; i < 10; i++) tr.push([37.46 + i * 1e-4, 126.44, t0 + i * 60e3, 10]);                              // 인천공항(출발)
+    for (let i = 0; i < 120; i++) tr.push([33.59 + i * 4e-4, 130.40 + i * 6e-4, t0 + 4 * 36e5 + i * 60e3, 20]);       // 후쿠오카 → 버스로 멀리(시속 15km 넘음)
+    set('track:' + id, tr); set('walkMode:' + id, 'travel'); set('trackName:' + id, '큐슈 시험');
+    set('walkSpots:' + id, [{ k: 'stay', n: '다자이후 텐만구', lat: 33.59, lng: 130.40, ts: t0 + 4 * 36e5, te: t0 + 4.5 * 36e5 }]);
+    const cv = document.createElement('canvas'); cv.width = 64; cv.height = 48; const x = cv.getContext('2d');
+    const P = [[37.46, 126.44, 5], [33.5901, 130.4001, 245], [33.5902, 130.4002, 250], [33.62, 130.45, 300], [33.63, 130.46, 305], [33.6302, 130.4602, 310]];
+    for (let i = 0; i < P.length; i++) { x.fillStyle = `hsl(${i * 50},70%,50%)`; x.fillRect(0, 0, 64, 48); const b = await new Promise(z => cv.toBlob(z, 'image/jpeg', .9));
+      await __T.photoPut({ id: 'pb' + i, t: id, ts: t0 + P[i][2] * 60e3, lat: P[i][0], lng: P[i][1], blob: b, thumb: '' }); }
+    await __T.photoBook(id);
+    for (let k = 0; k < 60 && !(__T.photoBook._last && __T.photoBook._last.S.pages.length); k++) await new Promise(z => setTimeout(z, 500));
+    const L = __T.photoBook._last, d = L.days[0], cap = L.capFor;
+    return { foot: d.foot, win: !!d.win, nos: d.rest.map(r => r._g && r._g.no || 0), caps: d.rest.map(cap), pages: L.S.pages.length, title: d.title };
+  });
+  ok(r.pages >= 3, '쪽이 만들어져야 해요: ' + JSON.stringify(r));
+  ok(r.foot === false, '여행 기록은 걸은 거리를 쓰지 않아요: ' + JSON.stringify(r));
+  ok(r.win, '비행기로 간 날은 도착한 곳에 지도를 맞춰요: ' + JSON.stringify(r));
+  ok(!r.caps.some(c => /오전|오후|\d{1,2}:\d{2}/.test(c)), '사진 밑에 시각이 없어야 해요: ' + JSON.stringify(r.caps));
+  ok(r.caps.includes('다자이후 텐만구'), '들른 곳 이름이 사진 밑에: ' + JSON.stringify(r.caps));
+  ok(r.nos.filter(Boolean).length >= 1 && new Set(r.nos.filter(Boolean)).size < r.nos.filter(Boolean).length + 1, '곳 번호: ' + JSON.stringify(r.nos));
+  noErr(page, '포토북');
 });
 
 await browser.close();
