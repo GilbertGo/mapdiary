@@ -2646,7 +2646,7 @@ await test('대표 사진 · 가로 사진은 칸 높이를 맞추거나 전체�
 });
 
 // ─── 판 -470·-473: 여행 앞뒤 날 (사용자 아소 '이거 사진 더 많은데' → '3박 여행인데… 자동으로 2박으로만 찾아짐 · 수동으로 1박 추가하기도 어려움') ───
-await test('앞뒤 날 사진 · 3일차부터 기록된 여행은 앞날을, 끝난 뒤 이 여행 같은 날은 뒷날을 골라 두고 더하기 · 집 날은 고를 수만 · 되돌리기 (판 -470·-473)', async page => {
+await test('앞뒤 날 사진 · 3일차부터 기록된 여행은 앞날을, 끝난 뒤 이 여행 같은 날은 뒷날을 골라 두고 더하기 · 집 날은 고를 수만 · 되돌리기 (판 -470·-473·-474)', async page => {
   await page.goto(BASE + '?my=1'); await sleep(600);
   const r = await page.evaluate(async () => {
     const D = 864e5, m = new Date(); m.setHours(0, 0, 0, 0); const t0 = m.getTime() - 6 * D + 9 * 3600e3, set = (k, v) => localStorage.setItem(k, JSON.stringify(v));
@@ -2657,7 +2657,7 @@ await test('앞뒤 날 사진 · 3일차부터 기록된 여행은 앞날을, �
     const G = [[-2, 1, 33.2], [-2, 3, 33.21], [-1, 2, 33.22], [0, 1, 33.28], [1, 2, 33.3], [1, 4, 33.31], [2, 3, 37.5]].map(([dd, h, lat], i) => ({ uri: 'u' + i, ts: t0 + dd * D + h * 3600e3, name: 'q' + i + '.jpg', lat, lng: lat > 35 ? 126.6 : 131.4 }));
     window.mdNativePhotos = { range: async (a, b) => ({ items: G.filter(x => x.ts >= a && x.ts <= b) }), blob: async () => jpg, between: async () => [] };
     await __T.tripPhotoPick(['a3']); await new Promise(z => setTimeout(z, 300));
-    const pre = document.querySelector('.pp-pre'), preT = pre ? pre.textContent : '', chips = [...document.querySelectorAll('.pp-dc')].map(b => b.classList.contains('on') ? 'on' : 'off'), btn = pre && pre.querySelector('.btn').textContent;
+    const pre = document.querySelector('.pp-pre'), preT = pre ? pre.textContent : '', chips = [...document.querySelectorAll('.pp-dr')].map(b => (b.classList.contains('on') ? 'on' : 'off')), thumbs = [...document.querySelectorAll('.pp-dr')].map(b => b.querySelectorAll('.pp-ds img').length), btn = pre && pre.querySelector('.btn').textContent;
     document.querySelectorAll('.sheet-bg').forEach(x => x.remove());
     const P = await __T.phEdge(['a3']), sug = P.cand.filter(c => c.sug).map(c => c.k);
     const x = await __T.phEdgeMake(P, sug, () => {});
@@ -2669,9 +2669,10 @@ await test('앞뒤 날 사진 · 3일차부터 기록된 여행은 앞날을, �
     const P2 = await __T.phEdge(['a3']), y = await __T.phEdgeMake(P2, P2.cand.map(c => c.k), () => {}), al3 = JSON.parse(localStorage.getItem('albums')).find(a => a.id === 'album_as');
     const names3 = al3.days.map(d => JSON.parse(localStorage.getItem('trackName:' + d)));
     delete window.mdNativePhotos;
-    return { preT, chips, btn, n: P.cand.length, sug: sug.length, x, names, nPh, src: al.src, name: al.name, again: again && again.cand.map(c => c.sug), back, d2: al2.days, y, names3 };
+    return { preT, chips, thumbs, btn, n: P.cand.length, sug: sug.length, x, names, nPh, src: al.src, name: al.name, again: again && again.cand.map(c => c.sug), back, d2: al2.days, y, names3 };
   });
   ok(/앞뒤 날에도 사진이 있어요/.test(r.preT) && JSON.stringify(r.chips) === '["on","on","on","off"]' && r.btn === '3일 이 여행에 더하기', '+ 창에 앞뒤 날 고르기(이 여행 같은 날은 골라 둠, 집 쪽 날은 안 고름): ' + JSON.stringify(r));
+  ok(JSON.stringify(r.thumbs) === '[2,1,2,1]', '날마다 그날 사진 미리보기(판 -474): ' + JSON.stringify(r.thumbs));
   ok(r.x.n === 3 && r.x.ph === 5, '고른 세 날을 사진 5장으로: ' + JSON.stringify(r.x));
   ok(JSON.stringify(r.names) === JSON.stringify(['아소 여행 1일차', '아소 여행 2일차', '아소 여행 3일차', '아소 여행 4일차']), '날 이름은 날짜 차례로, 있던 3일차는 그대로: ' + JSON.stringify(r.names));
   ok(JSON.stringify(r.nPh) === '[2,1,0,2]' && r.src === 'trip' && r.name === '아소 여행', '사진은 찍은 날에, 여행 이름·출처는 그대로: ' + JSON.stringify(r));
