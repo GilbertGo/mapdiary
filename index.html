@@ -1048,7 +1048,7 @@ details.n-fold>.n-fb .card{box-shadow:none;background:#F7F8FA}
 .ts-sc .sc-when{display:block;padding:9px 14px 11px;font:500 12.5px Pretendard,sans-serif;color:#8A96A0}
 .ts-sc .sc-m{margin:0;padding:0 14px 14px;font:400 15px/1.6 Pretendard,sans-serif;color:#33475A;white-space:pre-wrap}
 .sheet-bg.ts-sv{position:fixed;inset:0;z-index:3000;display:block;background:#F6F4F0;overflow-y:auto;outline:0;padding-bottom:calc(56px + env(safe-area-inset-bottom,0px))}
-.ts-sv .sv-hero{position:relative;height:62vh;min-height:340px;background:#14253B}.ts-sv .sv-hero>img{width:100%;height:100%;object-fit:cover;display:block}
+.ts-sv .sv-hero{position:relative;overflow:hidden;height:62vh;min-height:340px;background:#14253B}.ts-sv .sv-hero>img{width:100%;height:100%;object-fit:cover;display:block}
 .ts-sv .sv-hero::after{content:'';position:absolute;left:0;right:0;bottom:0;height:50%;background:linear-gradient(transparent,rgba(0,0,0,.62));pointer-events:none}
 .ts-sv .sv-x{position:absolute;top:calc(14px + env(safe-area-inset-top,0px));left:14px;z-index:3;width:40px;height:40px;border-radius:50%;border:0;background:rgba(0,0,0,.35);color:#fff;display:flex;align-items:center;justify-content:center}
 .ts-sv .sv-map{position:absolute;top:calc(14px + env(safe-area-inset-top,0px));right:14px;z-index:3;width:96px;height:96px;border-radius:16px;overflow:hidden;border:3px solid #fff;box-shadow:0 4px 14px rgba(0,0,0,.3);background:#E9EDF1}
@@ -4512,9 +4512,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.12.05-476-recvphoto';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.12.05-477-placephoto';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "내려받거나 받은 사진도 찍은 차례에 맞게 놓아요 · 이미 넣은 받은 사진은 여행 맨 위에서 찍은 차례로 옮길 수 있어요";
+const UI_NOTES = "여행 결과의 곳마다 큰 사진을 사진을 보고 골라요(여러 번 찍은 장면·사람 나온 사진 먼저) · 크게 볼 때 가로 사진이 잘리지 않아요";
 window.MPD_VER = UI_VER;
 // 판 -296 (사용자 'MPD는 좀 불안해, 가끔씩 딴 화면으로 바뀌고 사진도 바뀌고'): 화면을 한 번이라도 만졌으면 앱이 저절로 다시 불러오지 않아요
 var MD_TOUCHED = false;
@@ -18117,6 +18117,41 @@ function tsDayData(id, z0, phs, trX, win) {
 }
 // 판 -471 (사용자 대표 사진 캡처 '대표사진을 골랐는데, 확대되어 얼굴이 안보임'): 큰 사진 칸은 세로로 길어서 가로 사진은 가운데만 크게 잘렸어요
 //   → 기록 화면은 칸 높이를 사진 모양에 맞추고(가로 사진은 낮게, 사진 전체가 보임), 글이 얹힌 여행 화면 칸은 사진 전체를 보이고 남는 자리는 같은 사진을 흐리게 깔아요. 세로 사진은 위쪽(얼굴 자리)을 더 남겨요
+// 판 -477 (사용자 벳푸 캡처 '대표사진 선정로직이 이상한가보다? 결과가 안좋다' — 한 곳 카드 큰 사진이 시간상 첫 장인 간판 사진이었음):
+//   한 곳의 큰 사진 = 고른 대표 → ★ → 사진을 보고 고름(phBest). 그곳에서 여러 번 찍은 장면(서로 닮은 사진이 많은 것)·사람이 나온 사진·
+//   밝기·또렷함이 좋은 것. 작은 그림(thumb) 32px로만 보고, 같은 사진이면 늘 같은 답(자료는 안 바꿈)
+const PHQ = new Map(), PHR = new Map();
+function phFeat(p) {
+  if (!p || !p.id) return Promise.resolve(null); if (PHQ.has(p.id)) return PHQ.get(p.id);
+  const pr = new Promise(res => { const src = p.thumb || phSrc(p); if (!src) return res(null); const im = new Image(); let done = false; const fin = v => { if (done) return; done = true; PHR.set(p.id, v); res(v); };
+    im.onload = () => { try { const W = 32, c = document.createElement('canvas'); c.width = W; c.height = W; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0, W, W);
+      const d = x.getImageData(0, 0, W, W).data, l = new Float32Array(W * W), h = new Float32Array(64), g = new Float32Array(64); let m = 0, sk = 0, skN = 0, rg = 0, yb = 0, rg2 = 0, yb2 = 0;
+      for (let i = 0; i < W * W; i++) { const r = d[i * 4], G = d[i * 4 + 1], b = d[i * 4 + 2], y = (0.299 * r + 0.587 * G + 0.114 * b) / 255; l[i] = y; m += y;
+        h[(r >> 6) * 16 + (G >> 6) * 4 + (b >> 6)]++; g[((i / W | 0) >> 2) * 8 + ((i % W) >> 2)] += y / 16;
+        const a = r - G, e = (r + G) / 2 - b; rg += a; yb += e; rg2 += a * a; yb2 += e * e;
+        const X = i % W, Y = i / W | 0; if (X >= 4 && X < 28 && Y >= 2 && Y < 26) { skN++; const cr = 128 + 0.5 * r - 0.4187 * G - 0.0813 * b, cb = 128 - 0.1687 * r - 0.3313 * G + 0.5 * b; if (y > 0.24 && cr > 135 && cr < 175 && cb > 85 && cb < 135) sk++; } }
+      const N = W * W; m /= N; let v = 0, lp = 0; for (let i = 0; i < N; i++) v += (l[i] - m) ** 2; const sd = Math.sqrt(v / N);
+      for (let Y = 1; Y < W - 1; Y++) for (let X = 1; X < W - 1; X++) { const i = Y * W + X; lp += Math.abs(4 * l[i] - l[i - 1] - l[i + 1] - l[i - W] - l[i + W]); } lp /= (W - 2) * (W - 2);
+      for (let i = 0; i < 64; i++) h[i] /= N; const gm = g.reduce((a, b) => a + b, 0) / 64; for (let i = 0; i < 64; i++) g[i] -= gm;
+      const cf = Math.sqrt(rg2 / N - (rg / N) ** 2 + yb2 / N - (yb / N) ** 2) + 0.3 * Math.hypot(rg / N, yb / N);
+      const q = 0.4 * Math.max(0, 1 - Math.abs(m - 0.45) * 2.2) + 0.3 * Math.min(sd / 0.22, 1) + 0.3 * Math.min(lp / 0.08, 1);
+      fin({ h, g, q, sk: skN ? sk / skN : 0, cf: Math.min(cf / 60, 1) }); } catch { fin(null); } };
+    im.onerror = () => fin(null); setTimeout(() => fin(null), 4000); im.src = src; });
+  PHQ.set(p.id, pr); return pr;
+}
+function phSim(a, b) { let hi = 0, gd = 0; for (let i = 0; i < 64; i++) { hi += Math.min(a.h[i], b.h[i]); gd += Math.abs(a.g[i] - b.g[i]); } return 0.6 * hi + 0.4 * Math.max(0, 1 - gd / 64 / 0.18); }
+function phBest(im) {   // 다 본 사진만 셈(아직이면 null → 부르는 쪽이 예전대로 첫 장)
+  const L = (im || []).filter(p => p && !isVid(p)); if (L.length < 2) return L[0] || null;
+  const F = L.map(p => PHR.get(p.id)); if (F.some(f => f === undefined)) return null; if (F.every(f => !f)) return null;
+  let best = null, bs = -1; L.forEach((p, i) => { const f = F[i]; if (!f) return;
+    const sims = F.map((o, j) => j === i || !o ? -1 : phSim(f, o)).filter(v => v >= 0).sort((a, b) => b - a), k = Math.min(2, sims.length), rep = k ? sims.slice(0, k).reduce((a, b) => a + b, 0) / k : 0;
+    const sc = 0.45 * rep + 0.3 * Math.min(f.sk / 0.12, 1) + 0.2 * f.q + 0.05 * f.cf; if (sc > bs + 1e-9) { bs = sc; best = p; } });
+  return best;
+}
+function phPrep(groups, ms) {   // 여러 장인 곳 사진을 미리 봄(늦으면 ms 뒤 그냥 그림)
+  const L = []; (groups || []).forEach(g => { const im = (g || []).filter(p => !isVid(p)); if (im.length > 1) im.forEach(p => L.push(p)); });
+  if (!L.length) return Promise.resolve(); return Promise.race([Promise.all(L.map(phFeat)), new Promise(r => setTimeout(r, ms || 1500))]);
+}
 function heroFit(img, box, shrink) {
   let k = 0; const go = () => { const r = img.naturalWidth / img.naturalHeight; if (!(r > 0)) return; if (!shrink && !box.clientHeight && k++ < 30) return setTimeout(go, 100);   // 아직 화면에 안 붙었으면 붙은 뒤에
     if (r < 1) { img.style.objectPosition = 'center 30%'; return; }
@@ -18188,13 +18223,15 @@ async function viewTripStory(x) {
     el('a', { class: 'ts-more', href: fullHref }, el('span', { text: '기록 숫자 · 그래프 · 사진 전체' }), el('i', { text: '›' }))));
   { const jl = jsLine(aid); if (jl) top.after(jl); if (!isLive) { edgeLine(aid, top); tsFixLine(aid, top); } }   // 판 -465 · 판 -473 앞뒤 날 · 판 -476 받은 사진 차례
   // 지도: 모든 날 길(걷기·차·비행 색) + 그곳 사진 동그라미(사진 없는 곳은 작은 점). 맞춤은 사진 있는 곳 먼저(비행으로 간 출발지는 빼고)
+  // 판 -477 한 곳 큰 사진: 고른 대표 → ★ → phBest(사진을 보고) → 첫 장
+  const spBig = s => { const im = s.ph.filter(p => !isVid(p)).length ? s.ph.filter(p => !isVid(p)) : s.ph, cid = coverId(aid, phs); return im.find(p => p.id === cid) || im.find(p => p.star) || phBest(im) || im[0]; };
   let m = null;
   let pins = {};
   const drawMap = () => { if (!m) return; if (m._tsLy) m._tsLy.remove(); const ly = m._tsLy = L.layerGroup().addTo(m), B = [], B2 = []; pins = {};
     D.forEach((d, di) => { const R = d.tr.map(q => [q[0], q[1]]), runs = modeRuns(R, d.modes);
       runs.filter(r => r.k !== 'g' && r.k !== 'f').forEach(r => L.polyline(r.pts, { color: '#FFFFFF', weight: 7, opacity: 0.85 }).addTo(ly));
       runs.forEach(r => L.polyline(r.pts, RUN_STYLE[r.k]).addTo(ly)); flyMarks(ly, runs);
-      d.sp.forEach((s, i) => { const p = s.ph[0], go = () => { const r = body.querySelector(`[data-k="${di}-${i}"]`); if (r) r.scrollIntoView({ behavior: 'smooth', block: 'center' }); };
+      d.sp.forEach((s, i) => { const p = s.ph.length ? spBig(s) : null, go = () => { const r = body.querySelector(`[data-k="${di}-${i}"]`); if (r) r.scrollIntoView({ behavior: 'smooth', block: 'center' }); };
         const ic = p ? L.divIcon({ className: 'ts-pin ts-pp', iconSize: [42, 42], iconAnchor: [21, 21], html: `<b style="background-image:url('${phSrc(p)}')"></b>` })
           : L.divIcon({ className: 'ts-pin ts-pd', iconSize: [14, 14], iconAnchor: [7, 7], html: '<b></b>' });
         pins[`${di}-${i}`] = L.marker([s.lat, s.lng], { icon: ic, zIndexOffset: p ? 500 : 0 }).on('click', go).addTo(ly); (p ? B : B2).push([s.lat, s.lng]); });
@@ -18230,15 +18267,16 @@ async function viewTripStory(x) {
       svEl.addEventListener('touchend', e => { const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0; if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) go(dx < 0 ? 1 : -1); });
       svEl.addEventListener('keydown', e => { if (e.key === 'ArrowRight') go(1); if (e.key === 'ArrowLeft') go(-1); }); svEl.tabIndex = -1; }
     const go = dk => { const n = k + dk; if (n < 0 || n >= L0.length) return; k = n; paint(null); };
-    const paint = pp => { const { d, di: dI, s } = L0[k], im = s.ph.filter(p => !isVid(p)).length ? s.ph.filter(p => !isVid(p)) : s.ph, h = pp && im.includes(pp) ? pp : im[0], rest = im.filter(p => p !== h);
+    const paint = pp => { const { d, di: dI, s } = L0[k], im = s.ph.filter(p => !isVid(p)).length ? s.ph.filter(p => !isVid(p)) : s.ph, h = pp && im.includes(pp) ? pp : spBig(s), rest = im.filter(p => p !== h);
       const def = s.k === 'stay' && STAY_DEF.test(String(s.n || '').trim()), nm = el('h2', { text: def ? '' : (s.n || '') }); if (def) stayNameLater(s, t => { nm.textContent = t.replace(/^\d{1,2}:\d{2} /, ''); });
       const dd = tzAt(s.ts, tsTz(d.id, d.tz, s.lat, s.lng)), mm = el('div', { class: 'sv-map' });
       const mos = el('div', { class: 'sv-mos' }, ...rest.map((p, j) => el('img', { class: j === 0 || (rest.length - j === 1 && j % 2 === 1) ? 'w' : '', src: phSrc(p), alt: '사진', loading: 'lazy', decoding: 'async', onclick: () => showPhoto(p, im, GV ? undefined : aid) })));
       const dots = el('div', { class: 'sv-dots' }, L0.length <= 12 ? L0.map((_, j) => el('i', { class: j === k ? 'on' : '' })) : el('span', { text: `${k + 1} / ${L0.length}` }));
-      svEl.replaceChildren(el('div', { class: 'sv-hero' }, el('img', { src: phSrc(h), alt: '사진', decoding: 'async', onclick: () => showPhoto(h, im, GV ? undefined : aid) }),
+      const hb = el('div', { class: 'sv-hero' });   // 판 -477: 가로 사진은 잘리지 않게(흐린 바탕 위 전체)
+      hb.append(heroFit(el('img', { src: phSrc(h), alt: '사진', decoding: 'async', onclick: () => showPhoto(h, im, GV ? undefined : aid) }), hb),
         el('button', { class: 'sv-x', type: 'button', 'aria-label': '닫기', onclick: () => { if (history.state && history.state.ov) history.back(); else svEl.remove(); } }, cSvg('back', 22)), mm,
-        el('div', { class: 'sv-t' }, nm, el('small', { text: `${dI + 1}일차 · ${dd.getMonth() + 1}월 ${dd.getDate()}일 ${DOW[dd.getDay()]} · ${hm(s.ts, tsTz(d.id, d.tz, s.lat, s.lng))} · 사진 ${im.length}장` }))),
-        ...(s.m ? [el('p', { class: 'sv-memo', text: s.m })] : []), mos, dots);
+        el('div', { class: 'sv-t' }, nm, el('small', { text: `${dI + 1}일차 · ${dd.getMonth() + 1}월 ${dd.getDate()}일 ${DOW[dd.getDay()]} · ${hm(s.ts, tsTz(d.id, d.tz, s.lat, s.lng))} · 사진 ${im.length}장` })));
+      svEl.replaceChildren(hb, ...(s.m ? [el('p', { class: 'sv-memo', text: s.m })] : []), mos, dots);
       svEl.scrollTop = 0; try { svEl.focus({ preventScroll: true }); } catch {}
       setTimeout(() => { if (!mm.isConnected) return; const sm = L.map(mm, { zoomControl: false, attributionControl: false, dragging: false, scrollWheelZoom: false, doubleClickZoom: false, touchZoom: false, boxZoom: false, keyboard: false }).setView([s.lat, s.lng], 9);
         mdTileLayer({ keep: true }).addTo(sm); L.polyline(d.tr.map(q => [q[0], q[1]]), { color: '#14253B', weight: 2, opacity: .5 }).addTo(sm);
@@ -18263,10 +18301,10 @@ async function viewTripStory(x) {
         //   이름 없는 '들른 곳'은 제목을 비우고(찾으면 채움), 사진 없는 곳은 얇은 한 줄. 사진 한 번 = 고르기(지도), 한 번 더 = 그곳 크게(stepOpen)
         const def = s.k === 'stay' && STAY_DEF.test(String(s.n || '').trim()), nm0 = def ? '' : (s.n || (s.k === 'stay' ? '' : '좋았던 곳'));
         const when = `${di + 1}일차 · ${hm(s.ts, tsTz(d.id, d.tz, s.lat, s.lng))}`;
-        if (s.ph.length) { const im = s.ph.filter(p => !isVid(p)).length ? s.ph.filter(p => !isVid(p)) : s.ph, cid = coverId(aid, phs), p0 = im.find(p => p.id === cid) || im.find(p => p.star) || im[0], rest = im.filter(p => p !== p0);
+        if (s.ph.length) { const im = s.ph.filter(p => !isVid(p)).length ? s.ph.filter(p => !isVid(p)) : s.ph, p0 = spBig(s), rest = im.filter(p => p !== p0);
           const nm = el('b', { class: 'sc-nm', text: nm0 }); if (def) stayNameLater(s, t => { nm.textContent = t.replace(/^\d{1,2}:\d{2} /, ''); });
-          const pic = (p, cls, n) => el('div', { class: cls }, el('img', { src: phSrc(p), alt: '사진', loading: 'lazy', decoding: 'async', onclick: stepTap(p, di, i) }), n ? el('span', { class: 'sc-n', text: `+${n}` }) : null);
-          rows.push(el('div', { class: 'ts-sc', 'data-k': `${di}-${i}` }, el('div', { class: 'sc-big' }, pic(p0, 'sc-im'), nm),
+          const pic = (p, cls, n, fit) => { const bx = el('div', { class: cls }), ig = el('img', { src: phSrc(p), alt: '사진', loading: 'lazy', decoding: 'async', onclick: stepTap(p, di, i) }); bx.append(fit ? heroFit(ig, bx) : ig); if (n) bx.append(el('span', { class: 'sc-n', text: `+${n}` })); return bx; };
+          rows.push(el('div', { class: 'ts-sc', 'data-k': `${di}-${i}` }, el('div', { class: 'sc-big' }, pic(p0, 'sc-im', 0, true), nm),
             rest.length ? el('div', { class: 'sc-two' }, ...rest.slice(0, 3).map((p, j) => pic(p, 'sc-im', j === 2 && rest.length > 3 ? rest.length - 3 : 0))) : null,
             el('small', { class: 'sc-when', text: when }), s.m ? el('p', { class: 'sc-m', text: s.m }) : null)); }
         else { const nm = el('b', { text: nm0 }); if (def) stayNameLater(s, t => { nm.textContent = t.replace(/^\d{1,2}:\d{2} /, ''); });
@@ -18331,11 +18369,12 @@ async function viewTripStory(x) {
     addEventListener('scroll', onSc, { passive: true });
     follow = { redo: () => { const k = cur; cur = null; tok++; if (k) { mark(k); paintDone(stopOf(k)); cur = k; } }, go, pick };
   }
+  await phPrep(D.flatMap(d => d.sp.map(s => s.ph)));
   drawAll();
   setTimeout(() => { if (!mapEl.isConnected) return;
     m = L.map(mapEl, { zoomControl: false, attributionControl: true }); mdTileLayer({ keep: true, sat: true }).addTo(m);   // 판 -466 위성
     drawMap(); followInit(); setTimeout(() => { if (mapEl.isConnected) { m.invalidateSize(); drawMap(); follow && follow.pick(); } }, 300); }, 0);
-  const re = async () => { if (!hero.isConnected) return removeEventListener('photo-changed', re); phs = await photoImgs(aid); if (Object.keys(joinTo).length) phs = phs.map(p => joinTo[p.t] ? Object.assign({}, p, { t: joinTo[p.t] }) : p); D = one ? mkD() : ids.map(id => tsDayData(id, z0, phs, trackLoad(id).length < 2 ? dayTr(id) : null)); paintTop(); drawAll(); drawMap(); };
+  const re = async () => { if (!hero.isConnected) return removeEventListener('photo-changed', re); phs = await photoImgs(aid); if (Object.keys(joinTo).length) phs = phs.map(p => joinTo[p.t] ? Object.assign({}, p, { t: joinTo[p.t] }) : p); D = one ? mkD() : ids.map(id => tsDayData(id, z0, phs, trackLoad(id).length < 2 ? dayTr(id) : null)); paintTop(); await phPrep(D.flatMap(d => d.sp.map(s => s.ph))); drawAll(); drawMap(); };
   addEventListener('photo-changed', re);
 }
 async function viewMyOne(t) {
