@@ -2677,8 +2677,8 @@ await test('대표 사진 · 가로 사진은 칸 높이를 맞추거나 전체�
   noErr(page, '대표 사진 칸');
 });
 
-// ─── 판 -480: 마라톤하러 간 1박2일 (사용자 '마라톤+여행을 다녀왔는데. 어떻하지? · 이렇게 가는 사람 많을텐데. 일반인기준으로 검토해' → '해봐') ───
-await test('여행으로 묶기 · 차로 간 길·마라톤·숙소 길(모두 러닝)과 다음 날 사진을 1박2일 여행 하나로 · 날짜로 n일차 · 되돌리기 (판 -480)', async page => {
+// ─── 판 -483: 마라톤하러 간 1박2일 (사용자 '마라톤+여행을 다녀왔는데. 어떻하지? · 이렇게 가는 사람 많을텐데. 일반인기준으로 검토해' → '해봐') ───
+await test('여행으로 묶기 · 차로 간 길·마라톤·숙소 길(모두 러닝)과 다음 날 사진을 1박2일 여행 하나로 · 날짜로 n일차 · 되돌리기 (판 -483)', async page => {
   await page.goto(BASE + '?my=1'); await sleep(600);
   const r = await page.evaluate(async () => {
     const D = 864e5, m = new Date(); m.setHours(0, 0, 0, 0); const d0 = m.getTime() - 8 * D, set = (k, v) => localStorage.setItem(k, JSON.stringify(v)), H = 3600e3;
