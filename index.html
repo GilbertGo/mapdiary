@@ -2017,9 +2017,9 @@ async function stayKo(n) {   // 중국·대만·홍콩 한자 이름 → 우리 
   return n;
 }
 function sbJpClean() {   // 판 -475: 예전에 받아 둔 일본 이름(섞여 읽히던 것)은 한 번 버리고 다시 찾아요(이 휴대폰 캐시만)
-  if (ls.get('sbJpV', 0) >= 1) return; const D = ls.get('sbNames', {}) || {}, F = ls.get('famNames', {}) || {}, jp = k => { const [a, b] = k.split('_').map(Number); return a > 24 && a < 46 && b > 122.9 && b < 146 && !famKr(a, b) && !(a > 18 && b < 123); };
-  for (const k of Object.keys(D)) if (jp(k)) delete D[k]; for (const k of Object.keys(F)) if (jp(k)) delete F[k];
-  ls.set('sbNames', D); ls.set('famNames', F); ls.set('sbJpV', 1);
+  if (ls.get('sbJpV', 0) >= 2) return; const D = ls.get('sbNames', {}) || {}, F = ls.get('famNames', {}) || {}, jp = k => { const [a, b] = k.split('_').map(Number); return a > 24 && a < 46 && b > 122.9 && b < 146 && !famKr(a, b) && !(a > 18 && b < 123); };
+  for (const k of Object.keys(D)) if (jp(k) || !/^w:/.test(k)) delete D[k]; for (const k of Object.keys(F)) if (jp(k)) delete F[k];   // 판 -475: 주소로 받아 둔 이름(동·丁目)도 다시 찾게 비워요(캐시)
+  ls.set('sbNames', D); ls.set('famNames', F); ls.set('sbJpV', 2);
 }
 function stayNameLater(s, cb) {
   sbJpClean();
@@ -2029,7 +2029,7 @@ function stayNameLater(s, cb) {
   const pn = planNameNear(s.lat, s.lng, s.ts); if (pn) { try { cb(`${m[1]} ${pn}`); } catch {} return; }
   stayQ = stayQ.then(async () => {
     const D = ls.get('sbNames', {}) || {}; let n = k in D ? D[k] : undefined, net = false;
-    const F = famKr(s.lat, s.lng) ? null : ls.get('famNames', {}) || {}, f0 = F && k in F ? F[k] : undefined; if (f0) n = f0;
+    const F = ls.get('famNames', {}) || {}, f0 = k in F ? F[k] : undefined; if (f0) n = f0;   // 판 -475: 우리나라도 근처 공항·관광지 이름 먼저(예전엔 외국만)
     if (n === undefined && navigator.onLine && !LAB_QUIET) { n = await postRevName(s.lat, s.lng); net = true; }
     n = await stayKo(n);
     if (n) try { cb(`${m[1]} ${n}`); } catch {}
@@ -4449,7 +4449,7 @@ const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
 const UI_VER = '2026.12.04-475-janame';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "일본 여행에서 들른 곳 이름이 일본어와 한글이 섞이지 않고 한글로 읽히게 보여요";
+const UI_NOTES = "일본 여행에서 들른 곳 이름이 일본어와 한글이 섞이지 않고 한글로 읽히게 보여요 · 들른 곳 이름에 동네 주소 대신 공항·관광지·도시 이름을 써요";
 window.MPD_VER = UI_VER;
 // 판 -296 (사용자 'MPD는 좀 불안해, 가끔씩 딴 화면으로 바뀌고 사진도 바뀌고'): 화면을 한 번이라도 만졌으면 앱이 저절로 다시 불러오지 않아요
 var MD_TOUCHED = false;
@@ -11816,12 +11816,13 @@ async function postRevName(la, ln) {   // 그림 앨범(storyBook)과 같은 셈
     if (a.country_code === 'jp') {   // 판 -475: 일본은 jaRead(한국어 → 가나 읽기 → 영어), 못 읽으면 한국어로 된 동네·도시 이름, 그것도 없으면 일본어 그대로(섞지 않음)
       const nd = j.namedetails || {}, raw = cut(j.name), poiOk = /^(tourism|historic|leisure|natural|amenity|man_made|building|place|shop|aeroway|railway)$/.test(j.category || '');
       const kr = v => v && !/[\u3040-\u30ff\u4e00-\u9fff]/.test(v) ? v : '';
-      const n = (poiOk && cut(jaRead({ ...nd, name: nd.name || raw })) || [a.tourism, a.neighbourhood, a.quarter, a.suburb, a.village, a.town, a.city].map(cut).map(kr).find(Boolean) || (poiOk ? raw : '') || '').slice(0, 30);
+      const n = (poiOk && cut(jaRead({ ...nd, name: nd.name || raw })) || [a.tourism, a.city, a.town, a.county].map(cut).map(kr).find(Boolean) || (poiOk ? raw : '') || '').slice(0, 30);
       const J = ls.get('sbJp', {}) || {}; if (n) { J[n] = 1; const jk = Object.keys(J); if (jk.length > 300) jk.slice(0, 100).forEach(q => delete J[q]); ls.set('sbJp', J); }
       const D = ls.get('sbNames', {}), ks = Object.keys(D); if (ks.length > 400) ks.slice(0, 100).forEach(q => delete D[q]); D[k] = n; ls.set('sbNames', D); return n; }
     const poi = /^(tourism|historic|leisure|natural|amenity|man_made|building|place|shop|aeroway|railway)$/.test(j.category || '') ? cut(j.name) : '';
     const trail = /^(path|footway|track|steps|pedestrian)$/.test(j.type || '') || /둘레길|자락길|순성길|성곽|등산로|숲길|산책로|올레/.test(a.road || '') ? cut(a.road) : '';
-    const n = ([poi, trail, a.tourism, a.historic, a.attraction, a.leisure, a.neighbourhood, a.quarter, a.hamlet, a.village, a.suburb].map(cut).find(v => v && !BAD.test(v)) || '').slice(0, 30);
+    // 판 -475 (사용자 '이런곳은 주소보다는 공항이라고 하는게 좋은데 · 일반적으로 주소로 쓰면 다 어색하네'): 동·리·丁目 같은 주소 이름은 빼고, 이름 있는 곳 → 길 → 도시 이름만
+    const n = ([poi, trail, a.tourism, a.historic, a.attraction, a.leisure, a.city || a.town || a.county].map(cut).find(v => v && !BAD.test(v)) || '').slice(0, 30);
     const D = ls.get('sbNames', {}), ks = Object.keys(D); if (ks.length > 400) ks.slice(0, 100).forEach(q => delete D[q]); D[k] = n; ls.set('sbNames', D); return n;
   } catch { return undefined; }
 }
@@ -17974,7 +17975,7 @@ async function storyBook(t) {
           const cut = v => String(v || '').replace(/\s*\(.*?\)\s*/g, ' ').replace(/\s*\d+\s*코스.*$/, '').trim();
           const poi = /^(tourism|historic|leisure|natural|amenity|man_made|building|place)$/.test(j.category || '') ? cut(j.name) : '';
           const trail = /^(path|footway|track|steps|pedestrian)$/.test(j.type || '') || /둘레길|자락길|순성길|성곽|등산로|숲길|산책로|올레/.test(a.road || '') ? cut(a.road) : '';
-          const n = [poi, trail, a.tourism, a.historic, a.attraction, a.leisure, a.neighbourhood, a.quarter, a.suburb].map(cut).find(v => v && !BAD.test(v)) || '';
+          const n = [poi, trail, a.tourism, a.historic, a.attraction, a.leisure, a.city || a.town || a.county].map(cut).find(v => v && !BAD.test(v)) || '';
           if (n) { const D = ls.get('sbNames', {}), ks = Object.keys(D); if (ks.length > 400) ks.slice(0, 100).forEach(k => delete D[k]); D[nmKey(m.la, m.ln)] = n.slice(0, 30); NM[nmKey(m.la, m.ln)] = n.slice(0, 30); ls.set('sbNames', D); got++; } } catch {}
         await new Promise(r => setTimeout(r, 1100)); }
       if (got && wrap.isConnected) { draw(); caps.forEach(f => f()); } })();

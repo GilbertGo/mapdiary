@@ -2267,7 +2267,7 @@ await test('끊긴 길 채우기 · 그 사이 사진 위치를 지나고 · 되
 await test('들른 곳 이름 · 지도 이름을 붙여 보이고 중국 한자는 우리 읽기 · 저장된 이름은 그대로 (판 -394)', async page => {
   await page.goto(BASE + '?my=1'); await sleep(800);
   const r = await page.evaluate(async () => {
-    localStorage.setItem('sbNames', JSON.stringify({ '29.3500_110.4600': '天下第一桥', '29.3600_110.4700': '', '37.5000_127.0000': '호수공원' }));
+    localStorage.setItem('sbNames', JSON.stringify({ '29.3500_110.4600': '天下第一桥', '29.3600_110.4700': '', '37.5000_127.0000': '호수공원' })); localStorage.setItem('sbJpV', '2');
     const box = document.createElement('div'); box.style.cssText = 'width:390px;height:400px'; document.body.append(box);
     const m = L.map(box).setView([29.35, 110.46], 14), ly = L.layerGroup().addTo(m);
     const S = [{ n: '10:35 들른 곳', k: 'stay', lat: 29.35, lng: 110.46, ts: 1 }, { n: '11:22 들른 곳', k: 'stay', lat: 29.36, lng: 110.47, ts: 2 },
@@ -2646,20 +2646,23 @@ await test('대표 사진 · 가로 사진은 칸 높이를 맞추거나 전체�
 });
 
 // ─── 판 -475: 일본 이름이 한자음과 섞이지 않게 (사용자 'マルショク유천통り점 · 이렇게 나오네. 일본어로') ───
-await test('일본 이름 · 가나 읽기를 한글로 · 한자음과 섞지 않음 · 못 읽으면 한국어 동네 이름 (판 -475)', async page => {
+await test('일본 이름 · 가나 읽기를 한글로 · 한자음과 섞지 않음 · 주소(동·丁目) 대신 공항·도시 (판 -475)', async page => {
   await page.goto(BASE + '?my=1'); await sleep(600);
   const r = await page.evaluate(async () => {
     const k = ['とうきょう', 'ふくおか', 'かごしま', 'マルショク', 'さっぽろ', 'ちゃたん'].map(__T.kanaKo);
     const j = [__T.jaRead({ name: '鵜戸神宮', 'name:ja-Hira': 'うどじんぐう' }), __T.jaRead({ name: 'マルショク油津通り店' }), __T.jaRead({ name: '東京駅', 'name:ko': '도쿄역' })];
     const mixed = await __T.stayKo('マルショク油津通り店');
     const of = window.fetch; window.fetch = async u => /nominatim/.test(String(u)) ? new Response(JSON.stringify({ category: 'shop', type: 'supermarket', name: 'マルショク油津通り店', namedetails: { name: 'マルショク油津通り店' }, address: { country_code: 'jp', suburb: '油津', city: '니치난시' } })) : of(u);
-    const rev = await __T.postRevName(31.581, 131.402); window.fetch = of;
-    return { k, j, mixed, rev, fk: [__T.famKr(33.59, 130.4), __T.famKr(35.1, 129.04), __T.famKr(34.4, 129.3)] };
+    const rev = await __T.postRevName(31.581, 131.402);
+    window.fetch = async u => /nominatim/.test(String(u)) ? new Response(JSON.stringify({ category: 'highway', type: 'residential', name: '', address: { country_code: 'kr', suburb: '청라동', quarter: '청라1동', city: '인천광역시' } })) : of(u);
+    const revKr = await __T.postRevName(37.53, 126.65); window.fetch = of;
+    return { k, j, mixed, rev, revKr, fk: [__T.famKr(33.59, 130.4), __T.famKr(35.1, 129.04), __T.famKr(34.4, 129.3)] };
   });
   ok(JSON.stringify(r.k) === JSON.stringify(['도쿄', '후쿠오카', '가고시마', '마루쇼쿠', '삿포로', '자탄']), '가나를 한글 읽기로: ' + JSON.stringify(r.k));
   ok(JSON.stringify(r.j) === JSON.stringify(['우도진구', '', '도쿄역']), '일본 이름표는 한국어 → 가나 읽기 → 못 읽으면 빈칸: ' + JSON.stringify(r.j));
   ok(r.mixed === 'マルショク油津通り店', '가나 섞인 이름은 한자만 바꾸지 않아요: ' + r.mixed);
   ok(r.rev === '니치난시', '못 읽는 가게 이름 대신 한국어 도시 이름: ' + r.rev);
+  ok(r.revKr === '인천광역시', '동네 주소(청라동) 대신 도시 이름(사용자 \'주소로 쓰면 다 어색하네\'): ' + r.revKr);
   ok(JSON.stringify(r.fk) === '[false,true,false]', '후쿠오카·쓰시마는 우리나라가 아님, 부산은 우리나라: ' + JSON.stringify(r.fk));
   noErr(page, '일본 이름');
 });
