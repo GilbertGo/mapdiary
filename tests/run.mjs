@@ -3655,6 +3655,40 @@ await test('포토북 · 앱 글 빼기·뺀 사진·차 길 지도 (판 -486)',
   noErr(page, '포토북 486');
 });
 
+await test('사진첩 동영상도 기록·여행에 (판 -487)', async page => {
+  await page.goto(BASE + '?my=1'); await sleep(800);
+  const r = await page.evaluate(async () => {
+    const set = (k, v) => localStorage.setItem(k, JSON.stringify(v)), t0 = Date.now() - 2 * 864e5, id = 'walk_vid487';
+    set('track:' + id, [[36.75, 126.3, t0], [36.76, 126.31, t0 + 3 * 3600e3]]); set('walkMode:' + id, 'travel'); set('trackName:' + id, '동영상 시험');
+    const cv = document.createElement('canvas'); cv.width = 32; cv.height = 24; cv.getContext('2d').fillRect(0, 0, 32, 24);
+    const jpg = await new Promise(z => cv.toBlob(z, 'image/jpeg', .9)), vid = new Blob([new Uint8Array(2048)], { type: 'video/mp4' });
+    const G = [{ uri: 'p1', ts: t0 + 600e3, name: 'a.jpg', type: 'image/jpeg', lat: 36.751, lng: 126.301 },
+      { uri: 'v1', ts: t0 + 1200e3, name: 'b.mp4', type: 'video/mp4', v: 1, dur: 12000, size: 2048, lat: 36.752, lng: 126.302 },
+      { uri: 'v2', ts: t0 + 1800e3, name: 'c.mp4', type: 'video/mp4', v: 1, dur: 600000, size: 400 * 1048576 }];
+    const calls = [];
+    window.mdNativePhotos = { range: async (a, b) => ({ items: G.filter(x => !x.v && x.ts >= a && x.ts <= b) }), blob: async u => u[0] === 'v' ? vid : jpg, small: async () => jpg, between: async () => [] };
+    window.Capacitor = { convertFileSrc: u => u, Plugins: { MdApp: { photosRange: async o => { calls.push(!!o.vid); return { items: G.filter(x => (o.vid || !x.v) && x.ts >= o.from && x.ts <= o.to).map(x => ({ ...x })) }; } } } };
+    await __T.galleryOffer([id], true);
+    const ps = await __T.photoList(id), v = ps.find(p => p.v);
+    await __T.galleryOffer([id], true);
+    const again = (await __T.photoList(id)).length;
+    const pk = await __T.phPickList([id]);
+    // 지난 여행 만들기(ptMake)도 동영상을 넣어요
+    const items = __T.galTime(G.slice(0, 2).map(x => ({ ...x, ts: x.ts + 30 * 864e5 })));
+    const m = await __T.ptMake(items, '동영상 여행', null);
+    const made = []; for (const d of (JSON.parse(localStorage.getItem('albums') || '[]').find(a => a.id === m.al) || {}).days || []) made.push(...await __T.photoList(d));
+    delete window.Capacitor; delete window.mdNativePhotos;
+    return { n: ps.length, vid: v ? { v: v.v, thumb: !!v.thumb, type: v.blob && v.blob.type, lat: v.lat } : null, big: ps.some(p => p.ts === t0 + 1800e3), again, calls: calls.length && calls.every(Boolean),
+      pick: { L: pk.L.length, fresh: pk.L.filter(o => !o.rec).length, bigVid: pk.bigVid }, made: made.map(p => !!p.v).sort(), ots: items[1].ots === items[1].ts };
+  });
+  ok(r.n === 2 && r.vid && r.vid.v === 1 && r.vid.thumb && r.vid.type === 'video/mp4' && r.vid.lat === 36.752, '사진첩 동영상이 진짜 위치·첫 장면과 함께 들어가야 해요: ' + JSON.stringify(r));
+  ok(!r.big, '200MB 넘는 동영상은 빼요: ' + JSON.stringify(r));
+  ok(r.again === 2 && r.calls, '다시 해도 동영상이 겹치면 안 되고, 동영상도 달라고 해야 해요: ' + JSON.stringify(r));
+  ok(r.pick.L === 2 && r.pick.fresh === 0 && r.pick.bigVid === 1, "'+' 창은 넣은 동영상을 이미 들어 있는 것으로 알아봐요: " + JSON.stringify(r));
+  ok(r.made.join() === 'false,true' && r.ots, '사진으로 만드는 여행에도 동영상이 들어가요: ' + JSON.stringify(r));
+  noErr(page, '동영상 487');
+});
+
 await browser.close();
 server.close();
 console.log(`\n결과: 통과 ${pass} · 실패 ${fail}` + (fails.length ? '\n실패: ' + fails.join(', ') : ''));
