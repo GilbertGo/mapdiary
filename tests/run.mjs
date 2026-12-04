@@ -10,7 +10,7 @@ import { chromium } from 'playwright';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const LEAF = path.join(ROOT, 'tests/node_modules/leaflet/dist');
-const EXPOSE = ['recapDays', 'recapPlan', 'recapOpen', 'photoBook', 'toast', 'phStarSet', 'phGoneTsOf', 'phBest', 'phPrep', 'phFeat', 'galTime', 'tsFixFind', 'tsFixLine', 'tsFixUndo', 'phPickList', 'kanaKo', 'jaRead', 'stayKo', 'famKr', 'postRevName', 'backupSave', 'backupWrite', 'heroFit', 'phEdge', 'phEdgeMake', 'phPreUndo', 'satWire', 'jsAll', 'jsSugs', 'pastTrips', 'albumHeal', 'tsGet', 'tsLoad', 'albumJoin', 'albumJoinUndo', 'joinCands', 'filmAutoSec', 'pfOpen', 'albSugs', 'sugAll', 'tripScanRun', 'pfAlb', 'albumSplitUndo', 'tripFind', 'albumsMergeIn', 'tsLegKind', 'updNote', 'ptSimplify', 'lsRoom', 'trackModesCalc', 'ls', 'lsUse', 'tripGeoThin', 'pfRead', 'pfFind', 'tripHome', 'planNameNear', 'famPick', 'famKr', 'tsDayData', 'addPhotos', 'phDedupe', 'tsSame', 'tripPhotoPick', 'photoDayOf', 'photoAddFiles', 'cloudSync', 'recSig', 'recPack', 'planOwnNear', 'planOwnHero', 'planRealDay', 'planDayOfTs', 'planSeenT', 'planDone', 'tripLocEnd', 'photoReplace', 'photoPlace', 'modeGrid', 'crewGet', 'photoLive', 'icoSvg', 'mateAdd', 'mateList', 'mateDel', 'mateBig', 'origFind', 'origGet', 'origCfg', 'sealRaw', 'openRaw', 'albumDayN', 'dayNameFix', 'albumPlan', 'spotMarkers', 'nmDeclutter', 'gapFill', 'gapUndo', 'trackGaps', 'hzKind', 'planRealSegs', 'tripAutoEnsure', 'albumRoll', 'planPast', 'mapHzArgs', 'destFx', 'cardDistStats', 'trackStats', 'recApply', 'permSheet', 'koNameInfo', 'koPlaceCC', 'koHanjaLoad', 'expWho', 'planAskName', 'permOf', 'permIsV', 'trSet', 'planPhotos', 'filmTripRange', 'filmInset', 'filmAutoStyle', 'photoPut', 'photoDel', 'photoList', 'planSave', 'planDel', 'planAll', 'planMerge', 'errSheet', 'trackAdd', 'trackLoad', 'trackStats', 'trackModes', 'flyFlags', 'planCopy', 'planPack', 'planUnpack', 'backupMake', 'backupLoad', 'goneMark', 'recMerge', 'trRoom', 'trSet', 'autoFix', 'autoSt', 'expCalc', 'expGuess', 'decoSync', 'planHeroAll', 'planHeroTake', 'tripMeSync', 'trLocOne', 'trLoginNeed', 'permIsV0', 'ptMake', 'ptOpen', 'ptWallTs', 'ptRoute', 'cRecordSheet', 'filmSplitSel', 'filmSplitAt', 'filmDirector', 'filmPhotoPlace', 'filmAt', 'FILM_STYLES', 'filmAiHero', 'vtGet', 'koHanjaWire', 'filmPath', 'filmCoverG', 'stepDayFeed', 'guestLink', 'guestDrop', 'shrinkImage', 'mapTiles', 'showPhoto', 'galleryOffer', 'stepSample', 'stepShake', 'gapAuto', 'photoPtsFill', 'ptFixDays'];
+const EXPOSE = ['recapSel', 'recapPlan', 'recapOpen', 'photoBook', 'toast', 'phStarSet', 'phGoneTsOf', 'phBest', 'phPrep', 'phFeat', 'galTime', 'tsFixFind', 'tsFixLine', 'tsFixUndo', 'phPickList', 'kanaKo', 'jaRead', 'stayKo', 'famKr', 'postRevName', 'backupSave', 'backupWrite', 'heroFit', 'phEdge', 'phEdgeMake', 'phPreUndo', 'satWire', 'jsAll', 'jsSugs', 'pastTrips', 'albumHeal', 'tsGet', 'tsLoad', 'albumJoin', 'albumJoinUndo', 'joinCands', 'filmAutoSec', 'pfOpen', 'albSugs', 'sugAll', 'tripScanRun', 'pfAlb', 'albumSplitUndo', 'tripFind', 'albumsMergeIn', 'tsLegKind', 'updNote', 'ptSimplify', 'lsRoom', 'trackModesCalc', 'ls', 'lsUse', 'tripGeoThin', 'pfRead', 'pfFind', 'tripHome', 'planNameNear', 'famPick', 'famKr', 'tsDayData', 'addPhotos', 'phDedupe', 'tsSame', 'tripPhotoPick', 'photoDayOf', 'photoAddFiles', 'cloudSync', 'recSig', 'recPack', 'planOwnNear', 'planOwnHero', 'planRealDay', 'planDayOfTs', 'planSeenT', 'planDone', 'tripLocEnd', 'photoReplace', 'photoPlace', 'modeGrid', 'crewGet', 'photoLive', 'icoSvg', 'mateAdd', 'mateList', 'mateDel', 'mateBig', 'origFind', 'origGet', 'origCfg', 'sealRaw', 'openRaw', 'albumDayN', 'dayNameFix', 'albumPlan', 'spotMarkers', 'nmDeclutter', 'gapFill', 'gapUndo', 'trackGaps', 'hzKind', 'planRealSegs', 'tripAutoEnsure', 'albumRoll', 'planPast', 'mapHzArgs', 'destFx', 'cardDistStats', 'trackStats', 'recApply', 'permSheet', 'koNameInfo', 'koPlaceCC', 'koHanjaLoad', 'expWho', 'planAskName', 'permOf', 'permIsV', 'trSet', 'planPhotos', 'filmTripRange', 'filmInset', 'filmAutoStyle', 'photoPut', 'photoDel', 'photoList', 'planSave', 'planDel', 'planAll', 'planMerge', 'errSheet', 'trackAdd', 'trackLoad', 'trackStats', 'trackModes', 'flyFlags', 'planCopy', 'planPack', 'planUnpack', 'backupMake', 'backupLoad', 'goneMark', 'recMerge', 'trRoom', 'trSet', 'autoFix', 'autoSt', 'expCalc', 'expGuess', 'decoSync', 'planHeroAll', 'planHeroTake', 'tripMeSync', 'trLocOne', 'trLoginNeed', 'permIsV0', 'ptMake', 'ptOpen', 'ptWallTs', 'ptRoute', 'cRecordSheet', 'filmSplitSel', 'filmSplitAt', 'filmDirector', 'filmPhotoPlace', 'filmAt', 'FILM_STYLES', 'filmAiHero', 'vtGet', 'koHanjaWire', 'filmPath', 'filmCoverG', 'stepDayFeed', 'guestLink', 'guestDrop', 'shrinkImage', 'mapTiles', 'showPhoto', 'galleryOffer', 'stepSample', 'stepShake', 'gapAuto', 'photoPtsFill', 'ptFixDays'];
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.json': 'application/json', '.webmanifest': 'application/json', '.txt': 'text/plain; charset=utf-8' };
 
 // 저장소를 /mapdiary/ 주소로 띄움 (GitHub Pages와 같은 모양)
@@ -1074,28 +1074,35 @@ await test('백업 파일: 사진 조각으로 이어 만들기 · 불러오기 
   ok(/안 됐어요/.test(f) && /백업 파일 만들기/.test(f) && /메모리/.test(f), '백업이 멈췄는데 안 됐어요 창이 안 떠요');
 });
 
-// 판 -479 돌아보기 영상: 고르는 날은 기간 전체에 고르게 · 장면 차례 · 앱이 아니면 '안 됐어요' 창
-await test('돌아보기 영상: 날 고르기·장면 차례·앱 밖에선 안 됐어요 창', async page => {
+// 판 -479·-481 돌아보기 영상: 그해 사진 있는 달은 빠짐없이 · 송년회 화면용(가로 3분)·단톡방용(세로 1분) · 업무 사진뿐인 날(AI 빈 목록)은 뺌 · 앱 밖에선 안 됐어요 창
+await test('돌아보기 영상: 달마다 빠짐없이·두 판 길이·빈 날 빼기·앱 밖 창', async page => {
   await seed(page);
   const r = await page.evaluate(async () => {
-    const o = {}; for (let i = 0; i < 40; i++) { const d = new Date(Date.UTC(2025, 0, 1) + i * 9 * 864e5); o[d.toISOString().slice(0, 10)] = i === 3 ? 80 : 5 + (i % 7); }
-    o['2025-01-02'] = 1;   // 한 장뿐인 날은 안 고름
-    const L = __T.recapDays(o), ks = Object.keys(o).sort();
-    const ph = (d, j) => ({ uri: d + j, ts: Date.parse(d) + j * 6e4, s: 0.5, sk: 0.1 });
-    const days = L.map(x => ({ d: x.d, n: x.n, ph: [0, 1, 2].map(j => ph(x.d, j)), thumb: new Blob(['x']) }));
-    const P = __T.recapPlan('우리 팀', o, days);
+    const o = {};
+    for (let i = 0; i < 70; i++) { const d = new Date(Date.UTC(2026, 0, 3) + i * 5 * 864e5); o[d.toISOString().slice(0, 10)] = i === 40 ? 120 : 3 + (i * 7) % 20; }
+    o['2025-06-01'] = 50; o['2026-02-02'] = 1;
+    const sel = __T.recapSel(o), F = (d, n) => Array.from({ length: n }, (_, j) => ({ x: { uri: d + '#' + j, ts: Date.parse(d) + j * 6e4 }, f: { sk: 0.1, q: 0.5, cf: 0.3, h: new Float32Array(64), g: new Float32Array(64) }, b: new Blob(['x']) }));
+    const days = [...sel.main.map(x => ({ ...x, F: F(x.d, x.big ? 10 : 7) })), ...sel.rush.map(x => ({ ...x, rush: 1, F: F(x.d, 2) }))].map(x => ({ ...x, pref: x.F }));
+    const gone = days.find(x => !x.rush && !x.mb); gone.pref = [];   // AI가 업무 사진뿐이라고 한 날
+    days.sort((a, b) => a.d < b.d ? -1 : 1);
+    const L = __T.recapPlan('우리 팀', sel, days, null, 'L'), S = __T.recapPlan('우리 팀', sel, days, null, 'S');
+    const months = new Set(Object.keys(o).filter(k => k.startsWith('2026') && o[k] >= 2).map(k => k.slice(0, 7)));
+    const dayL = L.S.filter(x => x.k === 'day'), dayS = S.S.filter(x => x.k === 'day');
     __T.recapOpen('우리 팀', o); await new Promise(z => setTimeout(z, 300));
     const box = document.querySelector('.save-fail'), txt = box ? box.textContent : ''; if (box) box.remove();
-    return { n: L.length, sorted: L.every((x, i) => !i || L[i - 1].d < x.d), one: L.some(x => x.d === '2025-01-02'), first: L[0].d <= ks[Math.floor(ks.length / 8)], last: L[L.length - 1].d >= ks[Math.floor(ks.length * 7 / 8)],
-      big: L.some(x => x.n === 80), sc: P.S.map(s => s.k), T: P.T, grid: (P.S.find(s => s.k === 'grid') || { th: [] }).th.length, txt };
+    return { y: sel.y, main: sel.main.length, big: sel.main.filter(x => x.big).length, mCover: [...months].every(m => sel.main.some(x => x.d.startsWith(m))), nM: months.size,
+      one: sel.main.some(x => x.d === '2026-02-02') || sel.rush.some(x => x.d === '2026-02-02'), old: sel.main.some(x => x.d.startsWith('2025')),
+      L: { T: L.T, W: L.W, H: L.H, chap: L.S.filter(x => x.k === 'chap').length, day: dayL.length, rush: L.nRush, gone: dayL.some(x => x.d === gone.d), first: L.S[0].k, last: L.S[L.S.length - 1].k, hasPh: L.S[0].ph.length && L.S[L.S.length - 1].ph.length },
+      S: { T: S.T, W: S.W, H: S.H, chap: S.S.filter(x => x.k === 'chap').length, day: dayS.length, mo: dayS.filter(x => x.mo).length, rush: S.nRush }, txt };
   });
-  ok(r.n === 10 && r.sorted, `고른 날 ${r.n}개 · 날짜 차례 ${r.sorted}`);
+  ok(r.y === 2026 && !r.old, '그해(2026)가 아니에요 ' + r.y);
+  ok(r.mCover, '사진 있는 달이 빠졌어요');
   ok(!r.one, '사진 한 장뿐인 날을 골랐어요');
-  ok(r.first && r.last, '고른 날이 기간 앞이나 뒤에 몰렸어요');
-  ok(r.big, '사진이 가장 많은 날이 빠졌어요');
-  ok(r.sc[0] === 'intro' && r.sc[r.sc.length - 1] === 'outro' && r.sc.filter(k => k === 'day').length === 10 && r.sc.includes('stats'), '장면 차례가 이상해요 ' + r.sc.join(','));
-  ok(r.T > 40 && r.T < 80, '영상 길이 ' + r.T);
-  ok(r.grid % 3 === 0 && r.grid >= 6, '모아 보기 칸 수 ' + r.grid);
+  ok(r.main <= 24 && r.big === 6, `큰 날 ${r.big} · 고른 날 ${r.main}`);
+  ok(r.L.W === 1280 && r.L.H === 720 && r.L.T > 120 && r.L.T < 260, '송년회 화면용 길이·크기 ' + JSON.stringify(r.L));
+  ok(r.L.chap === r.nM && r.L.rush >= 4 && r.L.first === 'intro' && r.L.last === 'outro' && r.L.hasPh, '송년회 화면용 장면 ' + JSON.stringify(r.L));
+  ok(!r.L.gone, '업무 사진뿐인 날(빈 목록)이 영상에 들어갔어요');
+  ok(r.S.W === 720 && r.S.H === 1280 && r.S.T > 35 && r.S.T < 85 && r.S.chap === 0 && r.S.day === r.nM && r.S.mo === r.nM, '단톡방용 ' + JSON.stringify(r.S));
   ok(/안 됐어요/.test(r.txt) && /앱에서만/.test(r.txt), '앱이 아닌데 안 됐어요 창이 없어요');
 });
 
