@@ -1102,7 +1102,7 @@ html.ts-on .ts-mapw{position:sticky;top:calc(52px + env(safe-area-inset-top,0px)
 .ts-nd>.o{position:absolute;left:-30px;top:-2px;width:24px;height:24px;border-radius:50%;background:#fff;border:2px solid #DDD7CE;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:12px;color:#61758B;box-sizing:border-box}
 .ts-nd>.o.dot{left:-24px;top:5px;width:12px;height:12px;border:3px solid #14253B}
 .ts-nd .tx b{display:inline;font:700 14.5px Pretendard,sans-serif;color:#14253B}
-.ts-dl{position:relative;margin:24px 0 12px;font:800 12.5px Pretendard,sans-serif;letter-spacing:.06em;color:#E4572E}.ts-dl span,.ts-dl .wx{letter-spacing:.02em}
+.ts-rec{display:block;margin:-4px 0 12px;padding:10px 14px;background:#fff;border-radius:14px;box-shadow:0 2px 10px rgba(14,42,59,.06);font:700 15px Pretendard,sans-serif;color:#191F28;text-decoration:none}.ts-rec span{font-weight:500;color:#6B7684}.ts-dl{position:relative;margin:24px 0 12px;font:800 12.5px Pretendard,sans-serif;letter-spacing:.06em;color:#E4572E}.ts-dl span,.ts-dl .wx{letter-spacing:.02em}
 .ts-dl::before{content:'';position:absolute;left:-24px;top:3px;width:12px;height:12px;border-radius:50%;background:#E4572E}
 .ts-cd{display:block;background:#fff;border-radius:22px;padding:20px 0 18px;margin:0 0 14px;box-shadow:0 2px 14px rgba(14,42,59,.07)}
 .ts-cd .tx{padding:0}.ts-cd .tx b{display:block;padding:0 20px;font:800 23px/1.3 Pretendard,sans-serif;letter-spacing:-.02em;color:#14253B;word-break:keep-all}
@@ -2207,9 +2207,10 @@ function jsLine(t) {
 }
 // 판 -473: 여행 화면 맨 위 한 줄 — 앞뒤 날에도 이 여행 같은 사진이 있으면 알려 주고 '더하기'는 사진 + 창으로(같은 일을 두 곳에 만들지 않고 들어가는 길만)
 async function edgeLine(t, mount) {
-  if (GV || !t || !window.mdNativePhotos || !mount) return;
+  if (GV || !t || !mount) return;
+  if (!window.mdNativePhotos) { if (!albumGet(joinOwn(t)) && !['travel', 'camp', 'backpack'].includes(ls.get('walkMode:' + t, null))) bindLine(t, mount); return; }
   const own = joinOwn(t), A = albumGet(own), days = A ? A.days || [] : [t];
-  if (!A && !['travel', 'camp', 'backpack'].includes(ls.get('walkMode:' + t, null))) return;
+  if (!A && !['travel', 'camp', 'backpack'].includes(ls.get('walkMode:' + t, null))) return bindLine(t, mount);   // 판 -483 운동 기록은 '여행으로 묶기'
   let P = null; try { P = await phEdge(days); } catch {} if (!P) return;
   const sug = P.cand.filter(c => c.sug); if (!sug.length) return;
   const key = own + '|' + sug.map(c => c.k).join(','); if ((ls.get('edgeNo', []) || []).includes(key) || !mount.isConnected) return;
@@ -4526,9 +4527,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.12.05-482-webbook';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.12.05-483-tripbind';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "포토북을 휴대폰에서 옆으로 넘겨 보는 책으로 바꿨어요 · 동영상도 그 칸에서 바로 재생돼요 · PDF는 오른쪽 위 ⋯ 에서 만들어요";
+const UI_NOTES = "마라톤이나 등산하러 멀리 간 날 기록 맨 위에 여행으로 묶기가 나와요(그날 다른 기록과 앞뒤 날 사진을 여행 하나로) · 여행 결과는 날짜로 1일차 2일차를 세요 · 러닝으로 켜 두고 차로 간 기록은 운동 칸에서 빼요";
 window.MPD_VER = UI_VER;
 // 판 -296 (사용자 'MPD는 좀 불안해, 가끔씩 딴 화면으로 바뀌고 사진도 바뀌고'): 화면을 한 번이라도 만졌으면 앱이 저절로 다시 불러오지 않아요
 var MD_TOUCHED = false;
@@ -16313,7 +16314,7 @@ function kAdd(k, n) { return new Date(Date.parse(k + 'T00:00:00Z') + n * 864e5).
 //   여행 앞뒤 날 모두로 넓혀요. 그날 사진이 있으면 날마다 고를 수 있게 보이고(직접 더하기), 이 여행 같은 날(이름 앞날·집에서 먼 곳·여행 길 300km 안 사진)은 처음부터 골라 둬요
 var EDGE_B = 4, EDGE_A = 4;
 function mdK(k) { const [y, m, d] = k.split('-').map(Number); return `${m}월 ${d}일 (${'일월화수목금토'[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]})`; }
-async function phEdge(days) {
+async function phEdge(days, H0) {   // H0: 판 -483 집 자리(주면 '집에서 40km 넘는 사진'만 이 여행 날로 봐요 — 운동 기록 묶기)
   days = (days || []).filter(d => trackLoad(d).length).sort((x, y) => trackLoad(x)[0][2] - trackLoad(y)[0][2]); if (!days.length) return null;
   const f = days[0], l = days[days.length - 1]; if (days.includes(walkNowId())) return null;
   const Rf = recDayRange(f), Rl = recDayRange(l); if (!Rf || !Rl) return null;
@@ -16325,9 +16326,9 @@ async function phEdge(days) {
   if (Rl[1] < Date.now()) try { g2 = (await galBetween(Rl[1], Math.min(Date.now(), Rl[1] + EDGE_A * 864e5))).filter(x => x && x.uri); } catch {}
   if (!g1.length && !g2.length) return null;
   const mine = new Set(days), busy = new Set(pastTrips().filter(x => !x.album && !mine.has(x.t) && x.info && x.info.startAt).map(x => ptDay(x.info.startAt, recTz(x.t))));
-  let H = null; try { await tsLoad(); const S = tsGet(); if (S && S.geo && S.geo.length >= 5) H = tripHome(S.geo); } catch {}
+  let H = H0 || null; if (!H) try { await tsLoad(); const S = tsGet(); if (S && S.geo && S.geo.length >= 5) H = tripHome(S.geo); } catch {}
   const pts = []; for (const d of days) { const tr = trackLoad(d), st = Math.max(1, Math.floor(tr.length / 40)); for (let i = 0; i < tr.length; i += st) pts.push(tr[i]); }
-  const far = L => L.some(x => x.lat != null && ((H && dist(H[0], H[1], x.lat, x.lng) > 40000) || pts.some(q => dist(q[0], q[1], x.lat, x.lng) < 300000)));
+  const far = L => L.some(x => x.lat != null && ((H && dist(H[0], H[1], x.lat, x.lng) > 40000) || (!H0 && pts.some(q => dist(q[0], q[1], x.lat, x.lng) < 300000))));
   const cand = [];
   const walk = (g, tz, from, step, n, nameN) => { const by = new Map(); for (const x of g) { const k = ptDay(+x.ts, tz); if (!by.has(k)) by.set(k, []); by.get(k).push(x); }
     let cont = true;
@@ -16372,6 +16373,111 @@ async function phPreUndo() {
   if (U.made) { ls.set('albums', albumsLoad().filter(a => a.id !== U.al)); try { localStorage.removeItem('walkAlbum:' + U.f); } catch {} ls.set('albumGone', [...(ls.get('albumGone', []) || []), U.al].slice(-100)); }
   ls.set('preAddUndo', null); try { syncPush(); } catch {}
   return U.made ? U.f : U.al;
+}
+// 판 -483 운동하러 간 여행 묶기 (사용자 '마라톤+여행을 다녀왔는데. 어떻하지? · 이렇게 가는 사람 많을텐데. 일반인기준으로 검토해' → '해봐'):
+//   러닝·등산·자전거처럼 운동 기록만 남긴 날이 집에서 먼 곳이면, 그날 다른 기록(차로 간 길·숙소까지 걸은 길)과 앞뒤 날 사진첩 사진을 모아
+//   '여행으로 묶기' 한 번에 n박 m일 여행으로. 기록 이름·종류·길은 그대로, 사진으로 만든 날만 새로, 날이 어긋난 사진은 그날로 옮김(되돌리기 하나로 모두)
+function bindSport(k) { return ['run', 'bike', 'pgolf', 'hike', 'trek'].includes(k); }   // 라우팅이 중간에 돌아서 var 배열 말고 function
+// 판 -483: 여행 찾기에서 '이미 기록한 날' — 여행에 안 묶인 운동 기록(러닝·등산·자전거…, 차로 간 길을 운동으로 남긴 것)만 있는 날은 빼요(마라톤 날도 여행 추천에)
+function recDaysSet() { const S = new Set(); for (const x of pastTrips()) if (!x.album && x.info && x.info.startAt && !(!ls.get('walkAlbum:' + x.t, null) && (bindSport(ls.get('walkMode:' + x.t, null)) || carLike(x.t)))) S.add(tsDay(x.info.startAt)); return S; }
+async function homeGuess() {
+  try { await tsLoad(); const S = tsGet(); if (S && S.geo && S.geo.length >= 5) return tripHome(S.geo); } catch {}
+  const geo = []; for (const x of pastTrips()) if (!x.album) { const tr = trackLoad(x.t); if (tr.length) geo.push([tr[0][2], tr[0][0], tr[0][1]]); }
+  return geo.length >= 5 ? tripHome(geo) : null;
+}
+// 차로 간 길을 운동 종류로 남긴 기록(예: '러닝'으로 켜 두고 차로 105km): 거리 5km 넘고 걷거나 달린 몫이 30% 아래
+function carLike(t) { const k = ls.get('walkMode:' + t, null); if (!bindSport(k)) return false; const tr = trackLoad(t); if (tr.length < 5) return false;
+  const st = trackStats(tr, modeByK(k).car); return st.d > 5000 && st.walk < st.d * 0.3; }
+async function bindFind(t) {
+  if (!t || albumGet(joinOwn(t)) || ls.get('walkAlbum:' + t, null) || t === walkNowId() || !trackLoad(t).length) return null;
+  const tz = recTz(t), k0 = ptDay(trackLoad(t)[0][2], tz);
+  const sib = pastTrips().filter(x => !x.album && x.t !== t && x.t !== walkNowId() && !ls.get('walkAlbum:' + x.t, null) && x.info && x.info.startAt && ptDay(x.info.startAt, recTz(x.t)) === k0).map(x => x.t);
+  const ids = [t, ...sib], H = await homeGuess(); if (!H) return null;
+  const far = ids.some(d => { const tr = trackLoad(d), st = Math.max(1, Math.floor(tr.length / 30)); for (let i = 0; i < tr.length; i += st) if (dist(H[0], H[1], tr[i][0], tr[i][1]) > 40000) return true; return false; });
+  if (!far) return null;   // 집 근처 운동은 여행이 아니에요
+  let P = null; if (window.mdNativePhotos) try { P = await phEdge(ids, H); } catch {}
+  const sug = P ? P.cand.filter(c => c.sug) : [];
+  if (!sib.length && !sug.length) return null;
+  return { t, ids, sib, P, sug, k0, H };
+}
+async function bindName(t) {
+  const tr = trackLoad(t), q = tr[Math.floor(tr.length / 2)] || tr[0];
+  let c = ''; try { c = await tripSugName({ key: 'b' + t, lat: q[0], lng: q[1] }); } catch {}
+  c = String(c || '').replace(/^(\S{2,})(시|군|구)$/, '$1');
+  return c ? `${c} 여행` : (joinBase(ls.get('trackName:' + t, '')) || '여행');
+}
+async function bindLine(t, mount) {
+  if (GV || !t || !mount) return;
+  let B = null; try { B = await bindFind(t); } catch {} if (!B || !mount.isConnected) return;
+  const key = 'b|' + B.ids.slice().sort().join(',') + '|' + B.sug.map(c => c.k).join(','); if ((ls.get('edgeNo', []) || []).includes(key)) return;
+  const txt = B.sug.length ? (B.sib.length ? '이날과 앞뒤 날에도 기록·사진이 있어요' : `앞뒤 ${B.sug.length}일에도 사진이 있어요`) : `이날 기록이 ${B.ids.length}개로 나뉘어 있어요`;
+  const row = el('div', { class: 'js-line' }, el('span', { text: txt }),
+    el('button', { type: 'button', class: 'a', text: '여행으로 묶기', onclick: () => bindOpen(t, B) }),
+    el('button', { type: 'button', class: 'x', 'aria-label': '이 안내 숨기기', text: '✕', onclick: () => { ls.set('edgeNo', [...(ls.get('edgeNo', []) || []), key].slice(-300)); row.remove(); } }));
+  mount.after(row);
+}
+async function bindOpen(t, B) {
+  if (!B) { toast('묶을 기록을 찾는 중이에요…'); try { B = await bindFind(t); } catch {} }
+  if (!B) return failSheet('여행으로 묶을 기록을 못 찾았어요', '이날 다른 기록이나 앞뒤 날 사진이 없거나, 집 근처 기록이에요', ['다른 날 기록을 묶으려면 ⋯ → 여행으로 합치기를 눌러 주세요', '그래도 안 되면 알려 주세요(오류 기록은 저절로 보내요)']);
+  const nm = el('input', { class: 'inp', value: await bindName(t), maxlength: 30, 'aria-label': '여행 이름' });
+  const onR = new Set(B.ids), onD = new Set(B.sug.map(c => c.k));
+  const srcOf = x => window.Capacitor && Capacitor.convertFileSrc ? Capacitor.convertFileSrc(x.uri) : x.uri;
+  const big = x => { const v = el('div', { class: 'pp-big', onclick: () => v.remove() }, el('img', { src: srcOf(x), alt: '' })); document.body.append(v); };
+  const nmOf = d => String(ls.get('trackName:' + d, '') || '기록'), modeLab = d => carLike(d) ? '차로 이동' : (modeByK(ls.get('walkMode:' + d, 'hike')) || {}).label || '';
+  const ymdK = k => { const [y, m, dd] = k.split('-').map(Number); return `${m}월 ${dd}일 (${'일월화수목금토'[new Date(Date.UTC(y, m - 1, dd)).getUTCDay()]})`; };
+  const go = el('button', { class: 'btn primary full big' }), lab = () => { const n = new Set([B.k0, ...onD]).size; go.textContent = n > 1 ? `${n - 1}박 ${n}일 여행으로 묶기` : '여행으로 묶기'; go.disabled = onR.size + onD.size < 2; };
+  const recRow = el('div', { class: 'pp-dr on' }, el('div', { class: 'pp-dh', style: 'cursor:default' }, el('i'), el('span', { text: ymdK(B.k0) }), el('small', { text: `기록 ${B.ids.length}개` })),
+    el('div', { class: 'stack', style: 'gap:6px;margin-top:8px' }, ...B.ids.slice().sort((p, q) => trackLoad(p)[0][2] - trackLoad(q)[0][2]).map(d => { const fix = d === t, c = el('label', { class: 'n-row', style: 'gap:8px;align-items:center' },
+      el('input', { type: 'checkbox', checked: true, disabled: fix, onchange: e => { if (e.target.checked) onR.add(d); else onR.delete(d); lab(); } }),
+      el('span', { style: 'flex:1;min-width:0', text: nmOf(d) }), el('small', { class: 'sub', text: modeLab(d) })); return c; })));
+  const dayRows = B.sug.concat(B.P ? B.P.cand.filter(c => !c.sug) : []).sort((a, b) => a.k < b.k ? -1 : 1).map(c => {
+    const r = el('div', { class: 'pp-dr' + (onD.has(c.k) ? ' on' : '') });
+    r.append(el('button', { type: 'button', class: 'pp-dh', onclick: () => { if (onD.has(c.k)) onD.delete(c.k); else onD.add(c.k); r.classList.toggle('on', onD.has(c.k)); lab(); } }, el('i'), el('span', { text: ymdK(c.k) }), el('small', { text: `사진 ${c.n}장 · 사진으로 하루를 만들어요` })),
+      el('div', { class: 'pp-ds' }, ...c.g.slice(0, 12).map(x => el('img', { src: srcOf(x), alt: '', loading: 'lazy', onclick: () => big(x) })), c.g.length > 12 ? el('span', { class: 'more', text: `+${c.g.length - 12}` }) : null));
+    return r; });
+  lab();
+  const msg = el('p', { class: 'sub', style: 'margin:0', role: 'status' });
+  const sb = labSheet('여행으로 묶기', el('div', { class: 'sub', style: 'margin-top:-6px', text: '기록 이름·종류·길은 그대로 두고 여행 하나로 묶어요 · 되돌리기: ⋯ → 묶기 되돌리기' }),
+    el('label', { class: 'stack', style: 'gap:4px' }, el('small', { class: 'sub', text: '여행 이름' }), nm), el('div', { class: 'pp-days' }, recRow, ...dayRows), msg, go);
+  go.onclick = async () => { if (go.disabled) return; go.disabled = true; const name = nm.value.trim() || '여행';
+    const r = await bindMake(B, [...onR], [...onD], name, (i, n) => { msg.textContent = `사진 넣는 중 ${i}/${n}`; });
+    if (r.fail) { sb.remove(); return failSheet('여행으로 묶지 못했어요', r.fail, ['잠시 뒤 다시 눌러 주세요', '그래도 안 되면 알려 주세요(오류 기록은 저절로 보내요)']); }
+    sb.remove(); toastLater(`'${name}' 여행으로 묶었어요${r.mv ? ` · 날이 다른 사진 ${r.mv}장은 그날로 옮겼어요` : ''} · 되돌리기: ⋯ → 묶기 되돌리기`);
+    location.href = './?my=1&t=' + encodeURIComponent(r.al); };
+}
+async function phMoveT(id, t) { const db = await photoDb(); const r = await new Promise(res => { const q = db.transaction('photos').objectStore('photos').get(id); q.onsuccess = () => res(q.result); q.onerror = () => res(null); });
+  if (!r) return false; const o = r.t; r.t = t; await photoPut(r); return o; }
+async function bindMake(B, ids, keys, name, prog) {
+  ids = ids.filter(d => B.ids.includes(d)); if (!ids.includes(B.t)) ids.unshift(B.t);
+  let al = null, how = 'join';
+  if (keys.length && B.P) { const P = { ...B.P, days: ids, aid: null, N: 0, base: name };
+    const r = await phEdgeMake(P, keys, prog); if (r.fail) return { fail: r.fail }; al = r.al; how = 'edge'; }
+  else { al = albumJoin(ids, name); if (!al) return { fail: ids.length < 2 ? '묶을 기록이 하나뿐이에요' : '휴대폰 저장 칸이 가득 차서 여행을 만들지 못했어요' }; }
+  { const A = albumGet(al); if (A && !albumSave({ ...A, name, mode: 'travel' })) return { fail: '휴대폰 저장 칸이 가득 차서 여행 이름을 저장하지 못했어요', al }; }
+  // 날이 어긋난 사진(예: 다음 날 아침 사진이 운동 기록에 붙음)은 그날 기록으로 — 그날 기록이 이 여행에 있을 때만
+  const A = albumGet(al), days = (A && A.days) || [], dayOf = d => { const tr = trackLoad(d); return tr.length ? ptDay(tr[0][2], recTz(d)) : null; }, mv = [];
+  for (const d of ids) for (const p of await photoList(d).catch(() => [])) { const k = ptDay(p.ts, recTz(d)); if (k === dayOf(d)) continue;
+    const to = days.find(o => o !== d && dayOf(o) === k); if (!to) continue; try { const o = await phMoveT(p.id, to); if (o) mv.push([p.id, o]); } catch {} }
+  ls.set('bindUndo', { al, how, mv, ids, at: Date.now() });
+  if (mv.length) dispatchEvent(new Event('photo-changed'));
+  try { window.mpdErr && window.mpdErr(`여행 묶기: ${name.slice(0, 20)} · 기록 ${ids.length} · 사진으로 만든 날 ${keys.length} · 옮긴 사진 ${mv.length}`); } catch {}
+  try { syncPush(); } catch {}
+  return { al, mv: mv.length };
+}
+// 판 -483: 러닝으로 켜 두고 차로 간 기록 — 맨 위 한 줄, 누를 때만 종류를 '일상'으로(이름·길은 그대로, ⋯ → 종류 되돌리기)
+function carLine(t, mount) {
+  if (GV || !t || !mount || !carLike(t) || (ls.get('edgeNo', []) || []).includes('c|' + t)) return;
+  const k = ls.get('walkMode:' + t, null), row = el('div', { class: 'js-line' }, el('span', { text: `차로 간 길 같아요 · 지금 종류는 ${modeByK(k).label}` }),
+    el('button', { type: 'button', class: 'a', text: '이동으로 바꾸기', onclick: () => { ls.set('modeUndo', { t, k, at: Date.now() }); if (!ls.set('walkMode:' + t, 'daily')) return;
+      try { syncPush(); } catch {} toastLater(`종류를 '일상'(이동)으로 바꿨어요 · 되돌리기: ⋯ → 종류 되돌리기`); location.reload(); } }),
+    el('button', { type: 'button', class: 'x', 'aria-label': '이 안내 숨기기', text: '✕', onclick: () => { ls.set('edgeNo', [...(ls.get('edgeNo', []) || []), 'c|' + t].slice(-300)); row.remove(); } }));
+  mount.after(row);
+}
+async function bindUndo() {
+  const U = ls.get('bindUndo', null); if (!U) return null;
+  for (const [id, t] of U.mv || []) try { await phMoveT(id, t); } catch {}
+  let b = null; if (U.how === 'edge') { b = await phPreUndo(); for (const d of U.ids || []) if (ls.get('walkAlbum:' + d, null) === U.al) localStorage.removeItem('walkAlbum:' + d); } else b = albumJoinUndo();   // phPreUndo는 첫 기록 표시만 지워서 나머지도
+  ls.set('bindUndo', null); try { syncPush(); } catch {} return b;
 }
 async function tripPhotoPick(days, done) {
   if (!window.mdNativePhotos) return false;
@@ -16992,7 +17098,7 @@ function albGroups(o, min = 10) {   // o: {날짜: 사진 수} → [{a, b, ph, a
   return out.filter(x => x.ph >= min && tsDayN(x.b) - tsDayN(x.a) <= 13);
 }
 function albSugs(S, onlyWhole) {   // 사진첩 앨범 → 찾은 여행 카드 자료 (alb: 앨범 이름, nm: 카드 이름)
-  const recDays = new Set(); for (const x of pastTrips()) if (!x.album && x.info && x.info.startAt) recDays.add(tsDay(x.info.startAt));
+  const recDays = recDaysSet();
   const gone = new Set(ls.get('tripSugGone', []) || []), today = tsDay(Date.now()), out = [];
   for (const [a, o] of Object.entries((S && S.al) || {})) for (const g of albGroups(o)) {
     if (onlyWhole && !g.all) continue;
@@ -17019,7 +17125,7 @@ function tripFind(S) {
   const wentHome = (b, k) => { const t1 = (aw.get(b) || [0, 0])[1], t2 = (aw.get(k) || [0, 0])[0]; return homeTs.some(t => t > t1 && t < t2); };
   for (const [k, o] of away) { const l = groups[groups.length - 1]; if (l && tsDayN(k) - tsDayN(l.b) <= 2 && !wentHome(l.b, k)) { l.b = k; if (o.d > l.far.d) l.far = o; l.geo++; } else groups.push({ a: k, b: k, far: o, geo: 1 }); }
   for (const g of groups) { const r = tripGrow(S, far, g.a, g.b); g.a = r[0]; g.b = r[1]; }
-  const recDays = new Set(); for (const x of pastTrips()) if (!x.album && x.info && x.info.startAt) recDays.add(tsDay(x.info.startAt));
+  const recDays = recDaysSet();
   const gone = new Set(ls.get('tripSugGone', []) || []), today = tsDay(Date.now()), out = [];
   for (const g of groups) {
     const ds = []; for (let i = tsDayN(g.a); i <= tsDayN(g.b); i++) ds.push(new Date(i * 864e5).toISOString().slice(0, 10));
@@ -17083,6 +17189,7 @@ function tripSugMake(s, nm, card, getItems) {   // getItems: 사진첩 말고 �
   const mark = () => { ls.set('tripSugGone', [...new Set([...(ls.get('tripSugGone', []) || []), s.key])].slice(-200)); try { card && card.remove(); } catch {} };
   // 판 -437: 사진으로 만들다 멈춘 날(여행 묶음이 아직 없음)은 열지 말고 이어서 끝까지 만들어요
   const hadAl = had && (albumsLoad().find(a => (a.days || []).includes(had.t)) || {}).id, half = had && !hadAl && /거꾸로 만든 기록/.test(ls.get('walkNote:' + had.t, '') || '');
+  if (had && !half && !hadAl && (bindSport(ls.get('walkMode:' + had.t, null)) || carLike(had.t))) { mark(); location.href = location.pathname + '?my=1&t=' + encodeURIComponent(had.t) + '&bind=1'; return; }   // 판 -483 운동 기록만 있던 여행은 '여행으로 묶기'로
   if (had && !half) { mark(); location.href = location.pathname + '?my=1&t=' + encodeURIComponent(hadAl || had.t); return; }
   tripSugMake.busy = true;
   // 판 -440 (사용자 '사진 넣는 중 2/48' 뒤 창이 사라지고 카드 그대로 · '끝났는데..'): 만드는 도중 휴대폰이 화면을 다시 열면(메모리 부족·앱 전환) 일이 사라졌어요
@@ -17487,7 +17594,7 @@ function pfFind(items) {
   for (const k of keys) { const l = groups[groups.length - 1]; if (l && tsDayN(k) - tsDayN(l.b) <= 2) l.b = k; else groups.push({ a: k, b: k }); }
   { const dk = i => new Date(i * 864e5).toISOString().slice(0, 10), ok = k => { const o = day.get(k); return !!o && o.n >= 5 && !o.far; };   // 판 -439: 위치 없는 사진만 있는 앞뒤 날도 여행 날로(tripGrow와 같은 기준)
     for (const g of groups) { let i = tsDayN(g.a), j = tsDayN(g.b); for (let c = 0; c < 4 && ok(dk(i - 1)); c++) i--; for (let c = 0; c < 4 && ok(dk(j + 1)); c++) j++; g.a = dk(i); g.b = dk(j); } }
-  const recDays = new Set(); for (const x of pastTrips()) if (!x.album && x.info && x.info.startAt) recDays.add(tsDay(x.info.startAt));
+  const recDays = recDaysSet();
   const gone = new Set(ls.get('tripSugGone', []) || []), out = [];
   for (const g of groups) {
     const ds = []; for (let i = tsDayN(g.a); i <= tsDayN(g.b); i++) ds.push(new Date(i * 864e5).toISOString().slice(0, 10));
@@ -18018,7 +18125,7 @@ function viewMyList() {
   }
   // 판 -420 (사용자 '여행과 일상기록 분리할까?' → '해봐. 모드별로 보는 관점이 다르니 구분하자'): 여행 · 산행 · 운동 · 일상 · 달력
   //   여행 = 여러 날 여행·여행·캠핑·백패킹 / 산행 = 등산·트레킹 / 운동 = 러닝·자전거·파크골프 / 일상 = 데이트·일상·모드 없는 기록. 오른 산은 산행 안, 맛집은 일상 안
-  const grpOf = x => { if (x.album) return 'trip'; if (isAuto(x)) return 'life'; const k = ls.get('walkMode:' + x.t, null);
+  const grpOf = x => { if (x.album) return 'trip'; if (isAuto(x) || carLike(x.t)) return 'life'; const k = ls.get('walkMode:' + x.t, null);   // 판 -483 차로 간 길을 운동 종류로 남긴 기록은 운동 칸에서 빼요(화면만)
     return ['travel', 'camp', 'backpack'].includes(k) ? 'trip' : ['hike', 'trek'].includes(k) ? 'hike' : ['run', 'bike', 'pgolf'].includes(k) ? 'run' : 'life'; };
   const GRP = [['trip', '여행'], ['hike', '산행'], ['run', '운동'], ['life', '일상']];
   // 목록 / 달력 (고른 것을 기억해요)
@@ -18081,7 +18188,7 @@ function viewMyList() {
     }
     return out;
   }
-  const vis = list.filter(x => x.album || !inAlb.has(x.t)), byG = {}; GRP.forEach(([g]) => { byG[g] = vis.filter(x => grpOf(x) === g); });
+  const vis = list.filter(x => x.album || !inAlb.has(x.t) || ['run', 'hike'].includes(grpOf(x))), byG = {}; GRP.forEach(([g]) => { byG[g] = vis.filter(x => grpOf(x) === g); });   // 판 -483 여행에 묶인 운동 기록도 운동·산행 칸에 그대로
   const Y1 = new Date().getFullYear(), thisY = x => new Date(x.info.startAt).getFullYear() === Y1;
   const sumEl = t => el('div', { class: 'ml-sum', text: t });
   const linkEl = (t, on) => el('button', { class: 'ml-link', type: 'button', onclick: on }, el('span', { text: t }), el('i', { text: '›' }));
@@ -18660,7 +18767,10 @@ async function viewTripStory(x) {
       const G2 = G.filter(g => g.tr.length >= 2);
       if (G2.length > 1) return G2.map((g, i) => tsDayData(ids[0], z0, phs, g.tr, [i ? g.tr[0][2] : -Infinity, i + 1 < G2.length ? G2[i + 1].tr[0][2] : Infinity, i])); }
     return ids.map(id => tsDayData(id, z0, phs, TR[id])); };
-  let D = mkD();
+  // 판 -483: 같은 날 기록이 여럿(차로 간 길·마라톤·숙소까지 걸은 길)이면 'n일차'는 날짜로 세요(예전엔 기록마다 1·2·3일차)
+  const dayNums = L => { let last = null, n = 0; L.forEach(d => { const k = d.d0 ? d.d0.getFullYear() * 1e4 + d.d0.getMonth() * 100 + d.d0.getDate() : NaN; d.first = k !== last; if (d.first) n++; d.dn = n; last = k; });
+    const c = {}; L.forEach(d => { c[d.dn] = (c[d.dn] || 0) + 1; }); L.forEach(d => { d.multi = c[d.dn] > 1; }); return L; };
+  let D = dayNums(mkD());
   if (!GV && ids.length) setTimeout(() => phDedupe(a.days || ids), 700);   // 판 -430 겹친 같은 사진 정리
   const live = ls.get('walkNow', null), isLive = ids.includes(live);
   const DOW = '일월화수목금토', hm = (ts, tz) => { const d = tzAt(ts, tz), h = d.getHours(); return `${h < 12 ? '오전' : '오후'} ${h % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}`; };
@@ -18680,7 +18790,7 @@ async function viewTripStory(x) {
     hero.classList.remove('hfit'); hero.replaceChildren(cv ? heroFit(el('img', { src: phSrc(cv), alt: '대표 사진', decoding: 'async', onclick: () => showPhoto(cv, phs, GV ? undefined : aid) }), hero) : '');
     const nPl = D.reduce((s, d) => s + d.sp.length, 0), km = D.reduce((s, d) => s + d.st.d, 0);
     const n = (v, k) => el('div', {}, el('b', { text: v }), el('small', { text: k }));
-    nums.replaceChildren(n(`${D.length}`, '일'), n(`${nPl}`, '곳'), n(`${phs.length}`, '사진'), n(km >= 1000 ? `${Math.round(km / 1000).toLocaleString()}` : fmtDist(km), km >= 1000 ? 'km' : '거리'));
+    nums.replaceChildren(n(`${D.length ? D[D.length - 1].dn : 0}`, '일'), n(`${nPl}`, '곳'), n(`${phs.length}`, '사진'), n(km >= 1000 ? `${Math.round(km / 1000).toLocaleString()}` : fmtDist(km), km >= 1000 ? 'km' : '거리'));
   };
   paintTop();
   const acts = GV ? el('a', { class: 'btn line full', href: './', text: '나도 MPD로 다닌 길과 사진 남기기' })
@@ -18743,7 +18853,7 @@ async function viewTripStory(x) {
       const hb = el('div', { class: 'sv-hero' });   // 판 -477: 가로 사진은 잘리지 않게(흐린 바탕 위 전체)
       hb.append(heroFit(el('img', { src: phSrc(h), alt: '사진', decoding: 'async', onclick: () => showPhoto(h, im, GV ? undefined : aid) }), hb),
         el('button', { class: 'sv-x', type: 'button', 'aria-label': '닫기', onclick: () => { if (history.state && history.state.ov) history.back(); else svEl.remove(); } }, cSvg('back', 22)), mm,
-        el('div', { class: 'sv-t' }, nm, el('small', { text: `${dI + 1}일차 · ${dd.getMonth() + 1}월 ${dd.getDate()}일 ${DOW[dd.getDay()]} · ${hm(s.ts, tsTz(d.id, d.tz, s.lat, s.lng))} · 사진 ${im.length}장` })));
+        el('div', { class: 'sv-t' }, nm, el('small', { text: `${d.dn || dI + 1}일차 · ${dd.getMonth() + 1}월 ${dd.getDate()}일 ${DOW[dd.getDay()]} · ${hm(s.ts, tsTz(d.id, d.tz, s.lat, s.lng))} · 사진 ${im.length}장` })));
       svEl.replaceChildren(hb, ...(s.m ? [el('p', { class: 'sv-memo', text: s.m })] : []), mos, dots);
       svEl.scrollTop = 0; try { svEl.focus({ preventScroll: true }); } catch {}
       setTimeout(() => { if (!mm.isConnected) return; const sm = L.map(mm, { zoomControl: false, attributionControl: false, dragging: false, scrollWheelZoom: false, doubleClickZoom: false, touchZoom: false, boxZoom: false, keyboard: false }).setView([s.lat, s.lng], 9);
@@ -18764,14 +18874,19 @@ async function viewTripStory(x) {
     const rows = [node('⌂', '여행 시작', `${ymd(D[0].d0)} (${DOW[D[0].d0.getDay()]})`)];
     D.forEach((d, di) => {
       const dd = d.d0, wx = el('span', { class: 'wx' });
-      rows.push(el('div', { class: 'ts-dl' }, el('b', { text: `${di + 1}일차` }), el('span', { text: ` · ${ymd(dd)} ${DOW[dd.getDay()]}` }), wx));
-      if (!d.part && (!GV || ls.get('walkWx:' + d.id, null))) trailWeather(d.id, d.tr, d.id === live).then(w => { if (w && wx.isConnected) { const [e] = wxName(w.c); wx.textContent = ` · ${e} ${w.hi}°`; } }).catch(() => {});
+      if (d.first) rows.push(el('div', { class: 'ts-dl' }, el('b', { text: `${d.dn}일차` }), el('span', { text: ` · ${ymd(dd)} ${DOW[dd.getDay()]}` }), wx));
+      { const k = ls.get('walkMode:' + d.id, null), car = carLike(d.id), sport = bindSport(k);   // 판 -483 운동·이동 기록은 그 기록 한 줄(마라톤 '러닝 10.0km · 1시간 29분')
+        // 산행 여행처럼 날마다 같은 운동이면 안 붙임
+        if (!one && (d.multi || car || (sport && (a.mode || 'travel') !== k))) { const M = modeByK(k || 'hike'), st = trackStats(trackLoad(d.id), M.car), nm = String(ls.get('trackName:' + d.id, '') || '');
+          const what = car ? `차로 이동 · ${fmtDur(st.ms)}` : sport ? `${M.label} ${fmtDist(st.walk)} · ${fmtDur(st.ms)}` : '';
+          rows.push(el('a', { class: 'ts-rec', href: dayHref(d.id) }, el('b', { text: nm }), what ? el('span', { text: ' · ' + what }) : null)); d.recLn = 1; } }
+      if (!d.part && d.first && (!GV || ls.get('walkWx:' + d.id, null))) trailWeather(d.id, d.tr, d.id === live).then(w => { if (w && wx.isConnected) { const [e] = wxName(w.c); wx.textContent = ` · ${e} ${w.hi}°`; } }).catch(() => {});
       if (d.restB && d.restB.length) rows.push(el('div', { class: 'ts-rest' }, el('small', { text: '길에서 찍은 사진' }), strip(d.restB, d.ps, true)));
       d.sp.forEach((s, i) => {
         // 판 -445 폴라스텝스식 한 곳 카드(사용자 설계안 '오 좀더 볼만하네' → '바로올려'): 큰 사진 한 장 위에 이름, 아래 작은 두 장(+n), 시각은 작게.
         //   이름 없는 '들른 곳'은 제목을 비우고(찾으면 채움), 사진 없는 곳은 얇은 한 줄. 사진 한 번 = 고르기(지도), 한 번 더 = 그곳 크게(stepOpen)
         const def = s.k === 'stay' && STAY_DEF.test(String(s.n || '').trim()), nm0 = def ? '' : (s.n || (s.k === 'stay' ? '' : '좋았던 곳'));
-        const when = `${di + 1}일차 · ${hm(s.ts, tsTz(d.id, d.tz, s.lat, s.lng))}`;
+        const when = `${d.dn}일차 · ${hm(s.ts, tsTz(d.id, d.tz, s.lat, s.lng))}`;
         if (s.ph.length) { const im = s.ph.filter(p => !isVid(p)).length ? s.ph.filter(p => !isVid(p)) : s.ph, p0 = spBig(s), rest = im.filter(p => p !== p0);
           const nm = el('b', { class: 'sc-nm', text: nm0 }); if (def) stayNameLater(s, t => { nm.textContent = t.replace(/^\d{1,2}:\d{2} /, ''); });
           const pic = (p, cls, n, fit) => { const bx = el('div', { class: cls }), ig = el('img', { src: phSrc(p), alt: '사진', loading: 'lazy', decoding: 'async', onclick: stepTap(p, di, i) }); bx.append(fit ? heroFit(ig, bx) : ig); if (n) bx.append(el('span', { class: 'sc-n', text: `+${n}` })); return bx; };
@@ -18784,8 +18899,8 @@ async function viewTripStory(x) {
         if (l) rows.push(el('div', { class: 'ts-lg k-' + l.k }, el('i', {}, legIco(l.k)), el('span', { text: `${l.k === 'f' ? '비행' : l.k === 'c' ? '차로' : '걸어서'} ${fmtDur(l.ms)}` }), strip(l.ph, d.ps, true)));
       });
       if (d.rest.length) rows.push(el('div', { class: 'ts-rest' }, el('small', { text: d.sp.length ? '길에서 찍은 사진' : '이날 찍은 사진' }), strip(d.rest, d.ps, !!d.sp.length)));
-      if (!d.sp.length && !d.rest.length) rows.push(el('div', { class: 'ts-empty', text: '이날은 들른 곳·사진이 없어요' }));
-      rows.push(el('a', { class: 'ts-dmore', href: one ? fullHref : dayHref(d.id), text: '그날 기록 자세히 ›' }));
+      if (!d.sp.length && !d.rest.length && !d.recLn) rows.push(el('div', { class: 'ts-empty', text: '이날은 들른 곳·사진이 없어요' }));
+      if (!d.recLn) rows.push(el('a', { class: 'ts-dmore', href: one ? fullHref : dayHref(d.id), text: '그날 기록 자세히 ›' }));   // 판 -483 기록 한 줄(.ts-rec)이 이미 그 기록으로 가요
     });
     const dl = D[D.length - 1].d0;
     rows.push(isLive ? node('●', '여행 중', '오늘까지') : node('⚑', '여행 끝', `${ymd(dl)} (${DOW[dl.getDay()]})`));
@@ -18845,7 +18960,7 @@ async function viewTripStory(x) {
   setTimeout(() => { if (!mapEl.isConnected) return;
     m = L.map(mapEl, { zoomControl: false, attributionControl: true }); mdTileLayer({ keep: true, sat: true }).addTo(m);   // 판 -466 위성
     drawMap(); followInit(); setTimeout(() => { if (mapEl.isConnected) { m.invalidateSize(); drawMap(); follow && follow.pick(); } }, 300); }, 0);
-  const re = async () => { if (!hero.isConnected) return removeEventListener('photo-changed', re); phs = await photoImgs(aid); if (Object.keys(joinTo).length) phs = phs.map(p => joinTo[p.t] ? Object.assign({}, p, { t: joinTo[p.t] }) : p); D = one ? mkD() : ids.map(id => tsDayData(id, z0, phs, trackLoad(id).length < 2 ? dayTr(id) : null)); paintTop(); await phPrep(D.flatMap(d => d.sp.map(s => s.ph))); drawAll(); drawMap(); if (svEl && svEl.isConnected && svEl._re) svEl._re(); };
+  const re = async () => { if (!hero.isConnected) return removeEventListener('photo-changed', re); phs = await photoImgs(aid); if (Object.keys(joinTo).length) phs = phs.map(p => joinTo[p.t] ? Object.assign({}, p, { t: joinTo[p.t] }) : p); D = dayNums(one ? mkD() : ids.map(id => tsDayData(id, z0, phs, trackLoad(id).length < 2 ? dayTr(id) : null))); paintTop(); await phPrep(D.flatMap(d => d.sp.map(s => s.ph))); drawAll(); drawMap(); if (svEl && svEl.isConnected && svEl._re) svEl._re(); };
   addEventListener('photo-changed', re);
 }
 async function viewMyOne(t) {
@@ -18995,7 +19110,9 @@ async function viewMyOne(t) {
         !GV && !live && joinCands(t).length >= 2 ? go('여행으로 합치기', () => albumJoinOpen(t), false, '따로 된 날들을 여행 하나로') : null,   // 판 -458
         !GV && (U => U && (U.id === t || Object.keys(U.wa || {}).includes(t)))(ls.get('albumJoinUndo', null)) ? go('합치기 되돌리기', () => { const b = albumJoinUndo(); toastLater('합치기 전으로 되돌렸어요'); location.href = './?my=1' + (b ? '&t=' + encodeURIComponent(b) : ''); }) : null,
         !GV && (U => U && (U.own === t || U.own === joinOwn(t)))(ls.get('tsFixUndo', null)) ? go('사진 차례 되돌리기', async () => { await tsFixUndo(); toastLater('사진을 예전 차례로 되돌렸어요'); location.reload(); }) : null,   // 판 -476
-        !GV && (U => U && (U.al === t || U.f === t || (U.ids || []).includes(t)))(ls.get('preAddUndo', null)) ? go('더한 날 되돌리기', async () => { const b = await phPreUndo(); toastLater('더한 날 기록을 뺐어요 · 사진첩 원본은 그대로예요'); location.href = './?my=1' + (b ? '&t=' + encodeURIComponent(b) : ''); }) : null,   // 판 -470
+        !GV && !(B => B && B.al === t)(ls.get('bindUndo', null)) && (U => U && (U.al === t || U.f === t || (U.ids || []).includes(t)))(ls.get('preAddUndo', null)) ? go('더한 날 되돌리기', async () => { const b = await phPreUndo(); toastLater('더한 날 기록을 뺐어요 · 사진첩 원본은 그대로예요'); location.href = './?my=1' + (b ? '&t=' + encodeURIComponent(b) : ''); }) : null,   // 판 -470
+        !GV && (U => U && U.t === t)(ls.get('modeUndo', null)) ? go('종류 되돌리기', () => { const U = ls.get('modeUndo', null); ls.set('walkMode:' + t, U.k); ls.set('modeUndo', null); try { syncPush(); } catch {} toastLater('예전 종류로 되돌렸어요'); location.reload(); }) : null,   // 판 -483
+        !GV && (U => U && U.al === t)(ls.get('bindUndo', null)) ? go('묶기 되돌리기', async () => { const b = await bindUndo(); toastLater('묶기 전으로 되돌렸어요 · 기록은 그대로예요'); location.href = './?my=1' + (b ? '&t=' + encodeURIComponent(b) : ''); }) : null,   // 판 -483
         !GV && (U => U && (U.a.id === t || U.b === t))(ls.get('albumSplitUndo', null)) ? go('나누기 되돌리기', () => { const U = ls.get('albumSplitUndo', null); albumSplitUndo(); toastLater('나누기 전 여행으로 되돌렸어요'); location.href = './?my=1&t=' + encodeURIComponent(U.a.id); }) : null),
       live ? null : grp('만들기',
         hasPh ? go('포토스토리', () => photoStory(t), false, '사진 한 장 카드 · 카톡·인스타에 바로') : null,   // 판 -275
@@ -19069,7 +19186,8 @@ async function viewMyOne(t) {
       return el('details', { class: 'card vw-det' }, el('summary', { text: '시계 분석 · 달리기 자세' }), wa, fc); })(),
     live ? el('a', { class: 'btn primary full big', href: './?walk=1', text: '기록 화면으로 가기' }) : null,
     GV ? el('a', { class: 'btn line full', href: './', style: 'margin-top:8px', text: '나도 MPD로 다닌 길과 사진 남기기' }) : null)));
-  { const vb = app.querySelector('.vw-bar'), jl = !GV && jsLine(t); if (vb && jl) vb.after(jl); if (vb && !live && !jl) { edgeLine(t, vb); tsFixLine(t, vb); } }   // 판 -465 · 판 -473 앞뒤 날 · 판 -476 받은 사진 차례
+  { const vb = app.querySelector('.vw-bar'), jl = !GV && jsLine(t); if (vb && jl) vb.after(jl); if (vb && !live && !jl) { edgeLine(t, vb); tsFixLine(t, vb); carLine(t, vb); } }   // 판 -465 · 판 -473 앞뒤 날 · 판 -476 받은 사진 차례
+  if (!GV && new URLSearchParams(location.search).get('bind') === '1') { try { history.replaceState(history.state, '', location.href.replace(/&bind=1/, '')); } catch {} setTimeout(() => bindOpen(t), 400); }   // 판 -483 찾은 여행 카드에서 왔을 때
   setTimeout(async () => {
     const m = routeMap(mapEl, tr.map(q => [q[0], q[1]]), null, trackModes(tr, M.car), spots); addFullBtn(m, mapEl);
     // 판 -246 사용자 '이게 최선이냐?': 지도 길은 한 가지 색으로 깔끔하게, 빠르기는 아래 그래프에서
