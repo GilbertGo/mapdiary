@@ -10,7 +10,7 @@ import { chromium } from 'playwright';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const LEAF = path.join(ROOT, 'tests/node_modules/leaflet/dist');
-const EXPOSE = ['recvSus', 'galTime', 'tsFixFind', 'tsFixUndo', 'carLike', 'bindFind', 'bindMake', 'bindUndo', 'recDaysSet', 'recapSel', 'recapPlan', 'recapOpen', 'photoBook', 'toast', 'phStarSet', 'phGoneTsOf', 'phBest', 'phPrep', 'phFeat', 'galTime', 'tsFixFind', 'tsFixLine', 'tsFixUndo', 'phPickList', 'kanaKo', 'jaRead', 'stayKo', 'famKr', 'postRevName', 'backupSave', 'backupWrite', 'heroFit', 'phEdge', 'phEdgeMake', 'phPreUndo', 'satWire', 'jsAll', 'jsSugs', 'pastTrips', 'albumHeal', 'tsGet', 'tsLoad', 'albumJoin', 'albumJoinUndo', 'joinCands', 'filmAutoSec', 'pfOpen', 'albSugs', 'sugAll', 'tripScanRun', 'pfAlb', 'albumSplitUndo', 'tripFind', 'albumsMergeIn', 'tsLegKind', 'updNote', 'ptSimplify', 'lsRoom', 'trackModesCalc', 'ls', 'lsUse', 'tripGeoThin', 'pfRead', 'pfFind', 'tripHome', 'planNameNear', 'famPick', 'famKr', 'tsDayData', 'addPhotos', 'phDedupe', 'tsSame', 'tripPhotoPick', 'photoDayOf', 'photoAddFiles', 'cloudSync', 'recSig', 'recPack', 'planOwnNear', 'planOwnHero', 'planRealDay', 'planDayOfTs', 'planSeenT', 'planDone', 'tripLocEnd', 'photoReplace', 'photoPlace', 'modeGrid', 'crewGet', 'photoLive', 'icoSvg', 'mateAdd', 'mateList', 'mateDel', 'mateBig', 'origFind', 'origGet', 'origCfg', 'sealRaw', 'openRaw', 'albumDayN', 'dayNameFix', 'albumPlan', 'spotMarkers', 'nmDeclutter', 'gapFill', 'gapUndo', 'trackGaps', 'hzKind', 'planRealSegs', 'tripAutoEnsure', 'albumRoll', 'planPast', 'mapHzArgs', 'destFx', 'cardDistStats', 'trackStats', 'recApply', 'permSheet', 'koNameInfo', 'koPlaceCC', 'koHanjaLoad', 'expWho', 'planAskName', 'permOf', 'permIsV', 'trSet', 'planPhotos', 'filmTripRange', 'filmInset', 'filmAutoStyle', 'photoPut', 'photoDel', 'photoList', 'planSave', 'planDel', 'planAll', 'planMerge', 'errSheet', 'trackAdd', 'trackLoad', 'trackStats', 'trackModes', 'flyFlags', 'planCopy', 'planPack', 'planUnpack', 'backupMake', 'backupLoad', 'goneMark', 'recMerge', 'trRoom', 'trSet', 'autoFix', 'autoSt', 'expCalc', 'expGuess', 'decoSync', 'planHeroAll', 'planHeroTake', 'tripMeSync', 'trLocOne', 'trLoginNeed', 'permIsV0', 'ptMake', 'ptOpen', 'ptWallTs', 'ptRoute', 'cRecordSheet', 'filmSplitSel', 'filmSplitAt', 'filmDirector', 'filmPhotoPlace', 'filmAt', 'FILM_STYLES', 'filmAiHero', 'vtGet', 'koHanjaWire', 'filmPath', 'filmCoverG', 'stepDayFeed', 'guestLink', 'guestDrop', 'shrinkImage', 'mapTiles', 'showPhoto', 'galleryOffer', 'stepSample', 'stepShake', 'gapAuto', 'photoPtsFill', 'ptFixDays'];
+const EXPOSE = ['planAgencyOf', 'planTextStart', 'planBasicParse', 'planImportSheet', 'recvSus', 'galTime', 'tsFixFind', 'tsFixUndo', 'carLike', 'bindFind', 'bindMake', 'bindUndo', 'recDaysSet', 'recapSel', 'recapPlan', 'recapOpen', 'photoBook', 'toast', 'phStarSet', 'phGoneTsOf', 'phBest', 'phPrep', 'phFeat', 'galTime', 'tsFixFind', 'tsFixLine', 'tsFixUndo', 'phPickList', 'kanaKo', 'jaRead', 'stayKo', 'famKr', 'postRevName', 'backupSave', 'backupWrite', 'heroFit', 'phEdge', 'phEdgeMake', 'phPreUndo', 'satWire', 'jsAll', 'jsSugs', 'pastTrips', 'albumHeal', 'tsGet', 'tsLoad', 'albumJoin', 'albumJoinUndo', 'joinCands', 'filmAutoSec', 'pfOpen', 'albSugs', 'sugAll', 'tripScanRun', 'pfAlb', 'albumSplitUndo', 'tripFind', 'albumsMergeIn', 'tsLegKind', 'updNote', 'ptSimplify', 'lsRoom', 'trackModesCalc', 'ls', 'lsUse', 'tripGeoThin', 'pfRead', 'pfFind', 'tripHome', 'planNameNear', 'famPick', 'famKr', 'tsDayData', 'addPhotos', 'phDedupe', 'tsSame', 'tripPhotoPick', 'photoDayOf', 'photoAddFiles', 'cloudSync', 'recSig', 'recPack', 'planOwnNear', 'planOwnHero', 'planRealDay', 'planDayOfTs', 'planSeenT', 'planDone', 'tripLocEnd', 'photoReplace', 'photoPlace', 'modeGrid', 'crewGet', 'photoLive', 'icoSvg', 'mateAdd', 'mateList', 'mateDel', 'mateBig', 'origFind', 'origGet', 'origCfg', 'sealRaw', 'openRaw', 'albumDayN', 'dayNameFix', 'albumPlan', 'spotMarkers', 'nmDeclutter', 'gapFill', 'gapUndo', 'trackGaps', 'hzKind', 'planRealSegs', 'tripAutoEnsure', 'albumRoll', 'planPast', 'mapHzArgs', 'destFx', 'cardDistStats', 'trackStats', 'recApply', 'permSheet', 'koNameInfo', 'koPlaceCC', 'koHanjaLoad', 'expWho', 'planAskName', 'permOf', 'permIsV', 'trSet', 'planPhotos', 'filmTripRange', 'filmInset', 'filmAutoStyle', 'photoPut', 'photoDel', 'photoList', 'planSave', 'planDel', 'planAll', 'planMerge', 'errSheet', 'trackAdd', 'trackLoad', 'trackStats', 'trackModes', 'flyFlags', 'planCopy', 'planPack', 'planUnpack', 'backupMake', 'backupLoad', 'goneMark', 'recMerge', 'trRoom', 'trSet', 'autoFix', 'autoSt', 'expCalc', 'expGuess', 'decoSync', 'planHeroAll', 'planHeroTake', 'tripMeSync', 'trLocOne', 'trLoginNeed', 'permIsV0', 'ptMake', 'ptOpen', 'ptWallTs', 'ptRoute', 'cRecordSheet', 'filmSplitSel', 'filmSplitAt', 'filmDirector', 'filmPhotoPlace', 'filmAt', 'FILM_STYLES', 'filmAiHero', 'vtGet', 'koHanjaWire', 'filmPath', 'filmCoverG', 'stepDayFeed', 'guestLink', 'guestDrop', 'shrinkImage', 'mapTiles', 'showPhoto', 'galleryOffer', 'stepSample', 'stepShake', 'gapAuto', 'photoPtsFill', 'ptFixDays'];
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.json': 'application/json', '.webmanifest': 'application/json', '.txt': 'text/plain; charset=utf-8' };
 
 // 저장소를 /mapdiary/ 주소로 띄움 (GitHub Pages와 같은 모양)
@@ -2675,6 +2675,31 @@ await test('대표 사진 · 가로 사진은 칸 높이를 맞추거나 전체�
   ok(r.fit2 && r.fitImg === 'contain', '글이 얹힌 여행 화면 칸은 사진 전체 + 흐린 바탕: ' + JSON.stringify(r));
   ok(r.pos3 === 'center 30%' && r.h3 === 440, '세로 사진은 칸 그대로, 위쪽을 더 남김: ' + JSON.stringify(r));
   noErr(page, '대표 사진 칸');
+});
+
+// ─── 판 -489: 여행사 상품 주소(하나투어 말고) → 일정 글 복사해 오는 길 · 붙여 넣은 일정표 출발일 (사용자 '모두투어 링크 넣기를 … 선택으로') ───
+await test('여행사 주소 · 모두투어 주소만 넣으면 가져오는 방법 · 일정 글을 붙이면 출발일·곳·참고 상품 (판 -489)', async page => {
+  await page.goto(BASE + '?plan=1'); await sleep(600);
+  const r = await page.evaluate(async () => {
+    const U = 'https://www.modetour.com/package/101136942?MLoc=99';
+    const T = ['여행기간', '2026.02.26(목)~ 2026.02.28(토) 2박 3일', '1일차', '2026/02/26(목)', '인천 → 후쿠오카 → 벳부', '여행의 모든 일정은 유동적이며 변경될 수 있습니다.', '인천 (ICN) 출발', '1시간 25분 소요',
+      '다자이후 이동', '다자이후텐만구', "- '학문의 신'을 모신 신사", '▷신사 앞 상점 거리', '다자이후텐만구는 일본 텐만구의 총본산지로 유명한 곳이다.', '더보기', '가마도지옥', '벳부만 전망대',
+      '확정호텔', '온야도 노노 벳부(4성급)', '식사', '중식 - 현지식, 석식 - 현지식', '2일차', '2026/02/27(금)', '긴린코호수', '아소 대관봉', '3일차', '2026/02/28(토)', '구마모토성', '씨사이드 모모치해변공원', '후쿠오카 (FUK) 출발', '18:45'].join('\n');
+    const a = __T.planAgencyOf(U), h = __T.planAgencyOf('https://www.hanatour.com/package/x?pkgCd=ABC123456'), b = __T.planAgencyOf('https://blog.naver.com/x/1');
+    const st = __T.planTextStart(T), P = __T.planBasicParse(T), names = P.it.map(x => x.n);
+    return { a: a && a.by, h, b, st, nd: P.nd, names };
+  });
+  ok(r.a === '모두투어' && r.h === null && r.b === null, '모두투어는 여행사, 하나투어·블로그는 원래 길: ' + JSON.stringify(r));
+  ok(r.st === '2026-02-26', '일정표 글에서 출발일: ' + r.st);
+  ok(r.nd === 3 && ['다자이후텐만구', '가마도지옥', '긴린코호수', '구마모토성', '씨사이드 모모치해변공원'].every(n => r.names.includes(n)), '날·곳: ' + JSON.stringify(r.names));
+  ok(!r.names.some(n => /^[-▷]|이다\.$|니다\.$|^더보기$|소요$|^2026/.test(n)), '설명 줄은 빼요: ' + JSON.stringify(r.names));
+  // 가져오기 창: 주소만 넣으면 안내, 글을 붙이면 계획(참고 상품·출발일)
+  await page.evaluate(() => __T.planImportSheet());
+  await sleep(300);
+  const g = await page.evaluate(async () => { const ta = document.querySelector('.sheet-bg textarea'); ta.value = 'https://www.modetour.com/package/101136942'; [...document.querySelectorAll('.sheet-bg button')].find(b => /AI 없이/.test(b.textContent)).click();
+    await new Promise(z => setTimeout(z, 300)); return { guide: /모두투어는 주소만으로는/.test(document.querySelector('.sheet-bg').textContent), open: [...document.querySelectorAll('.sheet-bg button')].some(b => /모두투어 상품 화면 열기/.test(b.textContent)) }; });
+  ok(g.guide && g.open, '주소만 넣으면 가져오는 방법과 상품 열기 단추: ' + JSON.stringify(g));
+  noErr(page, '여행사 주소');
 });
 
 // ─── 판 -485: 받은 사진이 받은 때 시각으로 다녀온 곳에 다시 (사용자 큐슈 3일차 '해변사진이. 마지막이네. 공항이 마지막인데' → '고쳐') ───

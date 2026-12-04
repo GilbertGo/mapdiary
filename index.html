@@ -4570,9 +4570,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.12.05-488-pblink';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.12.05-489-agency';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "포토북 위 오른쪽 보내기를 누르면 링크 하나가 만들어져요 · 받은 사람이 링크를 열면 같은 포토북을 옆으로 넘겨 봐요 · 앱이 없어도 돼요 · 고친 제목과 AI 글과 뺀 사진도 그대로 가요 · 처음 한 번은 사진을 올리느라 조금 걸려요 · 동영상은 아직 링크에 안 들어가요 · PDF는 더보기 안에 있어요";
+const UI_NOTES = "여행 계획 만들기에 모두투어 같은 여행사 상품 주소를 넣으면 일정 글을 가져오는 방법을 바로 알려 줘요 · 붙여 넣은 일정표의 출발일도 읽어요";
 window.MPD_VER = UI_VER;
 // 판 -296 (사용자 'MPD는 좀 불안해, 가끔씩 딴 화면으로 바뀌고 사진도 바뀌고'): 화면을 한 번이라도 만졌으면 앱이 저절로 다시 불러오지 않아요
 var MD_TOUCHED = false;
@@ -10658,6 +10658,15 @@ async function planShare(p) {   // 판 -96: 사용자 캡처 '초대 받았는�
   catch (e) { st.textContent = '⚠ 링크를 만들지 못했어요 · 인터넷을 확인하고 다시 눌러 주세요'; }
 }
 // ---------- 여행사 일정 읽기 ----------
+// 판 -489 (사용자 '모두투어 링크 넣기를 … 선택으로' · '일정표를 내 용도로는 붙일 수 있는데 일반 용도로는 안'): 하나투어 말고 여행사 상품 주소는
+//   여행사가 일정 자료를 바깥에서 못 읽게 막아 둬서(모두투어는 자기 사이트 열쇠가 있어야 줌) 주소만으로는 못 받아요 → 블로그로 잘못 읽지 말고,
+//   그 상품 화면을 열어 일정 글을 복사해 붙여 넣는 길을 바로 보여 줘요. 주소는 계획의 참고 상품(p.refs)으로 같이 남김
+var AGENCY = [[/(^|\.)modetour\.com$/, '모두투어'], [/(^|\.)ybtour\.co\.kr$/, '노랑풍선'], [/(^|\.)verygoodtour\.com$/, '참좋은여행'], [/(^|\.)lottetour\.com$/, '롯데관광'], [/(^|\.)kyowontour\.com$/, '교원투어'], [/(^|\.)hanjintour\.com$/, '한진관광'], [/(^|\.)onlinetour\.co\.kr$/, '온라인투어'], [/(^|\.)naeiltour\.co\.kr$/, '내일투어'], [/(^|\.)tourvis\.com$/, '투어비스'], [/tour\.interpark\.com$|(^|\.)nol\.(interpark|yanolja)\.com$/, '인터파크투어'], [/(^|\.)kkday\.com$/, 'KKday'], [/(^|\.)myrealtrip\.com$/, '마이리얼트립']];
+function planAgencyOf(s) { const m = /https?:\/\/[^\s"'<>]+/i.exec(String(s || '')); if (!m || planHanaCode(m[0])) return null; let h = ''; try { h = new URL(m[0]).hostname.toLowerCase(); } catch { return null; }
+  const a = AGENCY.find(([rx]) => rx.test(h)); return a ? { url: m[0], by: a[1], rest: String(s).replace(m[0], '').trim() } : null; }
+// 여행사 일정표 글에서 출발일(여행기간 2026.02.26 / 1일차 2026/02/26)
+function planTextStart(text) { const t = String(text || ''); const m = /(?:여행\s*기간|출발\s*일?|1\s*일\s*차|제\s*1\s*일|DAY\s*1)[^\d]{0,20}(20\d\d)[.\/-]\s*(\d{1,2})[.\/-]\s*(\d{1,2})/i.exec(t);
+  return m ? `${m[1]}-${String(+m[2]).padStart(2, '0')}-${String(+m[3]).padStart(2, '0')}` : ''; }
 function planBasicParse(text) {   // AI 없이: 'n일차'·'DAY n'로 날을 나누고, 줄마다 한 곳
   const items = []; let d = 0, maxD = 0;
   const junk = /^(상세보기|이전|다음|\d+\/\d+|호텔소개|식사|호텔|더보기|닫기|일정 전체펼침|상세내용을 확인해보세요|출입국 정보|호텔 투숙 및 휴식)$|^\d{4}\.\d{1,2}\.\d{1,2}|^\d{1,2}\/\d{1,2}\s*\(|^\d+시간\s*\d*분?|상세보기$|^TEL|^홈페이지|^객실시설|^부대시설|^■|^-\s|^※|^①|^②|^③/;
@@ -10666,6 +10675,7 @@ function planBasicParse(text) {   // AI 없이: 'n일차'·'DAY n'로 날을 나
     const dm = /^(?:제\s*)?(\d{1,2})\s*일\s*차|^day\s*(\d{1,2})|^제\s*(\d{1,2})\s*일/i.exec(line);
     if (dm) { d = Math.max(0, +(dm[1] || dm[2] || dm[3]) - 1); maxD = Math.max(maxD, d); continue; }
     if (line.length < 2 || line.length > 70) continue;
+    if (/^[-▷*■①-⑩♣💚☞※]|^(개요|관광포인트|홈페이지|확정호텔|현지교통|대형버스|유의|여행의 모든 일정|행사인원|식사|조식|중식|석식)(?=[\s:ㅣ|]|$)|[.。!~]$|니다\.?$|요\.?$|^\d+(\.\d+)?\s*(시간|분)\s*(\d+\s*분\s*)?소요$|^\d{4}[./]\d{2}[./]\d{2}/.test(line)) continue;   // 판 -489 여행사 일정표 설명 줄
     const tm = /(\d{1,2}):(\d{2})/.exec(line), t = tm ? `${String(+tm[1]).padStart(2, '0')}:${tm[2]}` : '';
     const n = line.replace(/(\d{1,2}):(\d{2})/, '').replace(/^[-·•▶■☞※\s]+/, '').trim(); if (n.length < 2) continue;
     const k = /조식|중식|석식|특식|식사|식당/.test(n) ? 'food' : /호텔|숙박|투숙|리조트/.test(n) ? 'stay' : /항공|공항|출발|도착|편\b|[A-Z0-9]{2}\d{3,4}/.test(n) ? 'fly' : /쇼|공연|마사지|체험/.test(n) ? 'show' : /이동|버스|열차|기차/.test(n) ? 'move' : 'spot';
@@ -11436,8 +11446,16 @@ function planLinkSheet() {
     el('button', { class: 'btn primary full', text: '넣기', onclick: go }));
 }
 function planImportSheet() {
-  const ta = el('textarea', { rows: 8, placeholder: '블로그 글 주소(여행·등산 후기)나 하나투어 상품 주소를 붙여 넣거나, 여행사 일정표의 글을 길게 눌러 복사해 붙여 넣으세요 (1일차, 2일차…가 들어 있으면 돼요)', style: 'width:100%;box-sizing:border-box;font:inherit;padding:10px;border-radius:12px;border:1px solid var(--line)' });
-  let file = null;
+  const ta = el('textarea', { rows: 8, placeholder: '블로그 글 주소(여행·등산 후기)나 여행사 상품 주소(하나투어·모두투어 등)를 붙여 넣거나, 여행사 일정표의 글을 길게 눌러 복사해 붙여 넣으세요 (1일차, 2일차…가 들어 있으면 돼요)', style: 'width:100%;box-sizing:border-box;font:inherit;padding:10px;border-radius:12px;border:1px solid var(--line)' });
+  let file = null, agRef = null;
+  const agBox = el('div');
+  const agGuide = ag => { ta.value = ''; ta.placeholder = `${ag.by} 일정 글을 여기에 붙여 넣으세요`;
+    agBox.replaceChildren(el('div', { class: 'js-line', style: 'display:block' },
+      el('b', { text: `${ag.by}는 주소만으로는 일정을 못 받아요` }), el('div', { class: 'sub', style: 'margin:4px 0 8px', text: '여행사가 일정 자료를 다른 앱에선 못 읽게 막아 뒀어요. 이렇게 하면 돼요:' }),
+      el('ol', { style: 'margin:0 0 10px 18px;padding:0;font-size:14px;line-height:1.6' }, el('li', { text: `아래 단추로 ${ag.by} 상품 화면을 열어요` }), el('li', { text: "'일정표 → 상세일정'에서 글을 길게 눌러 '모두 선택' → 복사" }), el('li', { text: '여기로 돌아와 위 칸에 붙여 넣고 읽기를 눌러요' })),
+      el('button', { class: 'btn line full', text: `${ag.by} 상품 화면 열기`, onclick: () => { try { window.open(ag.url, '_blank'); } catch { location.href = ag.url; } } }),
+      el('div', { class: 'sub', style: 'margin-top:6px', text: '상품 주소는 계획의 참고 상품으로 같이 남겨요 · 일정표 캡처 사진·PDF를 넣어도 돼요' })));
+    say(''); setTimeout(() => agBox.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 50); };
   const fIn = el('input', { type: 'file', accept: 'image/*,application/pdf,.txt', style: 'display:none', onchange: e => { file = e.target.files[0] || null; fLab.textContent = file ? `📎 ${file.name}` : ''; } });
   const fLab = el('div', { class: 'sub' }), stat = el('div', { class: 'sub', style: 'font-weight:700' });
   const hasKey = !!trBotKey();
@@ -11451,9 +11469,12 @@ function planImportSheet() {
   const end = () => { busy = false; t0 = 0; clearInterval(tick); bg.querySelectorAll('button').forEach(b => b.disabled = false); };
   const run0 = async ai => { if (busy) return; begin(); try { await run(ai); } finally { end(); } };
   const run = async ai => {
-    const text = ta.value.trim();
+    let text = ta.value.trim();
     if (!text && !file) return say('일정 글을 붙여 넣거나 캡처 사진·PDF를 넣어 주세요');
     if (!file && planLinkOpen(text)) { bg.remove(); return; }   // 받은 계획·일행 채팅 링크
+    const ag = !file && planAgencyOf(text);
+    if (ag && ag.rest.length < 80) { agRef = ag; agGuide(ag); return; }   // 판 -489 여행사 주소만 → 일정 글 복사해 오는 길
+    if (ag) { agRef = ag; text = ag.rest; }
     const hana = !file && planHanaCode(text);
     if (hana) {
       try { const p = await planHanaRun(hana, say); bg.remove(); location.href = './?plan=1&p=' + encodeURIComponent(p.id); }
@@ -11474,9 +11495,11 @@ function planImportSheet() {
     try {
       let r;
       if (ai) r = await planAiRead(text, file, say);
-      else { r = planBasicParse(text); r.name = ''; r.start = ''; }
+      else { r = planBasicParse(text); r.name = ''; r.start = planTextStart(text); }
+      if (!r.start) r.start = planTextStart(text);
       if (!r.it.length) return say('⚠ 일정에서 장소를 찾지 못했어요 · 1일차·2일차 같은 글이 들어 있는지 봐 주세요');
-      const p = { id: planNewId(), name: r.name || '새 여행 계획', start: r.start, nd: r.nd, it: r.it, at: Date.now(), src: ai ? 'ai' : 'text' };
+      const p = { id: planNewId(), name: r.name || (agRef ? `${agRef.by} 여행` : '새 여행 계획'), start: r.start, nd: r.nd, it: r.it, at: Date.now(), src: ai ? 'ai' : 'text' };
+      if (agRef) p.refs = [{ id: 'u' + Date.now(), by: agRef.by, n: (r.name || '여행상품').slice(0, 80), url: agRef.url }];   // 판 -489 상품 주소는 참고 상품으로
       if (ai) { await planGeocode(p, say); planNeighborFill(p); }
       planSave(p); bg.remove();
       location.href = './?plan=1&p=' + encodeURIComponent(p.id);
@@ -11490,7 +11513,7 @@ function planImportSheet() {
     el('div', { class: 'sub', text: '여행사 일정표 글이나 캡처 사진·PDF, 또는 블로그 글 주소를 넣으면 날마다 갈 곳을 지도에 놓아 드려요.' }),
     el('div', { class: 'sub', style: 'font-weight:700', text: '📝 블로그 글 주소(네이버·티스토리 등)도 돼요 · 등산 후기면 들머리 → ⛰ 정상 → 하산 차례로 등산 계획이 돼요' + (IN_NATIVE ? '' : ' (웹은 글 읽어 주는 곳 r.jina.ai를 거쳐요 · 주소만 보내요)') }),
     el('div', { class: 'sub', style: 'font-weight:700', text: IN_NATIVE ? '🔗 하나투어 상품 주소만 붙여 넣어도 돼요 · 아래 아무 단추나 누르세요' : '🔗 하나투어 상품 주소로 바로 만들기는 MPD 앱에서만 돼요(웹은 하나투어가 막아 둠)' }),
-    ta, el('button', { class: 'btn line small', text: '📎 캡처 사진 · PDF 넣기', onclick: () => fIn.click() }), fIn, fLab,
+    ta, agBox, el('button', { class: 'btn line small', text: '📎 캡처 사진 · PDF 넣기', onclick: () => fIn.click() }), fIn, fLab,
     hasKey ? el('button', { class: 'btn primary full', text: '✨ AI로 읽기 (Claude에 일정만 보내요)', onclick: () => run0(true) }) : el('div', { class: 'sub', text: 'AI로 읽으려면 ⚙ 설정의 Claude 열쇠가 필요해요(사진·PDF도 읽고 장소 위치까지 찾아요). 열쇠가 없으면 아래 단추로 글만 나눠요.' }),
     el('button', { class: 'btn line full', text: 'AI 없이 글만으로 나누기 (위치는 직접)', onclick: () => run0(false) }), stat);
 }
