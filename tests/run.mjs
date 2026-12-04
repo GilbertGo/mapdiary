@@ -3485,9 +3485,9 @@ await test('포토북 · 곳 이름·곳 번호·걸은 거리 (판 -478)', asyn
     for (let i = 0; i < P.length; i++) { x.fillStyle = `hsl(${i * 50},70%,50%)`; x.fillRect(0, 0, 64, 48); const b = await new Promise(z => cv.toBlob(z, 'image/jpeg', .9));
       await __T.photoPut({ id: 'pb' + i, t: id, ts: t0 + P[i][2] * 60e3, lat: P[i][0], lng: P[i][1], blob: b, thumb: '' }); }
     await __T.photoBook(id);
-    for (let k = 0; k < 60 && !(__T.photoBook._last && __T.photoBook._last.S.pages.length); k++) await new Promise(z => setTimeout(z, 500));
+    for (let k = 0; k < 60 && !(__T.photoBook._last && __T.photoBook._last.book.children.length); k++) await new Promise(z => setTimeout(z, 500));
     const L = __T.photoBook._last, d = L.days[0], cap = L.capFor;
-    return { foot: d.foot, win: !!d.win, nos: d.rest.map(r => r._g && r._g.no || 0), caps: d.rest.map(cap), pages: L.S.pages.length, title: d.title };
+    return { foot: d.foot, win: !!d.win, nos: d.rest.map(r => r._g && r._g.no || 0), caps: d.rest.map(cap), pages: L.book.children.length, title: d.title };
   });
   ok(r.pages >= 3, '쪽이 만들어져야 해요: ' + JSON.stringify(r));
   ok(r.foot === false, '여행 기록은 걸은 거리를 쓰지 않아요: ' + JSON.stringify(r));
@@ -3496,6 +3496,31 @@ await test('포토북 · 곳 이름·곳 번호·걸은 거리 (판 -478)', asyn
   ok(r.caps.includes('다자이후 텐만구'), '들른 곳 이름이 사진 밑에: ' + JSON.stringify(r.caps));
   ok(r.nos.filter(Boolean).length >= 1 && new Set(r.nos.filter(Boolean)).size < r.nos.filter(Boolean).length + 1, '곳 번호: ' + JSON.stringify(r.nos));
   noErr(page, '포토북');
+});
+
+// ─── 판 -482: 웹 포토북 — 동영상이 그 칸에서 재생, PDF엔 첫 장면(▶)으로 ───
+await test('웹 포토북 · 동영상 칸·PDF는 필요할 때 (판 -482)', async page => {
+  await page.goto(BASE + '?my=1'); await sleep(800);
+  const r = await page.evaluate(async () => {
+    const id = 'walk_pbvid1', set = (k, v) => localStorage.setItem(k, JSON.stringify(v)), t0 = new Date('2026-03-01T10:00:00+09:00').getTime(), tr = [];
+    for (let i = 0; i < 60; i++) tr.push([33.24 + i * 1e-4, 131.60 + i * 1e-4, t0 + i * 60e3, 20]);
+    set('track:' + id, tr); set('walkMode:' + id, 'travel'); set('trackName:' + id, '벳푸 시험');
+    const cv = document.createElement('canvas'); cv.width = 64; cv.height = 48; const x = cv.getContext('2d');
+    for (let i = 0; i < 5; i++) { x.fillStyle = `hsl(${i * 60},70%,50%)`; x.fillRect(0, 0, 64, 48); const b = await new Promise(z => cv.toBlob(z, 'image/jpeg', .9));
+      await __T.photoPut({ id: 'pv' + i, t: id, ts: t0 + i * 10 * 60e3, lat: 33.24 + i * 1e-3, lng: 131.60, blob: b, thumb: '' }); }
+    const th = cv.toDataURL('image/jpeg', .8);
+    await __T.photoPut({ id: 'vv1', t: id, ts: t0 + 25 * 60e3, lat: 33.242, lng: 131.60, v: 1, blob: new Blob([new Uint8Array(64)], { type: 'video/mp4' }), thumb: th });
+    await __T.photoBook(id);
+    for (let k = 0; k < 60 && !(__T.photoBook._last && __T.photoBook._last.book.children.length); k++) await new Promise(z => setTimeout(z, 500));
+    const L = __T.photoBook._last, bk = L.book, before = L.S.pages.length;
+    const P = await L.pdfPages();
+    return { pages: bk.children.length, vids: bk.querySelectorAll('video').length, chip: bk.textContent.includes('동영상 1'), pdfBefore: before, pdf: P.length, cover: !!bk.children[0].querySelector('img') };
+  });
+  ok(r.pages >= 4, '표지·날 첫 쪽·사진 쪽·다녀온 길: ' + JSON.stringify(r));
+  ok(r.vids === 1 && r.chip, '동영상 칸이 있어야 해요: ' + JSON.stringify(r));
+  ok(r.pdfBefore === 0 && r.pdf >= 3, 'PDF는 처음엔 안 그리고, 필요할 때 그려요: ' + JSON.stringify(r));
+  ok(r.cover, '표지 사진: ' + JSON.stringify(r));
+  noErr(page, '웹 포토북');
 });
 
 await browser.close();
