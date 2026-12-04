@@ -4526,9 +4526,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.12.05-480-recap';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.12.05-481-webbook';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "사진첩 앨범으로 1분짜리 돌아보기 영상을 만들어요 · 내 MPD 여행 칸 지난 사진에서 여행 찾기에서 앨범을 누르면 맨 위에 있어요";
+const UI_NOTES = "포토북을 휴대폰에서 옆으로 넘겨 보는 책으로 바꿨어요 · 동영상도 그 칸에서 바로 재생돼요 · PDF는 오른쪽 위 ⋯ 에서 만들어요";
 window.MPD_VER = UI_VER;
 // 판 -296 (사용자 'MPD는 좀 불안해, 가끔씩 딴 화면으로 바뀌고 사진도 바뀌고'): 화면을 한 번이라도 만졌으면 앱이 저절로 다시 불러오지 않아요
 var MD_TOUCHED = false;
@@ -11673,10 +11673,13 @@ async function pbSource(t, plan) {
     (ls.get('walkSummits:' + id, []) || []).forEach(q => q && Number.isFinite(q.lat) && pts.push({ n: String(q.n || '').trim(), lat: q.lat, lng: q.lng, r: 200 }));
     (ls.get('walkSpots:' + id, []) || []).forEach(q => q && Number.isFinite(q.lat) && !gen(q.n) && pts.push({ n: String(q.n).trim(), lat: q.lat, lng: q.lng, r: 200 }));
     if (tr.length) { if (!gen(wp.start)) pts.push({ n: String(wp.start).trim(), lat: tr[0][0], lng: tr[0][1], r: 150 }); if (!gen(wp.end)) pts.push({ n: String(wp.end).trim(), lat: tr[tr.length - 1][0], lng: tr[tr.length - 1][1], r: 150 }); }
-    const ph = (await photoImgs(id)).map(r => ({ id: r.id, ts: r.ts, m: String(r.m || '').trim(), la: r.gs ? NaN : r.lat, ln: r.gs ? NaN : r.lng, blob: r.blob || r.thumb }));   // 짐작 자리(gs)는 지도·이름에 안 씀
+    const all = await photoList(id), ph = all.filter(r => !r.v).map(r => ({ id: r.id, ts: r.ts, m: String(r.m || '').trim(), la: r.gs ? NaN : r.lat, ln: r.gs ? NaN : r.lng, blob: r.blob || r.thumb, rec: r }));   // 짐작 자리(gs)는 지도·이름에 안 씀
+    // 판 -481 웹 포토북: 동영상도(그 칸에서 재생). PDF엔 첫 장면(thumb)을 사진처럼 + ▶
+    const vids = []; for (const r of all.filter(r => r.v && r.blob)) { let tb = null; try { if (r.thumb) tb = await (await fetch(r.thumb)).blob(); } catch {}
+      vids.push({ id: r.id, ts: r.ts, m: String(r.m || '').trim(), la: r.gs ? NaN : r.lat, ln: r.gs ? NaN : r.lng, blob: tb, vid: r.blob, v: 1, rec: r }); }
     allPh.push(...ph);
     let made = 0; tr.forEach(q => { if (!Number.isFinite(q[3])) made++; });
-    days.push({ id, date: new Date(tr.length ? tr[0][2] : (ph[0] || {}).ts || Date.now()), ph, segs: tr.length > 1 ? [tr] : [], names, pts, note: String(ls.get('walkNote:' + id, '') || '').trim(),
+    days.push({ id, vids, date: new Date(tr.length ? tr[0][2] : (ph[0] || {}).ts || Date.now()), ph, segs: tr.length > 1 ? [tr] : [], names, pts, note: String(ls.get('walkNote:' + id, '') || '').trim(),
       mk: (modeOfT(id) || {}).k || '', car: (modeOfT(id) || {}).car || 15, made: tr.length > 1 && made > tr.length * .5 }); }
   // 판 -478: 여러 날 여행이 여러 곳을 다니면(날마다 장소가 다르면) 한 곳 이름을 표지에 쓰지 않음, 같으면 앞 이름 하나만(잘리지 않게)
   const wOf = id => String(((ls.get('walkWhere:' + id, null) || {}).n) || '').trim().split(/[\s,·]+/)[0] || '';
@@ -11718,22 +11721,23 @@ async function fileSaveAny(blob, fname, mime) {   // 앱: 다운로드 폴더(�
 async function photoBook(t, plan) {
   toast('포토북 만드는 중…');
   const src = await pbSource(t, plan); if (!src) return;
-  const days = src.days.filter(d => d.ph.length || d.segs.length); if (!days.some(d => d.ph.length)) { toast('사진이 있어야 포토북을 만들 수 있어요'); return; }
+  src.days.forEach(d => { d.vids = d.vids || []; });
+  const days = src.days.filter(d => d.ph.length || d.vids.length || d.segs.length); if (!days.some(d => d.ph.length || d.vids.length)) { toast('사진이 있어야 포토북을 만들 수 있어요'); return; }
   const many = days.length > 1, pad = n => String(n).padStart(2, '0'), WK = '일월화수목금토';
   const dLab = d => `${d.getMonth() + 1}월 ${d.getDate()}일 (${WK[d.getDay()]})`, d0 = src.d0, dL = days[days.length - 1].date;
   const range = `${d0.getFullYear()}.${pad(d0.getMonth() + 1)}.${pad(d0.getDate())}` + (many ? ` – ${pad(dL.getMonth() + 1)}.${pad(dL.getDate())}` : '');
   const nn = src.nd > 1 ? `${src.nd - 1}박 ${src.nd}일` : '';
   const evenPick = (L, n) => L.length <= n ? L.slice() : [...Array(n).keys()].map(i => L[Math.round(i * (L.length - 1) / (n - 1))]);
-  days.forEach(d => { d.ph.sort((a, b) => a.ts - b.ts); d.pick = evenPick(d.ph, 24); d.text = d.note ? d.note.split('\n').slice(0, 3).join(' ') : (d.pick.map(r => r.m).filter(Boolean).slice(0, 2).join(' · ') || (d.names.length ? d.names.slice(0, 4).join(' · ') + (d.names.length > 4 ? ' …' : '') : ''));
+  days.forEach(d => { d.ph.sort((a, b) => a.ts - b.ts); const nv = Math.min(8, d.vids.length); d.pick = [...evenPick(d.ph, 24 - nv), ...d.vids.slice().sort((a, b) => a.ts - b.ts).slice(0, nv)].sort((a, b) => a.ts - b.ts);   // 판 -481: 동영상은 날마다 8개까지 늘 넣음 d.text = d.note ? d.note.split('\n').slice(0, 3).join(' ') : (d.pick.map(r => r.m).filter(Boolean).slice(0, 2).join(' · ') || (d.names.length ? d.names.slice(0, 4).join(' · ') + (d.names.length > 4 ? ' …' : '') : ''));
     d.walk = d.segs.reduce((s, tr) => { try { return s + (trackStats(tr, d.car || 15).walk || 0); } catch { return s; } }, 0);
     // 판 -479 (사용자 큐슈 포토북 '21.5km나 함께 걸었습니다' — 버스로 간 길을 걸은 것으로 셌음): '걸은 거리'는 GPS로 잰 걷기·산행·달리기·자전거 기록에서만.
     //   여행·데이트·일상, 사진으로 만든 길(고도 없는 점), 여행 계획은 걸은 거리를 쓰지 않음(차·버스를 걷기로 잘못 셀 수 있어요)
     d.foot = !plan && ['hike', 'trek', 'run', 'bike', 'backpack'].includes(d.mk) && !d.made && d.walk >= 100;
     d.did = ((MODES.find(m => m.k === d.mk) || {}).did || '걸은') + ' 거리'; });
-  const allPh = days.flatMap(d => d.ph), cover = (src.coverId != null && allPh.find(r => String(r.id) === String(src.coverId))) || allPh.find(r => r.m) || allPh[Math.floor(allPh.length / 2)];
+  const allPh = days.flatMap(d => d.ph), cover = (src.coverId != null && allPh.find(r => String(r.id) === String(src.coverId))) || allPh.find(r => r.m) || allPh[Math.floor(allPh.length / 2)] || days.flatMap(d => d.vids)[0];
   // 판 -479 사진 묶음(같은 곳 300m·2시간 안) = 지도 번호 하나 = 사진 밑 장소 이름 하나 (사용자 '사진 아래 시간표시보다는 다른정보가 필요')
   const realLL = r => Number.isFinite(r.la) && Number.isFinite(r.ln);
-  days.forEach(d => { const picks = d.pick, hp = picks.length > 1 ? picks.filter(r => r !== cover) : picks;
+  days.forEach(d => { const picks = d.pick, pp = picks.filter(r => !r.v), hp = pp.length > 1 ? pp.filter(r => r !== cover) : pp;
     d.hero = hp.length ? hp.reduce((b, r) => (r.m && !b.m ? r : b), hp[Math.floor(hp.length / 2)]) : null; d.rest = picks.filter(r => r !== d.hero);
     // 비행기로 간 날은 지도를 도착한 곳에 맞춤(출발 공항까지 넣으면 여행지가 작은 점이 됨): 비행으로 나뉜 조각 가운데 사진이 가장 많은 조각
     d.win = null;
@@ -11760,7 +11764,7 @@ async function photoBook(t, plan) {
       try { n = await stayKo(n); } catch {}
       g.n = String(n || '').trim().slice(0, 24); if (g.n) got++; }
     days.forEach(d => { if (!d.names.length) d.title = named(d).slice(0, 2).join(' · '); });
-    if (net) prog.textContent = `${S.pages.length}쪽 · 아래로 넘겨 보세요`;
+    if (net) prog.textContent = '';
     return net > 0 && got > 0;
   }
   const S = { title: src.title, sub: [nn && !String(src.title).replace(/\s/g, '').includes(nn.replace(/\s/g, '')) ? nn : '', src.where].filter(Boolean).join(' · '), pages: [], ai: false, story: (days.find(d => d.note) || {}).note ? days.find(d => d.note).note.split('\n').slice(0, 3).join(' ') : (allPh.map(r => r.m).filter(Boolean).slice(0, 3).join(' · ') || days[0].text || ''), end: '' };
@@ -11774,9 +11778,10 @@ async function photoBook(t, plan) {
   const toJpeg = c => new Promise(r => c.toBlob(r, 'image/jpeg', .88));
   const prog = el('div', { class: 'sub', style: 'font-size:13px;text-align:center;margin:8px 0' });
   const waitTx = el('div', { style: 'font-size:17px;font-weight:700;color:#1B2B3A;margin-top:18px;line-height:1.5' });   // 판 -280: 만드는 동안 가운데 큰 모래시계
-  const wait = el('div', { style: 'position:fixed;left:0;right:0;top:34%;text-align:center;z-index:2;pointer-events:none' }, el('div', { class: 'pb-hg', text: '⏳' }), waitTx);
+  const wait = el('div', { style: 'position:fixed;left:50%;transform:translateX(-50%);top:30%;text-align:center;z-index:4;pointer-events:none;background:rgba(255,255,255,.96);border-radius:24px;padding:22px 26px;width:min(80%,360px);box-shadow:0 10px 40px rgba(0,0,0,.3)' }, el('div', { class: 'pb-hg', text: '⏳' }), waitTx);
   if (!document.getElementById('pbHgCss')) document.head.append(el('style', { id: 'pbHgCss', text: '.pb-hg{font-size:96px;line-height:1;display:inline-block;animation:pbHg 1.6s ease-in-out infinite}@keyframes pbHg{0%,40%{transform:rotate(0)}60%,100%{transform:rotate(180deg)}}@media (prefers-reduced-motion:reduce){.pb-hg{animation:none}}' }));
   const busy = on => { wait.hidden = !on; prog.style.visibility = on ? 'hidden' : ''; if (on) waitTx.textContent = prog.textContent || '포토북 만드는 중…'; };
+  wait.hidden = true;
   new MutationObserver(() => { waitTx.textContent = prog.textContent; }).observe(prog, { childList: true, characterData: true, subtree: true });
   try { famFont(); } catch {}
   const FS = `'Gowun Batang',${F}`;
@@ -11810,8 +11815,9 @@ async function photoBook(t, plan) {
   // 판 -479 (사용자 '사진 아래 시간표시보다는 다른정보가 필요'): 사진 밑엔 시각 대신 내 사진 메모 → 그 곳 이름(같은 곳 첫 사진에만). 받은 사진은 시각이 틀릴 수도 있어서 시각은 안 씀
   const capFor = r => r.m || (r._g && r._g.ph[0] === r ? r._g.n : '') || '', noOf = r => (r._g && r._g.no ? String(r._g.no) : '');
   const SB = '#EEF4F2', BAR = '#FF8A6B', PK = '#FFC9A8';   // 판 -279: 포토스토리 카드와 같은 옷
+  function playMark(g, cx, cy, R) { g.save(); g.beginPath(); g.arc(cx, cy, R, 0, 7); g.fillStyle = 'rgba(0,0,0,.5)'; g.fill(); g.lineWidth = 4; g.strokeStyle = '#fff'; g.stroke(); g.fillStyle = '#fff'; g.beginPath(); g.moveTo(cx - R * .3, cy - R * .45); g.lineTo(cx + R * .5, cy); g.lineTo(cx - R * .3, cy + R * .45); g.fill(); g.restore(); }   // 판 -481 PDF의 동영상 칸
   async function photoCell(g, r, x, y, w, h, cap, no) {   // 둥근 사진 + 번호 딱지 + 아래 작은 글
-    const bm = await bmOf(r); fit(g, bm, x, y, w, h, 26); bm && bm.close && bm.close();
+    const bm = await bmOf(r); fit(g, bm, x, y, w, h, 26); bm && bm.close && bm.close(); if (r.v) playMark(g, x + w / 2, y + h / 2, Math.min(56, w / 5));
     if (no) { g.beginPath(); g.arc(x + 38, y + 38, 24, 0, 7); g.fillStyle = 'rgba(27,43,58,.86)'; g.fill(); g.lineWidth = 3; g.strokeStyle = '#fff'; g.stroke(); g.fillStyle = '#fff'; g.font = `800 23px ${F}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(no, x + 38, y + 39); g.textAlign = 'left'; g.textBaseline = 'alphabetic'; }
     if (cap) { g.fillStyle = INK; g.font = `600 30px ${F}`; g.fillText(wrap(g, cap, w - 6, 1)[0], x + 4, y + h + 42); }
   }
@@ -11836,7 +11842,7 @@ async function photoBook(t, plan) {
       g.save(); g.filter = 'blur(40px)'; g.drawImage(bm, (W - bm.width * k) / 2, (H - bm.height * k) / 2, bm.width * k, bm.height * k); g.restore(); g.fillStyle = 'rgba(0,0,0,.45)'; g.fillRect(0, 0, W, H);   // 흐림을 못 하는 브라우저도 어둡게는 깔려요
       g.drawImage(bm, 0, Math.round((H - dh) / 2 - 120), W, dh); }
     else fit(g, bm, 0, 0, W, H, 0);
-    bm && bm.close && bm.close();
+    bm && bm.close && bm.close(); if (r.v) playMark(g, W / 2, H / 2 - 120, 70);
     const gr = g.createLinearGradient(0, H * .55, 0, H); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,.72)'); g.fillStyle = gr; g.fillRect(0, H * .55, W, H * .45);
     g.fillStyle = PK; g.font = `700 34px ${F}`; g.fillText(head, P + 6, H - 230);
     g.fillStyle = '#fff'; g.font = `800 64px ${F}`; wrap(g, cap, W - P * 2, 2).forEach((l, i) => g.fillText(l, P + 6, H - 150 + i * 78));
@@ -11845,7 +11851,7 @@ async function photoBook(t, plan) {
   }
   const LAYOUT = [3, 2, 4, 1, 3, 2];   // 사진 쪽 모양을 돌아가며: 큰 1+작은 2 / 나란히 2 / 2×2 / 한 장 가득
   async function build() {
-    busy(true); list.style.opacity = '.25';
+    busy(true); prog.textContent = 'PDF 만드는 중…';
     S.pages = []; let no = 1; const push = async c => { S.pages.push({ c, blob: await toJpeg(c) }); };
     const plan2 = days.map(d => { let n = d.rest.length, k = 0, li = 0; while (n > 0) { n -= LAYOUT[li++ % LAYOUT.length]; k++; } return 1 + k; });   // 판 -282: 날마다 쪽 수
     const total = 2 + plan2.reduce((a, b) => a + b, 0);
@@ -11893,10 +11899,10 @@ async function photoBook(t, plan) {
         g.fillStyle = INK; g.font = `500 30px ${F}`; wrap(g, nm.slice(0, 8).join(' · '), W - P * 2, 2).forEach(l => { if (y < H - 140) { g.fillText(l, P, y); y += 44; } }); y += 18; });
       if (y < H - 380) { const strip = evenPick(allPh.filter(r => r !== cover), 3), sw = Math.floor((W - P * 2 - 48) / 3), sh = Math.min(sw, H - 110 - y); for (let j = 0; j < strip.length; j++) { const b2 = await bmOf(strip[j]); fit(g, b2, P + j * (sw + 24), y, sw, sh, 26); b2 && b2.close && b2.close(); } }
       sFoot(g, no); await push(c); }
-    prog.textContent = `${S.pages.length}쪽 · 아래로 넘겨 보세요`; busy(false); list.style.opacity = '';
+    prog.textContent = ''; busy(false);
   }
   async function aiWrite() {
-    const key = trBotKey(); if (!key) return; prog.textContent = '✨ AI가 사진을 보고 날마다 글을 쓰는 중…'; busy(true); list.style.opacity = '.25';
+    const key = trBotKey(); if (!key) return; prog.textContent = '✨ AI가 사진을 보고 날마다 글을 쓰는 중…'; busy(true);
     try {
       const content = []; let nImg = 0;
       // 판 -479 (큐슈 포토북: 사진 한 장만 보고 '다섯 사람이 나란히 걸었어요'·'21.5km나 걸었습니다'를 지어냄): 날마다 다른 곳 사진 3장까지(대표 + 곳마다), 거리는 걷기 기록에서만
@@ -11913,38 +11919,145 @@ async function photoBook(t, plan) {
       const tb = (res.content || []).filter(q => q.type === 'text').map(q => q.text).join(''), j = JSON.parse((/\{[\s\S]*\}/.exec(tb) || ['{}'])[0]);
       if (j.title) S.title = String(j.title).trim().slice(0, 40); if (Array.isArray(j.days)) j.days.forEach((s, i) => { if (!days[i] || !s) return; if (typeof s === 'string') days[i].text = s.trim().slice(0, 200); else { if (s.text) days[i].text = String(s.text).trim().slice(0, 200); if (s.title) days[i].title = String(s.title).trim().slice(0, 24); } });
       if (j.story) S.story = String(j.story).trim().slice(0, 240); if (j.end) S.end = String(j.end).trim().slice(0, 160); S.ai = true;
-      await build(); paint();
-    } catch (e) { busy(false); list.style.opacity = ''; prog.textContent = '⚠ AI 글을 못 받았어요 · 기록 글로 만들었어요' + (e && e.message ? ` (${String(e.message).slice(0, 60)})` : ''); }
+      S.stale = true; busy(false); prog.textContent = ''; webBuild();
+    } catch (e) { busy(false); prog.textContent = '⚠ AI 글을 못 받았어요 · 기록 글로 만들었어요' + (e && e.message ? ` (${String(e.message).slice(0, 60)})` : ''); }
   }
   const fbase = () => `MapDiary_photobook_${range.slice(0, 10).replace(/\./g, '')}`;
   let pdf = null;
-  async function makePdf() { const L = []; for (const p of S.pages) L.push({ bytes: new Uint8Array(await p.blob.arrayBuffer()), w: W, h: H }); pdf = pdfFromJpegs(L, 540, 960); return pdf; }
-  const list = el('div', { style: 'display:flex;flex-direction:column;gap:14px' });
-  function paint() { pdf = null; if (S.ttlEl) S.ttlEl.textContent = S.pages.length ? `포토북 · ${S.pages.length}쪽` : '포토북'; list.replaceChildren(...S.pages.map((p, i) => { const im = el('img', { alt: `${i + 1}쪽`, style: 'width:100%;display:block;border-radius:14px;box-shadow:0 6px 22px rgba(16,42,67,.14);background:#E3EAF2' }); im.src = URL.createObjectURL(p.blob); return im; })); }
+  // 판 -481 PDF는 필요할 때만 그려요(보내기·저장·쪽 사진). 글·제목이 바뀌면 다시
+  async function pdfPages() { if (!S.pages.length || S.stale) { await build(); S.stale = false; pdf = null; } return S.pages; }
+  async function makePdf() { const L = []; for (const p of await pdfPages()) L.push({ bytes: new Uint8Array(await p.blob.arrayBuffer()), w: W, h: H }); pdf = pdfFromJpegs(L, 540, 960); return pdf; }
   const send = async () => { const b = pdf || await makePdf(), f = new File([b], fbase() + '.pdf', { type: 'application/pdf' });
     try { if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: S.title }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
     const m = await fileSaveAny(b, fbase() + '.pdf', 'application/pdf'); m && toast(m + ' · 공유 창을 못 열었어요'); };
   const save = async () => { const m = await fileSaveAny(pdf || await makePdf(), fbase() + '.pdf', 'application/pdf'); m && toast(m); };
   const row = (txt, on) => el('button', { class: 'n-row', style: 'width:100%;border:none;font:inherit;font-weight:600;text-align:left', onclick: on }, txt);
   const more = () => { const m = labSheet('포토북',
-      row('쪽마다 사진으로 저장', () => { m.remove(); savePhotos(S.pages.map(p => ({ blob: p.blob })), fbase()); }),
-      row('표지 제목 고치기', async () => { m.remove(); const v = prompt('표지 제목', S.title); if (v == null || !v.trim()) return; S.title = v.trim(); await build(); paint(); }),
+      row('PDF로 보내기', () => { m.remove(); send(); }),
+      row('PDF로 저장', () => { m.remove(); save(); }),
+      row('쪽마다 사진으로 저장', async () => { m.remove(); const P = await pdfPages(); savePhotos(P.map(p => ({ blob: p.blob })), fbase()); }),
+      row('표지 제목 고치기', () => { m.remove(); const v = prompt('표지 제목', S.title); if (v == null || !v.trim()) return; S.title = v.trim(); S.stale = true; webBuild(); }),
       trBotKey() ? row(S.ai ? 'AI로 다시 쓰기' : 'AI로 글 쓰기', () => { m.remove(); aiWrite(); }) : null,
-      el('div', { class: 'sub', style: 'font-size:12.5px;padding:10px 4px 0;line-height:1.5', text: '종이 포토북: 저장한 PDF나 쪽 사진을 인쇄 업체(스냅스·포토몬 등) 앱에 올려 주문하세요 · 이 앱이 주문하지는 않아요' })); };
-  const bg = el('div', { class: 'sheet-bg pb-bg', style: 'z-index:4300;background:#F2F5F9;align-items:stretch' });
-  const btn = (txt, on) => el('button', { type: 'button', onclick: on, style: 'flex:1;height:56px;border-radius:16px;border:none;font:inherit;font-weight:700;font-size:17px' }, txt);
-  const bar = el('div', { style: 'position:fixed;left:0;right:0;bottom:0;display:flex;gap:10px;padding:12px 16px calc(14px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid #E6EBF1;max-width:520px;margin:0 auto' }, btn('보내기 (PDF)', send), btn('저장', save));
-  const [b1, b2] = bar.children; b1.style.background = '#2563EB'; b1.style.color = '#fff'; b1.style.flex = '1.8'; b2.style.background = '#E8EFFB'; b2.style.color = '#2563EB';
-  bg.append(el('div', { class: 'sheet', role: 'dialog', 'aria-label': '포토북', style: 'max-width:520px;width:100%;margin:0 auto;min-height:100%;border-radius:0;background:#F2F5F9;padding:14px 16px 110px;box-shadow:none' },
-    el('div', { style: 'display:flex;align-items:center;gap:12px;margin-bottom:10px' },
-      el('button', { class: 'n-ib', type: 'button', 'aria-label': '닫기', onclick: () => bg.remove() }, cSvg('x', 20)),
-      (S.ttlEl = el('b', { style: 'flex:1;font-size:21px', text: '포토북' })),
-      el('button', { class: 'n-ib', type: 'button', 'aria-label': '더보기', onclick: more }, cSvg('more', 20))), prog, list, wait), bar);
+      el('div', { class: 'sub', style: 'font-size:12.5px;padding:10px 4px 0;line-height:1.5', text: 'PDF에선 동영상이 첫 장면 사진(▶)으로 들어가요 · 종이 포토북: 저장한 PDF나 쪽 사진을 인쇄 업체(스냅스·포토몬 등) 앱에 올려 주문하세요' })); };
+  // ---------- 판 -481 🎞 웹 포토북 (사용자 '포토북에 동영상도 저장되면 좋겠다' → 웹 포토북 시안 → '해') ----------
+  //   휴대폰 한 화면 = 한 쪽, 옆으로 넘김. 표지 → 날마다 첫 쪽(큰 사진·제목·움직이는 지도·글) → 사진·동영상 쪽(동영상은 그 칸에서 소리 없이 재생, 누르면 소리) → 다녀온 길
+  //   사진을 누르면 크게(showPhoto). 지도는 그 쪽이 보일 때 처음 그려요. 이 휴대폰 안에서만(링크로 보내기는 다음 단계, 동영상은 올릴 창구가 있어야 함)
+  if (!document.getElementById('pbwCss')) document.head.append(el('style', { id: 'pbwCss', text: `
+.pbw-book{position:fixed;inset:0;margin:0 auto;max-width:520px;display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;background:#111;scrollbar-width:none;overscroll-behavior:contain}
+.pbw-book::-webkit-scrollbar{display:none}
+.pbw-pg{flex:0 0 100%;height:100%;scroll-snap-align:start;scroll-snap-stop:always;position:relative;overflow-y:auto;overflow-x:hidden;background:#F6F3EE;color:#1B2B3A}
+.pbw-bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.pbw-shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.35) 0,rgba(0,0,0,0) 22%,rgba(0,0,0,0) 45%,rgba(0,0,0,.78) 100%);pointer-events:none}
+.pbw-ct{position:absolute;left:24px;right:24px;bottom:calc(96px + env(safe-area-inset-bottom));color:#fff}
+.pbw-k{color:#FFC9A8;font-size:13px;font-weight:800;letter-spacing:.05em}
+.pbw-t{font-size:32px;font-weight:900;line-height:1.22;margin:8px 0 10px;text-shadow:0 2px 14px rgba(0,0,0,.35);word-break:keep-all}
+.pbw-t2{font-size:25px;font-weight:900;line-height:1.25;margin-top:4px;text-shadow:0 2px 12px rgba(0,0,0,.35);word-break:keep-all}
+.pbw-s{font-size:14.5px;opacity:.92;margin-top:4px}
+.pbw-chips{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}.pbw-chips span{background:rgba(255,255,255,.22);backdrop-filter:blur(6px);border-radius:99px;padding:6px 12px;font-size:13px;font-weight:700}
+.pbw-swipe{position:absolute;right:22px;bottom:calc(58px + env(safe-area-inset-bottom));color:#fff;font-size:13px;opacity:.85}
+.pbw-hero{position:relative;height:42vh;min-height:260px;cursor:pointer}
+.pbw-ht{position:absolute;left:20px;right:20px;bottom:16px;color:#fff}
+.pbw-map{margin:14px 16px 0;height:30vh;min-height:190px;border-radius:20px;overflow:hidden;background:#E4EAEF;box-shadow:0 2px 10px rgba(16,42,67,.08)}
+.pbw-txt{margin:16px 22px 90px;font-size:15.5px;line-height:1.62;border-left:4px solid #FF8A6B;padding-left:14px;white-space:pre-line}
+.pbw-hd{padding:calc(60px + env(safe-area-inset-top)) 20px 10px;font-size:13px;font-weight:800;color:#FF6B4A}
+.pbw-hd b{display:block;color:#1B2B3A;font-size:21px;margin-top:4px;word-break:keep-all}
+.pbw-gr{display:grid;gap:10px;padding:0 16px 90px}
+.pbw-c{position:relative;min-width:0}
+.pbw-m{position:relative;border-radius:18px;overflow:hidden;background:#DDE3E8;cursor:pointer}
+.pbw-m img,.pbw-m video{width:100%;height:100%;object-fit:cover;display:block}
+.pbw-no{position:absolute;top:10px;left:10px;width:24px;height:24px;border-radius:50%;background:rgba(27,43,58,.86);border:2px solid #fff;color:#fff;font-size:12px;font-weight:800;display:flex;align-items:center;justify-content:center}
+.pbw-no.on-map{position:static;transform:translate(-12px,-12px)}
+.pbw-vt{position:absolute;top:10px;right:10px;background:rgba(0,0,0,.45);color:#fff;border-radius:99px;padding:4px 10px;font-size:12px;font-weight:800;pointer-events:none}
+.pbw-snd{position:absolute;right:10px;bottom:10px;width:34px;height:34px;border-radius:50%;background:rgba(0,0,0,.45);color:#fff;border:none;font-size:15px}
+.pbw-cap{font-size:14.5px;font-weight:700;margin:7px 4px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pbw-end{padding:calc(56px + env(safe-area-inset-top)) 18px 90px}
+.pbw-end h2{font-size:30px;font-weight:900;margin:6px 0 14px;color:#1B2B3A}
+.pbw-tl{display:flex;gap:10px;margin-top:14px}.pbw-tl div{flex:1;background:#fff;border-radius:16px;padding:12px 14px}.pbw-tl b{display:block;font-size:20px}.pbw-tl span{font-size:12px;color:#7B8794}
+.pbw-dn{margin-top:14px;font-size:14.5px;line-height:1.55}.pbw-dn i{display:block;font-style:normal;color:#FF6B4A;font-weight:800;font-size:12.5px;margin-top:10px}
+.pbw-top{position:fixed;left:0;right:0;top:calc(12px + env(safe-area-inset-top));max-width:520px;margin:0 auto;display:flex;gap:8px;padding:0 14px;z-index:3;pointer-events:none}
+.pbw-top button{pointer-events:auto;width:38px;height:38px;border-radius:50%;border:none;background:rgba(0,0,0,.38);color:#fff;display:flex;align-items:center;justify-content:center}
+.pbw-pill{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(22px + env(safe-area-inset-bottom));background:rgba(0,0,0,.45);color:#fff;font-size:12.5px;font-weight:700;border-radius:99px;padding:5px 12px;z-index:3;pointer-events:none}
+.pbw-prog{position:fixed;left:50%;transform:translateX(-50%);top:calc(60px + env(safe-area-inset-top));background:rgba(27,43,58,.82);color:#fff;font-size:12.5px;border-radius:99px;padding:6px 12px;z-index:3;pointer-events:none;max-width:86%;text-align:center}
+.pbw-prog:empty{display:none}` }));
+  const URLS = [], uOf = b => { const u = URL.createObjectURL(b); URLS.push(u); return u; };
+  const recs = days.flatMap(d => d.pick).filter(r => r.rec).map(r => r.rec), big = r => { if (r && r.rec) try { showPhoto(r.rec, recs); } catch {} };
+  const imgOf = (r, cls) => { const i = el('img', { class: cls || '', alt: r && r.m || '사진', decoding: 'async' }); if (r) blobOf(r).then(b => { if (b) i.src = uOf(b); }).catch(() => {}); return i; };
+  function media(r) {   // 사진 또는 동영상 한 칸(동영상은 소리 없이 재생, 누르면 소리 켜고 끄기)
+    const m = el('div', { class: 'pbw-m' });
+    if (r.v && r.vid) { const v = el('video', { muted: true, playsinline: true, loop: true, preload: 'metadata', poster: r.rec && r.rec.thumb || '' }); v.muted = true; v.setAttribute('playsinline', ''); v.setAttribute('webkit-playsinline', ''); v.src = uOf(r.vid);
+      const snd = el('button', { class: 'pbw-snd', type: 'button', 'aria-label': '소리', text: '🔇' });
+      const tog = e => { e.stopPropagation(); const on = v.muted; book.querySelectorAll('video').forEach(o => { o.muted = true; }); book.querySelectorAll('.pbw-snd').forEach(b => { b.textContent = '🔇'; }); v.muted = !on; snd.textContent = on ? '🔊' : '🔇'; v.play().catch(() => {}); };
+      snd.onclick = tog; m.onclick = tog; m.append(v, el('span', { class: 'pbw-vt', text: '▶ 동영상' }), snd); }
+    else { m.append(imgOf(r)); m.onclick = () => big(r); }
+    if (noOf(r)) m.append(el('span', { class: 'pbw-no', text: noOf(r) }));
+    return m;
+  }
+  const cell = (r, h) => { const m = media(r); m.style.height = h; const c = capFor(r); return el('div', { class: 'pbw-c' }, m, c ? el('div', { class: 'pbw-cap', text: c }) : null); };
+  const maps = [];
+  function mapInit(o) {
+    if (o.m || !window.L || !o.el.isConnected) return; let m; try { m = L.map(o.el, { zoomControl: false, attributionControl: false }); o.m = m; mdTileLayer().addTo(m); } catch { return; }
+    const inW = q => !o.win || (q[2] >= o.win[0] && q[2] <= o.win[1]), B = [];
+    o.segs.forEach(tr => { const L2 = tr.filter(q => q && Number.isFinite(q[0])).map(q => [q[0], q[1]]); if (L2.length < 2) return;
+      L.polyline(L2, { color: '#fff', weight: 7, opacity: .9 }).addTo(m); L.polyline(L2, { color: '#FF6B4A', weight: 4 }).addTo(m); tr.forEach(q => { if (q && Number.isFinite(q[0]) && inW(q)) B.push([q[0], q[1]]); }); });
+    o.marks.forEach(k => { L.marker([k.la, k.ln], { icon: L.divIcon({ className: '', iconSize: [0, 0], html: `<b class="pbw-no on-map">${k.no}</b>` }) }).addTo(m); B.push([k.la, k.ln]); });
+    if (B.length > 1) m.fitBounds(L.latLngBounds(B), { padding: [26, 26], maxZoom: 16 }); else if (B.length) m.setView(B[0], 14); else m.setView([36.5, 127.8], 6);
+    setTimeout(() => { try { m.invalidateSize(); } catch {} }, 80);
+  }
+  const book = el('div', { class: 'pbw-book' }), pill = el('div', { class: 'pbw-pill' });
+  let io = null;
+  function webBuild() {
+    maps.forEach(o => { try { o.m && o.m.remove(); } catch {} }); maps.length = 0; book.querySelectorAll('video').forEach(v => { try { v.pause(); } catch {} });
+    const P = [], sec = (...k) => el('section', { class: 'pbw-pg' }, ...k), nV = days.reduce((s, d) => s + d.vids.length, 0);
+    // 표지
+    { const cv = sec(cover ? imgOf(cover, 'pbw-bg') : null, el('div', { class: 'pbw-shade' }),
+        el('div', { class: 'pbw-ct' }, el('div', { class: 'pbw-k', text: 'PHOTO BOOK' }), el('div', { class: 'pbw-t', text: S.title }), el('div', { class: 'pbw-s', text: [range, S.sub].filter(Boolean).join('  ·  ') }),
+          el('div', { class: 'pbw-chips' }, allPh.length ? el('span', { text: `사진 ${allPh.length}` }) : null, nV ? el('span', { text: `▶ 동영상 ${nV}` }) : null)),
+        el('div', { class: 'pbw-swipe', text: '옆으로 넘겨 보세요 →' })); cv.style.background = '#2B3440'; if (cover) cv.firstChild.onclick = () => big(cover); P.push(cv); }
+    days.forEach((d, di) => {
+      const head = many ? `DAY ${di + 1}  ·  ${dLab(d.date)}` : dLab(d.date), marks = d.groups.filter(q => q.no).map(q => ({ la: q.la, ln: q.ln, no: q.no })), nPl = d.groups.filter(q => q.la != null).length;
+      const meta = [d.foot ? `${d.did} ${(d.walk / 1000).toFixed(1)}km` : '', nPl > 1 ? `${nPl}곳` : '', d.ph.length ? `사진 ${d.ph.length}장` : '', d.vids.length ? `동영상 ${d.vids.length}` : ''].filter(Boolean).join('  ·  ');
+      const hero = el('div', { class: 'pbw-hero', onclick: () => big(d.hero) }, d.hero ? imgOf(d.hero, 'pbw-bg') : null, el('div', { class: 'pbw-shade' }),
+        el('div', { class: 'pbw-ht' }, el('div', { class: 'pbw-k', text: d.title ? head : (many ? `DAY ${di + 1}` : '') }), el('div', { class: 'pbw-t2', text: d.title || dLab(d.date) }), meta ? el('div', { class: 'pbw-s', text: meta }) : null));
+      if (!d.hero) hero.style.background = '#2B3440';
+      const hasMap = d.segs.length || marks.length, mapEl = hasMap ? el('div', { class: 'pbw-map' }) : null, pg = sec(hero, mapEl, d.text ? el('div', { class: 'pbw-txt', text: d.text }) : el('div', { style: 'height:90px' }));
+      if (mapEl) maps.push({ pg, el: mapEl, segs: d.segs, marks, win: d.win }); P.push(pg);
+      // 사진·동영상 쪽: 동영상이 있으면 그 쪽 맨 위 크게, 나머지는 큰 1+작은 2 / 위아래 2 / 2×2 / 한 장 가득 돌아가며
+      const rest = d.rest.slice(); let li = 0; const LY = [3, 2, 4, 1, 3, 2];
+      while (rest.length) { let n = Math.min(LY[li++ % LY.length], rest.length); const vi = rest.slice(0, 4).findIndex(r => r.v); if (vi > 0 && vi < n) { const [v] = rest.splice(vi, 1); rest.unshift(v); } else if (vi >= n) n = Math.max(1, vi);
+        const set = rest.splice(0, n), nm = (set.find(r => r._g && r._g.n) || {})._g, gr = el('div', { class: 'pbw-gr' }), H2 = 'calc((100vh - 230px) / 2)';
+        if (n === 1) { gr.append(cell(set[0], 'calc(100vh - 230px)')); }
+        else if (n === 2) { gr.append(cell(set[0], H2), cell(set[1], H2)); }
+        else if (n === 3) { gr.style.gridTemplateColumns = '1fr 1fr'; const a = cell(set[0], 'calc((100vh - 250px) * .58)'); a.style.gridColumn = '1 / 3'; gr.append(a, cell(set[1], 'calc((100vh - 250px) * .36)'), cell(set[2], 'calc((100vh - 250px) * .36)')); }
+        else { gr.style.gridTemplateColumns = '1fr 1fr'; set.forEach(r => gr.append(cell(r, 'calc((100vh - 270px) / 2)'))); }
+        P.push(sec(el('div', { class: 'pbw-hd' }, head, el('b', { text: (nm && nm.n) || d.title || '그날의 사진' })), gr)); }
+    });
+    // 다녀온 길
+    { const segs = days.flatMap(d => d.segs), mapEl = segs.length ? el('div', { class: 'pbw-map', style: 'margin:0;height:34vh' }) : null;
+      const walk = days.reduce((s, d) => s + (d.foot ? d.walk : 0), 0), nPlAll = days.reduce((s, d) => s + d.groups.filter(q => q.la != null).length, 0), fd = days.find(d => d.foot);
+      const tl = [[nn || '하루', '기간'], fd ? [`${(walk / 1000).toFixed(1)}km`, fd.did] : nPlAll ? [`${nPlAll}곳`, '다닌 곳'] : null, [`${allPh.length}장`, '사진'], nV ? [`${nV}개`, '동영상'] : null].filter(Boolean);
+      const end = S.end || S.story, pg = el('section', { class: 'pbw-pg' }, el('div', { class: 'pbw-end' }, el('div', { class: 'pbw-k', style: 'color:#FF6B4A', text: many ? 'OUR TRIP' : 'THE DAY' }), el('h2', { text: '다녀온 길' }), mapEl,
+        el('div', { class: 'pbw-tl' }, ...tl.map(([v, k]) => el('div', {}, el('b', { text: v }), el('span', { text: k })))), end ? el('div', { class: 'pbw-txt', style: 'margin:16px 4px 0', text: end }) : null,
+        el('div', { class: 'pbw-dn' }, ...days.flatMap((d, di) => { const nm = d.names.length ? d.names : named(d); return nm.length ? [el('i', { text: many ? `DAY ${di + 1} · ${dLab(d.date)}` : dLab(d.date) }), el('span', { text: nm.slice(0, 8).join(' · ') })] : []; }))));
+      if (mapEl) maps.push({ pg, el: mapEl, segs, marks: [], win: null }); P.push(pg); }
+    const at = Math.round(book.scrollLeft / Math.max(1, book.clientWidth));
+    book.replaceChildren(...P); book.scrollLeft = Math.min(at, P.length - 1) * book.clientWidth;
+    if (io) io.disconnect();
+    io = new IntersectionObserver(es => es.forEach(e => { if (!e.isIntersecting || e.intersectionRatio < .6) { e.target.querySelectorAll('video').forEach(v => { try { v.pause(); } catch {} }); return; }
+      const i = P.indexOf(e.target); pill.textContent = `${i + 1} / ${P.length}`; maps.filter(o => o.pg === e.target).forEach(mapInit);
+      e.target.querySelectorAll('video').forEach(v => v.play().catch(() => {})); }), { root: book, threshold: [.6] });
+    P.forEach(p => io.observe(p)); pill.textContent = `${Math.min(at, P.length - 1) + 1} / ${P.length}`;
+    S.web = P.length;
+  }
+  const bg = el('div', { class: 'sheet-bg pb-bg', role: 'dialog', 'aria-label': '포토북', style: 'z-index:4300;background:#111;padding:0' });
+  const close = () => { try { io && io.disconnect(); } catch {} maps.forEach(o => { try { o.m && o.m.remove(); } catch {} }); book.querySelectorAll('video').forEach(v => { try { v.pause(); v.removeAttribute('src'); v.load(); } catch {} }); bg.remove(); setTimeout(() => URLS.forEach(u => URL.revokeObjectURL(u)), 500); };
+  const ib = (lab, ic, on) => el('button', { type: 'button', 'aria-label': lab, onclick: on }, cSvg(ic, 20));
+  prog.className = 'pbw-prog'; prog.removeAttribute('style');
+  bg.append(book, el('div', { class: 'pbw-top' }, ib('닫기', 'x', close), el('span', { style: 'flex:1' }), ib('보내기', 'share', send), ib('더보기', 'more', more)), pill, prog, wait);
   document.body.append(bg);
-  photoBook._last = { days, S, capFor };   // 시험이 들여다봄
-  await fillNames(false); await build(); paint();   // 판 -478: 기억해 둔 이름으로 먼저 보이고, 모르는 곳은 인터넷으로 찾아 다시 그림(AI 글이 있으면 그때 한 번에)
+  photoBook._last = { days, S, capFor, book, pdfPages };   // 시험이 들여다봄
+  await fillNames(false); webBuild();   // 판 -481: 웹 포토북을 바로(PDF는 보내기·저장 때). 기억해 둔 이름으로 먼저, 모르는 곳은 인터넷으로 찾아 다시
   const more2 = await fillNames(true);
-  if (trBotKey()) aiWrite(); else if (more2) { await build(); paint(); }
+  if (trBotKey()) aiWrite(); else if (more2) { S.stale = true; webBuild(); }
 }
 function postPtNear(r, la, ln) { let b = null, bd = 1e9; for (const q of r.pts || []) { const d = dist(la, ln, q.lat, q.lng); if (d <= q.r && d - (q.pk ? 40 : 0) < bd) { bd = d - (q.pk ? 40 : 0); b = q; } } return b; }
 function postNameOf(o, r) {   // 찍은 곳 이름: 기록에 남긴 이름 → 예전에 찾아 둔 지도 이름. 못 찾으면 undefined(아직 안 물음)
