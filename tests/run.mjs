@@ -3689,6 +3689,38 @@ await test('사진첩 동영상도 기록·여행에 (판 -487)', async page => 
   noErr(page, '동영상 487');
 });
 
+await test('포토북 링크 · 받은 사람도 같은 포토북으로 (판 -488)', async page => {
+  const store = new Map(), FS = 'https://firestore.googleapis.com/v1/projects/map-photo-diary/databases/(default)/documents/';
+  const fsRoute = async route => { const req = route.request(), u = req.url(), path = decodeURIComponent(u.slice(FS.length).split('?')[0]);
+    if (req.method() === 'PATCH') { const f = JSON.parse(req.postData() || '{}').fields || {}; store.set(path, f.d ? f.d.stringValue : ''); return route.fulfill({ status: 200, body: '{}', contentType: 'application/json' }); }
+    if (req.method() === 'DELETE') { store.delete(path); return route.fulfill({ status: 200, body: '{}', contentType: 'application/json' }); }
+    if (!store.has(path)) return route.fulfill({ status: 404, body: '{}', contentType: 'application/json' });
+    return route.fulfill({ status: 200, body: JSON.stringify({ fields: { d: { stringValue: store.get(path) } } }), contentType: 'application/json' }); };
+  await page.route(u => u.href.startsWith(FS), fsRoute);
+  await page.goto(BASE + '?my=1'); await sleep(800);
+  const url = await page.evaluate(async () => {
+    const set = (k, v) => localStorage.setItem(k, JSON.stringify(v)), days = [];
+    const cv = document.createElement('canvas'); cv.width = 64; cv.height = 48; const x = cv.getContext('2d');
+    for (let d = 0; d < 2; d++) { const id = 'walk_kyu' + d, t0 = new Date(`2025-03-${String(10 + d).padStart(2, '0')}T10:00:00+09:00`).getTime(), tr = [];
+      for (let i = 0; i < 40; i++) tr.push([33.59 + i * 0.0003 + d * 0.02, 130.40 + i * 0.0002, t0 + i * 60000, 10, 1]);
+      set('track:' + id, tr); set('trackName:' + id, '큐슈 ' + (d + 1) + '일차'); set('walkMode:' + id, 'travel'); set('walkAlbum:' + id, 'album_kyu'); days.push(id);
+      for (let i = 0; i < 3; i++) { x.fillStyle = `hsl(${d * 120 + i * 40},70%,50%)`; x.fillRect(0, 0, 64, 48); x.fillStyle = '#000'; x.fillRect(i * 15, 4, 12, 30);
+        const b = await new Promise(z => cv.toBlob(z, 'image/jpeg', .9)); await __T.photoPut({ id: `k${d}_${i}`, t: id, ts: t0 + (5 + i * 10) * 60000, lat: 33.59 + d * 0.02 + i * 0.003, lng: 130.40, blob: b, thumb: cv.toDataURL('image/jpeg', .8) }); } }
+    set('albums', [{ id: 'album_kyu', name: '큐슈 여행', mode: 'travel', days, at: Date.now() }]); set('walkMode:album_kyu', 'travel');
+    set('pbBook:album_kyu', { title: '뚱꼬떡 큐슈 대작전', story: '', end: '', dt: [null, null], cv: '' }); set('pbHide:album_kyu', ['k1_2']);
+    return await __T.guestLink({ t: 'album_kyu', hide: 0, ph: 1 });
+  });
+  const rp = await newPage(); await rp.route(u => u.href.startsWith(FS), fsRoute);
+  try {
+    await rp.goto(url.replace(/^.*?\?/, BASE + '?').replace('#', '&pb=1#'));
+    await rp.waitForFunction(() => window.__T && __T.photoBook._last && __T.photoBook._last.book.children.length, null, { timeout: 30000 });
+    const r = await rp.evaluate(() => { const L = __T.photoBook._last; return { title: L.S.title, picks: L.days.flatMap(d => d.pick.map(p => String(p.rec && p.rec.id || p.id))), book: !!document.querySelector('.pbw-book') }; });
+    ok(r.book && r.title === '뚱꼬떡 큐슈 대작전', '받은 링크가 포토북으로 열리고 보낸 제목이 보여야 해요: ' + JSON.stringify(r));
+    ok(r.picks.length === 5 && !r.picks.some(id => /k1_2/.test(id)), '보낸 사람이 뺀 사진은 받은 쪽에서도 빠져요: ' + JSON.stringify(r));
+    noErr(rp, '포토북 링크');
+  } finally { await rp.ctx.close(); }
+});
+
 await browser.close();
 server.close();
 console.log(`\n결과: 통과 ${pass} · 실패 ${fail}` + (fails.length ? '\n실패: ' + fails.join(', ') : ''));
