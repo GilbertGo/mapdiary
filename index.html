@@ -1954,9 +1954,41 @@ function planNameNear(la, ln, ts) {   // 판 -435: 여행 계획 일정 장소 6
       const d = dist(la, ln, x.lat, x.lng); if (d < bd) { bd = d; best = n.slice(0, 30); } } }
   return best || '';
 }
-function famKr(la, ln) { return la > 33 && la < 38.7 && ln > 124.5 && ln < 131; }
+// 판 -475 (사용자 일본 여행 결과 캡처 'マルショク유천통り점 · 이렇게 나오네. 일본어로'): 일본 이름의 한자만 우리 한자음으로 바꿔 일본 글자와 섞였음
+//   → 일본 이름은 한자음으로 읽지 않고: 한국어 이름 → 일본어 읽기(가나)를 한글로(도쿄·후쿠오카처럼) → 영어 → 그래도 없으면 그 동네 한국어 이름 → 일본어 그대로(섞지 않음)
+var KANA_V = { a: 0, i: 20, u: 13, e: 5, o: 8, ya: 2, yu: 17, yo: 12, wa: 9 };
+var KANA = (() => { const T = {}, row = (ks, L, vs) => ks.split('').forEach((k, i) => { if (k !== '_') T[k] = [L, vs[i]]; });
+  const V = ['a', 'i', 'u', 'e', 'o'];
+  row('あいうえお', 11, V); row('かきくけこ', 15, V); row('さしすせそ', 9, ['a', 'i', 'eu', 'e', 'o']); row('たちつてと', 16, V); row('なにぬねの', 2, V); row('はひふへほ', 18, V); row('まみむめも', 6, V);
+  row('や_ゆ_よ', 11, ['ya', '', 'yu', '', 'yo']); row('らりるれろ', 5, V); row('わ___を', 11, ['wa', '', '', '', 'o']);
+  row('がぎぐげご', 0, V); row('ざじずぜぞ', 12, ['a', 'i', 'eu', 'e', 'o']); row('だぢづでど', 3, ['a', 'i', 'eu', 'e', 'o']); row('ばびぶべぼ', 7, V); row('ぱぴぷぺぽ', 17, V);
+  T['ち'] = [14, 'i']; T['つ'] = [10, 'eu']; T['ぢ'] = [12, 'i']; T['づ'] = [12, 'eu']; T['ぁ'] = T['あ']; T['ぃ'] = T['い']; T['ぅ'] = T['う']; T['ぇ'] = T['え']; T['ぉ'] = T['お']; return T; })();
+function kanaKo(src) {
+  const VI = { a: 0, i: 20, u: 13, e: 5, o: 8, eu: 18, ya: 2, yu: 17, yo: 12, wa: 9 }, first = { 15: 0, 16: 3, 14: 12 };
+  const h = String(src || '').replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60)).replace(/ー/g, '');
+  let out = '', prevV = '', start = true;
+  const syl = (L, v) => String.fromCharCode(0xAC00 + (L * 21 + VI[v]) * 28);
+  const addT = t => { const c = out.charCodeAt(out.length - 1); if (c >= 0xAC00 && c <= 0xD7A3 && (c - 0xAC00) % 28 === 0) out = out.slice(0, -1) + String.fromCharCode(c + t); };
+  for (let i = 0; i < h.length; i++) { const ch = h[i], nx = h[i + 1];
+    if (ch === 'ん') { addT(4); start = false; continue; } if (ch === 'っ') { addT(19); continue; }
+    const b = KANA[ch]; if (!b) { out += ch; start = /\s/.test(ch) || start && !ch.trim(); prevV = ''; continue; }
+    let [L, v] = b;
+    if (/[ゃゅょ]/.test(nx || '')) { v = { 'ゃ': 'ya', 'ゅ': 'yu', 'ょ': 'yo' }[nx]; i++; if (L === 14 || L === 12) v = v.slice(1); }
+    if (!start && (ch === 'う' && /[ou]/.test(prevV) || ch === 'お' && prevV === 'o')) continue;   // 긴소리는 적지 않아요(とうきょう → 도쿄)
+    if (start && L in first) L = first[L];   // 낱말 첫소리 ㅋ·ㅌ·ㅊ → ㄱ·ㄷ·ㅈ(표기법)
+    out += syl(L, v); prevV = /o/.test(v) ? 'o' : /u/.test(v) ? 'u' : v; start = false; }
+  return out;
+}
+var JA_RX = /[぀-ヿ]/;
+function jaRead(t) {   // OSM 이름표 → 한국 사람이 읽을 이름(일본), 없으면 ''
+  const ko = t['name:ko'] || ''; if (ko && !/[぀-ヿ一-鿿]/.test(ko)) return ko;
+  const kn = t['name:ja-Hira'] || t['name:ja_kana'] || t['name:ja-Kana'] || t['name:ja_rm'] && '' || ''; if (kn && /^[぀-ヿ\sー・]+$/.test(kn)) return kanaKo(kn);
+  if (t.name && /^[぀-ヿ\sー・]+$/.test(t.name)) return kanaKo(t.name);
+  const en = t['name:en'] || t['name:ja-Latn'] || ''; return en && !/[぀-ヿ一-鿿]/.test(en) ? en : '';
+}
+function famKr(la, ln) { return la > 33 && la < 38.7 && ln > 124.5 && ln < 131 && !(ln > 128.95 && la < 34.85); }   // 판 -475: 규슈 북쪽·쓰시마는 일본
 function famPick(els, la, ln) {
-  const nm = t => String(t['name:ko'] || t['name:zh'] || t.name || '').replace(/\s*\(.*?\)\s*/g, ' ').trim();
+  const nm = t => String((JA_RX.test(t.name || '') || t['name:ja'] ? jaRead(t) || t.name : t['name:ko'] || t['name:zh'] || t.name) || '').replace(/\s*\(.*?\)\s*/g, ' ').trim();   // 판 -475 일본 이름은 jaRead
   const BAD = /停车|厕所|卫生间|售票|入口|出口|收费|酒店|宾馆|客栈|餐|饭店|超市|公司|学校|医院|toilet|parking/i;
   const kind = t => /^(aerodrome|terminal)$/.test(t.aeroway || '') || t.railway === 'station' || /^(attraction|viewpoint|theme_park|zoo|museum|gallery)$/.test(t.tourism || '') || t.historic || /^(peak|cliff|cave_entrance|arch|waterfall|rock|valley|spring)$/.test(t.natural || '') || /^(park|nature_reserve|garden)$/.test(t.leisure || '') || /^(national_park|protected_area)$/.test(t.boundary || '') || /^(place_of_worship)$/.test(t.amenity || '') && (t.wikidata || t.wikipedia);
   const L = (els || []).map(e => { const t = e.tags || {}, c = e.center || e, n = nm(t); if (!n || BAD.test(n) || !kind(t)) return null;
@@ -1974,16 +2006,23 @@ async function famName(la, ln) {
   const q = `[out:json][timeout:20];(nwr(around:800,${c})${T}[name];nwr(around:800,${c})["historic"][name];nwr(around:800,${c})["natural"~"^(peak|cliff|cave_entrance|arch|waterfall|rock|valley|spring)$"][name];nwr(around:800,${c})["leisure"~"^(park|garden)$"][name];nwr(around:800,${c})["aeroway"~"^(aerodrome|terminal)$"][name];nwr(around:300,${c})["railway"="station"][name];nwr(around:4000,${c})${T}[name][wikidata];nwr(around:4000,${c})["natural"~"^(peak|cliff|waterfall|cave_entrance)$"][name][wikidata];nwr(around:4000,${c})["historic"][name][wikidata];)->.a;.a out tags center 80;is_in(${c})->.i;area.i["name"]["boundary"~"^(national_park|protected_area)$"]->.b;area.i["name"]["leisure"~"^(park|nature_reserve)$"]->.p;area.i["name"]["tourism"]->.t;area.i["name"]["aeroway"="aerodrome"]->.f;(.b;.p;.t;.f;);out tags;`;
   for (const h of ['overpass-api.de', 'overpass.kumi.systems']) { try { const j = await (await fetchT(`https://${h}/api/interpreter?data=` + encodeURIComponent(q), {}, 20000)).json(); if (!j || !j.elements) continue;
     j.elements.forEach(e => { if (e.type === 'area') e._in = 1; });
-    const n = famPick(j.elements, la, ln), F = ls.get('famNames', {}) || {}, ks = Object.keys(F); if (ks.length > 400) ks.slice(0, 100).forEach(q2 => delete F[q2]); F[k] = n; ls.set('famNames', F); return n; } catch {} }
+    const n = famPick(j.elements, la, ln), F = ls.get('famNames', {}) || {}, ks = Object.keys(F); if (n && la > 24 && la < 46 && ln > 128.9 && ln < 146 && !famKr(la, ln)) { const J = ls.get('sbJp', {}) || {}; J[n] = 1; ls.set('sbJp', J); } if (ks.length > 400) ks.slice(0, 100).forEach(q2 => delete F[q2]); F[k] = n; ls.set('famNames', F); return n; } catch {} }
+    // 판 -475 위: 일본 한자 이름은 우리 한자음으로 읽지 않게(sbJp)
   return undefined;
 }
 const STAY_DEF = /^(\d{1,2}:\d{2}) 들른 곳$/;
 let stayQ = Promise.resolve(), famQ = Promise.resolve();
-async function stayKo(n) {   // 중국·대만·홍콩 한자 이름 → 우리 한자 읽기
-  if (n && /[一-鿿]/.test(n)) try { const T = await koHanjaLoad(), h = (n.match(/^[^A-Za-z]+/) || [n])[0].trim(); const r = T && koHanjaRead(T, h); if (r && !/[一-鿿]/.test(r)) n = r.replace(/기장$/, '공항').replace(/화차참$/, '기차역'); } catch {}
+async function stayKo(n) {   // 중국·대만·홍콩 한자 이름 → 우리 한자 읽기 · 판 -475: 일본 가나가 섞인 이름은 읽지 않음(섞인 글자 막기)
+  if (n && /[一-鿿]/.test(n) && !JA_RX.test(n) && !(ls.get('sbJp', {}) || {})[n]) try { const T = await koHanjaLoad(), h = (n.match(/^[^A-Za-z]+/) || [n])[0].trim(); const r = T && koHanjaRead(T, h); if (r && !/[一-鿿]/.test(r)) n = r.replace(/기장$/, '공항').replace(/화차참$/, '기차역'); } catch {}
   return n;
 }
+function sbJpClean() {   // 판 -475: 예전에 받아 둔 일본 이름(섞여 읽히던 것)은 한 번 버리고 다시 찾아요(이 휴대폰 캐시만)
+  if (ls.get('sbJpV', 0) >= 1) return; const D = ls.get('sbNames', {}) || {}, F = ls.get('famNames', {}) || {}, jp = k => { const [a, b] = k.split('_').map(Number); return a > 24 && a < 46 && b > 122.9 && b < 146 && !famKr(a, b) && !(a > 18 && b < 123); };
+  for (const k of Object.keys(D)) if (jp(k)) delete D[k]; for (const k of Object.keys(F)) if (jp(k)) delete F[k];
+  ls.set('sbNames', D); ls.set('famNames', F); ls.set('sbJpV', 1);
+}
 function stayNameLater(s, cb) {
+  sbJpClean();
   const m = s && s.k === 'stay' && Number.isFinite(s.lat) && Number.isFinite(s.lng) && STAY_DEF.exec(String(s.n || '').trim()); if (!m) return;
   const k = `${(+s.lat).toFixed(4)}_${(+s.lng).toFixed(4)}`;
   // 판 -435 (사용자 '신옥리? 관려펑가도? 그게 뭐야?' → '바꿔' · '여행계획에 있던 명칭도 참고해'): ① 여행 계획 장소 이름 ② 외국은 근처 관광지(famName) ③ 예전 동네·길 이름
@@ -4408,9 +4447,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.12.04-474-edgepreview';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.12.04-475-janame';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "앞뒤 날을 여행에 더하기 전에 그날 사진을 미리 볼 수 있어요";
+const UI_NOTES = "일본 여행에서 들른 곳 이름이 일본어와 한글이 섞이지 않고 한글로 읽히게 보여요";
 window.MPD_VER = UI_VER;
 // 판 -296 (사용자 'MPD는 좀 불안해, 가끔씩 딴 화면으로 바뀌고 사진도 바뀌고'): 화면을 한 번이라도 만졌으면 앱이 저절로 다시 불러오지 않아요
 var MD_TOUCHED = false;
@@ -11772,8 +11811,14 @@ function postNameOf(o, r) {   // 찍은 곳 이름: 기록에 남긴 이름 → 
 }
 async function postRevName(la, ln) {   // 그림 앨범(storyBook)과 같은 셈: 관광·유적·공원 이름 → 산길 이름 → 동 이름
   const BAD = /폐쇄|불분명|금지|통제|출입|주의|위험|공사|화장실|벤치|주차|쓰레기|\d+[가-하]?길$|로\d+길$/, k = `${la.toFixed(4)}_${ln.toFixed(4)}`;
-  try { const j = await (await fetchT(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&accept-language=ko&lat=${la.toFixed(5)}&lon=${ln.toFixed(5)}`, {}, 12000)).json(), a = j.address || {};
+  try { const j = await (await fetchT(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&accept-language=ko&namedetails=1&lat=${la.toFixed(5)}&lon=${ln.toFixed(5)}`, {}, 12000)).json(), a = j.address || {};
     const cut = v => String(v || '').replace(/\s*\(.*?\)\s*/g, ' ').replace(/\s*\d+\s*코스.*$/, '').trim();
+    if (a.country_code === 'jp') {   // 판 -475: 일본은 jaRead(한국어 → 가나 읽기 → 영어), 못 읽으면 한국어로 된 동네·도시 이름, 그것도 없으면 일본어 그대로(섞지 않음)
+      const nd = j.namedetails || {}, raw = cut(j.name), poiOk = /^(tourism|historic|leisure|natural|amenity|man_made|building|place|shop|aeroway|railway)$/.test(j.category || '');
+      const kr = v => v && !/[\u3040-\u30ff\u4e00-\u9fff]/.test(v) ? v : '';
+      const n = (poiOk && cut(jaRead({ ...nd, name: nd.name || raw })) || [a.tourism, a.neighbourhood, a.quarter, a.suburb, a.village, a.town, a.city].map(cut).map(kr).find(Boolean) || (poiOk ? raw : '') || '').slice(0, 30);
+      const J = ls.get('sbJp', {}) || {}; if (n) { J[n] = 1; const jk = Object.keys(J); if (jk.length > 300) jk.slice(0, 100).forEach(q => delete J[q]); ls.set('sbJp', J); }
+      const D = ls.get('sbNames', {}), ks = Object.keys(D); if (ks.length > 400) ks.slice(0, 100).forEach(q => delete D[q]); D[k] = n; ls.set('sbNames', D); return n; }
     const poi = /^(tourism|historic|leisure|natural|amenity|man_made|building|place|shop|aeroway|railway)$/.test(j.category || '') ? cut(j.name) : '';
     const trail = /^(path|footway|track|steps|pedestrian)$/.test(j.type || '') || /둘레길|자락길|순성길|성곽|등산로|숲길|산책로|올레/.test(a.road || '') ? cut(a.road) : '';
     const n = ([poi, trail, a.tourism, a.historic, a.attraction, a.leisure, a.neighbourhood, a.quarter, a.hamlet, a.village, a.suburb].map(cut).find(v => v && !BAD.test(v)) || '').slice(0, 30);

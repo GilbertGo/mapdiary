@@ -10,7 +10,7 @@ import { chromium } from 'playwright';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const LEAF = path.join(ROOT, 'tests/node_modules/leaflet/dist');
-const EXPOSE = ['toast', 'backupSave', 'backupWrite', 'heroFit', 'phEdge', 'phEdgeMake', 'phPreUndo', 'satWire', 'jsAll', 'jsSugs', 'pastTrips', 'albumHeal', 'tsGet', 'tsLoad', 'albumJoin', 'albumJoinUndo', 'joinCands', 'filmAutoSec', 'pfOpen', 'albSugs', 'sugAll', 'tripScanRun', 'pfAlb', 'albumSplitUndo', 'tripFind', 'albumsMergeIn', 'tsLegKind', 'updNote', 'ptSimplify', 'lsRoom', 'trackModesCalc', 'ls', 'lsUse', 'tripGeoThin', 'pfRead', 'pfFind', 'tripHome', 'planNameNear', 'famPick', 'famKr', 'tsDayData', 'addPhotos', 'phDedupe', 'tsSame', 'tripPhotoPick', 'photoDayOf', 'photoAddFiles', 'cloudSync', 'recSig', 'recPack', 'planOwnNear', 'planOwnHero', 'planRealDay', 'planDayOfTs', 'planSeenT', 'planDone', 'tripLocEnd', 'photoReplace', 'photoPlace', 'modeGrid', 'crewGet', 'photoLive', 'icoSvg', 'mateAdd', 'mateList', 'mateDel', 'mateBig', 'origFind', 'origGet', 'origCfg', 'sealRaw', 'openRaw', 'albumDayN', 'dayNameFix', 'albumPlan', 'spotMarkers', 'nmDeclutter', 'gapFill', 'gapUndo', 'trackGaps', 'hzKind', 'planRealSegs', 'tripAutoEnsure', 'albumRoll', 'planPast', 'mapHzArgs', 'destFx', 'cardDistStats', 'trackStats', 'recApply', 'permSheet', 'koNameInfo', 'koPlaceCC', 'koHanjaLoad', 'expWho', 'planAskName', 'permOf', 'permIsV', 'trSet', 'planPhotos', 'filmTripRange', 'filmInset', 'filmAutoStyle', 'photoPut', 'photoDel', 'photoList', 'planSave', 'planDel', 'planAll', 'planMerge', 'errSheet', 'trackAdd', 'trackLoad', 'trackStats', 'trackModes', 'flyFlags', 'planCopy', 'planPack', 'planUnpack', 'backupMake', 'backupLoad', 'goneMark', 'recMerge', 'trRoom', 'trSet', 'autoFix', 'autoSt', 'expCalc', 'expGuess', 'decoSync', 'planHeroAll', 'planHeroTake', 'tripMeSync', 'trLocOne', 'trLoginNeed', 'permIsV0', 'ptMake', 'ptOpen', 'ptWallTs', 'ptRoute', 'cRecordSheet', 'filmSplitSel', 'filmSplitAt', 'filmDirector', 'filmPhotoPlace', 'filmAt', 'FILM_STYLES', 'filmAiHero', 'vtGet', 'koHanjaWire', 'filmPath', 'filmCoverG', 'stepDayFeed', 'guestLink', 'guestDrop', 'shrinkImage', 'mapTiles', 'showPhoto', 'galleryOffer', 'stepSample', 'stepShake', 'gapAuto', 'photoPtsFill', 'ptFixDays'];
+const EXPOSE = ['toast', 'kanaKo', 'jaRead', 'stayKo', 'famKr', 'postRevName', 'backupSave', 'backupWrite', 'heroFit', 'phEdge', 'phEdgeMake', 'phPreUndo', 'satWire', 'jsAll', 'jsSugs', 'pastTrips', 'albumHeal', 'tsGet', 'tsLoad', 'albumJoin', 'albumJoinUndo', 'joinCands', 'filmAutoSec', 'pfOpen', 'albSugs', 'sugAll', 'tripScanRun', 'pfAlb', 'albumSplitUndo', 'tripFind', 'albumsMergeIn', 'tsLegKind', 'updNote', 'ptSimplify', 'lsRoom', 'trackModesCalc', 'ls', 'lsUse', 'tripGeoThin', 'pfRead', 'pfFind', 'tripHome', 'planNameNear', 'famPick', 'famKr', 'tsDayData', 'addPhotos', 'phDedupe', 'tsSame', 'tripPhotoPick', 'photoDayOf', 'photoAddFiles', 'cloudSync', 'recSig', 'recPack', 'planOwnNear', 'planOwnHero', 'planRealDay', 'planDayOfTs', 'planSeenT', 'planDone', 'tripLocEnd', 'photoReplace', 'photoPlace', 'modeGrid', 'crewGet', 'photoLive', 'icoSvg', 'mateAdd', 'mateList', 'mateDel', 'mateBig', 'origFind', 'origGet', 'origCfg', 'sealRaw', 'openRaw', 'albumDayN', 'dayNameFix', 'albumPlan', 'spotMarkers', 'nmDeclutter', 'gapFill', 'gapUndo', 'trackGaps', 'hzKind', 'planRealSegs', 'tripAutoEnsure', 'albumRoll', 'planPast', 'mapHzArgs', 'destFx', 'cardDistStats', 'trackStats', 'recApply', 'permSheet', 'koNameInfo', 'koPlaceCC', 'koHanjaLoad', 'expWho', 'planAskName', 'permOf', 'permIsV', 'trSet', 'planPhotos', 'filmTripRange', 'filmInset', 'filmAutoStyle', 'photoPut', 'photoDel', 'photoList', 'planSave', 'planDel', 'planAll', 'planMerge', 'errSheet', 'trackAdd', 'trackLoad', 'trackStats', 'trackModes', 'flyFlags', 'planCopy', 'planPack', 'planUnpack', 'backupMake', 'backupLoad', 'goneMark', 'recMerge', 'trRoom', 'trSet', 'autoFix', 'autoSt', 'expCalc', 'expGuess', 'decoSync', 'planHeroAll', 'planHeroTake', 'tripMeSync', 'trLocOne', 'trLoginNeed', 'permIsV0', 'ptMake', 'ptOpen', 'ptWallTs', 'ptRoute', 'cRecordSheet', 'filmSplitSel', 'filmSplitAt', 'filmDirector', 'filmPhotoPlace', 'filmAt', 'FILM_STYLES', 'filmAiHero', 'vtGet', 'koHanjaWire', 'filmPath', 'filmCoverG', 'stepDayFeed', 'guestLink', 'guestDrop', 'shrinkImage', 'mapTiles', 'showPhoto', 'galleryOffer', 'stepSample', 'stepShake', 'gapAuto', 'photoPtsFill', 'ptFixDays'];
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.json': 'application/json', '.webmanifest': 'application/json', '.txt': 'text/plain; charset=utf-8' };
 
 // 저장소를 /mapdiary/ 주소로 띄움 (GitHub Pages와 같은 모양)
@@ -2643,6 +2643,25 @@ await test('대표 사진 · 가로 사진은 칸 높이를 맞추거나 전체�
   ok(r.fit2 && r.fitImg === 'contain', '글이 얹힌 여행 화면 칸은 사진 전체 + 흐린 바탕: ' + JSON.stringify(r));
   ok(r.pos3 === 'center 30%' && r.h3 === 440, '세로 사진은 칸 그대로, 위쪽을 더 남김: ' + JSON.stringify(r));
   noErr(page, '대표 사진 칸');
+});
+
+// ─── 판 -475: 일본 이름이 한자음과 섞이지 않게 (사용자 'マルショク유천통り점 · 이렇게 나오네. 일본어로') ───
+await test('일본 이름 · 가나 읽기를 한글로 · 한자음과 섞지 않음 · 못 읽으면 한국어 동네 이름 (판 -475)', async page => {
+  await page.goto(BASE + '?my=1'); await sleep(600);
+  const r = await page.evaluate(async () => {
+    const k = ['とうきょう', 'ふくおか', 'かごしま', 'マルショク', 'さっぽろ', 'ちゃたん'].map(__T.kanaKo);
+    const j = [__T.jaRead({ name: '鵜戸神宮', 'name:ja-Hira': 'うどじんぐう' }), __T.jaRead({ name: 'マルショク油津通り店' }), __T.jaRead({ name: '東京駅', 'name:ko': '도쿄역' })];
+    const mixed = await __T.stayKo('マルショク油津通り店');
+    const of = window.fetch; window.fetch = async u => /nominatim/.test(String(u)) ? new Response(JSON.stringify({ category: 'shop', type: 'supermarket', name: 'マルショク油津通り店', namedetails: { name: 'マルショク油津通り店' }, address: { country_code: 'jp', suburb: '油津', city: '니치난시' } })) : of(u);
+    const rev = await __T.postRevName(31.581, 131.402); window.fetch = of;
+    return { k, j, mixed, rev, fk: [__T.famKr(33.59, 130.4), __T.famKr(35.1, 129.04), __T.famKr(34.4, 129.3)] };
+  });
+  ok(JSON.stringify(r.k) === JSON.stringify(['도쿄', '후쿠오카', '가고시마', '마루쇼쿠', '삿포로', '자탄']), '가나를 한글 읽기로: ' + JSON.stringify(r.k));
+  ok(JSON.stringify(r.j) === JSON.stringify(['우도진구', '', '도쿄역']), '일본 이름표는 한국어 → 가나 읽기 → 못 읽으면 빈칸: ' + JSON.stringify(r.j));
+  ok(r.mixed === 'マルショク油津通り店', '가나 섞인 이름은 한자만 바꾸지 않아요: ' + r.mixed);
+  ok(r.rev === '니치난시', '못 읽는 가게 이름 대신 한국어 도시 이름: ' + r.rev);
+  ok(JSON.stringify(r.fk) === '[false,true,false]', '후쿠오카·쓰시마는 우리나라가 아님, 부산은 우리나라: ' + JSON.stringify(r.fk));
+  noErr(page, '일본 이름');
 });
 
 // ─── 판 -470·-473: 여행 앞뒤 날 (사용자 아소 '이거 사진 더 많은데' → '3박 여행인데… 자동으로 2박으로만 찾아짐 · 수동으로 1박 추가하기도 어려움') ───
