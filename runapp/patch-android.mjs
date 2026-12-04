@@ -257,12 +257,14 @@ public class MdAppPlugin extends Plugin {
                 Uri u = ContentUris.withAppendedId(base, c.getLong(0));
                 JSObject o = new JSObject();
                 o.put("uri", u.toString()); o.put("ts", c.getLong(1)); o.put("name", c.getString(2)); o.put("type", c.getString(4)); o.put("bucket", bucket == null ? "" : bucket);
-                if (loc) {
-                    try (InputStream in = getContext().getContentResolver().openInputStream(Build.VERSION.SDK_INT >= 29 ? MediaStore.setRequireOriginal(u) : u)) {
-                        if (in != null) { android.media.ExifInterface ex = new android.media.ExifInterface(in); float[] ll = new float[2];
-                            if (ex.getLatLong(ll) && (ll[0] != 0f || ll[1] != 0f)) { o.put("lat", (double) ll[0]); o.put("lng", (double) ll[1]); } }
-                    } catch (Exception ignore) {}
-                }
+                // 판 -476 (사용자 일본 여행 '공항이 마지막인게 분명한데 · 원인분석해봐' → 내려받은 사진): 사진 속 찍은 시각(EXIF)도 같이 넘겨요.
+                //   DATE_TAKEN은 찍은 시각이 빠진 사진(내려받은·받은 사진)이면 받은 때라서, 화면이 EXIF·GPS 시각으로 바로잡거나 '시각 없음'(ex만, dto 없음)을 알아요
+                if (Build.VERSION.SDK_INT >= 24) try (InputStream in = getContext().getContentResolver().openInputStream(loc && Build.VERSION.SDK_INT >= 29 ? MediaStore.setRequireOriginal(u) : u)) {
+                    if (in != null) { android.media.ExifInterface ex = new android.media.ExifInterface(in); o.put("ex", 1);
+                        if (loc) { float[] ll = new float[2]; if (ex.getLatLong(ll) && (ll[0] != 0f || ll[1] != 0f)) { o.put("lat", (double) ll[0]); o.put("lng", (double) ll[1]); } }
+                        String dto = ex.getAttribute("DateTimeOriginal"), oto = ex.getAttribute("OffsetTimeOriginal"), gd = ex.getAttribute("GPSDateStamp"), gt = ex.getAttribute("GPSTimeStamp");
+                        if (dto != null) o.put("dto", dto); if (oto != null) o.put("oto", oto); if (gd != null) o.put("gd", gd); if (gt != null) o.put("gt", gt); }
+                } catch (Exception ignore) {}
                 items.put(o);
             }
         } catch (Exception e) { call.reject(String.valueOf(e.getMessage())); return; }
