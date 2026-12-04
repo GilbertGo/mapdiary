@@ -3568,6 +3568,32 @@ await test('웹 포토북 · 동영상 칸·PDF는 필요할 때 (판 -482)', as
   noErr(page, '웹 포토북');
 });
 
+// ─── 판 -484: 포토북 — 같은 날 기록은 한 날로, 차로 간 기록은 '달린 거리'에 안 넣음, 거의 같은 사진은 한 장 ───
+await test('포토북 · 같은 날 합치기·닮은 사진 한 장 (판 -484)', async page => {
+  await page.goto(BASE + '?my=1'); await sleep(800);
+  const r = await page.evaluate(async () => {
+    const set = (k, v) => localStorage.setItem(k, JSON.stringify(v)), t0 = new Date('2026-10-17T07:00:00+09:00').getTime();
+    const A = 'walk_pbday_a', B = 'walk_pbday_b', ta = [], tb = [];
+    for (let i = 0; i < 60; i++) ta.push([36.99 - i * 0.008, 126.9 - i * 0.004, t0 + i * 60e3, 20]);                 // 차로 1시간(시속 50km 넘음)
+    for (let i = 0; i < 301; i++) tb.push([36.52 + i * 0.0003 + (i % 3) * 2e-6, 126.35 + (i % 5) * 3e-6, t0 + 2 * 36e5 + i * 12e3, 10 + (i % 7) * 1.3, 1]);   // 10km 달리기(진짜 GPS처럼 고도·흔들림)
+    set('track:' + A, ta); set('walkMode:' + A, 'run'); set('track:' + B, tb); set('walkMode:' + B, 'run');
+    set('albums', [{ id: 'album_pbday', name: '태안 시험', mode: 'run', days: [A, B], at: Date.now() }]); set('walkAlbum:' + A, 'album_pbday'); set('walkAlbum:' + B, 'album_pbday');
+    const cv = document.createElement('canvas'); cv.width = 64; cv.height = 48; const x = cv.getContext('2d');
+    const pic = async (h, k) => { x.fillStyle = `hsl(${h},70%,50%)`; x.fillRect(0, 0, 64, 48); x.fillStyle = '#fff'; x.fillRect(k * 8, 10, 14, 20); return [await new Promise(z => cv.toBlob(z, 'image/jpeg', .9)), cv.toDataURL('image/jpeg', .8)]; };
+    const P = [[0, 1, 10], [0, 1, 10.5], [120, 4, 30], [240, 6, 50]];   // 앞 둘은 30초 사이 같은 사진
+    for (let i = 0; i < P.length; i++) { const [b, th] = await pic(P[i][0], P[i][1]); await __T.photoPut({ id: 'pd' + i, t: B, ts: t0 + 2 * 36e5 + P[i][2] * 60e3, lat: 36.52 + P[i][2] * 0.0015, lng: 126.35, blob: b, thumb: th }); }
+    await __T.photoBook('album_pbday');
+    for (let k = 0; k < 60 && !(__T.photoBook._last && __T.photoBook._last.book.children.length); k++) await new Promise(z => setTimeout(z, 500));
+    const L = __T.photoBook._last, d = L.days[0];
+    return { nDays: L.days.length, sub: L.S.sub, ph: d.ph.length, twin: d.twin, foot: d.foot, walk: Math.round(d.walk) };
+  });
+  ok(r.nDays === 1, '같은 날 기록 둘은 한 날: ' + JSON.stringify(r));
+  ok(!/박/.test(r.sub || ''), '하루 여행에 n박 m일이 붙으면 안 돼요: ' + JSON.stringify(r));
+  ok(r.ph === 3 && r.twin === 1, '30초 사이 같은 사진은 한 장: ' + JSON.stringify(r));
+  ok(r.foot && r.walk > 8000 && r.walk < 12000, '달린 거리는 달린 기록만(차로 간 길 빼고): ' + JSON.stringify(r));
+  noErr(page, '포토북 같은 날');
+});
+
 await browser.close();
 server.close();
 console.log(`\n결과: 통과 ${pass} · 실패 ${fail}` + (fails.length ? '\n실패: ' + fails.join(', ') : ''));
