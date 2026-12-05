@@ -2008,7 +2008,7 @@ function famPick(els, la, ln) {
 async function famName(la, ln) { famV2();
   const k = `${la.toFixed(4)}_${ln.toFixed(4)}`, c = `${la.toFixed(5)},${ln.toFixed(5)}`, T = '["tourism"~"^(attraction|viewpoint|theme_park|zoo|museum|gallery)$"]';
   const q = `[out:json][timeout:20];(nwr(around:800,${c})${T}[name];nwr(around:800,${c})["historic"][name];nwr(around:800,${c})["natural"~"^(peak|cliff|cave_entrance|arch|waterfall|rock|valley|spring)$"][name];nwr(around:800,${c})["leisure"~"^(park|garden)$"][name];nwr(around:800,${c})["aeroway"~"^(aerodrome|terminal)$"][name];nwr(around:300,${c})["railway"="station"][name];nwr(around:800,${c})["amenity"="place_of_worship"][name][wikidata];nwr(around:4000,${c})${T}[name][wikidata];nwr(around:4000,${c})["natural"~"^(peak|cliff|waterfall|cave_entrance)$"][name][wikidata];nwr(around:4000,${c})["historic"][name][wikidata];)->.a;.a out tags center 80;is_in(${c})->.i;area.i["name"]["boundary"~"^(national_park|protected_area)$"]->.b;area.i["name"]["leisure"~"^(park|nature_reserve)$"]->.p;area.i["name"]["tourism"]->.t;area.i["name"]["aeroway"="aerodrome"]->.f;(.b;.p;.t;.f;);out tags;`;
-  for (const h of ['overpass-api.de', 'overpass.kumi.systems', 'maps.mail.ru/osm/tools/overpass']) { try { const j = await (await fetchT(`https://${h}/api/interpreter?data=` + encodeURIComponent(q), {}, 20000)).json();   // 판 -494 둘이 막힐 때(2026-12-05 실제로 둘 다 안 됨) 셋째 곳 if (!j || !j.elements) continue;
+  for (const h of ['overpass-api.de', 'overpass.kumi.systems', 'maps.mail.ru/osm/tools/overpass']) { try { const j = await (await fetchT(`https://${h}/api/interpreter?data=` + encodeURIComponent(q), {}, 9000)).json();   // 판 -494 둘이 막힐 때(2026-12-05 실제로 둘 다 안 됨) 셋째 곳 if (!j || !j.elements) continue;
     j.elements.forEach(e => { if (e.type === 'area') e._in = 1; });
     const n = famPick(j.elements, la, ln), F = ls.get('famNames', {}) || {}, ks = Object.keys(F); if (n && la > 24 && la < 46 && ln > 128.9 && ln < 146 && !famKr(la, ln)) { const J = ls.get('sbJp', {}) || {}; J[n] = 1; ls.set('sbJp', J); } if (ks.length > 400) ks.slice(0, 100).forEach(q2 => delete F[q2]); F[k] = n; ls.set('famNames', F); return n; } catch {} }
     // 판 -475 위: 일본 한자 이름은 우리 한자음으로 읽지 않게(sbJp)
@@ -11959,23 +11959,33 @@ async function photoBook(t, plan) {
     let R = L; if (R.length > 4) { const keep = new Set(R.slice().sort((a, b) => b.c - a.c).slice(0, 4)); R = R.filter(x => keep.has(x)); } return R.map(x => x.n).join(' → '); };
   days.forEach(d => { d.title = d.names.length ? d.names.slice(0, 2).join(' · ') : topNamed(d).join(' · '); d.route = d.names.length ? d.names.slice(0, 4).join(' → ') : routeNamed(d); });
   const NM = new Map(), ADM = /(?:특별시|광역시|시|군|구|읍|면|동|리|가)$/;
-  async function fillNames(netOk) {   // 사진 찍은 곳 이름: 기록에 이름 붙은 자리 → 여행 계획 장소 → 근처 관광지·공항(기억해 둔 것) → 지도 이름(기억 → 인터넷, 한 번에 40곳까지)
-    // 판 -484 (사용자 태안 포토북 — 마라톤 사진마다 '안면읍', 나머지는 '태안군'): 동네·고을 이름만 나오면 근처 관광지·공원·공항 이름을 찾아보고(famName, 15곳까지), 앞 곳과 같은 이름은 사진 밑에 다시 안 써요
+  async function fillNames(netOk) {   // 사진 찍은 곳 이름: 기록에 이름 붙은 자리 → 여행 계획 장소 → 기억해 둔 이름 → (인터넷) 사진 많이 찍은 곳부터 근처 이름난 곳·지도 이름
+    // 판 -484: 동네·고을 이름만 나오면 근처 관광지·공원·공항 이름(famName). 판 -495: 두 번에 나눠 — 먼저 기억해 둔 이름으로 다 채우고, 인터넷은 사진 많이 찍은 곳부터(날 제목이 빨리 채워지게),
+    //   찾을 때마다 날 첫 쪽 제목만 바로 고침(쪽 전체를 다시 그리지 않음), 이름 찾기 서버가 느리거나 막혀도(2026-12-05 Overpass 셋 다 504·끊김) 75초까지만
     let net = 0, got = 0, fam = 0; const all = days.flatMap(d => d.groups.filter(g => g.la != null).map(g => [d, g])), k4 = (a, b) => `${a.toFixed(4)}_${b.toFixed(4)}`;
-    const tEnd = Date.now() + 75000;   // 판 -494 이름 찾기 서버가 느리거나 막혀도(2026-12-05 Overpass 셋 다 504·끊김) 75초 넘게 '찾는 중'을 띄우지 않아요 — 찾은 것까지만
-    for (let i = 0; i < all.length; i++) { const [d, g] = all[i], k = k4(g.la, g.ln); if (g.n) continue; if (netOk && Date.now() > tEnd) netOk = false;
+    const put = (g, k, n, srcN) => { try { if (/^[\d\s\-.,]+$/.test(String(n || '').trim())) n = ''; } catch {} g.n = String(n || '').trim().slice(0, 24); g.src = srcN; NM.set(k, { n: g.n, adm: !g.n || ADM.test(g.n), src: srcN }); if (g.n) got++; };
+    const titles = () => days.forEach(d => { if (!d.names.length) d.route = routeNamed(d); if (!d.names.length && !d.aiT) d.title = topNamed(d).join(' · '); let last = ''; d.groups.forEach(g => { g.pn = last; if (g.n) last = g.n; }); });
+    const live = () => { titles(); book.querySelectorAll('[data-pbt]').forEach(e => { const d = days[+e.dataset.pbt]; if (!d) return; const v = (d.aiT ? d.title : d.route || d.title) || dLab(d.date); if (e.textContent !== v) { e.textContent = v; e.classList.toggle('sm', v.length > 18); } }); };
+    const todo = [];
+    for (const [d, g] of all) { const k = k4(g.la, g.ln); if (g.n) continue;
       if (NM.has(k) && !(netOk && NM.get(k).adm)) { g.n = NM.get(k).n; g.src = NM.get(k).src; if (g.n) got++; continue; }
       let best = null, bd = 1e9; for (const q of d.pts || []) { const dd = dist(q.lat, q.lng, g.la, g.ln); if (q.n && dd <= q.r && dd < bd) { bd = dd; best = q; } }
       let n = best ? best.n : '', srcN = n ? 'rec' : ''; if (!n) try { n = planNameNear(g.la, g.ln, g.ts) || ''; if (n) srcN = 'plan'; } catch {}
-      // 판 -494 (큐슈 날 제목 '돈키호테'·사진 밑 '7-Eleven'·'Onyado Nono'): 사진 3장 넘게 찍은 곳은 가게·숙소 이름보다 근처 이름난 곳(famName)을 먼저 찾아요
-      if (!n && g.ph.length >= 3) { const F = ls.get('famNames', {}) || {}; if (F[k]) { n = F[k]; srcN = 'fam'; } else if (!(k in F) && netOk && navigator.onLine && fam < 30) { prog.textContent = `사진 찍은 곳 이름 찾는 중 · ${i + 1}/${all.length}`; fam++; net++; try { const f = await famName(g.la, g.ln); if (f) { n = f; srcN = 'fam'; } } catch {} } }
-      if (!n) { const F = ls.get('famNames', {}) || {}, D = ls.get('sbNames', {}) || {}; n = F[k] || D[k] || ''; if (n) srcN = F[k] ? 'fam' : 'rev';
-        if (!n && !(k in D) && netOk && navigator.onLine && net < 40) { prog.textContent = `사진 찍은 곳 이름 찾는 중 · ${i + 1}/${all.length}`; net++; n = (await postRevName(g.la, g.ln)) || ''; srcN = 'rev'; await new Promise(r => setTimeout(r, 1100)); }
-        if ((!n || ADM.test(n)) && netOk && navigator.onLine && fam < 30 && !(k in F)) { prog.textContent = `사진 찍은 곳 이름 찾는 중 · ${i + 1}/${all.length}`; fam++; net++; try { const f = await famName(g.la, g.ln); if (f) { n = f; srcN = 'fam'; } } catch {} } }
+      if (!n) { const F = ls.get('famNames', {}) || {}, D = ls.get('sbNames', {}) || {}; if (F[k]) { n = F[k]; srcN = 'fam'; } else if (D[k]) { n = D[k]; srcN = 'rev'; }
+        if (netOk && (!n || (srcN === 'rev' && g.ph.length >= 3 && !(k in F)))) todo.push([d, g, k, n, srcN]); }
       try { n = await stayKo(n); } catch {}
-      if (/^[\d\s\-.,]+$/.test(String(n || '').trim())) n = '';   // 판 -494 '101' 같은 번지 숫자만인 이름은 안 써요
-      g.n = String(n || '').trim().slice(0, 24); g.src = srcN; NM.set(k, { n: g.n, adm: !g.n || ADM.test(g.n), src: srcN }); if (g.n) got++; }
-    days.forEach(d => { if (!d.names.length) d.route = routeNamed(d); if (!d.names.length && !d.aiT) d.title = topNamed(d).join(' · '); let last = ''; d.groups.forEach(g => { g.pn = last; if (g.n) last = g.n; }); });
+      put(g, k, n, srcN); }
+    titles();
+    if (netOk && todo.length) { const tEnd = Date.now() + 75000; todo.sort((a, b) => b[1].ph.length - a[1].ph.length);
+      for (let i = 0; i < todo.length && Date.now() < tEnd && navigator.onLine; i++) { const [d, g, k, n0] = todo[i]; let n = n0, srcN = n0 ? 'rev' : ''; prog.textContent = `사진 찍은 곳 이름 찾는 중 · ${i + 1}/${todo.length}`;
+        // 사진 3장 넘게 찍은 곳은 가게·숙소 이름보다 근처 이름난 곳 먼저(판 -494 큐슈 날 제목 '돈키호테')
+        const F = ls.get('famNames', {}) || {};
+        if (g.ph.length >= 3 && !(k in F) && fam < 30) { fam++; net++; try { const f = await famName(g.la, g.ln); if (f) { n = f; srcN = 'fam'; } } catch {} }
+        if (!n && net < 60) { net++; try { n = (await postRevName(g.la, g.ln)) || ''; srcN = 'rev'; } catch {} await new Promise(r => setTimeout(r, 1100));
+          if (n && ADM.test(n) && !(k in (ls.get('famNames', {}) || {})) && fam < 30 && Date.now() < tEnd) { fam++; try { const f = await famName(g.la, g.ln); if (f) { n = f; srcN = 'fam'; } } catch {} } }
+        try { n = await stayKo(n); } catch {}
+        got -= g.n ? 1 : 0; put(g, k, n, srcN); live(); } }
+    titles();
     if (net) prog.textContent = '';
     return net > 0 && got > 0;
   }
@@ -12337,7 +12347,7 @@ async function photoBook(t, plan) {
       const mos = d.mos && d.mos.length > 1 ? el('div', { class: 'pbw-mos n' + d.mos.length }, ...d.mos.map((r, mi) => { const pn = r._g && r._g.n && /[가-힣]/.test(r._g.n) && !(r._g.src === 'rev' && !/(?:시|군|구|읍|면)$/.test(r._g.n)) ? r._g.n : ''; const c = el('div', { class: 'pbw-mc' }, imgOf(r, 'pbw-bg'), pn && mi ? el('span', { class: 'pbw-ml', text: pn }) : null); c.onclick = e => { e.stopPropagation(); big(r); }; return c; })) : null;
       const hero = el('div', { class: 'pbw-hero' + (mos ? ' mos' : ''), onclick: () => big(d.hero) }, mos || (d.hero ? imgOf(d.hero, 'pbw-bg') : null), el('div', { class: 'pbw-shade' }),
         el('div', { class: 'pbw-ht' }, many ? el('div', { class: 'pbw-dn2', text: `DAY ${di + 1}` }) : null,
-          el('div', { class: 'pbw-t2' + ((d.aiT ? d.title : d.route || d.title || '').length > 18 ? ' sm' : ''), text: (d.aiT ? d.title : d.route || d.title) || dLab(d.date) }),
+          el('div', { class: 'pbw-t2' + ((d.aiT ? d.title : d.route || d.title || '').length > 18 ? ' sm' : ''), 'data-pbt': String(di), text: (d.aiT ? d.title : d.route || d.title) || dLab(d.date) }),
           el('div', { class: 'pbw-s' }, [dLab(d.date), d.aiT && d.route ? d.route : '', meta].filter(Boolean).join('  ·  '))));
       if (!d.hero) hero.style.background = '#2B3440';
       const hasMap = d.segs.length || marks.length, mapEl = hasMap ? el('div', { class: 'pbw-map' }) : null, pg = sec(hero, mapEl, d.text ? el('div', { class: 'pbw-txt', text: d.text }) : el('div', { style: 'height:90px' }));
