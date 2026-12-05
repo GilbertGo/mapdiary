@@ -11937,7 +11937,7 @@ async function photoBook(t, plan) {
     CL.forEach(c => { if (pick.length < 4) { const r = rep(c.L.filter(out), pick); if (r) pick.push(r); } });
     for (const c of CL) { while (pick.length < 3) { const r = rep(c.L.filter(out), pick); if (!r) break; pick.push(r); } }
     // 안 사진(식당·숙소)은 사람이 나온 사진만(판 -495 큐슈 2일차 모음에 위스키 진열장이 들어갔음) — 물건·가게 안 사진은 날 첫 쪽에 안 써요
-    CL.forEach(c => { if (pick.length < 4 && !c.L.some(r => pick.includes(r))) { const P2 = c.L.filter(r => { const f = F(r); return f && f.sk > 0.1 && f.q > 0.3 && !pick.includes(r); }).sort((a, b) => F(b).sk - F(a).sk); if (P2[0]) pick.push(P2[0]); } });
+    CL.forEach(c => { if (pick.length < 3 && !c.L.some(r => pick.includes(r))) { const P2 = c.L.filter(r => { const f = F(r); return f && f.sk > 0.1 && f.q > 0.3 && !pick.includes(r); }).sort((a, b) => F(b).sk - F(a).sk); if (P2[0]) pick.push(P2[0]); } });
     // 함께 간 사람들: 사람 살빛이 크게 나온 사진(뚜렷할 때만)을 둘째 칸에
     const ppl = pp.map(r => [r, F(r)]).filter(([r, f]) => f && f.sk > 0.16 && f.q > 0.35 && !pick.includes(r)).sort((a, b) => b[1].sk - a[1].sk)[0];
     if (ppl) { pick.splice(1, 0, ppl[0]); pick.length = Math.min(pick.length, 4); }
@@ -11955,7 +11955,7 @@ async function photoBook(t, plan) {
   // 판 -495 (사용자 '각날의 대표 요약인지 알기어렵다 · 그날 간곳이 어디라던지' → 추천 1·2·3 '해봐'): 날 첫 쪽 제목 = 그날 다닌 길 'A → B → C'(간 차례, 사진 2장 넘게 찍은 곳, 가게·숙소·영어 이름 빼고, 'X시'와 'X'는 한 곳, 4곳까지)
   const routeNamed = d => { const L = [], key = n => n.replace(/(시|군|구)$/, ''), ok = g => g.n && /[가-힣]/.test(g.n) && !(g.src === 'rev' && !/(?:시|군|구|읍|면)$/.test(g.n));
     const C = new Map(); d.groups.forEach(g => { if (ok(g)) C.set(key(g.n), (C.get(key(g.n)) || 0) + g.ph.length); });
-    d.groups.forEach(g => { if (!ok(g) || (C.get(key(g.n)) || 0) < 2) return; const k = key(g.n); if (L.some(x => x.k === k)) return; L.push({ k, n: g.n.length < k.length + 1 || !/(시|군|구)$/.test(g.n) ? g.n : k, c: C.get(k) }); });
+    d.groups.forEach(g => { if (!ok(g) || (C.get(key(g.n)) || 0) < 2) return; const k = key(g.n); if (L.some(x => x.k === k)) return; const alt = d.groups.find(x => ok(x) && key(x.n) === k && !/(시|군|구)$/.test(x.n)); L.push({ k, n: alt ? alt.n : g.n, c: C.get(k) }); });   // '다자이후'가 있으면 그것, 없으면 '유후시' 그대로
     let R = L; if (R.length > 4) { const keep = new Set(R.slice().sort((a, b) => b.c - a.c).slice(0, 4)); R = R.filter(x => keep.has(x)); } return R.map(x => x.n).join(' → '); };
   days.forEach(d => { d.title = d.names.length ? d.names.slice(0, 2).join(' · ') : topNamed(d).join(' · '); d.route = d.names.length ? d.names.slice(0, 4).join(' → ') : routeNamed(d); });
   const NM = new Map(), ADM = /(?:특별시|광역시|시|군|구|읍|면|동|리|가)$/;
@@ -12367,7 +12367,7 @@ async function photoBook(t, plan) {
         if (a < 1.1) { rows.push({ set: [r], h: Math.min(HP * .62, W / a) }); continue; }
         rows.push({ set: [r], h: W / a }); }
       const capH = row => row.set.some(r => capFor(r)) ? 22 : 0;
-      let pq = [], used = 0; const flush = () => { if (!pq.length) return; const nms = [...new Set(pq.flatMap(row => row.set.map(r => r._g && r._g.n)).filter(n => n && /[가-힣]/.test(n)))].slice(0, 2), nm = nms.join(' · ');   // 판 -495 그 쪽 사진들의 곳 이름(없으면 비움 — '그날의 사진'이 쪽마다 되풀이되던 것)
+      let pq = [], used = 0; const flush = () => { if (!pq.length) return; const nms = [...new Set(pq.flatMap(row => row.set.map(r => r._g && /[가-힣]/.test(r._g.n || '') && !(r._g.src === 'rev' && !/(?:시|군|구|읍|면)$/.test(r._g.n)) ? r._g.n : '')).filter(Boolean))].slice(0, 2), nm = nms.join(' · ');   // 가게 이름(진데·돈키호테)은 쪽 제목에 안 씀   // 판 -495 그 쪽 사진들의 곳 이름(없으면 비움 — '그날의 사진'이 쪽마다 되풀이되던 것)
         const gr = el('div', { class: 'pbw-gr pbw-fl' }, ...pq.map(row => el('div', { class: 'pbw-row' }, ...row.set.map(r => { const w = Math.round(row.h * arOf(r)); const c = cell(r, Math.round(row.h) + 'px'); c.style.width = w + 'px'; c.style.flex = '0 0 ' + w + 'px'; return c; }))));
         P.push(sec(el('div', { class: 'pbw-hd' }, head, nm ? el('b', { text: nm }) : null), gr)); pq = []; used = 0; };
       rows.forEach(row => { let h = row.h + capH(row) + GAP; if (row.solo) { flush(); pq = [row]; flush(); return; }
