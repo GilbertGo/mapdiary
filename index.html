@@ -4570,9 +4570,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.12.05-492-pbclean';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.12.05-493-gvcache';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "포토북 사진 위 동그라미 번호를 뺐어요 · 쪽 위에 곳 이름이 있어서 더 깔끔해요 · 지도의 번호 핀은 그대로예요";
+const UI_NOTES = "받은 링크를 다시 열면 사진을 새로 받지 않고 바로 보여요 · 처음 받을 때도 넷씩 한꺼번에 받아 더 빨라요 · 카톡에 링크를 보낼 때 제목이 두 번 붙지 않아요";
 window.MPD_VER = UI_VER;
 // 판 -296 (사용자 'MPD는 좀 불안해, 가끔씩 딴 화면으로 바뀌고 사진도 바뀌고'): 화면을 한 번이라도 만졌으면 앱이 저절로 다시 불러오지 않아요
 var MD_TOUCHED = false;
@@ -4902,6 +4902,13 @@ function guestFail(msg) {
     el('a', { class: 'btn primary full', href: './', text: 'Map Photo Diary 시작하기' })));
 }
 // 받은 사람: 본문을 받아 풀고(메모리에만) 내 기록 화면 그대로 그려요 · 사진은 작은 그림으로 먼저, 큰 사진은 뒤에서 차례로
+// 판 -493 받은 링크 사진 기억(이 브라우저에만, 받은 사람 MPD 자료와 따로) — 열쇠: 방/사진/조각 수
+let gvcDbP = null;
+function gvcDb() { return gvcDbP || (gvcDbP = new Promise(res => { try { const q = indexedDB.open('mpdGvCache', 1); q.onupgradeneeded = () => q.result.createObjectStore('c'); q.onsuccess = () => res(q.result); q.onerror = () => res(null); } catch { res(null); } })); }
+async function gvcGet(k) { const db = await gvcDb(); if (!db) return null; return new Promise(res => { try { const q = db.transaction('c').objectStore('c').get(k); q.onsuccess = () => res(q.result ?? null); q.onerror = () => res(null); } catch { res(null); } }); }
+async function gvcPut(k, v) { const db = await gvcDb(); if (!db) return; try { db.transaction('c', 'readwrite').objectStore('c').put(v, k); } catch {} }
+async function gvcPrune(pre, keep) { const db = await gvcDb(); if (!db) return; return new Promise(res => { try { const st = db.transaction('c', 'readwrite').objectStore('c'), q = st.openKeyCursor();
+  q.onsuccess = () => { const c = q.result; if (!c) return res(); const k = String(c.key); if (k.startsWith(pre) && !keep.has(k)) st.delete(c.key); c.continue(); }; q.onerror = () => res(); } catch { res(); } }); }
 async function viewGuest() {
   const r = qs.get('v'), km = /[#&]k=([A-Za-z0-9_-]+)/.exec(location.hash);
   if (!/^gv[a-z0-9]{6,24}$/.test(r || '')) return guestFail('링크가 바르지 않아요.');
@@ -4957,15 +4964,23 @@ async function viewGuest() {
     document.body.append(pbGo);
   }
   let seen = 0;
-  for (const p of order) {
+  // 판 -493 (사용자 아내 '또다시 열땐 또 다운 시작 오래걸림'): 받은 사진을 이 브라우저(mpdGvCache)에 기억해 두고 다시 열 땐 바로 꺼내요.
+  //   받는 것도 넷씩 한꺼번에(예전엔 한 장씩 차례로). 보낸 사람이 지운 사진은 본문에 없으니 기억에서도 지워요. 받은 사람의 MPD 자료(ls)와는 따로
+  const ck = p => `${r}/${p._h}/${p._n}`, keepK = new Set(order.map(ck));
+  try { await gvcPrune(r + '/', keepK); } catch {}
+  const one = async p => {
     if (pbGo) { pbGo.querySelector('.pbg-n').textContent = `사진을 받고 있어요 · ${++seen}/${order.length}`; pbBar.style.width = Math.round(seen / Math.max(1, order.length) * 100) + '%'; }
-    if (p._big) continue;   // 판 -399 이미 원본을 받았으면 그대로
-    try { let s = ''; for (let i = 0; i < p._n; i++) { const d = await fsGet(`rooms/${r}/p/${p._h}_${i}`); if (typeof d !== 'string') throw 0; s += d; }
-      if (p._big) continue; p.blob = new Blob([await openBytes(s, key)], { type: 'image/jpeg' }); if (phSrc.m) { const u = phSrc.m.get(p.id); if (u) URL.revokeObjectURL(u); phSrc.m.delete(p.id); }
+    if (p._big) return;   // 판 -399 이미 원본을 받았으면 그대로
+    try { let b = await gvcGet(ck(p));
+      if (!(b instanceof Blob)) { let s = ''; for (let i = 0; i < p._n; i++) { const d = await fsGet(`rooms/${r}/p/${p._h}_${i}`); if (typeof d !== 'string') throw 0; s += d; }
+        b = new Blob([await openBytes(s, key)], { type: 'image/jpeg' }); gvcPut(ck(p), b); }
+      if (p._big) return; p.blob = b; if (phSrc.m) { const u = phSrc.m.get(p.id); if (u) URL.revokeObjectURL(u); phSrc.m.delete(p.id); }
       if (pbBg && p === order[0]) { pbBg.src = URL.createObjectURL(p.blob); pbBg.style.opacity = ''; pbBg.classList.remove('sm'); }   // 판 -490 대표 사진이 오면 선명하게
       got++; if (got === 1 || got % 8 === 0) dispatchEvent(new Event('photo-changed'));
     } catch {}
-  }
+  };
+  if (order.length) await one(order[0]);   // 대표 사진 먼저
+  { let i = 1; await Promise.all([0, 1, 2, 3].map(async () => { while (i < order.length) await one(order[i++]); })); }
   if (got) dispatchEvent(new Event('photo-changed'));
   if (pbGo) { pbGo.remove(); photoBook(man.t); }
 }
@@ -12091,7 +12106,7 @@ async function photoBook(t, plan) {
     if (plan) return send();
     const nPh = days.reduce((s, d) => s + d.pick.filter(r => !r.v).length, 0), nV = days.reduce((s, d) => s + d.pick.filter(r => r.v).length, 0);
     const out = async url => { const txt = `📖 ${S.title}\n${range}${nn ? ' · ' + nn : ''} · 사진 ${nPh}장\n👉 눌러서 옆으로 넘겨 보세요\n${url}`;
-      try { if (navigator.share) { await navigator.share({ title: S.title, text: txt }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+      try { if (navigator.share) { await navigator.share({ text: txt }); return; } }   /* 판 -493 title을 같이 주면 카톡이 제목을 두 번 붙여요 */ catch (e) { if (e && e.name === 'AbortError') return; }
       let ok = false; try { await navigator.clipboard.writeText(txt); ok = true; } catch {}
       const inp = el('input', { value: url, readonly: true, style: 'width:100%;font-size:14px;padding:10px;border-radius:10px;border:1px solid #DDE3E8' });
       labSheet('포토북 링크', el('div', { class: 'sub', style: 'font-size:13.5px;margin-bottom:10px', text: ok ? '링크를 복사했어요 · 카톡·문자에 붙여 넣으면 받은 사람도 이 포토북을 넘겨 봐요' : '아래 링크를 길게 눌러 복사해 보내 주세요' }), inp,
