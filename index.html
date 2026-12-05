@@ -11945,7 +11945,9 @@ async function photoBook(t, plan) {
   mkMos();
   const named = d => [...new Set(d.groups.map(g => g.n).filter(Boolean))];
   // 판 -494 (큐슈 1일차 제목이 아침 공항 사진 한 장의 이름): 날 제목은 그날 사진을 가장 많이 찍은 곳 둘(시간 차례로), 지나간 곳은 뒤로
-  const topNamed = d => { const C = new Map(); d.groups.forEach(g => { if (!g.n) return; const c = C.get(g.n) || { n: g.n, k: 0, ts: g.ts }; c.k += g.ph.length; C.set(g.n, c); });
+  // 이름난 곳·기록·계획 이름은 그대로, 지도에서 받은 이름은 도시·동네면 0.6, 가게·숙소 같은 이름은 0.25로 셈(날 제목이 '돈키호테'가 되지 않게), 영어로만 된 이름은 우리말 이름이 있으면 뺌
+  const topNamed = d => { const C = new Map(), wt = g => g.src === 'rev' ? (/(?:특별시|광역시|시|군|구|읍|면|동|리|가)$/.test(g.n) ? .6 : .25) : 1, ko = d.groups.some(g => g.n && /[가-힣]/.test(g.n));
+    d.groups.forEach(g => { if (!g.n || (ko && !/[가-힣]/.test(g.n))) return; const c = C.get(g.n) || { n: g.n, k: 0, ts: g.ts }; c.k += g.ph.length * wt(g); C.set(g.n, c); });
     return [...C.values()].sort((a, b) => b.k - a.k).slice(0, 2).sort((a, b) => a.ts - b.ts).map(c => c.n); };
   days.forEach(d => { d.title = d.names.length ? d.names.slice(0, 2).join(' · ') : topNamed(d).join(' · '); });
   const NM = new Map(), ADM = /(?:특별시|광역시|시|군|구|읍|면|동|리|가)$/;
@@ -11953,15 +11955,17 @@ async function photoBook(t, plan) {
     // 판 -484 (사용자 태안 포토북 — 마라톤 사진마다 '안면읍', 나머지는 '태안군'): 동네·고을 이름만 나오면 근처 관광지·공원·공항 이름을 찾아보고(famName, 15곳까지), 앞 곳과 같은 이름은 사진 밑에 다시 안 써요
     let net = 0, got = 0, fam = 0; const all = days.flatMap(d => d.groups.filter(g => g.la != null).map(g => [d, g])), k4 = (a, b) => `${a.toFixed(4)}_${b.toFixed(4)}`;
     for (let i = 0; i < all.length; i++) { const [d, g] = all[i], k = k4(g.la, g.ln); if (g.n) continue;
-      if (NM.has(k) && !(netOk && NM.get(k).adm)) { g.n = NM.get(k).n; if (g.n) got++; continue; }
+      if (NM.has(k) && !(netOk && NM.get(k).adm)) { g.n = NM.get(k).n; g.src = NM.get(k).src; if (g.n) got++; continue; }
       let best = null, bd = 1e9; for (const q of d.pts || []) { const dd = dist(q.lat, q.lng, g.la, g.ln); if (q.n && dd <= q.r && dd < bd) { bd = dd; best = q; } }
-      let n = best ? best.n : ''; if (!n) try { n = planNameNear(g.la, g.ln, g.ts) || ''; } catch {}
-      if (!n) { const F = ls.get('famNames', {}) || {}, D = ls.get('sbNames', {}) || {}; n = F[k] || D[k] || '';
-        if (!n && !(k in D) && netOk && navigator.onLine && net < 40) { prog.textContent = `사진 찍은 곳 이름 찾는 중 · ${i + 1}/${all.length}`; net++; n = (await postRevName(g.la, g.ln)) || ''; await new Promise(r => setTimeout(r, 1100)); }
-        if ((!n || ADM.test(n)) && netOk && navigator.onLine && fam < 15 && !(k in F)) { prog.textContent = `사진 찍은 곳 이름 찾는 중 · ${i + 1}/${all.length}`; fam++; net++; try { const f = await famName(g.la, g.ln); if (f) n = f; } catch {} } }
+      let n = best ? best.n : '', srcN = n ? 'rec' : ''; if (!n) try { n = planNameNear(g.la, g.ln, g.ts) || ''; if (n) srcN = 'plan'; } catch {}
+      // 판 -494 (큐슈 날 제목 '돈키호테'·사진 밑 '7-Eleven'·'Onyado Nono'): 사진 3장 넘게 찍은 곳은 가게·숙소 이름보다 근처 이름난 곳(famName)을 먼저 찾아요
+      if (!n && g.ph.length >= 3) { const F = ls.get('famNames', {}) || {}; if (F[k]) { n = F[k]; srcN = 'fam'; } else if (!(k in F) && netOk && navigator.onLine && fam < 30) { prog.textContent = `사진 찍은 곳 이름 찾는 중 · ${i + 1}/${all.length}`; fam++; net++; try { const f = await famName(g.la, g.ln); if (f) { n = f; srcN = 'fam'; } } catch {} } }
+      if (!n) { const F = ls.get('famNames', {}) || {}, D = ls.get('sbNames', {}) || {}; n = F[k] || D[k] || ''; if (n) srcN = F[k] ? 'fam' : 'rev';
+        if (!n && !(k in D) && netOk && navigator.onLine && net < 40) { prog.textContent = `사진 찍은 곳 이름 찾는 중 · ${i + 1}/${all.length}`; net++; n = (await postRevName(g.la, g.ln)) || ''; srcN = 'rev'; await new Promise(r => setTimeout(r, 1100)); }
+        if ((!n || ADM.test(n)) && netOk && navigator.onLine && fam < 30 && !(k in F)) { prog.textContent = `사진 찍은 곳 이름 찾는 중 · ${i + 1}/${all.length}`; fam++; net++; try { const f = await famName(g.la, g.ln); if (f) { n = f; srcN = 'fam'; } } catch {} } }
       try { n = await stayKo(n); } catch {}
       if (/^[\d\s\-.,]+$/.test(String(n || '').trim())) n = '';   // 판 -494 '101' 같은 번지 숫자만인 이름은 안 써요
-      g.n = String(n || '').trim().slice(0, 24); NM.set(k, { n: g.n, adm: !g.n || ADM.test(g.n) }); if (g.n) got++; }
+      g.n = String(n || '').trim().slice(0, 24); g.src = srcN; NM.set(k, { n: g.n, adm: !g.n || ADM.test(g.n), src: srcN }); if (g.n) got++; }
     days.forEach(d => { if (!d.names.length && !d.aiT) d.title = topNamed(d).join(' · '); let last = ''; d.groups.forEach(g => { g.pn = last; if (g.n) last = g.n; }); });
     if (net) prog.textContent = '';
     return net > 0 && got > 0;
