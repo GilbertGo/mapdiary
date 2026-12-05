@@ -3936,6 +3936,8 @@ function trackModesCalc(tr, kmh) {
     if (d > 150000 && sec > 0 && d / sec > 140 / 3.6) for (let k = i; k <= j; k++) m[k] = 'f';
     i = j;
   }
+  // 비행과 비행 사이에 낀 짧은 조각(15km 안, 바다 건너 곧은 줄 사이 등)도 비행으로 — 지도에 빨간 토막이 남지 않게
+  for (let i = 1; i < m.length; i++) { if (m[i] === 'f' || m[i - 1] !== 'f') continue; let j = i, d = 0; while (j < m.length && m[j] !== 'f') { d += segD(j); j++; } if (j < m.length && d < 15000) for (let k = i; k < j; k++) m[k] = 'f'; i = j; }
   return m.join('');
 }
 // 집 가리기: 공유할 때 출발·도착 근처(HIDE_M)를 길에서 잘라 내요. 길이 짧으면 앞뒤 1/3씩만
@@ -12276,7 +12278,8 @@ async function photoBook(t, plan) {
     const fit = (P, opt) => { if (P.length > 1) m.fitBounds(L.latLngBounds(P), { padding: [26, 26], maxZoom: 16, ...(opt || {}) }); else if (P.length) m.setView(P[0], 14); else m.setView([36.5, 127.8], 6); };
     const pins = o.marks.map(k => ({ k, mk: L.marker([k.la, k.ln], { icon: L.divIcon({ className: '', iconSize: [0, 0], html: `<b class="pbw-no on-map pop">${k.no}</b>` }) }) }));
     (o.ph || []).forEach(q => { const th = q.r.rec && q.r.rec.thumb || ''; const mk = L.marker([q.la, q.ln], { icon: L.divIcon({ className: '', iconSize: [0, 0], html: `<div class="pbw-php" style="background-image:url('${String(th).replace(/'/g, '%27')}')"></div>` }) }); mk.on('click', () => big(q.r));
-      o.marks.push({ la: q.la, ln: q.ln, ts: q.ts }); pins.push({ mk }); B.push([q.la, q.ln]); ALL.push([q.la, q.ln]); });
+      o.marks.push({ la: q.la, ln: q.ln, ts: q.ts }); pins.push({ mk }); ALL.push([q.la, q.ln]); });
+    if (o.ph && o.ph.length > 1) { B.length = 0; o.ph.forEach(q => B.push([q.la, q.ln])); }   // 표지: 비행을 샥 보여 준 뒤 사진 찍은 곳으로 들어가요
     const line = P => [L.polyline(P, { color: '#fff', weight: 7, opacity: .9 }).addTo(m), L.polyline(P, { color: '#FF6B4A', weight: 4 }).addTo(m)];
     const still = matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
     const showAll = () => { fly.forEach(F => L.polyline(F, { color: '#5B6B7C', weight: 2.5, dashArray: '6 7', opacity: .9 }).addTo(m)); route.forEach(r => line(r.pts.map(q => [q[0], q[1]]))); pins.forEach(p => p.mk.addTo(m)); fit(B.length ? B : ALL); };
