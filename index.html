@@ -4585,9 +4585,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.12.05-495-pbday2';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.12.05-496-pbmapday';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "포토북 날마다 첫 쪽에 DAY 1처럼 큰 글씨와 그날 다닌 길이 나와요 · 모음 사진에 곳 이름이 붙어요 · 사진 쪽마다 그날의 사진이 되풀이되지 않고 그 쪽 곳 이름만 나와요 · 날 지도는 번호 대신 점이에요 · 가게 안 물건 사진은 날 첫 쪽에 안 넣어요";
+const UI_NOTES = "포토북에서 멀리 움직인 날은 첫 쪽이 큰 지도예요 · 길이 그려지며 곳마다 대표 사진이 지도 위에 떠요 · 한 동네만 다닌 날은 예전처럼 사진 모음이에요";
 window.MPD_VER = UI_VER;
 // 판 -296 (사용자 'MPD는 좀 불안해, 가끔씩 딴 화면으로 바뀌고 사진도 바뀌고'): 화면을 한 번이라도 만졌으면 앱이 저절로 다시 불러오지 않아요
 var MD_TOUCHED = false;
@@ -11948,7 +11948,9 @@ async function photoBook(t, plan) {
   // 판 -496 (사용자 '이동 거리가 좀 있잖아 … 지도만 크게 보여주고 지도에서 경로 중에 대표 사진 꽝꽝꽝꽝' → 한 동네만 다닌 날은 사진 모음 그대로): 그날 사진 찍은 곳이 20km 넘게 퍼진 날은 날 첫 쪽 = 큰 지도
   //   곳(1.5km 묶음)마다 대표 사진 한 장(메모·별표 → 밖 풍경 → 또렷한 사진), 사진 많이 찍은 곳부터 6곳까지 → 시간 차례. 비행으로 나뉜 날은 사진 찍은 쪽(d.win)만
   const mkMapPh = d => { d.mapPh = []; d.spread = 0; const F = r => r.rec ? PHR.get(r.rec.id) : null, inW = r => !d.win || d.win.some(w => r.ts >= w[0] - 18e5 && r.ts <= w[1] + 18e5);
-    const pp = d.pick.filter(r => !r.v && realLL(r) && inW(r)); if (pp.length < 2) return;
+    // 비행으로 나뉜 날: 사진 찍은 쪽(d.win) 사진들의 가운데서 300km 안만(출발 공항 사진 빼고, 도착 뒤 늦게 찍은 사진은 넣음)
+    const all = d.pick.filter(r => !r.v && realLL(r)), core = all.filter(inW), cLa = core.length ? core.reduce((s, r) => s + r.la, 0) / core.length : 0, cLn = core.length ? core.reduce((s, r) => s + r.ln, 0) / core.length : 0;
+    const pp = d.win && core.length ? all.filter(r => dist(cLa, cLn, r.la, r.ln) < 300000) : all; if (pp.length < 2) return;
     // 사진끼리 지도에서 겹치지 않게: 묶는 거리 = 그날 퍼진 거리의 1/10(1.5km보다 작게는 안 함)
     let far = 0; for (let i = 0; i < pp.length; i += Math.max(1, pp.length >> 4)) for (let j = 0; j < pp.length; j += Math.max(1, pp.length >> 4)) far = Math.max(far, dist(pp[i].la, pp[i].ln, pp[j].la, pp[j].ln));
     const R = Math.max(1500, far / 10), CL = []; pp.forEach(r => { let c = CL.find(q => dist(q.la, q.ln, r.la, r.ln) < R); if (!c) { c = { la: r.la, ln: r.ln, L: [] }; CL.push(c); } c.L.push(r); });
