@@ -4570,9 +4570,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.12.05-490-voiceai';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.12.05-491-pborder';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "포토북 링크를 열면 받는 동안 여행 대표 사진과 이름이 보이고 모래시계가 돌아요 · 말로 묻기를 준비했어요 · 중계 서버가 켜지면 첫 화면 위에 마이크가 생겨요";
+const UI_NOTES = "포토북에서도 일행에게 받은 사진을 찍은 자리 차례로 놓아요 · 공항 사진이 마지막에 와요 · 받은 링크에서도 같은 차례예요";
 window.MPD_VER = UI_VER;
 // 판 -296 (사용자 'MPD는 좀 불안해, 가끔씩 딴 화면으로 바뀌고 사진도 바뀌고'): 화면을 한 번이라도 만졌으면 앱이 저절로 다시 불러오지 않아요
 var MD_TOUCHED = false;
@@ -4763,7 +4763,7 @@ async function guestPut(g, prog) {
     all[t] = st; ls.set('guestLinks', all);   // 중간에 끊겨도 올린 사진은 다시 안 올려요
   }
   const man = { v: 1, t, kv, at: Date.now(), ph: phs.filter(p => st.ph[String(p.id)]).map(p => { const z = inZone && inZone(p.lat, p.lng); const q = st.ph[String(p.id)];
-    return Object.assign({ id: String(p.id), t: p.t, ts: p.ts, lat: z ? null : p.lat, lng: z ? null : p.lng, m: p.m || '', th: p.thumb || '', h: q.h, n: q.n }, ORIG_URL && os.og && os.og[String(p.id)] === 1 ? { o: 1 } : {}); }) };
+    return Object.assign({ id: String(p.id), t: p.t, ts: p.ts, lat: z ? null : p.lat, lng: z ? null : p.lng, m: p.m || '', th: p.thumb || '', h: q.h, n: q.n }, p.ots ? { ots: p.ots } : {}, p.tq ? { tq: String(p.tq) } : {}, p.gs ? { gs: 1 } : {}, ORIG_URL && os.og && os.og[String(p.id)] === 1 ? { o: 1 } : {}); }) };
   const parts = gvChunks(await sealBytes(new TextEncoder().encode(JSON.stringify(man)), key));
   for (let i = 0; i < parts.length; i++) await fsPut(`rooms/${st.r}/m/${i}`, parts[i]);
   await fsPut(`rooms/${st.r}/m/h`, JSON.stringify({ n: parts.length, at: man.at }));
@@ -4918,7 +4918,7 @@ async function viewGuest() {
   GV.r = r; GV.loading = false; GV.kv.clear();
   for (const [k, v] of Object.entries(man.kv || {})) if (typeof v === 'string') GV.kv.set(k, v);
   const toBlob = u => { try { const [h, b] = String(u).split(','); return new Blob([b64u8(b)], { type: (/data:([^;]+)/.exec(h) || [])[1] || 'image/jpeg' }); } catch { return null; } };
-  GV.photos = (man.ph || []).filter(p => p && p.id && p.t).map(p => ({ id: 'gv_' + p.id, t: String(p.t), ts: +p.ts || 0, lat: num(p.lat), lng: num(p.lng), m: typeof p.m === 'string' ? p.m.slice(0, 200) : '', thumb: typeof p.th === 'string' && p.th.startsWith('data:image/') ? p.th : '', blob: null, _h: p.h, _n: +p.n || 1, _o: p.o === 1 ? 1 : 0 }));
+  GV.photos = (man.ph || []).filter(p => p && p.id && p.t).map(p => ({ id: 'gv_' + p.id, t: String(p.t), ts: +p.ts || 0, ...(p.ots ? { ots: +p.ots } : {}), ...(p.tq ? { tq: String(p.tq) } : {}), ...(p.gs ? { gs: 1 } : {}), lat: num(p.lat), lng: num(p.lng), m: typeof p.m === 'string' ? p.m.slice(0, 200) : '', thumb: typeof p.th === 'string' && p.th.startsWith('data:image/') ? p.th : '', blob: null, _h: p.h, _n: +p.n || 1, _o: p.o === 1 ? 1 : 0 }));
   GV.photos.forEach(p => { p.blob = p.thumb ? toBlob(p.thumb) : null; });
   // 대표 사진·사진 순서 키도 'gv_' 아이디로 맞춰요
   for (const [k, v] of [...GV.kv]) { if (k.startsWith('walkCover:')) { try { const c = JSON.parse(v); if (c && c !== 'none') GV.kv.set(k, JSON.stringify('gv_' + c)); } catch {} }
@@ -11785,6 +11785,10 @@ async function pbSource(t, plan) {
     // 판 -484: 걸은·달린 거리는 걷는 모드 GPS 기록에서, 그것도 그 기록 길의 30% 넘게 걸었을 때만(차로 간 날을 '달린 거리 1.3km'로 쓰지 않게)
     const d = days[days.length - 1]; d.fw = 0;
     if (['hike', 'trek', 'walk', 'run', 'bike', 'backpack'].includes(d.mk) && !d.made && tr.length > 1) try { const st = trackStats(tr, d.car); if ((st.walk || 0) >= 0.3 * (st.d || 1)) d.fw = st.walk || 0; } catch {} }
+  // 판 -491 (사용자 큐슈 포토북 링크 '바닷가 사진이 아직도 맨 끝에 있나? 원래 공항 사진이 맨 끝에 왔어야'): 여행 결과 화면(판 -485 rcvFix)처럼
+  //   일행에게 받은 사진(받은 때 시각)을 찍은 자리 차례로 — 포토북에서만(자료는 그대로). 받은 링크에서도 같게(guestPut이 ots·tq·gs를 실어 보냄)
+  try { const R = recvSus(allPh.map(p => p.rec), c => trackLoad(c.t)), m = new Map(R.map(r => [r.x.id, r.ts]));
+    if (m.size) for (const d of days) for (const p of d.ph) if (m.has(p.rec.id)) p.ts = m.get(p.rec.id); } catch {}
   // 판 -484 (사용자 태안 포토북 — 같은 10월 17일이 DAY 1·2·3, 이틀 여행이 '3박 4일'): 기록 하나 = 하루가 아니라 같은 날짜 기록은 한 날로 합쳐요
   days.sort((a, b) => a.date - b.date);
   const dkey = d => d.date.toDateString(), MD = [];
@@ -18945,7 +18949,7 @@ async function viewTripStory(x) {
   const dayHref = id => GV ? `./?v=${GV.r}&d=${encodeURIComponent(id)}${location.hash}` : `./?my=1&t=${encodeURIComponent(id)}`;
   let phs = await photoImgs(aid);
   // 판 -485 받은 때 시각으로 다녀온 곳에 다시 놓인 받은 사진은 화면에서만 찍은 자리 차례로, 그 사진 따라 되돌아간 사진 길도 화면에서만 빼요(기록은 '옮기기'를 눌러야)
-  const rcvCut = {}, rcvFix = L => { for (const k in rcvCut) delete rcvCut[k]; try { const R = GV ? [] : recvSus(L, c => trackLoad(c.t)); if (!R.length) return L; const m = new Map(R.map(r => [r.x, r]));
+  const rcvCut = {}, rcvFix = L => { for (const k in rcvCut) delete rcvCut[k]; try { const R = recvSus(L, c => trackLoad(c.t));   /* 판 -491 받은 링크도(ots·tq·gs를 실어 보냄) */ if (!R.length) return L; const m = new Map(R.map(r => [r.x, r]));
     R.forEach(r => (rcvCut[r.x.t] = rcvCut[r.x.t] || []).push(r.cut)); return L.map(p => m.has(p) ? Object.assign({}, p, { ts: m.get(p).ts }) : p); } catch { return L; } };
   phs = rcvFix(phs);
   const trOf = id => rcvCut[id] ? recvTrim(trackLoad(id), rcvCut[id]) : trackLoad(id);
