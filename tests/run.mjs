@@ -3742,7 +3742,7 @@ await test('포토북 링크 · 받은 사람도 같은 포토북으로 (판 -48
   const rp = await newPage(); await rp.route(u => u.href.startsWith(FS), async r => { if (process.env.SHOT && /\/p\//.test(r.request().url())) await sleep(700); return fsRoute(r); });
   try {
     await rp.goto(url.replace(/^.*?\?/, BASE + '?').replace('#', '&pb=1#'));
-    await rp.waitForSelector('.pbg .pbg-t', { timeout: 15000 }); if (process.env.SHOT) await rp.screenshot({ path: process.env.SHOT }); const lt = await rp.evaluate(() => document.querySelector('.pbg-t').textContent);
+    const lt = await (await rp.waitForFunction(() => { const e = document.querySelector('.pbg-t') || document.querySelector('.pbw-t'); return e && e.textContent; }, null, { timeout: 15000, polling: 20 })).jsonValue();   // 판 -498 받는 화면은 표지 사진만 받으면 바로 포토북으로 넘어가요
     ok(lt === '뚱꼬떡 큐슈 대작전', '받는 화면에 포토북 제목이 보여야 해요(판 -490): ' + lt);
     await rp.waitForFunction(() => window.__T && __T.photoBook._last && __T.photoBook._last.book.children.length, null, { timeout: 30000 });
     const r = await rp.evaluate(() => { const L = __T.photoBook._last; return { title: L.S.title, picks: L.days.flatMap(d => d.pick.map(p => String(p.rec && p.rec.id || p.id))), book: !!document.querySelector('.pbw-book'), badge: document.querySelectorAll('.pbw-m .pbw-no').length }; });
@@ -3751,12 +3751,22 @@ await test('포토북 링크 · 받은 사람도 같은 포토북으로 (판 -48
     ok(r.picks.length === 5 && !r.picks.some(id => /k1_2/.test(id)), '보낸 사람이 뺀 사진은 받은 쪽에서도 빠져요: ' + JSON.stringify(r));
     noErr(rp, '포토북 링크');
     // 판 -493 다시 열면 사진을 서버에서 다시 받지 않아요(이 브라우저에 기억)
-    let again = 0; await rp.unroute(u => true).catch(() => {}); await rp.route(u => u.href.startsWith(FS), r => { if (/\/p\//.test(r.request().url())) again++; return fsRoute(r); });
+    // 판 -498 아래로 내려 보기 · 흐린 작은 그림은 큰 사진이 오면 바뀜
+    const v = await rp.evaluate(async () => { const b = document.querySelector('.pbw-book'); await new Promise(z => setTimeout(z, 1500)); return { down: b.scrollHeight > b.clientHeight * 1.5, side: b.scrollWidth > b.clientWidth + 4, lo: document.querySelectorAll('.pbw-book img.pbw-lo').length, img: document.querySelectorAll('.pbw-book img[data-pid]').length }; });
+    ok(v.down && !v.side, '포토북은 아래로 내려 봐요(판 -498): ' + JSON.stringify(v));
+    ok(v.img > 0 && v.lo === 0, '사진을 다 받으면 흐린 그림이 남지 않아요(판 -498): ' + JSON.stringify(v));
+    let again = 0, manA = 0; await rp.unroute(u => true).catch(() => {}); await rp.route(u => u.href.startsWith(FS), r => { const u2 = r.request().url(); if (/\/p\//.test(u2)) again++; if (/\/m\/\d/.test(u2)) manA++; return fsRoute(r); });
     await rp.evaluate(() => { __T.photoBook._last = null; }); await rp.reload();
     await rp.waitForFunction(() => window.__T && __T.photoBook._last && __T.photoBook._last.book.children.length, null, { timeout: 30000 });
     ok(again === 0, '다시 열 땐 사진 조각을 새로 안 받아요: ' + again);
+    ok(manA === 0, '다시 열 땐 본문도 새로 안 받아요(판 -498): ' + manA);
     const myKeys = await rp.evaluate(() => Object.keys(localStorage).filter(k => /^track:|^albums$/.test(k)).length);
     ok(myKeys === 0, '받은 사진 기억은 받은 사람 MPD 자료와 따로예요: ' + myKeys);
+    // 판 -498 사진이 느리게 와도 표지 사진만 받으면 포토북이 먼저 열려요
+    const sp = await newPage(); let slow = 0; await sp.route(u => u.href.startsWith(FS), async r => { if (/\/p\//.test(r.request().url())) { slow++; if (slow > 1) await sleep(4000); } return fsRoute(r); });
+    try { await sp.goto(url.replace(/^.*?\?/, BASE + '?').replace('#', '&pb=1#')); const t0 = Date.now();
+      await sp.waitForFunction(() => window.__T && __T.photoBook._last && __T.photoBook._last.book.children.length, null, { timeout: 20000 });
+      ok(Date.now() - t0 < 9000, '사진을 다 받기 전에 포토북이 열려야 해요(판 -498): ' + (Date.now() - t0) + 'ms'); } finally { await sp.ctx.close(); }
   } finally { await rp.ctx.close(); }
 });
 
