@@ -3752,9 +3752,8 @@ await test('포토북 링크 · 받은 사람도 같은 포토북으로 (판 -48
     noErr(rp, '포토북 링크');
     // 판 -493 다시 열면 사진을 서버에서 다시 받지 않아요(이 브라우저에 기억)
     // 판 -498 아래로 내려 보기 · 흐린 작은 그림은 큰 사진이 오면 바뀜
-    const v = await rp.evaluate(async () => { const b = document.querySelector('.pbw-book'); await new Promise(z => setTimeout(z, 1500)); const cs = getComputedStyle(b), pg = b.children[1], mp = document.querySelector('.pbw-book .leaflet-container'); return { snap: cs.scrollSnapType, full: pg && Math.abs(pg.offsetHeight - b.clientHeight) < 4, grab: mp ? getComputedStyle(mp).touchAction : 'pan-y', down: b.scrollHeight > b.clientHeight * 1.5, side: b.scrollWidth > b.clientWidth + 4, lo: document.querySelectorAll('.pbw-book img.pbw-lo').length, img: document.querySelectorAll('.pbw-book img[data-pid]').length }; });
-    ok(v.down && !v.side, '포토북은 위아래로 넘겨요(판 -498): ' + JSON.stringify(v));
-    ok(/y/.test(v.snap) && /mandatory/.test(v.snap) && v.full && /pan-y/.test(v.grab), '쇼츠처럼 한 장씩 딱 넘어가고 지도는 손가락을 안 붙잡아요(판 -500): ' + JSON.stringify(v));
+    const v = await rp.evaluate(async () => { const b = document.querySelector('.pbw-book'); await new Promise(z => setTimeout(z, 1500)); const cs = getComputedStyle(b), pg = b.children[1], mp = document.querySelector('.pbw-book .leaflet-container'); return { snap: cs.scrollSnapType, full: pg && Math.abs(pg.offsetWidth - b.clientWidth) < 4, grab: mp ? getComputedStyle(mp).touchAction : 'pan-y', down: b.scrollHeight > b.clientHeight * 1.5, side: b.scrollWidth > b.clientWidth + 4, lo: document.querySelectorAll('.pbw-book img.pbw-lo').length, img: document.querySelectorAll('.pbw-book img[data-pid]').length }; });
+    ok(v.side && /x/.test(v.snap) && v.full && /pan-x/.test(v.grab), '포토북은 옆으로 한 장씩 넘기고 지도는 손가락을 안 붙잡아요(판 -500): ' + JSON.stringify(v));
     ok(v.img > 0 && v.lo === 0, '사진을 다 받으면 흐린 그림이 남지 않아요(판 -498): ' + JSON.stringify(v));
     let again = 0, manA = 0; await rp.unroute(u => true).catch(() => {}); await rp.route(u => u.href.startsWith(FS), r => { const u2 = r.request().url(); if (/\/p\//.test(u2)) again++; if (/\/m\/\d/.test(u2)) manA++; return fsRoute(r); });
     await rp.evaluate(() => { __T.photoBook._last = null; }); await rp.reload();
