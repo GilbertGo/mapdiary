@@ -4587,7 +4587,7 @@ const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
 const UI_VER = '2026.12.05-494-pbday';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "포토북 날마다 첫 쪽이 그날 다닌 곳과 함께한 사람 사진 모음이에요 · 첫 쪽 지도는 비행기가 날아가고 그날 다닌 길이 차례로 그려져요 · 사진은 모두 넣고 자르지 않아요 · 날 제목은 사진을 가장 많이 찍은 곳 이름이에요 · 비행기로 간 길이 찻길과 배로 그려지던 것을 고쳤어요";
+const UI_NOTES = "포토북 첫 장에 여행 전체 길이 그려지며 날마다 사진이 지도 위에 떠요 · 날마다 첫 쪽은 그날 다닌 곳과 함께한 사람 사진 모음이고 지도는 비행기가 날아간 뒤 그날 길이 차례로 그려져요 · 사진은 모두 넣고 자르지 않아요 · 마지막 쪽에 함께 움직인 거리와 가장 많이 찍은 곳이 나와요 · 날 제목과 곳 이름은 가게 이름보다 이름난 곳을 먼저 써요";
 window.MPD_VER = UI_VER;
 // 판 -296 (사용자 'MPD는 좀 불안해, 가끔씩 딴 화면으로 바뀌고 사진도 바뀌고'): 화면을 한 번이라도 만졌으면 앱이 저절로 다시 불러오지 않아요
 var MD_TOUCHED = false;
@@ -12358,9 +12358,9 @@ async function photoBook(t, plan) {
       const walk = days.reduce((s, d) => s + (d.foot ? d.walk : 0), 0), nPlAll = days.reduce((s, d) => s + d.groups.filter(q => q.la != null).length, 0), fd = days.find(d => d.foot);
       const tl = [[nn || '하루', '기간'], fd ? [`${(walk / 1000).toFixed(1)}km`, fd.did] : nPlAll ? [`${nPlAll}곳`, '다닌 곳'] : null, [`${allPh.length}장`, '사진'], nV ? [`${nV}개`, '동영상'] : null].filter(Boolean);
       // 판 -494 깜짝 마무리(사용자 '아내 입에서 와우'): 다 합친 이동 거리(비행 포함) · 사진을 가장 많이 찍은 곳 · 가장 많이 찍은 날
-      const wow = []; try { let km = 0, fk = 0; segs.forEach(tr => { let md = ''; try { md = trackModes(tr, 15); } catch {} for (let i = 1; i < tr.length; i++) { const dd = dist(tr[i - 1][0], tr[i - 1][1], tr[i][0], tr[i][1]); if (md[i] === 'f') fk += dd; else if (md[i] !== 'g' || dd < 80000) km += dd; } });
+      const wow = []; try { let km = 0, fk = 0; segs.forEach(tr => { let md = ''; try { md = trackModes(tr, 15); } catch {} let f0 = -1; for (let i = 1; i <= tr.length; i++) { if (i < tr.length && md[i] === 'f') { if (f0 < 0) f0 = i - 1; continue; } if (f0 >= 0) { fk += dist(tr[f0][0], tr[f0][1], tr[i - 1][0], tr[i - 1][1]); f0 = -1; } if (i === tr.length) break; const dd = dist(tr[i - 1][0], tr[i - 1][1], tr[i][0], tr[i][1]); if (md[i] !== 'g' || dd < 80000) km += dd; } });   // 비행은 두 공항 사이 곧은 거리
         if (km + fk > 5000) wow.push([`${Math.round((km + fk) / 1000).toLocaleString()}km`, fk > 50000 ? `함께 움직인 거리 · 하늘길 ${Math.round(fk / 1000).toLocaleString()}km 포함` : '함께 움직인 거리']);
-        const C = new Map(); days.forEach(d => d.groups.forEach(g => { if (g.n && /[가-힣]/.test(g.n)) C.set(g.n, (C.get(g.n) || 0) + g.ph.length); })); const top = [...C].sort((a, b) => b[1] - a[1])[0];
+        const C = new Map(); days.forEach(d => d.groups.forEach(g => { if (!g.n || !/[가-힣]/.test(g.n)) return; const k = g.n.replace(/(시|군)$/, ''); const c = C.get(k) || [k, 0]; c[1] += g.ph.length; C.set(k, c); })); const top = [...C.values()].sort((a, b) => b[1] - a[1])[0];   // '다자이후'와 '다자이후시'는 한 곳
         if (top && top[1] >= 4) wow.push([top[0], `사진을 가장 많이 찍은 곳 · ${top[1]}장`]);
         if (many) { const bd = days.reduce((b, d, i) => d.ph.length > days[b].ph.length ? i : b, 0); wow.push([`DAY ${bd + 1}`, `가장 많이 찍은 날 · 사진 ${days[bd].ph.length}장`]); } } catch {}
       const end = S.end || S.story, pg = el('section', { class: 'pbw-pg' }, el('div', { class: 'pbw-end' }, el('div', { class: 'pbw-k', style: 'color:#FF6B4A', text: many ? 'OUR TRIP' : 'THE DAY' }), el('h2', { text: '다녀온 길' }), mapEl,
