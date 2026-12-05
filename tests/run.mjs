@@ -3745,7 +3745,8 @@ await test('포토북 링크 · 받은 사람도 같은 포토북으로 (판 -48
     await rp.waitForSelector('.pbg .pbg-t', { timeout: 15000 }); if (process.env.SHOT) await rp.screenshot({ path: process.env.SHOT }); const lt = await rp.evaluate(() => document.querySelector('.pbg-t').textContent);
     ok(lt === '뚱꼬떡 큐슈 대작전', '받는 화면에 포토북 제목이 보여야 해요(판 -490): ' + lt);
     await rp.waitForFunction(() => window.__T && __T.photoBook._last && __T.photoBook._last.book.children.length, null, { timeout: 30000 });
-    const r = await rp.evaluate(() => { const L = __T.photoBook._last; return { title: L.S.title, picks: L.days.flatMap(d => d.pick.map(p => String(p.rec && p.rec.id || p.id))), book: !!document.querySelector('.pbw-book') }; });
+    const r = await rp.evaluate(() => { const L = __T.photoBook._last; return { title: L.S.title, picks: L.days.flatMap(d => d.pick.map(p => String(p.rec && p.rec.id || p.id))), book: !!document.querySelector('.pbw-book'), badge: document.querySelectorAll('.pbw-m .pbw-no').length }; });
+    ok(r.badge === 0, '사진 위 곳 번호는 안 보여요(판 -492): ' + r.badge);
     ok(r.book && r.title === '뚱꼬떡 큐슈 대작전', '받은 링크가 포토북으로 열리고 보낸 제목이 보여야 해요: ' + JSON.stringify(r));
     ok(r.picks.length === 5 && !r.picks.some(id => /k1_2/.test(id)), '보낸 사람이 뺀 사진은 받은 쪽에서도 빠져요: ' + JSON.stringify(r));
     noErr(rp, '포토북 링크');
