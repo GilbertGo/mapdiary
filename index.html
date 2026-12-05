@@ -1987,6 +1987,7 @@ function jaRead(t) {   // OSM 이름표 → 한국 사람이 읽을 이름(일�
   if (t.name && /^[぀-ヿ\sー・]+$/.test(t.name)) return kanaKo(t.name);
   const en = t['name:en'] || t['name:ja-Latn'] || ''; return en && !/[぀-ヿ一-鿿]/.test(en) ? en : '';
 }
+function famV2() { try { if (ls.get('famV', 0) >= 2) return; ls.set('famNames', {}); ls.set('famV', 2); } catch {} }   // 판 -494 공항 이름 먼저로 바뀌어 예전에 찾아 둔 이름은 한 번 비워요
 function famKr(la, ln) { return la > 33 && la < 38.7 && ln > 124.5 && ln < 131 && !(ln > 128.95 && la < 34.85); }   // 판 -475: 규슈 북쪽·쓰시마는 일본
 function famPick(els, la, ln) {
   const nm = t => String((JA_RX.test(t.name || '') || t['name:ja'] ? jaRead(t) || t.name : t['name:ko'] || t['name:zh'] || t.name) || '').replace(/\s*\(.*?\)\s*/g, ' ').trim();   // 판 -475 일본 이름은 jaRead
@@ -1995,6 +1996,8 @@ function famPick(els, la, ln) {
   const L = (els || []).map(e => { const t = e.tags || {}, c = e.center || e, n = nm(t); if (!n || BAD.test(n) || !kind(t)) return null;
     const d = Number.isFinite(c.lat) && Number.isFinite(c.lon) ? dist(la, ln, c.lat, c.lon) : (e._in ? 0 : 1e9), wk = !!(t.wikidata || t.wikipedia);
     return { n: n.slice(0, 30), d, wk, air: t.aeroway === 'aerodrome' ? 1 : 0, inn: !!e._in, area: /^(national_park|protected_area)$/.test(t.boundary || '') || /^(park|nature_reserve)$/.test(t.leisure || '') }; }).filter(Boolean);
+  // 판 -494 (큐슈 포토북 1일차 제목 'Korean Traditional Cultu' = 인천공항 안 체험관 이름): 공항 안에서 찍은 사진은 공항 이름이 먼저
+  const air = L.filter(x => x.air && (x.inn || x.d <= 1500)).sort((a, b) => b.inn - a.inn || a.d - b.d)[0]; if (air) return air.n;
   const near = L.filter(x => !x.inn && x.d <= 800).sort((a, b) => (a.d - (a.wk ? 400 : 0)) - (b.d - (b.wk ? 400 : 0)))[0];
   if (near) return near.n;
   const fam = L.filter(x => !x.inn && x.wk && x.d <= 4000 && !x.area).sort((a, b) => a.d - b.d)[0];
@@ -2002,7 +2005,7 @@ function famPick(els, la, ln) {
   const enc = L.filter(x => x.inn).sort((a, b) => (b.air - a.air) || (b.wk - a.wk) || (a.n.length - b.n.length))[0];
   return enc ? enc.n : '';
 }
-async function famName(la, ln) {
+async function famName(la, ln) { famV2();
   const k = `${la.toFixed(4)}_${ln.toFixed(4)}`, c = `${la.toFixed(5)},${ln.toFixed(5)}`, T = '["tourism"~"^(attraction|viewpoint|theme_park|zoo|museum|gallery)$"]';
   const q = `[out:json][timeout:20];(nwr(around:800,${c})${T}[name];nwr(around:800,${c})["historic"][name];nwr(around:800,${c})["natural"~"^(peak|cliff|cave_entrance|arch|waterfall|rock|valley|spring)$"][name];nwr(around:800,${c})["leisure"~"^(park|garden)$"][name];nwr(around:800,${c})["aeroway"~"^(aerodrome|terminal)$"][name];nwr(around:300,${c})["railway"="station"][name];nwr(around:4000,${c})${T}[name][wikidata];nwr(around:4000,${c})["natural"~"^(peak|cliff|waterfall|cave_entrance)$"][name][wikidata];nwr(around:4000,${c})["historic"][name][wikidata];)->.a;.a out tags center 80;is_in(${c})->.i;area.i["name"]["boundary"~"^(national_park|protected_area)$"]->.b;area.i["name"]["leisure"~"^(park|nature_reserve)$"]->.p;area.i["name"]["tourism"]->.t;area.i["name"]["aeroway"="aerodrome"]->.f;(.b;.p;.t;.f;);out tags;`;
   for (const h of ['overpass-api.de', 'overpass.kumi.systems']) { try { const j = await (await fetchT(`https://${h}/api/interpreter?data=` + encodeURIComponent(q), {}, 20000)).json(); if (!j || !j.elements) continue;
@@ -3925,6 +3928,14 @@ function trackModesCalc(tr, kmh) {
     if ((d > 800 && sec > 0 && d / sec > 8 / 3.6) || (d > 5000 && sec > 0 && d / sec < 2.5 / 3.6)) for (let k = a + 1; k <= b; k++) if (m[k] === 'w') m[k] = 'c';   // 판 -450: 5km 넘는데 시속 2.5km보다 느리면(오래 머문 시간까지 고르게 나눠 넣은 것) 차(사용자 제주 '차 타고 갔는데. 걸어간 것으로 나오네')
     i = j;
   }
+  // ⑥ 판 -494: 사진으로 만든 길(고도 없음·흔들림 0, 찻길·배)이 150km 넘게 시속 140km 넘는 빠르기로 이어지면 차로는 못 가요 → 비행(예전에 만든 여행도 화면에서 바로잡혀요, 자료는 안 바꿈)
+  for (let i = 1; i < tr.length; i++) {
+    const pt = k => tr[k][3] == null && tr[k][4] === 0 && tr[k].length === 5 && m[k] !== 'g';
+    if (!pt(i)) continue; let j = i; while (j + 1 < tr.length && pt(j + 1)) j++;
+    let d = 0; for (let k = i; k <= j; k++) d += segD(k); const sec = (tr[j][2] - tr[i - 1][2]) / 1000;
+    if (d > 150000 && sec > 0 && d / sec > 140 / 3.6) for (let k = i; k <= j; k++) m[k] = 'f';
+    i = j;
+  }
   return m.join('');
 }
 // 집 가리기: 공유할 때 출발·도착 근처(HIDE_M)를 길에서 잘라 내요. 길이 짧으면 앞뒤 1/3씩만
@@ -3977,7 +3988,9 @@ function modeRuns(R, modes) {
     if (last && last.k === k) last.pts.push(R[i]); else runs.push({ k, car: k === 'c', pts: [R[i - 1], R[i]] });
   }
   // 비행은 점이 끊긴 두 공항뿐이면 둥근 곡선으로 (실제 날아간 길이 아니라 그림)
-  runs.forEach(r => { if (r.k === 'f' && r.pts.length === 2) r.pts = flyArc(r.pts[0], r.pts[1]); });
+  runs.forEach(r => { if (r.k !== 'f') return; if (r.pts.length === 2) { r.pts = flyArc(r.pts[0], r.pts[1]); return; }
+    const a = r.pts[0], b = r.pts[r.pts.length - 1], s = dist(a[0], a[1], b[0], b[1]); let L = 0; for (let k = 1; k < r.pts.length; k++) L += dist(r.pts[k - 1][0], r.pts[k - 1][1], r.pts[k][0], r.pts[k][1]);
+    if (s > 30000 && L > s * 1.3) r.pts = flyArc(a, b); });   // 판 -494 찻길·배로 잘못 이은 비행은 두 끝을 둥근 줄로
   return runs;
 }
 // 경로를 줄일 때(점 개수 제한) 방식 글자도 같이 줄여요
@@ -4570,9 +4583,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.12.05-493-gvcache';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.12.05-494-pbday';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "받은 링크를 다시 열면 사진을 새로 받지 않고 바로 보여요 · 처음 받을 때도 넷씩 한꺼번에 받아 더 빨라요 · 카톡에 링크를 보낼 때 제목이 두 번 붙지 않아요";
+const UI_NOTES = "포토북 날마다 첫 쪽이 사진 한 장이 아니라 그날 다닌 곳과 함께한 사람 사진 모음이에요 · 날 제목은 그날 사진을 가장 많이 찍은 곳 이름이에요 · 공항에서 찍은 사진은 공항 이름으로 나와요 · 비행기로 간 길이 찻길과 배로 잘못 그려지던 것을 고쳤어요";
 window.MPD_VER = UI_VER;
 // 판 -296 (사용자 'MPD는 좀 불안해, 가끔씩 딴 화면으로 바뀌고 사진도 바뀌고'): 화면을 한 번이라도 만졌으면 앱이 저절로 다시 불러오지 않아요
 var MD_TOUCHED = false;
@@ -11905,8 +11918,24 @@ async function photoBook(t, plan) {
       d.groups = G; });
   }
   prep();
+  // 판 -494 (사용자 '각 날의 대표 장 … 그 날에 갔던 곳, 관광지, 함께 간 인원들이 다 보이는 단체 사진'): 날 첫 쪽은 사진 한 장이 아니라 그날 여러 곳 사진 모음
+  //   사람이 많이 나온 사진(살빛이 가장 많은 사진) 하나 + 사진을 많이 찍은 곳부터 곳마다 한 장(풍경 쪽), 4장까지. 사진은 작은 그림 32px로 봄(늦으면 2.5초 뒤 그냥)
+  try { await Promise.race([Promise.all(days.flatMap(d => d.pick.filter(r => !r.v && r.rec).map(r => phFeat(r.rec)))), new Promise(z => setTimeout(z, 2500))]); } catch {}
+  days.forEach(d => { const pp = d.pick.filter(r => !r.v && r !== cover), F = r => r.rec ? PHR.get(r.rec.id) : null; d.mos = [];
+    if (pp.length < 3) return;
+    const CL = []; pp.forEach(r => { let c = r._g ? CL.find(q => q.g === r._g) : null;
+      if (!c && !r._g && realLL(r)) c = CL.find(q => q.la != null && dist(q.la, q.ln, r.la, r.ln) < 300);
+      if (!c) { c = { g: r._g || null, la: realLL(r) ? r.la : null, ln: realLL(r) ? r.ln : null, L: [] }; CL.push(c); } c.L.push(r); });
+    const ppl = pp.map(r => [r, F(r)]).filter(([, f]) => f && f.sk > 0.06).sort((a, b) => (b[1].sk + 0.3 * b[1].q) - (a[1].sk + 0.3 * a[1].q))[0];
+    const pick = []; if (ppl) pick.push(ppl[0]);
+    const land = L => { const S = L.map(r => [r, F(r)]); if (S.every(([, f]) => f)) return S.sort((a, b) => (b[1].q + b[1].cf - b[1].sk) - (a[1].q + a[1].cf - a[1].sk))[0][0]; return L.find(r => r.m) || L[Math.floor(L.length / 2)]; };
+    CL.filter(c => !pick.length || !c.L.includes(pick[0]) || CL.length < 4).sort((a, b) => b.L.length - a.L.length).forEach(c => { if (pick.length >= 4) return; const r = land(c.L.filter(x => !pick.includes(x))); if (r) pick.push(r); });
+    if (pick.length < 2) return; const head = pick[0]; d.mos = [head, ...pick.slice(1).sort((a, b) => a.ts - b.ts)]; d.hero = head; });
   const named = d => [...new Set(d.groups.map(g => g.n).filter(Boolean))];
-  days.forEach(d => { d.title = d.names.length ? d.names.slice(0, 2).join(' · ') : named(d).slice(0, 2).join(' · '); });
+  // 판 -494 (큐슈 1일차 제목이 아침 공항 사진 한 장의 이름): 날 제목은 그날 사진을 가장 많이 찍은 곳 둘(시간 차례로), 지나간 곳은 뒤로
+  const topNamed = d => { const C = new Map(); d.groups.forEach(g => { if (!g.n) return; const c = C.get(g.n) || { n: g.n, k: 0, ts: g.ts }; c.k += g.ph.length; C.set(g.n, c); });
+    return [...C.values()].sort((a, b) => b.k - a.k).slice(0, 2).sort((a, b) => a.ts - b.ts).map(c => c.n); };
+  days.forEach(d => { d.title = d.names.length ? d.names.slice(0, 2).join(' · ') : topNamed(d).join(' · '); });
   const NM = new Map(), ADM = /(?:특별시|광역시|시|군|구|읍|면|동|리|가)$/;
   async function fillNames(netOk) {   // 사진 찍은 곳 이름: 기록에 이름 붙은 자리 → 여행 계획 장소 → 근처 관광지·공항(기억해 둔 것) → 지도 이름(기억 → 인터넷, 한 번에 40곳까지)
     // 판 -484 (사용자 태안 포토북 — 마라톤 사진마다 '안면읍', 나머지는 '태안군'): 동네·고을 이름만 나오면 근처 관광지·공원·공항 이름을 찾아보고(famName, 15곳까지), 앞 곳과 같은 이름은 사진 밑에 다시 안 써요
@@ -11920,14 +11949,15 @@ async function photoBook(t, plan) {
         if ((!n || ADM.test(n)) && netOk && navigator.onLine && fam < 15 && !(k in F)) { prog.textContent = `사진 찍은 곳 이름 찾는 중 · ${i + 1}/${all.length}`; fam++; net++; try { const f = await famName(g.la, g.ln); if (f) n = f; } catch {} } }
       try { n = await stayKo(n); } catch {}
       g.n = String(n || '').trim().slice(0, 24); NM.set(k, { n: g.n, adm: !g.n || ADM.test(g.n) }); if (g.n) got++; }
-    days.forEach(d => { if (!d.names.length && !d.aiT) d.title = named(d).slice(0, 2).join(' · '); let last = ''; d.groups.forEach(g => { g.pn = last; if (g.n) last = g.n; }); });
+    days.forEach(d => { if (!d.names.length && !d.aiT) d.title = topNamed(d).join(' · '); let last = ''; d.groups.forEach(g => { g.pn = last; if (g.n) last = g.n; }); });
     if (net) prog.textContent = '';
     return net > 0 && got > 0;
   }
   const S = { title: src.title, sub: [nn && !String(src.title).replace(/\s/g, '').includes(nn.replace(/\s/g, '')) ? nn : '', src.where].filter(Boolean).join(' · '), pages: [], ai: false, story: (days.find(d => d.note) || {}).note ? days.find(d => d.note).note.split('\n').slice(0, 3).join(' ') : (allPh.map(r => r.m).filter(Boolean).slice(0, 3).join(' · ') || days[0].text || ''), end: '' };
   if (!plan) { const B = ls.get('pbBook:' + t, null);   // 판 -488 보낸 사람이 링크로 보낸 제목·글(받은 링크에서, 또는 내가 다시 열 때)
     if (B && typeof B === 'object') { if (B.title) S.title = String(B.title).slice(0, 40); if (B.story) S.story = String(B.story).slice(0, 240); if (B.end) S.end = String(B.end).slice(0, 160);
-      (Array.isArray(B.dt) ? B.dt : []).forEach((x, i) => { if (!x || !days[i]) return; days[i].aiX = days[i].aiT = true; if (x[0]) days[i].title = String(x[0]).slice(0, 40); days[i].text = String(x[1] || '').slice(0, 200); });
+      (Array.isArray(B.dt) ? B.dt : []).forEach((x, i) => { if (!x || !days[i]) return; if (!x[1] && !x[2]) return;   // 판 -494 글 없이 저장된 날은 앱이 붙인 제목이라 새로 셈(예전엔 AI가 그날 제목을 안 줘도 그대로 굳었음)
+        days[i].aiX = days[i].aiT = true; if (x[0]) days[i].title = String(x[0]).slice(0, 40); days[i].text = String(x[1] || '').slice(0, 200); });
       if (B.cv && src.coverId == null) { const c = allPh.find(r => r.rec && String(r.rec.id) === String(B.cv)); if (c) { cover = c; prep(); } } } }
   const blobOf = async r => r.blob || (r._b || (r._b = await r.get()));
   const W = 1080, H = 1920, P = 48, F = `'Pretendard Variable',Pretendard,-apple-system,'Apple SD Gothic Neo',sans-serif`, CO = '#FF6B4A', INK = '#1B2B3A', MU = '#7B8794', BG = '#FBF8F3';
@@ -12081,7 +12111,7 @@ async function photoBook(t, plan) {
       const tb = (res.content || []).filter(q => q.type === 'text').map(q => q.text).join(''), j = JSON.parse((/\{[\s\S]*\}/.exec(tb) || ['{}'])[0]);
       if (j.title) S.title = String(j.title).trim().slice(0, 40); if (Array.isArray(j.days)) j.days.forEach((s, i) => { if (!days[i] || !s) return; if (typeof s === 'string') days[i].text = s.trim().slice(0, 200); else { if (s.text) days[i].text = String(s.text).trim().slice(0, 200); if (s.title) days[i].title = String(s.title).trim().slice(0, 24); } });
       if (j.story) S.story = String(j.story).trim().slice(0, 240); if (j.end) S.end = String(j.end).trim().slice(0, 160); S.ai = true;
-      days.forEach(d => { d.aiX = true; d.aiT = true; });
+      days.forEach((d, i) => { const s = Array.isArray(j.days) ? j.days[i] : null; d.aiX = true; d.aiT = !!(s && typeof s === 'object' && s.title); });   // 판 -494 AI가 제목을 준 날만 제목을 굳혀요
       const drop = (Array.isArray(j.drop) ? j.drop : []).map(v => cand[+v - 1]).filter(r => r && r !== cover && !r.m && !(r.rec && r.rec.star));   // 내가 고른 대표·메모·별표 사진은 빼지 않아요
       const cv = cand[+j.cover - 1];
       let chg = false; if (src.coverId == null && cv && cv !== cover && !drop.includes(cv)) { cover = cv; chg = true; }
@@ -12113,7 +12143,7 @@ async function photoBook(t, plan) {
         el('button', { class: 'btn primary full', type: 'button', style: 'margin-top:10px', text: '복사', onclick: () => navigator.clipboard.writeText(txt).then(() => toast('복사했어요'), () => { inp.select(); }) })); };
     if (GV) return out(location.href);
     if (!navigator.onLine) return failSheet('포토북 링크를 만들지 못했어요', '인터넷이 연결되어 있지 않아요', ['와이파이나 데이터를 켜고 위 오른쪽 보내기를 다시 눌러 주세요']);
-    const B = { title: S.title, story: S.story || '', end: S.end || '', dt: days.map(d => d.aiX || d.aiT ? [d.title || '', d.text || ''] : null), cv: cover && cover.rec ? String(cover.rec.id) : '' };
+    const B = { title: S.title, story: S.story || '', end: S.end || '', dt: days.map(d => d.aiX || d.aiT ? [d.aiT ? d.title || '' : '', d.text || '', d.aiT ? 1 : 0] : null), cv: cover && cover.rec ? String(cover.rec.id) : '' };
     if (!ls.set('pbBook:' + t, B)) return;
     const old = (ls.get('guestLinks', {}) || {})[t];
     prog.textContent = '포토북 링크 만드는 중…'; busy(true);
@@ -12162,6 +12192,9 @@ async function photoBook(t, plan) {
 .pbw-chips{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}.pbw-chips span{background:rgba(255,255,255,.22);backdrop-filter:blur(6px);border-radius:99px;padding:6px 12px;font-size:13px;font-weight:700}
 .pbw-swipe{position:absolute;right:22px;bottom:calc(58px + env(safe-area-inset-bottom));color:#fff;font-size:13px;opacity:.85}
 .pbw-hero{position:relative;height:42vh;min-height:260px;cursor:pointer}
+.pbw-hero.mos{height:54vh;min-height:320px}.pbw-mos{position:absolute;inset:0;display:grid;gap:3px;background:#1B2027}.pbw-mc{position:relative;overflow:hidden}
+.pbw-mos.n2{grid-template-columns:1fr 1fr}.pbw-mos.n3{grid-template-columns:3fr 2fr;grid-template-rows:1fr 1fr}.pbw-mos.n3 .pbw-mc:first-child{grid-row:span 2}
+.pbw-mos.n4{grid-template-columns:3fr 2fr;grid-template-rows:1fr 1fr 1fr}.pbw-mos.n4 .pbw-mc:first-child{grid-row:span 3}
 .pbw-ht{position:absolute;left:20px;right:20px;bottom:16px;color:#fff}
 .pbw-map{margin:14px 16px 0;height:30vh;min-height:190px;border-radius:20px;overflow:hidden;background:#E4EAEF;box-shadow:0 2px 10px rgba(16,42,67,.08)}
 .pbw-txt{margin:16px 22px 90px;font-size:15.5px;line-height:1.62;border-left:4px solid #FF8A6B;padding-left:14px;white-space:pre-line}
@@ -12222,13 +12255,14 @@ async function photoBook(t, plan) {
     days.forEach((d, di) => {
       const head = many ? `DAY ${di + 1}  ·  ${dLab(d.date)}` : dLab(d.date), marks = d.groups.filter(q => q.no).map(q => ({ la: q.la, ln: q.ln, no: q.no })), nPl = d.groups.filter(q => q.la != null).length;
       const meta = [d.foot ? `${d.did} ${(d.walk / 1000).toFixed(1)}km` : '', nPl > 1 ? `${nPl}곳` : '', d.ph.length ? `사진 ${d.ph.length}장` : '', d.vids.length ? `동영상 ${d.vids.length}` : ''].filter(Boolean).join('  ·  ');
-      const hero = el('div', { class: 'pbw-hero', onclick: () => big(d.hero) }, d.hero ? imgOf(d.hero, 'pbw-bg') : null, el('div', { class: 'pbw-shade' }),
+      const mos = d.mos && d.mos.length > 1 ? el('div', { class: 'pbw-mos n' + d.mos.length }, ...d.mos.map(r => { const c = el('div', { class: 'pbw-mc' }, imgOf(r, 'pbw-bg')); c.onclick = e => { e.stopPropagation(); big(r); }; return c; })) : null;
+      const hero = el('div', { class: 'pbw-hero' + (mos ? ' mos' : ''), onclick: () => big(d.hero) }, mos || (d.hero ? imgOf(d.hero, 'pbw-bg') : null), el('div', { class: 'pbw-shade' }),
         el('div', { class: 'pbw-ht' }, el('div', { class: 'pbw-k', text: d.title ? head : (many ? `DAY ${di + 1}` : '') }), el('div', { class: 'pbw-t2', text: d.title || dLab(d.date) }), meta ? el('div', { class: 'pbw-s', text: meta }) : null));
       if (!d.hero) hero.style.background = '#2B3440';
       const hasMap = d.segs.length || marks.length, mapEl = hasMap ? el('div', { class: 'pbw-map' }) : null, pg = sec(hero, mapEl, d.text ? el('div', { class: 'pbw-txt', text: d.text }) : el('div', { style: 'height:90px' }));
       if (mapEl) maps.push({ pg, el: mapEl, segs: d.segs, marks, win: d.win }); P.push(pg);
       // 사진·동영상 쪽: 동영상이 있으면 그 쪽 맨 위 크게, 나머지는 큰 1+작은 2 / 위아래 2 / 2×2 / 한 장 가득 돌아가며
-      const rest = d.rest.slice(); let li = 0; const LY = [3, 2, 4, 1, 3, 2];
+      const rest = d.mos && d.mos.length > 1 ? d.pick.filter(r => !d.mos.includes(r)) : d.rest.slice(); let li = 0; const LY = [3, 2, 4, 1, 3, 2];   // 판 -494 모음에 넣은 사진은 뒤 쪽에서 빼요
       while (rest.length) { let n = Math.min(LY[li++ % LY.length], rest.length); const vi = rest.slice(0, 4).findIndex(r => r.v); if (vi > 0 && vi < n) { const [v] = rest.splice(vi, 1); rest.unshift(v); } else if (vi >= n) n = Math.max(1, vi);
         const set = rest.splice(0, n), nm = (set.find(r => r._g && r._g.n) || {})._g, gr = el('div', { class: 'pbw-gr' }), H2 = 'calc((100vh - 230px) / 2)';
         if (n === 1) { gr.append(cell(set[0], 'calc(100vh - 230px)')); }
@@ -17034,7 +17068,10 @@ async function ptRoute(a, b, st) {
   if (walkable) { const p = await ptAsk('foot', a, b, st, 150, d * 2 + 500);
     if (st.off) return p;
     if (p) { let L = 0; for (let k = 1; k < p.length; k++) L += dist(p[k - 1][0], p[k - 1][1], p[k][0], p[k][1]); if (!(L > 800 && L / 1000 / hr > 8)) return p; } }
-  const p = await ptAsk('car', a, b, st, 500, d * 2 + 2000); if (p) st.car = (st.car || 0) + 1; return p;
+  // 판 -494 (큐슈 1일차: 인천공항 → 다자이후 사진 사이를 찻길+부산 배로 이어 3시간에 640km, 실제는 비행기): 곧은 거리 300km 넘고 시속 120km 넘으면 비행, 찾은 찻길을 그 시간에 못 가면(100km 넘고 시속 130km 넘음) 곧은 줄(→ 비행)
+  if (d > 300000 && d / 1000 / hr > 120) return null;
+  const p = await ptAsk('car', a, b, st, 500, d * 2 + 2000);
+  if (p) { let L = 0; for (let k = 1; k < p.length; k++) L += dist(p[k - 1][0], p[k - 1][1], p[k][0], p[k][1]); if (L > 100000 && L / 1000 / hr > 130) return null; st.car = (st.car || 0) + 1; } return p;
 }
 // 판 -443: 길 찾기 길은 몇 m마다 점이 있어 저장 칸을 많이 먹었어요(오류 기록 track 3366k) → 곧은 데서 8m 안 벗어나는 점은 빼요(지도 모양은 그대로)
 function ptSimplify(P, tol) {
