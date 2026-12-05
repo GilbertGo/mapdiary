@@ -4586,9 +4586,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.12.05-498-pbfast';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.12.05-499-film3d';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "포토북을 아래로 내려 봐요 · 받은 포토북 링크는 표지가 바로 열리고 사진은 보는 쪽부터 받아 흐린 그림이 금방 선명해져요 · 다시 열면 받아 둔 것으로 바로 열려요";
+const UI_NOTES = "이동 영상에서 사진이 찍은 곳 땅에서 입체로 쑥 일어서요 · 여러 장이면 하나씩 차례로 올라와요 · 찍은 곳이 화면 밖이면 예전처럼 오른쪽 위에 보여요";
 window.MPD_VER = UI_VER;
 // 판 -296 (사용자 'MPD는 좀 불안해, 가끔씩 딴 화면으로 바뀌고 사진도 바뀌고'): 화면을 한 번이라도 만졌으면 앱이 저절로 다시 불러오지 않아요
 var MD_TOUCHED = false;
@@ -9167,6 +9167,17 @@ async function filmMake(S, opt, U) {
         const w2 = bw * sc, h2 = bh * sc, slide = (1 - Math.min(1, k / fe)) * 40;
         box = { x: W - w2 - 34 + slide, y, w: w2, h: h2, a, k, capH };
       }
+      // 판 -499 (사용자 '경로를 쫙 가는데 사진이 하나씩 툭툭 올라오는 거 · 3D로 · 간판처럼 · 입체감 있게'): 사진 한 장 카드는 찍은 곳 땅에서 입체로 일어서요
+      //   (누워 있던 사진이 앞으로 세워지며 올라옴 · 아래 기둥과 그림자). 찍은 곳이 화면 밖이거나 자리가 좁으면 예전처럼 오른쪽 위 카드
+      let stand = null;
+      if (box && !vidOk && ph.pin && ph.imgs && tt < runEnd) { const q = map.project(ph.pin), IM0 = ph.imgs.filter(Boolean), n0 = Math.min(3, IM0.length), stem = LAND ? 34 : 52, top = LAND ? 70 : 150;
+        if (n0) { const gap = 10; let hh = Math.min(H * (LAND ? 0.4 : n0 === 1 ? 0.3 : 0.25) * (ph.star ? 1.15 : 1), q.y - stem - top);   // 높이를 정하고 너비는 사진 모양대로(가로 사진이 섞여도 작아지지 않게)
+          const IM = []; let ww0 = 0; for (const im of IM0) { const w1 = hh * im.width / im.height; if (IM.length && (IM.length >= 3 || ww0 + gap + w1 > W - 36)) break; IM.push(im); ww0 += (IM.length > 1 ? gap : 0) + w1; }   // 화면에 크게 들어가는 만큼만(나머지는 +n)
+          const n = IM.length;
+          let cw = IM.map(im => hh * im.width / im.height), tw = cw.reduce((x, y) => x + y, 0) + gap * (n - 1); if (tw > W - 36) { const f = (W - 36) / tw; cw = cw.map(v => v * f); hh *= f; tw = W - 36; }
+          if (q.x > 40 && q.x < W - 40 && q.y < H - (info >= 1 ? (elevOn ? 330 : 250) : 120) && hh >= H * (LAND ? 0.16 : 0.1)) {
+            const x = Math.max(18, Math.min(W - tw - 18, q.x - tw / 2)); let xx = x; const cards2 = IM.map((im, i) => { const o = { im, x: xx, w: cw[i], d: i * 0.28 }; xx += cw[i] + gap; return o; });
+            stand = { q, x, y: q.y - stem - hh, w: tw, h: hh, stem, cards: cards2, more: ph.ps.length - n }; box = { ...box, x, y: stand.y, w: tw, h: hh, capH: 0, grid: null }; } } }
       // 지도 위 이름표: 거리 표시·장소 (화면 안, 사진 카드와 겹치지 않게, 글자 길이를 재서 칸을 만듦)
       const used = box ? [{ x: box.x - 14, y: box.y - 14, w: box.w + 28, h: box.h + box.capH + 64 }] : [];   // 사진 카드 + 이미 그린 이름표 (서로 겹치지 않게)
       const hit = (x, y, w, h) => used.some(r => x < r.x + r.w && x + w > r.x && y < r.y + r.h && y + h > r.y);
@@ -9281,8 +9292,23 @@ async function filmMake(S, opt, U) {
         } else if (l) { const a = Math.max(0, Math.min(1, (tt - l.t + 0.3) / 0.3, (l.t + 2.2 - tt) / 0.4)); c.save(); c.globalAlpha = a; c.font = FN(800, 34); const txt = filmFit(c, l.n, W - 140 - insetW), w = c.measureText(txt).width + 48, y = H - (info >= 1 ? (info >= 2 ? 300 : 260) + (elevOn ? 100 : 0) : 170);
           c.fillStyle = 'rgba(20,37,59,.9)'; c.beginPath(); c.roundRect(40, y, w, 62, 16); c.fill(); c.fillStyle = col; c.fillRect(40, y + 12, 6, 38); c.fillStyle = '#fff'; c.textAlign = 'left'; c.fillText(txt, 64, y + 43); c.restore(); }
       }
+      if (stand) {   // 판 -499 입체로 서는 사진 (여러 장이면 하나씩 차례로 툭툭)
+        const { q, h, stem } = stand, ez = v => 1 - Math.pow(1 - Math.max(0, Math.min(1, v)), 3), d1 = ph.e - tt, dn = ez(d1 / 0.45), z = 1 + st.kb * Math.max(0, (tt - ph.s) / (ph.e - ph.s));
+        const a0 = Math.min(1, (tt - ph.s) / 0.25, d1 / 0.3);
+        if (a0 > 0) { c.save(); c.globalAlpha = a0 * 0.5; c.fillStyle = '#000'; c.filter = 'blur(6px)'; c.beginPath(); c.ellipse(q.x, q.y + 2, stand.w * 0.3, 10, 0, 0, 7); c.fill(); c.filter = 'none'; c.restore();
+          c.save(); c.globalAlpha = a0; c.beginPath(); c.arc(q.x, q.y, 9, 0, 7); c.fillStyle = '#fff'; c.fill(); c.beginPath(); c.arc(q.x, q.y, 5.5, 0, 7); c.fillStyle = col; c.fill(); c.restore(); }
+        for (const o of stand.cards) { const d0 = tt - ph.s - o.d, rise = Math.min(ez(d0 / 0.7), dn), a = Math.max(0, Math.min(1, d0 / 0.2, d1 / 0.3)); if (a <= 0 || rise <= 0) continue;
+          const pop = 1 + 0.05 * Math.sin(Math.min(1, Math.max(0, d0 - 0.35) / 0.5) * Math.PI), bx = o.x + o.w / 2, by = q.y - stem * rise, hv = h * (0.06 + 0.94 * rise) * pop, wb = o.w * pop, wt = wb * (1 - 0.32 * (1 - rise)), pad = 6, N = 24;
+          c.save(); c.globalAlpha = a; c.strokeStyle = 'rgba(255,255,255,.95)'; c.lineWidth = 3.5; c.beginPath(); c.moveTo(q.x, q.y); c.lineTo(bx, by); c.stroke();
+          shadow(24); c.fillStyle = '#fff'; c.beginPath(); c.moveTo(bx - wb / 2 - pad, by); c.lineTo(bx + wb / 2 + pad, by); c.lineTo(bx + wt / 2 + pad, by - hv - pad); c.lineTo(bx - wt / 2 - pad, by - hv - pad); c.closePath(); c.fill(); c.shadowBlur = 0;
+          if (ph.star) { c.strokeStyle = '#FF8A4C'; c.lineWidth = 5; c.stroke(); }
+          const im = o.im, sw = im.width / z, sh = im.height / z, sx0 = (im.width - sw) / 2, sy0 = (im.height - sh) / 2, ih = hv - pad;
+          for (let i = 0; i < N; i++) { const v0 = i / N, ww = wt + (wb - wt) * ((i + 0.5) / N); c.drawImage(im, sx0, sy0 + sh * v0, sw, sh / N + 0.5, bx - ww / 2, by - pad - ih * (1 - v0), ww, ih / N + 0.8); }
+          c.restore(); }
+        if (stand.more > 0) { const o = stand.cards[stand.cards.length - 1], d0 = tt - ph.s - o.d - 0.5; if (d0 > 0) { c.save(); c.globalAlpha = Math.min(1, d0 / 0.3, d1 / 0.3); c.font = FN(800, 24); const t = `+${stand.more}`, tw2 = c.measureText(t).width + 22, x2 = o.x + o.w - tw2 + 6, y2 = stand.y - 14;
+          c.fillStyle = col; c.beginPath(); c.roundRect(x2, y2, tw2, 36, 18); c.fill(); c.fillStyle = '#fff'; c.textAlign = 'center'; c.fillText(t, x2 + tw2 / 2, y2 + 26); c.restore(); } } }
       // 사진 카드 (원래 비율, 천천히 다가가는 움직임, 찍은 곳에 점과 선)
-      if (box) {
+      if (box && !stand) {
         const im = ph.img, { x, y, w: bw, h: bh, a, k, grid } = box;
         c.save(); c.globalAlpha = a; c.translate(x + bw / 2, y + bh / 2); c.rotate(LOOK === 'memo' ? (cards.indexOf(ph) % 2 ? -0.06 : 0.05) : LOOK === 'cine' || st.k === 'sport' ? 0 : 0.035); c.translate(-(x + bw / 2), -(y + bh / 2));
         const pad = LOOK === 'memo' ? 14 : LOOK === 'cine' ? 4 : 7, rr = LOOK === 'memo' ? 3 : LOOK === 'cine' ? 2 : 18;
