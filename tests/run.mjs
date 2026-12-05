@@ -2727,6 +2727,10 @@ await test('받은 사진 짐작 · 초가 딱 떨어지고 같은 자리에 먼
   ok(r.s2 === 0 && r.s3 === 0, '그때 직접 찍은 사진이 있거나 모두 초 단위면 그대로: ' + JSON.stringify(r));
   ok(r.gNt, '사진첩으로 넣을 때도(새 앱·예전 앱) 받은 사진은 찍은 자리 뒤로: ' + JSON.stringify(r));
   ok(r.F === 6 && r.cut, '이미 넣은 받은 사진은 옮기기 줄에(새 앱 없어도): ' + JSON.stringify(r));
+  const pb = await page.evaluate(async () => { __T.photoBook._last = null; await __T.photoBook('rv1');
+    for (let k = 0; k < 60 && !(__T.photoBook._last && __T.photoBook._last.book.children.length); k++) await new Promise(z => setTimeout(z, 500));
+    const L = __T.photoBook._last.days.flatMap(d => d.ph.map(p => String(p.rec.id))); document.querySelectorAll('.pbw-book').forEach(e => e.remove()); return L; });
+  ok(pb.length && /^a/.test(pb[pb.length - 1]) && !pb.some((id, i) => /^r/.test(id) && pb.slice(0, i).some(x => /^a/.test(x))), '포토북도 받은 사진은 해변 뒤로, 공항이 맨 끝(판 -491): ' + JSON.stringify(pb));
   await page.goto(BASE + '?my=1&t=rv1'); await sleep(2500);
   const b = await page.evaluate(() => { const l = [...document.querySelectorAll('.js-line')].find(e => /받은 사진 6장/.test(e.textContent)); if (!l) return null; l.querySelector('.a').click(); return true; });
   ok(b, '기록 맨 위에 받은 사진 옮기기 줄');
