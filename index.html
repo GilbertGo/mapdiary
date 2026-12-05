@@ -2008,7 +2008,7 @@ function famPick(els, la, ln) {
 async function famName(la, ln) { famV2();
   const k = `${la.toFixed(4)}_${ln.toFixed(4)}`, c = `${la.toFixed(5)},${ln.toFixed(5)}`, T = '["tourism"~"^(attraction|viewpoint|theme_park|zoo|museum|gallery)$"]';
   const q = `[out:json][timeout:20];(nwr(around:800,${c})${T}[name];nwr(around:800,${c})["historic"][name];nwr(around:800,${c})["natural"~"^(peak|cliff|cave_entrance|arch|waterfall|rock|valley|spring)$"][name];nwr(around:800,${c})["leisure"~"^(park|garden)$"][name];nwr(around:800,${c})["aeroway"~"^(aerodrome|terminal)$"][name];nwr(around:300,${c})["railway"="station"][name];nwr(around:800,${c})["amenity"="place_of_worship"][name][wikidata];nwr(around:4000,${c})${T}[name][wikidata];nwr(around:4000,${c})["natural"~"^(peak|cliff|waterfall|cave_entrance)$"][name][wikidata];nwr(around:4000,${c})["historic"][name][wikidata];)->.a;.a out tags center 80;is_in(${c})->.i;area.i["name"]["boundary"~"^(national_park|protected_area)$"]->.b;area.i["name"]["leisure"~"^(park|nature_reserve)$"]->.p;area.i["name"]["tourism"]->.t;area.i["name"]["aeroway"="aerodrome"]->.f;(.b;.p;.t;.f;);out tags;`;
-  for (const h of ['overpass-api.de', 'overpass.kumi.systems']) { try { const j = await (await fetchT(`https://${h}/api/interpreter?data=` + encodeURIComponent(q), {}, 20000)).json(); if (!j || !j.elements) continue;
+  for (const h of ['overpass-api.de', 'overpass.kumi.systems', 'maps.mail.ru/osm/tools/overpass']) { try { const j = await (await fetchT(`https://${h}/api/interpreter?data=` + encodeURIComponent(q), {}, 20000)).json();   // 판 -494 둘이 막힐 때(2026-12-05 실제로 둘 다 안 됨) 셋째 곳 if (!j || !j.elements) continue;
     j.elements.forEach(e => { if (e.type === 'area') e._in = 1; });
     const n = famPick(j.elements, la, ln), F = ls.get('famNames', {}) || {}, ks = Object.keys(F); if (n && la > 24 && la < 46 && ln > 128.9 && ln < 146 && !famKr(la, ln)) { const J = ls.get('sbJp', {}) || {}; J[n] = 1; ls.set('sbJp', J); } if (ks.length > 400) ks.slice(0, 100).forEach(q2 => delete F[q2]); F[k] = n; ls.set('famNames', F); return n; } catch {} }
     // 판 -475 위: 일본 한자 이름은 우리 한자음으로 읽지 않게(sbJp)
@@ -11975,6 +11975,7 @@ async function photoBook(t, plan) {
     if (B && typeof B === 'object') { if (B.title) S.title = String(B.title).slice(0, 40); if (B.story) S.story = String(B.story).slice(0, 240); if (B.end) S.end = String(B.end).slice(0, 160);
       (Array.isArray(B.dt) ? B.dt : []).forEach((x, i) => { if (!x || !days[i]) return; if (!x[1] && !x[2]) return;   // 판 -494 글 없이 저장된 날은 앱이 붙인 제목이라 새로 셈(예전엔 AI가 그날 제목을 안 줘도 그대로 굳었음)
         days[i].aiX = days[i].aiT = true; if (x[0]) days[i].title = String(x[0]).slice(0, 40); days[i].text = String(x[1] || '').slice(0, 200); });
+      if (B.nm && typeof B.nm === 'object') for (const [k, v] of Object.entries(B.nm)) if (Array.isArray(v) && v[0] && !NM.has(k)) NM.set(k, { n: String(v[0]).slice(0, 24), adm: false, src: String(v[1] || '') });
       if (Array.isArray(B.mc)) { B.mc.forEach((L, i) => { if (days[i] && Array.isArray(L) && L.length > 1) days[i].mosAI = L.map(id => days[i].pick.find(r => String(r.rec ? r.rec.id : r.id) === String(id))).filter(Boolean); }); mkMos(); }   // 판 -494 AI가 고른 날 첫 쪽 사진(링크 받은 사람도)
       if (B.cv && src.coverId == null) { const c = allPh.find(r => r.rec && String(r.rec.id) === String(B.cv)); if (c) { cover = c; prep(); mkMos(); } } } }
   const blobOf = async r => r.blob || (r._b || (r._b = await r.get()));
@@ -12162,7 +12163,7 @@ async function photoBook(t, plan) {
         el('button', { class: 'btn primary full', type: 'button', style: 'margin-top:10px', text: '복사', onclick: () => navigator.clipboard.writeText(txt).then(() => toast('복사했어요'), () => { inp.select(); }) })); };
     if (GV) return out(location.href);
     if (!navigator.onLine) return failSheet('포토북 링크를 만들지 못했어요', '인터넷이 연결되어 있지 않아요', ['와이파이나 데이터를 켜고 위 오른쪽 보내기를 다시 눌러 주세요']);
-    const B = { title: S.title, story: S.story || '', end: S.end || '', dt: days.map(d => d.aiX || d.aiT ? [d.aiT ? d.title || '' : '', d.text || '', d.aiT ? 1 : 0] : null), mc: days.map(d => (d.mosAI || []).map(r => String(r.rec ? r.rec.id : r.id))), cv: cover && cover.rec ? String(cover.rec.id) : '' };
+    const B = { title: S.title, story: S.story || '', end: S.end || '', dt: days.map(d => d.aiX || d.aiT ? [d.aiT ? d.title || '' : '', d.text || '', d.aiT ? 1 : 0] : null), mc: days.map(d => (d.mosAI || []).map(r => String(r.rec ? r.rec.id : r.id))), nm: Object.fromEntries([...NM].filter(([, v]) => v && v.n).slice(0, 300).map(([k, v]) => [k, [v.n, v.src || '']])), /* 판 -494 찾아 둔 곳 이름도 같이(받은 사람이 몇 분씩 다시 찾지 않게) */  cv: cover && cover.rec ? String(cover.rec.id) : '' };
     if (!ls.set('pbBook:' + t, B)) return;
     const old = (ls.get('guestLinks', {}) || {})[t];
     prog.textContent = '포토북 링크 만드는 중…'; busy(true);
