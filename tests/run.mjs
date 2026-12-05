@@ -3770,6 +3770,13 @@ await test('포토북 링크 · 받은 사람도 같은 포토북으로 (판 -48
   } finally { await rp.ctx.close(); }
 });
 
+await test('영상 사진은 찍은 곳에서 입체로 일어섬 (판 -499)', async page => {
+  await page.goto(BASE + '?my=1'); await sleep(300);
+  const src = await page.evaluate(() => [...document.scripts].map(s => s.textContent).join(''));
+  ok(/let stand = null;/.test(src) && /if \(box && !stand\)/.test(src), '사진 카드가 찍은 곳에서 서는 코드가 빠졌어요');
+  ok(/const IM = \[\]; let ww0 = 0;/.test(src), '여러 장은 화면에 크게 들어가는 만큼만 세워야 해요');
+});
+
 await test('사진 찍은 곳 이름에 옆 가게 이름이 안 붙음 (판 -497)', async page => {
   await page.goto(BASE + '?my=1'); await sleep(500);
   const r = await page.evaluate(() => {
