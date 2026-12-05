@@ -12361,6 +12361,7 @@ async function photoBook(t, plan) {
   // 판 -501 (사용자 '포토북 다 보고 나서 갑자기 기대치 않았던 그 멋진 걸 보여주기로 했잖아 · 지금 붙여줘' — 와우: '경로를 쫙 가는데 사진이 하나씩 툭툭 · 3D · 간판처럼 입체로 · 신나는 음악'):
   //   포토북 맨 끝 장 = 하늘에서 다시 보기. 누르면 위성 3D 지형 위를 길 따라 드론처럼 날고, 사진 찍은 곳에 닿으면 그 땅에서 사진이 세워지며 올라와요, MPD가 만든 경쾌한 음악.
   //   영상 파일을 만들지 않고 그 자리에서 날아서(받은 링크도 그대로, 올릴 곳 필요 없음). 다른 장으로 넘기거나 닫으면 멈춤
+  let F3 = null;
   async function fly3D(g, btn) {
     if (g._run) return; g._run = 1; const lab = btn.textContent; btn.textContent = '하늘로 올라가는 중…';
     const fail = why => { g._run = 0; btn.textContent = lab; failSheet('하늘에서 다시 보기를 열지 못했어요', why, ['와이파이나 데이터를 확인하고 다시 눌러 주세요', '그래도 안 되면 알려 주세요(오류 기록은 저절로 보내요)']); };
@@ -12384,10 +12385,11 @@ async function photoBook(t, plan) {
           { id: 'glow', type: 'line', source: 'done', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': col, 'line-opacity': 0.4, 'line-width': 12, 'line-blur': 5 } },
           { id: 'done', type: 'line', source: 'done', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': col, 'line-width': 5 } }], terrain: { source: 'dem', exaggeration: 1.4 } } }); } catch (e) { return fail('이 휴대폰에서 3D 지도를 그리지 못했어요'); }
     g._m = m; await new Promise(r => { if (m.loaded()) r(); else { m.once('load', r); setTimeout(r, 8000); } });
-    try { const buf = await mP; if (buf && g.isConnected) { const ac = new (window.AudioContext || window.webkitAudioContext)(); const s0 = ac.createBufferSource(), gn = ac.createGain(); s0.buffer = buf; gn.gain.value = 0.8; s0.connect(gn).connect(ac.destination); s0.start(); music = { ac, s0 }; } } catch {}
+    const ac = (() => { try { const a = new (window.AudioContext || window.webkitAudioContext)(); a.resume(); return a; } catch { return null; } })();   // 누른 순간에 만들어야 소리가 나요
+    mP.then(buf => { if (!buf || !ac || !g._run) return; try { const s0 = ac.createBufferSource(), gn = ac.createGain(); s0.buffer = buf; gn.gain.value = 0.8; s0.connect(gn).connect(ac.destination); s0.start(); music = { ac, s0 }; } catch {} });
     btn.textContent = lab; g.querySelector('.pbw-3go').style.display = 'none';
     const idx = P => [...book.children].indexOf(P), here = () => Math.round(book.scrollLeft / Math.max(1, book.clientWidth)) === idx(g);
-    const stop = () => { g._run = 0; try { music && music.s0.stop(); music && music.ac.close(); } catch {} music = null; };
+    const stop = () => { g._run = 0; try { music && music.s0.stop(); } catch {} try { ac && ac.close(); } catch {} music = null; };
     const marks = []; let pi = 0, zoom = 6, bear = 0, last = 0, t0 = performance.now(), lastSet = -1;
     const zFor = (u, a) => { const b = at(Math.min(1, u + 0.03)); const span = Math.max(300, dist(a.la, a.ln, b.la, b.ln)); return Math.max(7.5, Math.min(15, 17 - Math.log2(span / 120))); };
     const ang = (a, b) => (Math.atan2((b.ln - a.ln) * Math.cos(a.la * Math.PI / 180), b.la - a.la) * 180 / Math.PI + 360) % 360;
@@ -12526,9 +12528,10 @@ async function photoBook(t, plan) {
         el('div', { class: 'pbw-dn' }, ...days.flatMap((d, di) => { const nm = d.names.length ? d.names : named(d); return nm.length ? [el('i', { text: many ? `DAY ${di + 1} · ${dLab(d.date)}` : dLab(d.date) }), el('span', { text: nm.slice(0, 8).join(' · ') })] : []; }))));
       if (mapEl) maps.push({ pg, el: mapEl, segs, marks: [], win: null }); P.push(pg); }
     // 판 -501 맨 끝 깜짝 장: 하늘에서 다시 보기(누르면 3D로 날아요 · 소리가 나서 누를 때만)
-    if (!plan && days.some(d => d.segs.length)) { const btn = el('button', { class: 'pbw-3b', type: 'button', text: '▶ 하늘에서 다시 보기' }), g = el('section', { class: 'pbw-pg pbw-f3' }, el('div', { class: 'pbw-3d' }),
+    if (F3) P.push(F3);   // 이름을 찾아 다시 그려도 끝 장은 그대로(날고 있으면 안 끊기게)
+    else if (!plan && days.some(d => d.segs.length)) { const btn = el('button', { class: 'pbw-3b', type: 'button', text: '▶ 하늘에서 다시 보기' }), g = el('section', { class: 'pbw-pg pbw-f3' }, el('div', { class: 'pbw-3d' }),
         el('div', { class: 'pbw-3go' }, cover ? imgOf(cover, 'pbw-bg') : null, el('div', { class: 'pbw-shade' }), el('div', { class: 'pbw-3t' }, el('div', { class: 'pbw-k', text: '끝이 아니에요' }), el('div', { class: 'pbw-t', text: '우리가 다닌 길을\n하늘에서 다시 날아 봐요' }), btn)));
-      btn.onclick = e => { e.stopPropagation(); fly3D(g, btn); }; P.push(g); }
+      btn.onclick = e => { e.stopPropagation(); fly3D(g, btn); }; F3 = g; P.push(g); }
     const at = Math.round(book.scrollLeft / Math.max(1, book.clientWidth));   // 판 -500 다시 옆으로 넘기기(아내가 좋다고 한 위아래는 포토북을 닫으면 나오는 여행 결과 화면이었음)
     book.replaceChildren(...P); book.scrollLeft = Math.min(at, P.length - 1) * book.clientWidth;
     if (io) io.disconnect();
