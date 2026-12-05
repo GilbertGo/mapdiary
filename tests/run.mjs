@@ -3781,7 +3781,7 @@ await test('포토북 날 첫 쪽 사진 모음·사진 다·안 자름·비행 
     for (let q = 0; q < 60 && !(__T.photoBook._last && __T.photoBook._last.book.children.length); q++) await new Promise(z => setTimeout(z, 500));
     const L = __T.photoBook._last, d = L.days[0];
     const cells = [...document.querySelectorAll('.pbw-row .pbw-m')].map(m => { const r = m.getBoundingClientRect(); return r.width / r.height; });
-    return { fly, picks: d.pick.length, total: k, mos: (d.mos || []).length, mosDom: document.querySelectorAll('.pbw-mos .pbw-mc').length, rows: cells.length, win: !!d.win, cmap: !!document.querySelector('.pbw-cmap'), wow: [...document.querySelectorAll('.pbw-wow b')].map(b => b.textContent) };
+    return { fly, picks: d.pick.length, total: k, mos: (d.mos || []).length, mosDom: document.querySelectorAll('.pbw-mos .pbw-mc').length, rows: cells.length, win: !!d.win, cmap: !!document.querySelector('.pbw-cmap'), dn: document.querySelector('.pbw-dn2') ? document.querySelector('.pbw-dn2').textContent : '', rep: /그날의 사진/.test(document.querySelector('.pbw-book').textContent), wow: [...document.querySelectorAll('.pbw-wow b')].map(b => b.textContent) };
   });
   ok(r.fly > 250, '3시간에 640km 간 사진 찻길은 비행으로 봐요: ' + JSON.stringify(r));
   ok(r.win, '비행으로 나뉜 날 지도는 사진 찍은 곳에 맞춰요: ' + JSON.stringify(r));
@@ -3789,6 +3789,7 @@ await test('포토북 날 첫 쪽 사진 모음·사진 다·안 자름·비행 
   ok(r.mos >= 3 && r.mosDom >= 3, '날 첫 쪽은 여러 곳 사진 모음: ' + JSON.stringify(r));
   ok(r.rows + r.mos >= r.picks - 1, '모음 밖 사진은 쪽에 다 들어가요: ' + JSON.stringify(r));
   ok(r.cmap, '표지 아래 여행 전체 길 지도: ' + JSON.stringify(r));
+  ok(!r.rep, "쪽마다 '그날의 사진'을 되풀이하지 않아요(판 -495)");
   ok(r.wow.length >= 1 && /km/.test(r.wow[0]), '마지막 쪽 깜짝 숫자(함께 움직인 거리): ' + JSON.stringify(r.wow));
   noErr(page, '포토북 날 첫 쪽');
 });
