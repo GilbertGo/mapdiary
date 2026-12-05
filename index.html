@@ -4585,9 +4585,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.12.05-495-pbday2';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.12.05-496-pbmapday';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "포토북 날마다 첫 쪽에 DAY 1처럼 큰 글씨와 그날 다닌 길이 나와요 · 모음 사진에 곳 이름이 붙어요 · 사진 쪽마다 그날의 사진이 되풀이되지 않고 그 쪽 곳 이름만 나와요 · 날 지도는 번호 대신 점이에요 · 가게 안 물건 사진은 날 첫 쪽에 안 넣어요";
+const UI_NOTES = "포토북에서 멀리 움직인 날은 첫 쪽이 큰 지도예요 · 길이 그려지며 곳마다 대표 사진이 지도 위에 떠요 · 한 동네만 다닌 날은 예전처럼 사진 모음이에요";
 window.MPD_VER = UI_VER;
 // 판 -296 (사용자 'MPD는 좀 불안해, 가끔씩 딴 화면으로 바뀌고 사진도 바뀌고'): 화면을 한 번이라도 만졌으면 앱이 저절로 다시 불러오지 않아요
 var MD_TOUCHED = false;
@@ -11924,7 +11924,7 @@ async function photoBook(t, plan) {
   // 판 -494 (사용자 '각 날의 대표 장 … 그 날에 갔던 곳, 관광지, 함께 간 인원들이 다 보이는 단체 사진'): 날 첫 쪽은 사진 한 장이 아니라 그날 여러 곳 사진 모음
   //   사람이 많이 나온 사진(살빛이 가장 많은 사진) 하나 + 사진을 많이 찍은 곳부터 곳마다 한 장(풍경 쪽), 4장까지. 사진은 작은 그림 32px로 봄(늦으면 2.5초 뒤 그냥)
   try { await Promise.race([Promise.all(days.flatMap(d => d.pick.filter(r => r.rec).map(r => phFeat(r.rec)))), new Promise(z => setTimeout(z, 3000))]); } catch {}
-  const mkMos = () => days.forEach(d => { const pp = d.pick.filter(r => !r.v && r !== cover), F = r => r.rec ? PHR.get(r.rec.id) : null; d.mos = [];
+  const mkMos0 = () => days.forEach(d => { const pp = d.pick.filter(r => !r.v && r !== cover), F = r => r.rec ? PHR.get(r.rec.id) : null; d.mos = [];
     if (d.mosAI && d.mosAI.length > 1) { const L = d.mosAI.filter(r => d.pick.includes(r)); if (L.length > 1) { d.mos = L.slice(0, 4); d.hero = d.mos[0]; return; } }   // AI가 고른 날 첫 쪽 사진
     if (pp.length < 3) return;
     // 곳 = 1.5km 안 사진 묶음(같은 동네의 식당·가게·신사를 한 곳으로). 사진 많이 찍은 곳부터 곳마다 한 장: 밖 풍경(위쪽 하늘)·또렷함·색이 좋은 사진, 메모 있는 사진 먼저
@@ -11945,6 +11945,23 @@ async function photoBook(t, plan) {
     for (const c of CL) { while (pick.length < 4) { const r = rep(c.L, pick); if (!r) break; pick.push(r); } if (pick.length >= 4) break; }
     if (pick.length > 1) { const hi = pick.reduce((b, r, i) => (ppl && r === ppl[0]) ? b : sc(r) > sc(pick[b]) ? i : b, 0); if (hi) pick.unshift(...pick.splice(hi, 1)); }   // 크게 놓을 칸 = 가장 좋은 밖 풍경
     if (pick.length < 2) return; const head = pick[0]; d.mos = [head, ...pick.slice(1).sort((a, b) => a.ts - b.ts)]; d.hero = head; });
+  // 판 -496 (사용자 '이동 거리가 좀 있잖아 … 지도만 크게 보여주고 지도에서 경로 중에 대표 사진 꽝꽝꽝꽝' → 한 동네만 다닌 날은 사진 모음 그대로): 그날 사진 찍은 곳이 20km 넘게 퍼진 날은 날 첫 쪽 = 큰 지도
+  //   곳(1.5km 묶음)마다 대표 사진 한 장(메모·별표 → 밖 풍경 → 또렷한 사진), 사진 많이 찍은 곳부터 6곳까지 → 시간 차례. 비행으로 나뉜 날은 사진 찍은 쪽(d.win)만
+  const mkMapPh = d => { d.mapPh = []; d.spread = 0; const F = r => r.rec ? PHR.get(r.rec.id) : null, inW = r => !d.win || d.win.some(w => r.ts >= w[0] - 18e5 && r.ts <= w[1] + 18e5);
+    // 비행으로 나뉜 날: 사진 찍은 쪽(d.win) 사진들의 가운데서 300km 안만(출발 공항 사진 빼고, 도착 뒤 늦게 찍은 사진은 넣음)
+    const all = d.pick.filter(r => !r.v && realLL(r)), core = all.filter(inW), cLa = core.length ? core.reduce((s, r) => s + r.la, 0) / core.length : 0, cLn = core.length ? core.reduce((s, r) => s + r.ln, 0) / core.length : 0;
+    const pp = d.win && core.length ? all.filter(r => dist(cLa, cLn, r.la, r.ln) < 300000) : all; if (pp.length < 2) return;
+    // 사진끼리 지도에서 겹치지 않게: 묶는 거리 = 그날 퍼진 거리의 1/10(1.5km보다 작게는 안 함)
+    let far = 0; for (let i = 0; i < pp.length; i += Math.max(1, pp.length >> 4)) for (let j = 0; j < pp.length; j += Math.max(1, pp.length >> 4)) far = Math.max(far, dist(pp[i].la, pp[i].ln, pp[j].la, pp[j].ln));
+    const R = Math.max(1500, far / 10), CL = []; pp.forEach(r => { let c = CL.find(q => dist(q.la, q.ln, r.la, r.ln) < R); if (!c) { c = { la: r.la, ln: r.ln, L: [] }; CL.push(c); } c.L.push(r); });
+    const sc = r => { const f = F(r); return f ? f.q + 1.2 * Math.min(1, (f.sky || 0) * 1.5) + 0.3 * f.cf : 0; };
+    // 밖 풍경(하늘 0.4 넘음)이 있으면 그중 가장 좋은 것, 없으면(식당·숙소) 그곳에서 가장 흔한 장면(phBest — 위스키 진열장보다 저녁 식사 자리)
+    const one = L => { const m = L.find(r => r.m) || L.find(r => r.rec && r.rec.star); if (m) return m; const O = L.filter(r => { const f = F(r); return f && (f.sky || 0) > 0.4; }); if (O.length) return O.sort((a, b) => sc(b) - sc(a))[0];
+      let b = null; try { const R = L.filter(r => r.rec); b = phBest(R.map(r => r.rec)); } catch {} return (b && L.find(r => r.rec === b)) || L[Math.floor(L.length / 2)]; };
+    const top = CL.slice().sort((a, b) => b.L.length - a.L.length).slice(0, 6);
+    for (const a of top) for (const b of top) d.spread = Math.max(d.spread, dist(a.la, a.ln, b.la, b.ln));
+    d.mapPh = top.map(c => one(c.L)).filter(Boolean).sort((a, b) => a.ts - b.ts); };
+  const mkMos = () => { mkMos0(); days.forEach(mkMapPh); };
   mkMos();
   const named = d => [...new Set(d.groups.map(g => g.n).filter(Boolean))];
   // 판 -494 (큐슈 1일차 제목이 아침 공항 사진 한 장의 이름): 날 제목은 그날 사진을 가장 많이 찍은 곳 둘(시간 차례로), 지나간 곳은 뒤로
@@ -12240,7 +12257,8 @@ async function photoBook(t, plan) {
 @keyframes pbwPh{from{opacity:0;transform:translate(-22px,-22px) scale(.3)}to{opacity:1;transform:translate(-22px,-22px) scale(1)}}
 .pbw-wow{margin-top:16px;display:grid;gap:10px}.pbw-wow div{background:#fff;border-radius:16px;padding:14px 16px}.pbw-wow b{display:block;font-size:22px;color:#FF6B4A;margin-bottom:2px}.pbw-wow span{font-size:13.5px;color:#52606D}
 .pbw-hero{position:relative;height:42vh;min-height:260px;cursor:pointer}
-.pbw-hero.mos{height:54vh;min-height:320px}.pbw-mos{position:absolute;inset:0;display:grid;gap:3px;background:#1B2027}.pbw-mc{position:relative;overflow:hidden}
+.pbw-hero.mos{height:54vh;min-height:320px}.pbw-hero.mapmode{height:calc(100% - 64px);min-height:420px;cursor:default}.pbw-hmap{position:absolute;inset:0;background:#E4EAEF}.pbw-hero.mapmode .pbw-shade{background:linear-gradient(180deg,rgba(0,0,0,.28) 0,rgba(0,0,0,0) 14%,rgba(0,0,0,0) 62%,rgba(0,0,0,.7) 100%);z-index:640}.pbw-hero.mapmode .pbw-ht{z-index:1000;pointer-events:none}
+.pbw-php.lg{width:60px;height:60px;border-width:3px;transform:translate(-30px,-30px);animation:pbwPhL .45s ease-out}@keyframes pbwPhL{from{opacity:0;transform:translate(-30px,-30px) scale(.3)}to{opacity:1;transform:translate(-30px,-30px) scale(1)}}.pbw-mos{position:absolute;inset:0;display:grid;gap:3px;background:#1B2027}.pbw-mc{position:relative;overflow:hidden}
 .pbw-mos.n2{grid-template-columns:1fr 1fr}.pbw-mos.n3{grid-template-columns:3fr 2fr;grid-template-rows:1fr 1fr}.pbw-mos.n3 .pbw-mc:first-child{grid-row:span 2}
 .pbw-mos.n4{grid-template-columns:3fr 2fr;grid-template-rows:1fr 1fr 1fr}.pbw-mos.n4 .pbw-mc:first-child{grid-row:span 3}
 .pbw-ht{position:absolute;left:20px;right:20px;bottom:16px;color:#fff}
@@ -12284,9 +12302,10 @@ async function photoBook(t, plan) {
   const cell = (r, h) => { const m = media(r); m.style.height = h; const c = capFor(r); return el('div', { class: 'pbw-c' }, m, c ? el('div', { class: 'pbw-cap', text: c }) : null); };
   const maps = [];
   function mapInit(o) {
-    if (o.m || !window.L || !o.el.isConnected) return; let m; try { m = L.map(o.el, { zoomControl: false, attributionControl: false }); o.m = m; mdTileLayer().addTo(m); } catch { return; }
+    if (o.m || !window.L || !o.el.isConnected) return; let m; try { m = L.map(o.el, { zoomControl: false, attributionControl: false, zoomSnap: o.lg ? 0.25 : 1 }); o.m = m; mdTileLayer().addTo(m); } catch { return; }
     // 판 -494 (사용자 '한국에서 일본으로 가는 거를 샥 보여주고 그 다음에 그날 일본에서 관광한 거를 자자자작'): 쪽이 보이면 ① 비행은 둥근 점선 위로 ✈가 샥 ② 그날 다닌 곳으로 들어가 ③ 길이 차례로 그려지며 곳 번호가 하나씩
     //   비행을 찻길·배로 잘못 이은 길도 modeRuns가 둥근 줄로 바꿔요(예전엔 길을 그대로 그려 한국 찻길이 지도에 나왔음)
+    const PAD = o.lg ? { paddingTopLeft: [40, 160], paddingBottomRight: [40, 210] } : { padding: [26, 26] };   // 판 -496 큰 지도는 위 단추·아래 제목에 사진이 안 가리게
     const inW = q => !o.win || o.win.some(w => q[2] >= w[0] && q[2] <= w[1]), B = [], ALL = [], fly = [], route = [];
     o.segs.forEach(tr => { const T = tr.filter(q => q && Number.isFinite(q[0])); if (T.length < 2) return; let md = ''; try { md = trackModes(T, o.car || 15); } catch {}
       let runs; try { runs = modeRuns(T.map(q => [q[0], q[1], q[2]]), md); } catch { runs = [{ k: 'w', pts: T.map(q => [q[0], q[1], q[2]]) }]; }
@@ -12295,9 +12314,9 @@ async function photoBook(t, plan) {
       T.forEach(q => { ALL.push([q[0], q[1]]); if (inW(q)) B.push([q[0], q[1]]); }); });
     fly.forEach(F => F.forEach(q => ALL.push([q[0], q[1]])));
     o.marks.forEach(k => { B.push([k.la, k.ln]); ALL.push([k.la, k.ln]); });
-    const fit = (P, opt) => { if (P.length > 1) m.fitBounds(L.latLngBounds(P), { padding: [26, 26], maxZoom: 16, ...(opt || {}) }); else if (P.length) m.setView(P[0], 14); else m.setView([36.5, 127.8], 6); };
+    const fit = (P, opt) => { if (P.length > 1) m.fitBounds(L.latLngBounds(P), { ...PAD, maxZoom: 16, ...(opt || {}) }); else if (P.length) m.setView(P[0], 14); else m.setView([36.5, 127.8], 6); };
     const pins = o.marks.map(k => ({ k, mk: L.marker([k.la, k.ln], { icon: L.divIcon({ className: '', iconSize: [0, 0], html: o.dots ? '<i class="pbw-dot pop"></i>' : `<b class="pbw-no on-map pop">${k.no}</b>` }) }) }));   // 판 -495 날 지도는 번호 대신 점(번호는 뜻이 바로 안 읽힘)
-    (o.ph || []).forEach(q => { const th = q.r.rec && q.r.rec.thumb || ''; const mk = L.marker([q.la, q.ln], { icon: L.divIcon({ className: '', iconSize: [0, 0], html: `<div class="pbw-php" style="background-image:url('${String(th).replace(/'/g, '%27')}')"></div>` }) }); mk.on('click', () => big(q.r));
+    (o.ph || []).forEach(q => { const th = q.r.rec && q.r.rec.thumb || ''; const mk = L.marker([q.la, q.ln], { icon: L.divIcon({ className: '', iconSize: [0, 0], html: `<div class="pbw-php${o.lg ? ' lg' : ''}" style="background-image:url('${String(th).replace(/'/g, '%27')}')"></div>` }) }); mk.on('click', () => big(q.r));
       o.marks.push({ la: q.la, ln: q.ln, ts: q.ts }); pins.push({ mk }); ALL.push([q.la, q.ln]); });
     if (o.ph && o.ph.length > 1) { B.length = 0; o.ph.forEach(q => B.push([q.la, q.ln])); }   // 표지: 비행을 샥 보여 준 뒤 사진 찍은 곳으로 들어가요
     const line = P => [L.polyline(P, { color: '#fff', weight: 7, opacity: .9 }).addTo(m), L.polyline(P, { color: '#FF6B4A', weight: 4 }).addTo(m)];
@@ -12315,7 +12334,7 @@ async function photoBook(t, plan) {
           setTimeout(() => { try { pl0.remove(); } catch {} }, 500); }
         route.filter(r => !r.inw).forEach(r => line(r.pts.map(q => [q[0], q[1]])));
         await new Promise(r => setTimeout(r, 250)); if (!o.m) return;
-        await new Promise(r => { m.once('moveend', r); m.flyToBounds(L.latLngBounds(B), { padding: [26, 26], maxZoom: 16, duration: 1.2 }); setTimeout(r, 1700); }); }
+        await new Promise(r => { m.once('moveend', r); m.flyToBounds(L.latLngBounds(B), { ...PAD, maxZoom: 16, duration: 1.2 }); setTimeout(r, 1700); }); }
       else { fly.forEach(F => L.polyline(F, { color: '#5B6B7C', weight: 2.5, dashArray: '6 7', opacity: .9 }).addTo(m)); fit(B.length ? B : ALL, { animate: false }); }
       // 그날 다닌 길을 시간 차례로 그리며 곳 번호가 하나씩
       const R = route.filter(r => !far || r.inw).sort((a, b) => a.ts - b.ts), tot = R.reduce((s, r) => s + r.pts.length, 0) || 1; let done = 0; const shown = new Set();
@@ -12346,17 +12365,20 @@ async function photoBook(t, plan) {
       const head = many ? `DAY ${di + 1}  ·  ${dLab(d.date)}` : dLab(d.date), marks = d.groups.filter(q => q.no).map(q => ({ la: q.la, ln: q.ln, no: q.no, ts: q.ts })), nPl = d.groups.filter(q => q.la != null).length;
       const meta = [d.foot ? `${d.did} ${(d.walk / 1000).toFixed(1)}km` : '', nPl > 1 ? `${nPl}곳` : '', d.ph.length ? `사진 ${d.ph.length}장` : '', d.vids.length ? `동영상 ${d.vids.length}` : ''].filter(Boolean).join('  ·  ');
       const mos = d.mos && d.mos.length > 1 ? el('div', { class: 'pbw-mos n' + d.mos.length }, ...d.mos.map((r, mi) => { const pn = r._g && r._g.n && /[가-힣]/.test(r._g.n) && !(r._g.src === 'rev' && !/(?:시|군|구|읍|면)$/.test(r._g.n)) ? r._g.n : ''; const c = el('div', { class: 'pbw-mc' }, imgOf(r, 'pbw-bg'), pn && mi ? el('span', { class: 'pbw-ml', text: pn }) : null); c.onclick = e => { e.stopPropagation(); big(r); }; return c; })) : null;
-      const hero = el('div', { class: 'pbw-hero' + (mos ? ' mos' : ''), onclick: () => big(d.hero) }, mos || (d.hero ? imgOf(d.hero, 'pbw-bg') : null), el('div', { class: 'pbw-shade' }),
+      const mapDay = d.mapPh && d.mapPh.length >= 2 && d.spread > 20000 && d.segs.length, hMap = mapDay ? el('div', { class: 'pbw-hmap' }) : null;
+      const hero = el('div', { class: 'pbw-hero' + (mapDay ? ' mapmode' : mos ? ' mos' : ''), onclick: mapDay ? null : () => big(d.hero) }, hMap || mos || (d.hero ? imgOf(d.hero, 'pbw-bg') : null), el('div', { class: 'pbw-shade' }),
         el('div', { class: 'pbw-ht' }, many ? el('div', { class: 'pbw-dn2', text: `DAY ${di + 1}` }) : null,
           el('div', { class: 'pbw-t2' + ((d.aiT ? d.title : d.route || d.title || '').length > 18 ? ' sm' : ''), 'data-pbt': String(di), text: (d.aiT ? d.title : d.route || d.title) || dLab(d.date) }),
           el('div', { class: 'pbw-s' }, [(d.aiT ? d.title : d.route || d.title) ? dLab(d.date) : '', d.aiT && d.route ? d.route : '', meta].filter(Boolean).join('  ·  '))));   // 제목이 날짜면 아래 줄엔 날짜를 또 안 씀
-      if (!d.hero) hero.style.background = '#2B3440';
-      const hasMap = d.segs.length || marks.length, mapEl = hasMap ? el('div', { class: 'pbw-map' }) : null, pg = sec(hero, mapEl, d.text ? el('div', { class: 'pbw-txt', text: d.text }) : el('div', { style: 'height:90px' }));
-      if (mapEl) maps.push({ pg, el: mapEl, segs: d.segs, marks, win: d.win, car: d.car, dots: 1 }); P.push(pg);
+      if (!d.hero && !mapDay) hero.style.background = '#2B3440';
+      const hasMap = !mapDay && (d.segs.length || marks.length), mapEl = hasMap ? el('div', { class: 'pbw-map' }) : null, pg = sec(hero, mapEl, d.text ? el('div', { class: 'pbw-txt', text: d.text }) : el('div', { style: 'height:90px' }));
+      if (mapEl) maps.push({ pg, el: mapEl, segs: d.segs, marks, win: d.win, car: d.car, dots: 1 });
+      if (hMap) maps.push({ pg, el: hMap, segs: d.segs, marks: [], win: d.win, car: d.car, ph: d.mapPh.map(r => ({ la: r.la, ln: r.ln, ts: r.ts, r })), lg: 1 });
+      P.push(pg);
       // 사진·동영상 쪽: 동영상이 있으면 그 쪽 맨 위 크게, 나머지는 큰 1+작은 2 / 위아래 2 / 2×2 / 한 장 가득 돌아가며
       // 판 -494 (사용자 '사진들이 일부는 잘리고 … 다 보여주는 것 같지도 않고 · 사진 보는 재미가 너무 없었어'): 사진은 다 넣고 자르지 않아요.
       //   칸 모양 = 사진 모양(가로 사진은 한 줄 가득, 세로 사진은 둘씩 나란히, 같은 높이로 맞춤), 쪽 높이에 맞게 줄을 채워 넘김. 메모·별표 사진은 한 쪽에 크게 혼자
-      const rest = d.mos && d.mos.length > 1 ? d.pick.filter(r => !d.mos.includes(r)) : d.rest.slice();
+      const rest = mapDay ? d.pick.slice() : d.mos && d.mos.length > 1 ? d.pick.filter(r => !d.mos.includes(r)) : d.rest.slice();
       const W = Math.max(240, Math.min(book.clientWidth || innerWidth, 760) - 32), HP = Math.max(300, (book.clientHeight || innerHeight) - 210), GAP = 8;
       const arOf = r => { const f = r.rec ? PHR.get(r.rec.id) : null; return f && f.ar ? Math.max(0.45, Math.min(2.4, f.ar)) : (r.v ? 16 / 9 : 4 / 3); };
       const solo = r => r.m || (r.rec && r.rec.star);
