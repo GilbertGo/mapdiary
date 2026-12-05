@@ -4570,9 +4570,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.12.05-489-agency';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.12.05-490-voiceai';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "여행 계획 만들기에 모두투어 같은 여행사 상품 주소를 넣으면 일정 글을 가져오는 방법을 바로 알려 줘요 · 붙여 넣은 일정표의 출발일도 읽어요";
+const UI_NOTES = "포토북 링크를 열면 받는 동안 여행 대표 사진과 이름이 보이고 모래시계가 돌아요 · 말로 묻기를 준비했어요 · 중계 서버가 켜지면 첫 화면 위에 마이크가 생겨요";
 window.MPD_VER = UI_VER;
 // 판 -296 (사용자 'MPD는 좀 불안해, 가끔씩 딴 화면으로 바뀌고 사진도 바뀌고'): 화면을 한 번이라도 만졌으면 앱이 저절로 다시 불러오지 않아요
 var MD_TOUCHED = false;
@@ -4926,18 +4926,43 @@ async function viewGuest() {
   const t = qs.get('d') || man.t;
   await viewMyOne(t);
   // 큰 사진: 대표 사진 먼저, 그다음 차례대로 · 몇 장마다 화면을 새로
-  const cid = ls.get('walkCover:' + man.t, null), order = GV.photos.slice().sort((a, b) => (b.id === cid) - (a.id === cid));
+  const pbB = qs.get('pb') ? ls.get('pbBook:' + man.t, null) : null, mid = GV.photos.length ? GV.photos[Math.floor(GV.photos.length / 2)].id : null;   // 판 -490 포토북 링크는 포토북 표지 → 대표 사진 → 가운데 사진
+  const cid = (pbB && pbB.cv) || ls.get('walkCover:' + man.t, null) || (qs.get('pb') ? mid : null), order = GV.photos.slice().sort((a, b) => (b.id === cid) - (a.id === cid));
   let got = 0;
   // 판 -488 포토북 링크(&pb=1): 사진을 다 받은 뒤 웹 포토북으로 바로 열어요(그동안 표지 대신 받는 중 화면)
-  const pbGo = qs.get('pb') ? el('div', { style: 'position:fixed;inset:0;z-index:3200;background:#111;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;font-weight:700;text-align:center;padding:24px' },
-    el('div', { style: 'font-size:22px', text: '📖 포토북 여는 중' }), el('div', { class: 'pbg-n', style: 'font-size:14px;opacity:.8', text: `사진 0/${order.length}` })) : null;
-  if (pbGo) document.body.append(pbGo);
+  // 판 -490 (사용자 '이 화면을 좀 더 이쁘게 · 지금은 까매 · 대표 사진을 하나 띄우고 모래시계가 돌아가고'): 받는 동안 여행 대표 사진을 화면 가득(먼저 작은 그림을 흐리게, 큰 사진이 오면 바꿈) + 여행 이름·날짜 + 도는 모래시계·막대
+  let pbGo = null, pbBg = null, pbBar = null;
+  if (qs.get('pb')) {
+    const B = ls.get('pbBook:' + man.t, null), A = albumGet(man.t), inf = A ? albumInfo(man.t) : null, c0 = order[0];
+    const ttl = (B && B.title) || (A && A.name) || ls.get('trackName:' + man.t, '') || '포토북', dt = inf && (inf.dateText || '') || '';
+    if (!document.getElementById('pbgCss')) document.head.append(el('style', { id: 'pbgCss', text: `
+.pbg{position:fixed;inset:0;z-index:3200;background:#1B2B3A;color:#fff;overflow:hidden}
+.pbg img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:filter .6s,opacity .6s}
+.pbg img.sm{filter:blur(14px);transform:scale(1.06)}
+.pbg::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.25),rgba(0,0,0,0) 30%,rgba(0,0,0,.15) 55%,rgba(0,0,0,.78))}
+.pbg-in{position:absolute;left:28px;right:28px;bottom:calc(64px + env(safe-area-inset-bottom));z-index:1}
+.pbg-k{font-size:13px;font-weight:800;color:#FFC9A8;letter-spacing:.04em}
+.pbg-t{font-size:30px;font-weight:900;line-height:1.22;margin:8px 0 6px;word-break:keep-all;text-shadow:0 2px 14px rgba(0,0,0,.35)}
+.pbg-d{font-size:14.5px;opacity:.9}
+.pbg-w{display:flex;align-items:center;gap:12px;margin-top:26px;font-size:14px;font-weight:700}
+.pbg-h{width:30px;height:30px;flex:none;animation:pbgH 2.4s ease-in-out infinite}
+@keyframes pbgH{0%,40%{transform:rotate(0)}50%,90%{transform:rotate(180deg)}100%{transform:rotate(180deg)}}
+.pbg-bar{height:4px;border-radius:4px;background:rgba(255,255,255,.25);margin-top:12px;overflow:hidden}.pbg-bar i{display:block;height:100%;width:0;background:#FFC9A8;transition:width .4s}
+@media (prefers-reduced-motion:reduce){.pbg-h{animation:none}}` }));
+    pbBg = el('img', { alt: '', class: 'sm' }); if (c0 && c0.thumb) pbBg.src = c0.thumb; else pbBg.style.opacity = '0';
+    const hg = el('span', { class: 'pbg-h', 'aria-hidden': 'true' }); hg.innerHTML = '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12M6 21h12M7 3c0 5 5 6 5 9s-5 4-5 9M17 3c0 5-5 6-5 9s5 4 5 9"/><path d="M9 19c1-1.5 2-2 3-2s2 .5 3 2" fill="#FFC9A8" stroke="none"/></svg>';
+    pbBar = el('i');
+    pbGo = el('div', { class: 'pbg', role: 'status', 'aria-label': '포토북 여는 중' }, pbBg, el('div', { class: 'pbg-in' }, el('div', { class: 'pbg-k', text: 'MAP PHOTO DIARY · 포토북' }), el('div', { class: 'pbg-t', text: ttl }), dt ? el('div', { class: 'pbg-d', text: dt }) : null,
+      el('div', { class: 'pbg-w' }, hg, el('span', { class: 'pbg-n', text: `사진을 받고 있어요 · 0/${order.length}` })), el('div', { class: 'pbg-bar' }, pbBar)));
+    document.body.append(pbGo);
+  }
   let seen = 0;
   for (const p of order) {
-    if (pbGo) pbGo.querySelector('.pbg-n').textContent = `사진 ${++seen}/${order.length}`;
+    if (pbGo) { pbGo.querySelector('.pbg-n').textContent = `사진을 받고 있어요 · ${++seen}/${order.length}`; pbBar.style.width = Math.round(seen / Math.max(1, order.length) * 100) + '%'; }
     if (p._big) continue;   // 판 -399 이미 원본을 받았으면 그대로
     try { let s = ''; for (let i = 0; i < p._n; i++) { const d = await fsGet(`rooms/${r}/p/${p._h}_${i}`); if (typeof d !== 'string') throw 0; s += d; }
       if (p._big) continue; p.blob = new Blob([await openBytes(s, key)], { type: 'image/jpeg' }); if (phSrc.m) { const u = phSrc.m.get(p.id); if (u) URL.revokeObjectURL(u); phSrc.m.delete(p.id); }
+      if (pbBg && p === order[0]) { pbBg.src = URL.createObjectURL(p.blob); pbBg.style.opacity = ''; pbBg.classList.remove('sm'); }   // 판 -490 대표 사진이 오면 선명하게
       got++; if (got === 1 || got % 8 === 0) dispatchEvent(new Event('photo-changed'));
     } catch {}
   }
@@ -20977,6 +21002,94 @@ function cSearch() {
     el('button', { class: 'btn line full', text: '닫기', onclick: () => bg.remove() })));
   document.body.append(bg); draw(); setTimeout(() => inp.focus(), 50);
 }
+// ---------- 🎙 말로 묻기 (판 -490, 사용자 'MPD 사용자도 당신하고 대화할 수 있으면 좋겠다' → 요금은 MPD가 '2번') ----------
+//   첫 화면 머리 줄 마이크 → 말(SpeechRecognition — 앱은 native.js가 휴대폰 음성 인식으로 바꿔 끼움 · 안 되면 글로) → MPD 중계(AI_URL, Cloudflare Worker mpd-ai, 열쇠는 거기에만)
+//   → Claude가 내 기록 목록(이름·날짜·종류·장소 이름만, 길·사진은 안 보냄)을 보고 짧게 답하거나 화면을 열어 줘요(기록 열기·포토북·기록하기·지난 사진에서 여행 찾기). 답은 소리로도
+//   AI_URL이 비어 있으면 마이크가 안 보여요. 하루 횟수는 중계가 기기 번호(devId)로 세요
+var AI_URL = '';
+function askCfg(u) { AI_URL = String(u || '').replace(/\/+$/, ''); return AI_URL; }
+function askReady() { return !!AI_URL && !GV; }
+function askListen() {   // 앱은 native.js가 SpeechRecognition을 휴대폰 음성 인식으로 바꿔 끼워 둠(처음 한 번 마이크 허용 창)
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR) return Promise.resolve(null);
+  return new Promise(res => { let done = false; const fin = v => { if (!done) { done = true; res(v); } };
+    try { const r = new SR(); r.lang = 'ko-KR'; r.interimResults = false; r.maxAlternatives = 1;
+      r.onresult = e => fin(String(e.results[0][0].transcript || '').trim()); r.onerror = e => fin(e && /not-allowed|denied/.test(e.error || '') ? 'DENY' : e && e.error === 'no-speech' ? '' : null); r.onend = () => fin(''); r.start(); setTimeout(() => { try { r.stop(); } catch {} }, 12000); } catch { fin(null); } });
+}
+function askCtx() {   // 내 기록 목록(최근 80개): 번호|이름|날짜|종류|출발·도착 이름
+  const L = pastTrips().filter(x => x.album || !ls.get('walkAlbum:' + x.t, null)).slice(0, 80), ymd = t => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+  return { L, txt: L.map((x, i) => [i + 1, x.info.name, ymd(x.info.startAt) + (x.album ? '~' + ymd(x.info.meetAt) : ''), (modeOfT(x.t) || {}).label || '', x.album ? (x.info.durText || '') : [x.info.startPlace, x.info.meetPlace].filter(p => p && !/지점$/.test(p)).join('→')].join('|')).join('\n') };
+}
+const ASK_TOOLS = [
+  { name: 'open_record', description: '기록이나 여행 하나를 화면에 엽니다. 사용자가 어떤 기록·여행을 보고 싶어 할 때.', input_schema: { type: 'object', properties: { no: { type: 'integer', description: '기록 목록의 번호' } }, required: ['no'] } },
+  { name: 'open_photobook', description: '기록이나 여행 하나의 포토북을 엽니다.', input_schema: { type: 'object', properties: { no: { type: 'integer', description: '기록 목록의 번호' } }, required: ['no'] } },
+  { name: 'start_record', description: '새 기록을 시작하는 창을 엽니다(걷기·등산·러닝·여행 등을 고르는 창).', input_schema: { type: 'object', properties: {} } },
+  { name: 'find_old_trips', description: '휴대폰 사진첩에서 아직 정리 안 된 지난 여행을 찾는 창을 엽니다.', input_schema: { type: 'object', properties: {} } }];
+async function askOpen() {
+  if (!askReady()) return;
+  const C = askCtx(), msgs = [];
+  const log = el('div', { class: 'ask-log', 'aria-live': 'polite' }), mic = el('button', { class: 'ask-mic', type: 'button', 'aria-label': '말하기' }),
+    inp = el('input', { type: 'text', placeholder: '글로 물어봐도 돼요', 'aria-label': '물어볼 말', enterkeyhint: 'send' }), hint = el('div', { class: 'ask-hint' });
+  mic.innerHTML = '<svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
+  const line = (who, txt) => { const b = el('div', { class: 'ask-b ' + who, text: txt }); log.append(b); b.scrollIntoView({ block: 'end' }); return b; };
+  const say = t => { try { if (ls.get('askVoice', true) && window.speechSynthesis) { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = 'ko-KR'; speechSynthesis.speak(u); } } catch {} };
+  let busy = false;
+  const act = (name, a) => { const x = a && C.L[(+a.no || 0) - 1];
+    if (name === 'open_record' && x) { sb.remove(); location.href = './?my=1&t=' + encodeURIComponent(x.t); return true; }
+    if (name === 'open_photobook' && x) { sb.remove(); photoBook(x.t); return true; }
+    if (name === 'start_record') { sb.remove(); cRecordSheet(); return true; }
+    if (name === 'find_old_trips') { sb.remove(); pfOpen(); return true; }
+    return false; };
+  const send = async q => {
+    q = String(q || '').trim(); if (!q || busy) return; busy = true; mic.disabled = true; line('me', q); inp.value = '';
+    const wait = line('ai', '…'); msgs.push({ role: 'user', content: q });
+    const now = new Date(), sys = `너는 'MPD(Map Photo Diary)' 앱 안의 도우미야. 사용자는 한국 사람이고 앱을 처음 쓰는 일반인일 수 있어.
+답은 한국어로, 소리로 읽어 주기 좋게 한두 문장으로 짧게. 표·목록·기호·이모지는 쓰지 마.
+오늘은 ${now.getFullYear()}년 ${now.getMonth() + 1}월 ${now.getDate()}일이야.
+아래는 사용자 휴대폰에 있는 기록 목록이야(번호|이름|날짜|종류|장소). 목록에 없는 기록·사진·장소는 지어내지 마. 모르면 모른다고 해.
+사용자가 어떤 기록을 보거나 포토북을 열거나 기록을 시작하거나 지난 사진을 정리하고 싶어 하면 도구를 써서 화면을 열어 줘. 도구를 쓸 때도 무엇을 여는지 한 문장으로 말해 줘.
+앱 사용법을 물으면 아는 만큼 짧게 알려 주고, 확실하지 않으면 그렇다고 말해.
+기록 목록:
+${C.txt || '(아직 기록이 없어요)'}`;
+    let r, j, why = '';
+    try { r = await fetchT(AI_URL.replace(/\/+$/, '') + '/chat', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ d: devId(), system: sys, messages: msgs, tools: ASK_TOOLS }) }, 30000);
+      j = await r.json().catch(() => null); } catch (e) { why = String(e && e.message || e || ''); }
+    busy = false; mic.disabled = false;
+    if (!r || !r.ok || !j) { wait.remove(); msgs.pop();
+      const e = j && j.error; return failSheet('말로 묻기가 안 됐어요', !r ? (navigator.onLine ? `답을 받지 못했어요${why ? ` (${why.slice(0, 40)})` : ''}` : '인터넷이 연결되어 있지 않아요')
+        : e === 'limit' ? '오늘 이 휴대폰이 쓸 수 있는 횟수를 다 썼어요' : e === 'day' ? '오늘 MPD 전체가 쓸 수 있는 횟수를 다 썼어요' : e === 'nokey' ? '중계 서버에 AI 열쇠가 아직 없어요' : `중계 서버가 답하지 않았어요 (${r.status})`,
+        e === 'limit' || e === 'day' ? ['내일 다시 써 주세요 · 검색(돋보기)은 그대로 쓸 수 있어요'] : ['인터넷을 확인하고 다시 눌러 주세요', '그래도 안 되면 알려 주세요(오류 기록은 저절로 보내요)']); }
+    try { const u = j.usage || {}, L = ls.get('labAiLog', []); L.unshift({ at: Date.now(), kind: '말로 묻기', inT: u.input_tokens || 0, outT: u.output_tokens || 0 }); ls.set('labAiLog', L.slice(0, 60)); } catch {}
+    const blocks = Array.isArray(j.content) ? j.content : [], txt = blocks.filter(b => b.type === 'text').map(b => b.text).join(' ').trim(), tool = blocks.find(b => b.type === 'tool_use');
+    const left = r.headers.get('x-left'); hint.textContent = left != null ? `오늘 ${left}번 더 물어볼 수 있어요` : '';
+    wait.textContent = txt || (tool ? '열어 드릴게요' : '잘 못 알아들었어요. 다시 말씀해 주세요');
+    if (tool) { say(wait.textContent); setTimeout(() => { if (!act(tool.name, tool.input)) { wait.textContent = '그 기록을 찾지 못했어요. 이름이나 날짜로 다시 말씀해 주세요'; say(wait.textContent); msgs.pop(); } }, 900); return; }
+    msgs.push({ role: 'assistant', content: wait.textContent }); say(wait.textContent);
+  };
+  const listen = async () => { if (busy) return; try { speechSynthesis.cancel(); } catch {} mic.classList.add('on'); hint.textContent = '듣고 있어요…';
+    const t = await askListen(); mic.classList.remove('on'); hint.textContent = '';
+    if (t === 'DENY') { hint.textContent = '마이크를 허용해 주셔야 들을 수 있어요 · 아래에 글로 써도 돼요'; return; }
+    if (t === null) { hint.textContent = '이 기기에선 말 듣기가 안 돼요 · 아래에 글로 써 주세요'; inp.focus(); return; }
+    if (t) send(t); };
+  mic.onclick = listen;
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); send(inp.value); } });
+  if (!document.getElementById('askCss')) document.head.append(el('style', { id: 'askCss', text: `
+.ask-log{display:flex;flex-direction:column;gap:8px;max-height:42vh;overflow:auto;margin:4px 0 12px}
+.ask-b{max-width:86%;padding:10px 14px;border-radius:18px;font-size:15.5px;line-height:1.5;white-space:pre-line}
+.ask-b.me{align-self:flex-end;background:#1D9EC0;color:#fff;border-bottom-right-radius:6px}
+.ask-b.ai{align-self:flex-start;background:#F1F4F7;color:#1B2B3A;border-bottom-left-radius:6px}
+.ask-mic{display:block;margin:6px auto 8px;width:76px;height:76px;border-radius:50%;border:none;background:#1D9EC0;box-shadow:0 6px 18px rgba(29,158,192,.35);cursor:pointer}
+.ask-mic svg{display:block;margin:auto}.ask-mic:disabled{opacity:.5}
+.ask-mic.on{animation:askP 1.2s ease-in-out infinite}
+@keyframes askP{0%,100%{box-shadow:0 0 0 0 rgba(29,158,192,.5)}50%{box-shadow:0 0 0 16px rgba(29,158,192,0)}}
+.ask-hint{text-align:center;font-size:13px;color:#7B8794;min-height:18px;margin-bottom:8px}
+.ask-ex{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:0 0 10px}
+.ask-ex button{border:1px solid #DDE3E8;background:#fff;border-radius:99px;padding:7px 12px;font:inherit;font-size:13.5px;color:#1B2B3A;cursor:pointer}
+@media (prefers-reduced-motion:reduce){.ask-mic.on{animation:none}}` }));
+  const ex = ['지난 여행 포토북 보여 줘', '올해 몇 번 걸었어?', '기록 시작해 줘'].map(t => el('button', { type: 'button', text: t, onclick: () => send(t) }));
+  line('ai', '무엇을 도와드릴까요? 마이크를 누르고 말씀하세요.');
+  const sb = labSheet('말로 묻기', log, mic, hint, el('div', { class: 'ask-ex' }, ...ex), inp);
+  setTimeout(listen, 250);
+}
 // ---------- 🖼 첫 화면 꾸미기 (2026-11-15) ----------
 // ls homeDeco = { pins: [{ k:'r'(내 기록 사진: t, pid) | 'g'(휴대폰 사진: img dataURL 480px), x, y(말풍선 가운데·위 %), s(크기 px), a(날짜) }] }
 //   없으면 예전처럼 최근 기록 사진이 저절로. 바탕 사진은 homeHero(예전 키) 그대로
@@ -21313,6 +21426,7 @@ function cHomeTop(dark) {
   if (myPh) { avatar.textContent = ''; avatar.style.cssText = `background:#fff center/cover no-repeat;background-image:url("${myPh}")`; }
   else if (!nick) avatar.innerHTML = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.2-4 4.4-6 8-6s6.8 2 8 6"/></svg>';
   const top = el('div', { class: 'c-ph-top' + (dark ? ' dk' : '') }, logo, el('span', { style: 'flex:1' }),
+    askReady() ? icBtn('말로 묻기', `<svg ${S}><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>`, { type: 'button', onclick: () => askOpen() }) : null,   // 판 -490
     icBtn('검색', `<svg ${S}><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>`, { type: 'button', onclick: cSearch }),
     // 판 -362: 🔔 알림은 눌러도 '만들 예정' 창뿐이라 뺌(쓸모 적은 단추는 빼기)
     avatar);

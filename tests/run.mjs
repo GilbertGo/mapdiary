@@ -10,7 +10,7 @@ import { chromium } from 'playwright';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const LEAF = path.join(ROOT, 'tests/node_modules/leaflet/dist');
-const EXPOSE = ['planAgencyOf', 'planTextStart', 'planBasicParse', 'planImportSheet', 'recvSus', 'galTime', 'tsFixFind', 'tsFixUndo', 'carLike', 'bindFind', 'bindMake', 'bindUndo', 'recDaysSet', 'recapSel', 'recapPlan', 'recapOpen', 'photoBook', 'toast', 'phStarSet', 'phGoneTsOf', 'phBest', 'phPrep', 'phFeat', 'galTime', 'tsFixFind', 'tsFixLine', 'tsFixUndo', 'phPickList', 'kanaKo', 'jaRead', 'stayKo', 'famKr', 'postRevName', 'backupSave', 'backupWrite', 'heroFit', 'phEdge', 'phEdgeMake', 'phPreUndo', 'satWire', 'jsAll', 'jsSugs', 'pastTrips', 'albumHeal', 'tsGet', 'tsLoad', 'albumJoin', 'albumJoinUndo', 'joinCands', 'filmAutoSec', 'pfOpen', 'albSugs', 'sugAll', 'tripScanRun', 'pfAlb', 'albumSplitUndo', 'tripFind', 'albumsMergeIn', 'tsLegKind', 'updNote', 'ptSimplify', 'lsRoom', 'trackModesCalc', 'ls', 'lsUse', 'tripGeoThin', 'pfRead', 'pfFind', 'tripHome', 'planNameNear', 'famPick', 'famKr', 'tsDayData', 'addPhotos', 'phDedupe', 'tsSame', 'tripPhotoPick', 'photoDayOf', 'photoAddFiles', 'cloudSync', 'recSig', 'recPack', 'planOwnNear', 'planOwnHero', 'planRealDay', 'planDayOfTs', 'planSeenT', 'planDone', 'tripLocEnd', 'photoReplace', 'photoPlace', 'modeGrid', 'crewGet', 'photoLive', 'icoSvg', 'mateAdd', 'mateList', 'mateDel', 'mateBig', 'origFind', 'origGet', 'origCfg', 'sealRaw', 'openRaw', 'albumDayN', 'dayNameFix', 'albumPlan', 'spotMarkers', 'nmDeclutter', 'gapFill', 'gapUndo', 'trackGaps', 'hzKind', 'planRealSegs', 'tripAutoEnsure', 'albumRoll', 'planPast', 'mapHzArgs', 'destFx', 'cardDistStats', 'trackStats', 'recApply', 'permSheet', 'koNameInfo', 'koPlaceCC', 'koHanjaLoad', 'expWho', 'planAskName', 'permOf', 'permIsV', 'trSet', 'planPhotos', 'filmTripRange', 'filmInset', 'filmAutoStyle', 'photoPut', 'photoDel', 'photoList', 'planSave', 'planDel', 'planAll', 'planMerge', 'errSheet', 'trackAdd', 'trackLoad', 'trackStats', 'trackModes', 'flyFlags', 'planCopy', 'planPack', 'planUnpack', 'backupMake', 'backupLoad', 'goneMark', 'recMerge', 'trRoom', 'trSet', 'autoFix', 'autoSt', 'expCalc', 'expGuess', 'decoSync', 'planHeroAll', 'planHeroTake', 'tripMeSync', 'trLocOne', 'trLoginNeed', 'permIsV0', 'ptMake', 'ptOpen', 'ptWallTs', 'ptRoute', 'cRecordSheet', 'filmSplitSel', 'filmSplitAt', 'filmDirector', 'filmPhotoPlace', 'filmAt', 'FILM_STYLES', 'filmAiHero', 'vtGet', 'koHanjaWire', 'filmPath', 'filmCoverG', 'stepDayFeed', 'guestLink', 'guestDrop', 'shrinkImage', 'mapTiles', 'showPhoto', 'galleryOffer', 'stepSample', 'stepShake', 'gapAuto', 'photoPtsFill', 'ptFixDays'];
+const EXPOSE = ['askCfg', 'askOpen', 'askReady', 'planAgencyOf', 'planTextStart', 'planBasicParse', 'planImportSheet', 'recvSus', 'galTime', 'tsFixFind', 'tsFixUndo', 'carLike', 'bindFind', 'bindMake', 'bindUndo', 'recDaysSet', 'recapSel', 'recapPlan', 'recapOpen', 'photoBook', 'toast', 'phStarSet', 'phGoneTsOf', 'phBest', 'phPrep', 'phFeat', 'galTime', 'tsFixFind', 'tsFixLine', 'tsFixUndo', 'phPickList', 'kanaKo', 'jaRead', 'stayKo', 'famKr', 'postRevName', 'backupSave', 'backupWrite', 'heroFit', 'phEdge', 'phEdgeMake', 'phPreUndo', 'satWire', 'jsAll', 'jsSugs', 'pastTrips', 'albumHeal', 'tsGet', 'tsLoad', 'albumJoin', 'albumJoinUndo', 'joinCands', 'filmAutoSec', 'pfOpen', 'albSugs', 'sugAll', 'tripScanRun', 'pfAlb', 'albumSplitUndo', 'tripFind', 'albumsMergeIn', 'tsLegKind', 'updNote', 'ptSimplify', 'lsRoom', 'trackModesCalc', 'ls', 'lsUse', 'tripGeoThin', 'pfRead', 'pfFind', 'tripHome', 'planNameNear', 'famPick', 'famKr', 'tsDayData', 'addPhotos', 'phDedupe', 'tsSame', 'tripPhotoPick', 'photoDayOf', 'photoAddFiles', 'cloudSync', 'recSig', 'recPack', 'planOwnNear', 'planOwnHero', 'planRealDay', 'planDayOfTs', 'planSeenT', 'planDone', 'tripLocEnd', 'photoReplace', 'photoPlace', 'modeGrid', 'crewGet', 'photoLive', 'icoSvg', 'mateAdd', 'mateList', 'mateDel', 'mateBig', 'origFind', 'origGet', 'origCfg', 'sealRaw', 'openRaw', 'albumDayN', 'dayNameFix', 'albumPlan', 'spotMarkers', 'nmDeclutter', 'gapFill', 'gapUndo', 'trackGaps', 'hzKind', 'planRealSegs', 'tripAutoEnsure', 'albumRoll', 'planPast', 'mapHzArgs', 'destFx', 'cardDistStats', 'trackStats', 'recApply', 'permSheet', 'koNameInfo', 'koPlaceCC', 'koHanjaLoad', 'expWho', 'planAskName', 'permOf', 'permIsV', 'trSet', 'planPhotos', 'filmTripRange', 'filmInset', 'filmAutoStyle', 'photoPut', 'photoDel', 'photoList', 'planSave', 'planDel', 'planAll', 'planMerge', 'errSheet', 'trackAdd', 'trackLoad', 'trackStats', 'trackModes', 'flyFlags', 'planCopy', 'planPack', 'planUnpack', 'backupMake', 'backupLoad', 'goneMark', 'recMerge', 'trRoom', 'trSet', 'autoFix', 'autoSt', 'expCalc', 'expGuess', 'decoSync', 'planHeroAll', 'planHeroTake', 'tripMeSync', 'trLocOne', 'trLoginNeed', 'permIsV0', 'ptMake', 'ptOpen', 'ptWallTs', 'ptRoute', 'cRecordSheet', 'filmSplitSel', 'filmSplitAt', 'filmDirector', 'filmPhotoPlace', 'filmAt', 'FILM_STYLES', 'filmAiHero', 'vtGet', 'koHanjaWire', 'filmPath', 'filmCoverG', 'stepDayFeed', 'guestLink', 'guestDrop', 'shrinkImage', 'mapTiles', 'showPhoto', 'galleryOffer', 'stepSample', 'stepShake', 'gapAuto', 'photoPtsFill', 'ptFixDays'];
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.json': 'application/json', '.webmanifest': 'application/json', '.txt': 'text/plain; charset=utf-8' };
 
 // 저장소를 /mapdiary/ 주소로 띄움 (GitHub Pages와 같은 모양)
@@ -3735,15 +3735,43 @@ await test('포토북 링크 · 받은 사람도 같은 포토북으로 (판 -48
     set('pbBook:album_kyu', { title: '뚱꼬떡 큐슈 대작전', story: '', end: '', dt: [null, null], cv: '' }); set('pbHide:album_kyu', ['k1_2']);
     return await __T.guestLink({ t: 'album_kyu', hide: 0, ph: 1 });
   });
-  const rp = await newPage(); await rp.route(u => u.href.startsWith(FS), fsRoute);
+  const rp = await newPage(); await rp.route(u => u.href.startsWith(FS), async r => { if (process.env.SHOT && /\/p\//.test(r.request().url())) await sleep(700); return fsRoute(r); });
   try {
     await rp.goto(url.replace(/^.*?\?/, BASE + '?').replace('#', '&pb=1#'));
+    await rp.waitForSelector('.pbg .pbg-t', { timeout: 15000 }); if (process.env.SHOT) await rp.screenshot({ path: process.env.SHOT }); const lt = await rp.evaluate(() => document.querySelector('.pbg-t').textContent);
+    ok(lt === '뚱꼬떡 큐슈 대작전', '받는 화면에 포토북 제목이 보여야 해요(판 -490): ' + lt);
     await rp.waitForFunction(() => window.__T && __T.photoBook._last && __T.photoBook._last.book.children.length, null, { timeout: 30000 });
     const r = await rp.evaluate(() => { const L = __T.photoBook._last; return { title: L.S.title, picks: L.days.flatMap(d => d.pick.map(p => String(p.rec && p.rec.id || p.id))), book: !!document.querySelector('.pbw-book') }; });
     ok(r.book && r.title === '뚱꼬떡 큐슈 대작전', '받은 링크가 포토북으로 열리고 보낸 제목이 보여야 해요: ' + JSON.stringify(r));
     ok(r.picks.length === 5 && !r.picks.some(id => /k1_2/.test(id)), '보낸 사람이 뺀 사진은 받은 쪽에서도 빠져요: ' + JSON.stringify(r));
     noErr(rp, '포토북 링크');
   } finally { await rp.ctx.close(); }
+});
+
+await test('말로 묻기 · 중계가 없으면 마이크 없음 · 답하고 화면 열기 · 한도는 안 됐어요 창 (판 -490)', async page => {
+  let calls = [], mode = 'tool';
+  await page.route(u => u.href.startsWith('https://ai.test/'), async route => { const b = JSON.parse(route.request().postData() || '{}'); calls.push(b);
+    if (mode === 'limit') return route.fulfill({ status: 429, body: '{"error":"limit"}', contentType: 'application/json', headers: { 'x-left': '0', 'access-control-allow-origin': '*' } });
+    const content = mode === 'tool' ? [{ type: 'text', text: '큐슈 여행을 열게요' }, { type: 'tool_use', id: 't1', name: 'open_record', input: { no: 1 } }] : [{ type: 'text', text: '세 번 걸었어요' }];
+    return route.fulfill({ status: 200, body: JSON.stringify({ content, usage: { input_tokens: 10, output_tokens: 5 } }), contentType: 'application/json', headers: { 'x-left': '29', 'access-control-allow-origin': '*', 'access-control-expose-headers': 'x-left' } }); });
+  await seed(page); await page.goto(BASE); await sleep(1200);
+  const off = await page.evaluate(() => ({ ready: __T.askReady(), mic: !!document.querySelector('[aria-label="말로 묻기"]') }));
+  ok(!off.ready && !off.mic, '중계 주소가 없으면 마이크가 안 보여야 해요: ' + JSON.stringify(off));
+  const t0 = await page.evaluate(() => { __T.askCfg('https://ai.test'); __T.askOpen(); return true; });
+  await page.waitForSelector('.ask-log'); mode = 'say';
+  await page.fill('input[aria-label="물어볼 말"]', '올해 몇 번 걸었어?'); await page.press('input[aria-label="물어볼 말"]', 'Enter');
+  await page.waitForFunction(() => [...document.querySelectorAll('.ask-b.ai')].some(b => /세 번/.test(b.textContent)), null, { timeout: 8000 });
+  if (process.env.SHOT) { await sleep(400); await page.screenshot({ path: process.env.SHOT }); }
+  const c1 = calls[calls.length - 1];
+  ok(c1 && /기록 목록/.test(c1.system) && c1.d && c1.tools.length === 4 && !/"track|lat/.test(JSON.stringify(c1)), '보내는 것: 기록 목록 글·기기 번호·도구 넷, 길·위치는 안 보냄: ' + JSON.stringify(c1 || {}).slice(0, 300));
+  mode = 'limit'; await page.fill('input[aria-label="물어볼 말"]', '하나 더'); await page.press('input[aria-label="물어볼 말"]', 'Enter');
+  await page.waitForFunction(() => /안 됐어요/.test(document.body.innerText) && /횟수/.test(document.body.innerText), null, { timeout: 8000 });
+  ok(true, '한도 넘으면 안 됐어요 창');
+  await page.evaluate(() => document.querySelectorAll('.sheet-bg').forEach(b => b.remove()));
+  mode = 'tool'; await page.evaluate(() => __T.askOpen()); await page.waitForSelector('input[aria-label="물어볼 말"]');
+  await page.fill('input[aria-label="물어볼 말"]', '그 여행 보여 줘'); await page.press('input[aria-label="물어볼 말"]', 'Enter');
+  await page.waitForURL(/my=1&t=/, { timeout: 8000 });
+  ok(/my=1&t=/.test(page.url()), '도구로 기록 화면을 열어야 해요: ' + page.url());
 });
 
 await browser.close();
