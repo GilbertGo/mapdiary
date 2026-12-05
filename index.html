@@ -4586,9 +4586,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.12.06-502-flystop';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.12.06-503-recapfix';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "포토북 끝 하늘에서 다시 보기가 들른 곳마다 멈춰요 · 그곳 이름과 그곳 사진 셋이 일어서요 · 지도에 도시와 산 이름이 우리말로 보여요";
+const UI_NOTES = "돌아보기 영상에서 사진이 많은 앨범도 AI가 사진을 골라요(전에는 100장이 넘으면 AI 고르기가 안 됐어요) · '함께한 32일' 대신 '사진을 남긴 날'로 고쳤어요 · 숫자 화면이 까맣게 비지 않아요";
 window.MPD_VER = UI_VER;
 // 판 -296 (사용자 'MPD는 좀 불안해, 가끔씩 딴 화면으로 바뀌고 사진도 바뀌고'): 화면을 한 번이라도 만졌으면 앱이 저절로 다시 불러오지 않아요
 var MD_TOUCHED = false;
@@ -17820,23 +17820,41 @@ async function recapDay(G, alb, day, nc, stop) {   // 그날 앨범 사진 → �
 }
 // 사진 고르기를 Claude에게(열쇠가 있을 때): 그림 점수(phFeat)는 밝기·또렷함·살빛만 봐서 엘리베이터 안내판·서류 위 손 같은 사진이 뽑혔어요(시안에서 확인)
 async function recapAi(alb, days) {
+  // 판 -503 (사용자 PSSV 영상 '특별한 감흥이 없네 · 왜그런지 분석해봐'): Claude는 한 번에 사진 100장까지만 받아서, 후보 200장 넘게 보낸 PSSV 팀은 AI 고르기가 통째로 안 되고
+  //   소리 없이 그림 점수로 돌아갔음(음식·간판 사진이 뽑히고 끝 장면이 고기 사진) → 90장씩 나눠 묻고, 첫·끝 장면은 날마다 뽑힌 첫 사진 모아 한 번 더. 안 되면 까닭을 화면에
   const key = trBotKey(); if (!key) return null;
-  const D = days.filter(x => x.F && x.F.length), content = []; let n = 0;
-  for (let i = 0; i < D.length; i++) { const x = D[i];
-    content.push({ type: 'text', text: `── ${i + 1}번 날 · ${recapYmd(x.d)} · 그날 사진 ${x.n}장 · ${x.rush ? '한 장만(없으면 빈칸)' : `좋은 차례로 ${x.big ? RC_MODE.L.kBig + 1 : RC_MODE.L.kSm}장까지`}` });
-    for (let j = 0; j < x.F.length; j++) { try { content.push({ type: 'text', text: `[${i + 1}-${j + 1}]` }, { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: await postImg64(x.F[j].b, 256) } }); n++; } catch {} } }
-  if (n < 6) return null;
-  content.push({ type: 'text', text: `위는 '${alb}' 앨범에서 날마다 뽑은 후보 사진이에요(번호 [날-사진]). 이 사진으로 한 해를 돌아보는 영상을 만들어 여러 사람이 함께 봐요.\n규칙:\n1. 서류·문서·컴퓨터나 휴대폰 화면·화이트보드·회의 자료·영수증·명함·캡처처럼 기록용·업무용 사진은 절대 고르지 마세요(회사 정보가 보일 수 있어요). 그런 사진밖에 없는 날은 빈 목록.\n2. 여러 사람이 함께 나온 단체 사진, 웃는 얼굴, 그날 무엇을 했는지 보이는 장면을 먼저. 영상 전체에서 여러 사람이 고르게 나오게(같은 사람만 계속 나오지 않게).\n3. 거의 같은 장면 두 장은 하나만. 흔들리거나 어두운 사진은 뒤로.\n4. cover: 첫 장면, 앨범 전체를 대표하는 단체 사진. end: 끝 장면, cover와 다른 날의 따뜻한 단체 사진.\n결과는 JSON 하나로만, 날마다 좋은 차례로: {"d": {"1": [사진 번호…], "2": […]}, "cover": "날-사진", "end": "날-사진"}` });
-  toast(`✨ AI를 써요 · 돌아보기 영상 사진 고르기 · 사진 ${n}장을 보내요`, true);
-  const { default: Anthropic } = await import(TALK_SDK);
-  const res = await new Anthropic({ apiKey: key, dangerouslyAllowBrowser: true }).messages.create({ model: FA_MODEL, max_tokens: 1500, messages: [{ role: 'user', content }] });
-  const u = res.usage || {}, log = ls.get('labAiLog', []); log.unshift({ at: Date.now(), kind: '돌아보기 영상 사진', inT: u.input_tokens || 0, outT: u.output_tokens || 0 }); ls.set('labAiLog', log.slice(0, 100));
-  toast(`✨ AI 사용 끝 · 돌아보기 영상 사진 · 입력 ${u.input_tokens || '?'} · 출력 ${u.output_tokens || '?'}`, true);
-  const tb = (res.content || []).filter(q => q.type === 'text').map(q => q.text).join(''), j = JSON.parse((/\{[\s\S]*\}/.exec(tb) || ['{}'])[0]);
-  if (!j.d || typeof j.d !== 'object') return null;
-  D.forEach((x, i) => { const L = (j.d[String(i + 1)] || []).map(k => x.F[+k - 1]).filter(Boolean); x.pref = [...new Set(L)]; x.ai = 1; });   // 빈 목록 = 업무 사진뿐인 날 → 그날은 안 넣어요
-  const ref = v => { const m = /^(\d+)-(\d+)$/.exec(String(v || '').trim()); if (!m) return null; const x = D[+m[1] - 1], q = x && x.F[+m[2] - 1]; return q ? { x, q } : null; };
-  return { cover: ref(j.cover), end: ref(j.end) };
+  const D = days.filter(x => x.F && x.F.length), RULE = '규칙:\n1. 서류·문서·컴퓨터나 휴대폰 화면·화이트보드·회의 자료·영수증·명함·캡처·간판·안내판처럼 기록용·업무용 사진은 절대 고르지 마세요(회사 정보가 보일 수 있어요). 그런 사진밖에 없는 날은 빈 목록.\n2. 사람이 나온 사진을 먼저: 여러 사람이 함께 나온 단체 사진, 웃는 얼굴, 그날 무엇을 했는지 보이는 장면. 음식만 나온 사진은 그날 사진이 그것뿐일 때만. 영상 전체에서 여러 사람이 고르게 나오게.\n3. 거의 같은 장면 두 장은 하나만. 흔들리거나 어두운 사진은 뒤로.';
+  const { default: Anthropic } = await import(TALK_SDK), api = new Anthropic({ apiKey: key, dangerouslyAllowBrowser: true });
+  const ask = async (content, kind) => { const res = await api.messages.create({ model: FA_MODEL, max_tokens: 1500, messages: [{ role: 'user', content }] });
+    const u = res.usage || {}, log = ls.get('labAiLog', []); log.unshift({ at: Date.now(), kind, inT: u.input_tokens || 0, outT: u.output_tokens || 0 }); ls.set('labAiLog', log.slice(0, 100));
+    const tb = (res.content || []).filter(q => q.type === 'text').map(q => q.text).join(''); return { j: JSON.parse((/\{[\s\S]*\}/.exec(tb) || ['{}'])[0]), u }; };
+  const groups = []; let g = [], n = 0;   // 90장씩 날 단위로 나눔
+  for (const x of D) { if (n + x.F.length > 90 && g.length) { groups.push(g); g = []; n = 0; } g.push(x); n += x.F.length; }
+  if (g.length) groups.push(g);
+  const total = D.reduce((s, x) => s + x.F.length, 0); if (total < 6) return null;
+  toast(`✨ AI를 써요 · 돌아보기 영상 사진 고르기 · 사진 ${total}장을 ${groups.length}번에 나눠 보내요`, true);
+  let inT = 0, outT = 0, ok = 0, err = '';
+  for (const G of groups) {
+    const content = [];
+    for (let i = 0; i < G.length; i++) { const x = G[i];
+      content.push({ type: 'text', text: `── ${i + 1}번 날 · ${recapYmd(x.d)} · 그날 사진 ${x.n}장 · ${x.rush ? '한 장만(없으면 빈칸)' : `좋은 차례로 ${x.big ? RC_MODE.L.kBig + 1 : RC_MODE.L.kSm}장까지`}` });
+      for (let j = 0; j < x.F.length; j++) content.push({ type: 'text', text: `[${i + 1}-${j + 1}]` }, { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: await postImg64(x.F[j].b, 256) } }); }
+    content.push({ type: 'text', text: `위는 '${alb}' 앨범에서 날마다 뽑은 후보 사진이에요(번호 [날-사진]). 이 사진으로 한 해를 돌아보는 영상을 만들어 여러 사람이 함께 봐요.\n${RULE}\n결과는 JSON 하나로만, 날마다 좋은 차례로: {"d": {"1": [사진 번호…], "2": […]}}` });
+    try { const { j, u } = await ask(content, '돌아보기 영상 사진'); inT += u.input_tokens || 0; outT += u.output_tokens || 0;
+      if (j.d && typeof j.d === 'object') { G.forEach((x, i) => { x.pref = [...new Set((j.d[String(i + 1)] || []).map(k => x.F[+k - 1]).filter(Boolean))]; x.ai = 1; }); ok++; }
+    } catch (e) { err = String(e && (e.status ? e.status + ' ' : '') + (e && e.message || e)).slice(0, 120); }
+  }
+  // 첫·끝 장면: 큰 날(없으면 아무 날)마다 AI가 맨 먼저 고른 사진을 모아 한 번 더
+  let cover = null, end = null;
+  const C = D.filter(x => !x.rush && x.ai && x.pref.length).sort((a, b) => b.n - a.n).slice(0, 16).map(x => ({ x, q: x.pref[0] }));
+  if (C.length >= 2) {
+    const content = []; for (let i = 0; i < C.length; i++) content.push({ type: 'text', text: `[${i + 1}] ${recapYmd(C[i].x.d)}` }, { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: await postImg64(C[i].q.b, 256) } });
+    content.push({ type: 'text', text: `'${alb}' 한 해 돌아보기 영상의 첫 장면(cover)과 끝 장면(end)을 골라 주세요. 둘 다 여러 사람이 함께 나온 단체 사진이 가장 좋고, 서로 다른 날로. 음식·간판·서류 사진은 안 돼요. JSON으로만: {"cover": 번호, "end": 번호}` });
+    try { const { j, u } = await ask(content, '돌아보기 영상 첫·끝 사진'); inT += u.input_tokens || 0; outT += u.output_tokens || 0; cover = C[+j.cover - 1] || null; end = C[+j.end - 1] || null; } catch (e) { err = err || String(e && e.message || e).slice(0, 120); }
+  }
+  toast(`✨ AI 사용 끝 · 돌아보기 영상 사진 · 입력 ${inT || '?'} · 출력 ${outT || '?'}`, true);
+  if (!ok) throw new Error(err || 'AI 답을 못 받았어요');
+  return { cover, end, part: ok < groups.length ? `${groups.length}번 중 ${groups.length - ok}번은 AI가 못 골라 밝기로 골랐어요 (${err})` : '' };
 }
 function recapYmd(k, long) { const d = new Date(k + 'T12:00:00'); return long ? `${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일 ${'일월화수목금토'[d.getDay()]}요일` : `${d.getMonth() + 1}월 ${d.getDate()}일`; }
 function recapSpan(a, b) { const A = new Date(a + 'T12:00:00'), B = new Date(b + 'T12:00:00'); return a === b ? recapYmd(a, true) : `${A.getFullYear()}년 ${A.getMonth() + 1}월 ~ ${B.getFullYear() === A.getFullYear() ? '' : B.getFullYear() + '년 '}${B.getMonth() + 1}월`; }
@@ -17858,11 +17876,11 @@ function recapPlan(alb, sel, days, ai, mode) {   // 장면 차례와 길이(초)
   let rush = days.filter(x => (x.rush || !main.includes(x)) && x.pref.length).map(x => ({ ...ph(x.pref[0]), d: x.d })).sort((a, b) => a.d < b.d ? -1 : 1);
   if (rush.length > M.rushMax) rush = Array.from({ length: M.rushMax }, (_, i) => rush[Math.round(i * (rush.length - 1) / (M.rushMax - 1))]);
   if (rush.length >= 4) S.push({ k: 'rush', dur: rush.length * M.rushPer + 0.8, per: M.rushPer, ph: rush });
-  S.push({ k: 'stats', dur: 3, days: sel.days, all: sel.all, a: sel.a, b: sel.b });
+  S.push({ k: 'stats', dur: 3.2, days: sel.days, all: sel.all, a: sel.a, b: sel.b, ph: [] });
   S.push({ k: 'outro', dur: M.outro, ph: [] });
   const best = main.flatMap(x => x.pref.slice(0, 2).map(q => ({ q, x }))).sort((a, b) => (b.q.f.sk * 2 + recapScore(b.q.f)) - (a.q.f.sk * 2 + recapScore(a.q.f)));
   const cv = (ai && ai.cover) || best[0], en = (ai && ai.end && ai.end.q !== (cv && cv.q) && ai.end) || best.find(o => cv && o.x !== cv.x) || best[1] || cv;
-  S[0].ph = cv ? [ph(cv.q)] : []; S[S.length - 1].ph = en ? [ph(en.q)] : [];
+  S[0].ph = cv ? [ph(cv.q)] : []; S[S.length - 1].ph = en ? [ph(en.q)] : []; S[S.length - 2].ph = S[0].ph;   // 숫자 장면 바탕 = 첫 장면 사진 흐리게(까만 화면 대신)
   let t = 0; for (const s of S) { s.t0 = t; t += s.dur; }
   return { alb, mode, W: M.W, H: M.H, S, T: Math.round(t * 10) / 10, y: sel.y, a: sel.a, b: sel.b, days: sel.days, all: sel.all, nDay: main.length, nRush: rush.length };
 }
@@ -17889,7 +17907,7 @@ function recapDraw(c, W, H, P, s, t, im) {
     if (s.k === 'intro') { c.globalAlpha = a2; c.fillStyle = 'rgba(255,255,255,.85)'; c.font = FN(700, 30); c.fillText(`${P.y} 돌아보기`, X, y1 - 94 * U + (1 - a2) * 20 * U); }
     c.globalAlpha = a1; c.fillStyle = '#fff'; c.font = FN(900, big); L.forEach((l, i) => c.fillText(l, X, y1 + i * lh + (1 - a1) * 24 * U));
     c.globalAlpha = a2; c.font = FN(600, 32); c.fillStyle = 'rgba(255,255,255,.92)';
-    c.fillText(s.k === 'intro' ? recapSpan(P.a, P.b) : `${P.y} · 함께한 ${P.days}일`, X, H - 136 * U);
+    c.fillText(recapSpan(P.a, P.b), X, H - 136 * U);   // 판 -503: '함께한 32일'은 함께한 날이 32일뿐인 것처럼 읽혀서 뺌(사용자 '오해된다')
     c.font = FN(500, 24); c.fillStyle = 'rgba(255,255,255,.66)'; c.fillText(s.k === 'intro' ? `사진 ${P.all.toLocaleString()}장에서 고른 순간들` : 'Map Photo Diary', X, H - 90 * U);
     if (s.k === 'outro' && u > 0.84) { c.globalAlpha = (u - 0.84) / 0.16; c.shadowBlur = 0; c.fillStyle = '#000'; c.fillRect(0, 0, W, H); }
   } else if (s.k === 'chap') {   // 송년회 화면용: 달이 바뀔 때 큰 '3월'
@@ -17915,10 +17933,10 @@ function recapDraw(c, W, H, P, s, t, im) {
     recapPhoto(c, W, H, im[i], 0.5, 0); c.fillStyle = 'rgba(0,0,0,.28)'; c.fillRect(0, 0, W, H);
     sh(16); c.textAlign = 'center'; c.fillStyle = '#fff'; c.font = FN(800, 44); c.fillText('우리가 함께한 날들', W / 2, (land ? 110 : 170) * U);
     c.font = FN(700, 34); c.fillText(recapYmd(s.ph[i].d), W / 2, H - 110 * U);
-    if (t < 0.4) { c.globalAlpha = 1 - t / 0.4; c.shadowBlur = 0; c.fillStyle = '#0E1116'; c.fillRect(0, 0, W, H); }
   } else if (s.k === 'stats') {
-    c.fillStyle = '#0E1116'; c.fillRect(0, 0, W, H); c.textAlign = 'center';
-    const months = Math.max(1, Math.round((tsDayN(s.b) - tsDayN(s.a)) / 30.4) + 1), L = [[`${s.days}`, '함께한 날'], [s.all.toLocaleString(), '사진'], [`${Math.min(12, months)}개월`, '함께한 시간']];
+    if (im[0]) { c.save(); c.filter = 'blur(30px) brightness(.38)'; const sc = Math.max(W / im[0].width, H / im[0].height) * 1.15; c.drawImage(im[0], (W - im[0].width * sc) / 2, (H - im[0].height * sc) / 2, im[0].width * sc, im[0].height * sc); c.restore(); } else { c.fillStyle = '#0E1116'; c.fillRect(0, 0, W, H); }
+    c.textAlign = 'center';
+    const A = new Date(s.a + 'T12:00:00'), B = new Date(s.b + 'T12:00:00'), L = [[`${s.days}일`, '사진을 남긴 날'], [`${s.all.toLocaleString()}장`, '사진'], [`${A.getMonth() + 1}월~${B.getMonth() + 1}월`, String(A.getFullYear())]];   // 판 -503: '함께한 날 32'는 오해 → '사진을 남긴 날'
     L.forEach(([v, k], j) => { const a = fin(0.15 + j * 0.35, 0.6); c.globalAlpha = a;
       const x = land ? W * (j + 0.5) / 3 : W / 2, y = land ? H * 0.52 + (1 - a) * 24 * U : H * 0.33 + j * 230 * U + (1 - a) * 24 * U;
       c.fillStyle = '#fff'; c.font = FN(900, 96); c.fillText(v, x, y); c.fillStyle = 'rgba(255,255,255,.62)'; c.font = FN(600, 30); c.fillText(k, x, y + 52 * U); });
@@ -17929,14 +17947,22 @@ function recapDraw(c, W, H, P, s, t, im) {
 async function recapPick(alb, o, prog, stop) {   // 사진 고르기 (두 판이 같이 씀)
   const G = window.mdNativePhotos; if (!G || !G.range) throw new Error('nonative');
   const sel = recapSel(o); if (!sel || sel.main.length < 2) throw new Error('fewdays');
-  const todo = [...sel.main.map(x => ({ ...x, nc: x.big ? 10 : 7 })), ...sel.rush.map(x => ({ ...x, rush: 1, nc: 2 }))], days = [];
+  const todo = [...sel.main.map(x => ({ ...x, nc: x.big ? 8 : 5 })), ...sel.rush.map(x => ({ ...x, rush: 1, nc: 2 }))], days = [];
   for (let i = 0; i < todo.length; i++) { if (stop()) throw new Error('stop'); prog(`사진 살펴보는 중… ${i + 1}/${todo.length}일`, i / todo.length * 0.25); days.push(await recapDay(G, alb, todo[i], todo[i].nc, stop)); }
-  let ai = null; if (trBotKey()) { prog('AI가 사진을 고르는 중…', 0.27); try { ai = await recapAi(alb, days); } catch (e) { try { window.mpdErr && window.mpdErr('돌아보기 AI 고르기 안 됨(그림 점수로): ' + String(e && e.message || e).slice(0, 80)); } catch {} } }
-  return { sel, days: days.sort((a, b) => a.d < b.d ? -1 : 1), ai };
+  let ai = null, aiErr = ''; if (trBotKey()) { prog('AI가 사진을 고르는 중…', 0.27); try { ai = await recapAi(alb, days); if (ai && ai.part) aiErr = ai.part; } catch (e) { aiErr = recapAiWhy(e); try { window.mpdErr && window.mpdErr('돌아보기 AI 고르기 안 됨(그림 점수로): ' + String(e && e.message || e).slice(0, 120)); } catch {} } }
+  return { sel, days: days.sort((a, b) => a.d < b.d ? -1 : 1), ai, aiErr };
+}
+function recapAiWhy(e) {   // AI 고르기가 안 된 까닭을 사용자 말로
+  const m = String(e && (e.status || '') + ' ' + (e.message || e) || '');
+  if (/401|auth|api.?key/i.test(m)) return 'Claude 열쇠가 맞지 않아요(나 → Claude 열쇠에서 확인)';
+  if (/429|rate|overload|529/i.test(m)) return 'Claude가 지금 바빠요(잠시 뒤 다시 만들면 돼요)';
+  if (/credit|billing|balance/i.test(m)) return 'Claude 열쇠에 남은 사용량이 없어요';
+  if (/fetch|network|Failed to/i.test(m)) return '인터넷이 끊겼어요';
+  return m.slice(0, 80);
 }
 async function recapMake(alb, pk, mode, prog, stop) {   // → {blob, fname, P, out} · 안 되면 throw (recapWhy가 사용자 글로)
   if (typeof VideoEncoder === 'undefined') throw new Error('noenc');
-  const P = recapPlan(alb, pk.sel, pk.days, pk.ai, mode); P.ai = !!pk.ai; if (P.nDay < 2) throw new Error('fewph');
+  const P = recapPlan(alb, pk.sel, pk.days, pk.ai, mode); P.ai = !!pk.ai; P.aiErr = pk.aiErr || ''; if (P.nDay < 2) throw new Error('fewph');
   prog('영상 도구를 불러오는 중…', 0.3); await filmLoad(FILM_LIB.mux);
   const W = P.W, H = P.H, FPS = FILM_FPS, N = Math.round(P.T * FPS);
   let vcodec = null; for (const cd of ['avc1.4d0028', 'avc1.42001f']) { try { if ((await VideoEncoder.isConfigSupported({ codec: cd, width: W, height: H, bitrate: 5e6, framerate: FPS })).supported) { vcodec = cd; break; } } catch {} }
@@ -18022,9 +18048,9 @@ function recapOpen(alb, o) {   // 돌아보기 영상 창: 송년회 화면용·
       const r = await recapMake(alb, pk, mode, prog, isStop); made.add(mode);
       try { window.mpdErr && window.mpdErr(`돌아보기 영상 됨: ${mode} · 날 ${r.P.nDay}+${r.P.nRush} · ${r.P.T}초 · ${(r.blob.size / 1048576).toFixed(1)}MB · 음악 ${r.out.music || '없음'} · AI ${r.P.ai ? 'o' : 'x'}`); } catch {}
       const u = URL.createObjectURL(r.blob), file = new File([r.blob], r.fname, { type: 'video/mp4' });
-      const vid = el('video', { src: u, controls: true, playsinline: true, style: 'width:100%;max-height:60vh;border-radius:16px;background:#000' });
+      const vid = el('video', { src: u + '#t=0.8', controls: true, playsinline: true, preload: 'metadata', style: 'width:100%;max-height:52vh;border-radius:16px;background:#000' });   // 첫 화면이 까맣지 않게 0.8초 그림
       const mm = Math.floor(r.P.T / 60), ss = Math.round(r.P.T % 60);
-      const note = el('p', { class: 'sub', style: 'margin:0', text: `${RC_MODE[mode].name} · ${mm ? mm + '분 ' : ''}${ss}초 · ${r.P.y}년 함께한 ${r.P.days}일 중 ${r.P.nDay}일을 크게${r.P.nRush ? `, ${r.P.nRush}일을 빠르게` : ''} · ${r.P.ai ? '사진은 AI가 골랐어요(업무·기록용 사진은 뺐어요)' : '사진은 밝기·선명함으로 골랐어요. 업무 사진이 섞였는지 꼭 보고 보내 주세요 (나 → Claude 열쇠를 넣으면 AI가 걸러요)'}${r.out.note ? ' · ' + r.out.note : ''}` });
+      const note = el('p', { class: 'sub', style: 'margin:0', text: `${RC_MODE[mode].name} · ${mm ? mm + '분 ' : ''}${ss}초 · ${r.P.y}년 사진을 남긴 ${r.P.days}일 중 ${r.P.nDay}일을 크게${r.P.nRush ? `, ${r.P.nRush}일을 빠르게` : ''} · ${r.P.ai ? '사진은 AI가 골랐어요(업무·기록용 사진은 뺐어요)' + (r.P.aiErr ? ` · ${r.P.aiErr}` : '') : r.P.aiErr ? `AI 고르기가 안 돼서(${r.P.aiErr}) 밝기·선명함으로 골랐어요. 업무 사진이 섞였는지 꼭 보고 보내 주세요` : '사진은 밝기·선명함으로 골랐어요. 업무 사진이 섞였는지 꼭 보고 보내 주세요 (나 → Claude 열쇠를 넣으면 AI가 걸러요)'}${r.out.note ? ' · ' + r.out.note : ''}` });
       const share = el('button', { class: 'btn primary full', type: 'button', text: '보내기', onclick: async () => {
         share.disabled = true; share.textContent = '보낼 준비 중…';
         try { const C = window.Capacitor, nat = window.mdNativeSave && C && C.Plugins;
@@ -18045,9 +18071,9 @@ function recapOpen(alb, o) {   // 돌아보기 영상 창: 송년회 화면용·
         const [why, fix] = recapWhy(e); failSheet(`'${alb}' 돌아보기 영상 만들기`, why, fix); }
     } finally { busy = false; try { wake && wake.release(); } catch {} }
   }
-  const head = sel ? `${sel.y}년 함께한 ${sel.days}일 · 사진 ${sel.all.toLocaleString()}장으로 만들어요` : '';
+  const head = sel ? `${sel.y}년 사진을 남긴 ${sel.days}일 · 사진 ${sel.all.toLocaleString()}장으로 만들어요` : '';
   drawPicks();
-  sb.append(el('div', { class: 'sheet', role: 'dialog', 'aria-label': '돌아보기 영상' }, el('h2', { text: `${alb} 돌아보기` }), el('p', { class: 'sub', style: 'margin:0', text: head }), results, progBox, picks, close));
+  sb.append(el('div', { class: 'sheet', role: 'dialog', 'aria-label': '돌아보기 영상', style: 'padding-bottom:calc(72px + env(safe-area-inset-bottom,0px))' }, el('h2', { text: `${alb} 돌아보기` }), el('p', { class: 'sub', style: 'margin:0', text: head }), results, progBox, picks, close));   // 판 -503: 아래 여백 72px — 맨 아래 '휴대폰에 저장'이 휴대폰 아래 단추 줄에 깔렸음
   document.body.append(sb);
   if (!window.mdNativePhotos || !window.mdNativePhotos.range) { sb.remove(); recapOpen.busy = false; const [why, fix] = recapWhy(new Error('nonative')); failSheet(`'${alb}' 돌아보기 영상 만들기`, why, fix); }
 }
@@ -18185,7 +18211,7 @@ function pfOpen() {
       const albRow = x => el('button', { class: 'pf-src', type: 'button', onclick: () => {
         const G2 = albSugs({ al: { [x.a]: R.al[x.a] } }), rs = recapSel(R.al[x.a]);
         // 판 -479·-481 돌아보기 영상: 앨범을 열면 맨 위에 한 줄(그해 사진 2장 넘게 찍은 날이 둘 넘을 때만)
-        const rc = rs && rs.main.length >= 2 ? el('button', { class: 'pf-src', type: 'button', onclick: () => recapOpen(x.a, R.al[x.a]) }, el('span', { class: 'pf-i', text: '🎬' }), el('span', { class: 'pf-t' }, el('b', { text: `${rs.y} 돌아보기 영상 만들기` }), el('small', { text: `함께한 ${rs.days}일 · 송년회 화면용(가로 3분)·단톡방용(세로 1분) · 이 휴대폰에서 만들어요` })), el('i', { text: '›' })) : null;
+        const rc = rs && rs.main.length >= 2 ? el('button', { class: 'pf-src', type: 'button', onclick: () => recapOpen(x.a, R.al[x.a]) }, el('span', { class: 'pf-i', text: '🎬' }), el('span', { class: 'pf-t' }, el('b', { text: `${rs.y} 돌아보기 영상 만들기` }), el('small', { text: `사진을 남긴 ${rs.days}일 · 송년회 화면용(가로 3분)·단톡방용(세로 1분) · 이 휴대폰에서 만들어요` })), el('i', { text: '›' })) : null;
         const sec = el('div', { class: 'stack', style: 'gap:12px' }, el('div', { class: 'ml-mh', text: x.a }), ...(rc ? [el('div', { class: 'pf-list' }, rc)] : []), el('div', { class: 'ml-mh', text: `만들 수 있는 이야기 ${G2.length}` }), ...G2.slice(0, 30).map(card));
         view = 'alb'; res.replaceChildren(sec, el('button', { class: 'btn line small', type: 'button', text: '‹ 앨범 목록', onclick: () => { view = 'main'; draw(); } }));
         prog(G2.length || rc ? '' : '이 앨범은 이미 기록으로 만들었거나, 하루·이틀에 10장 넘게 찍은 날이 없어요.'); sec.scrollIntoView({ block: 'start', behavior: 'smooth' }); } },
