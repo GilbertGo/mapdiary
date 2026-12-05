@@ -3760,6 +3760,39 @@ await test('포토북 링크 · 받은 사람도 같은 포토북으로 (판 -48
   } finally { await rp.ctx.close(); }
 });
 
+await test('포토북 날 첫 쪽 사진 모음·사진 다·안 자름·비행 길 (판 -494)', async page => {
+  await page.goto(BASE + '?my=1'); await sleep(800);
+  const r = await page.evaluate(async () => {
+    // 큐슈 1일차처럼: 인천공항 → (사진으로 만든 찻길 + 바다 건너 곧은 줄, 3시간에 640km) → 다자이후 → 벳푸
+    const t0 = new Date('2026-02-26T09:00:00+09:00').getTime(), tr = [];
+    for (let i = 0; i <= 300; i++) tr.push([37.45 - i * 0.0078, 126.45 + i * 0.0088, t0 + i * 30e3, null, 0]);   // 인천 → 부산 찻길(시속 약 150km)
+    for (let i = 1; i <= 4; i++) tr.push([35.1 - i * 0.37, 129.1 + i * 0.3, t0 + 2.5 * 36e5 + i * 6e5, null, 0]);   // 바다 건너 곧은 줄
+    const tA = tr[tr.length - 1][2];
+    for (let i = 1; i <= 60; i++) tr.push([33.62 - i * 0.0017, 130.29 + i * 0.004, tA + i * 6e4, null, 1]);
+    const md = __T.trackModes(tr, 15), fly = (md.slice(1, 300).match(/f/g) || []).length;
+    const set = (k, v) => localStorage.setItem(k, JSON.stringify(v)), A = 'walk_pb494';
+    set('track:' + A, tr); set('walkMode:' + A, 'travel'); set('trackName:' + A, '큐슈 시험');
+    const cv = document.createElement('canvas'); const x = cv.getContext('2d'); let n = 0;
+    const pic = async (w, h, hue, sky) => { cv.width = w; cv.height = h; x.fillStyle = `hsl(${hue},60%,45%)`; x.fillRect(0, 0, w, h); if (sky) { x.fillStyle = '#4A90E2'; x.fillRect(0, 0, w, h * .35); } x.fillStyle = '#fff'; x.fillRect((n * 7) % (w - 10), h * .5, 10, 10); n++; return [await new Promise(z => cv.toBlob(z, 'image/jpeg', .9)), cv.toDataURL('image/jpeg', .8)]; };
+    const spots = [[37.45, 126.45, 0.2], [33.52, 130.53, 4.2], [33.52, 130.531, 4.5], [33.521, 130.532, 4.8], [33.28, 131.5, 7.5], [33.28, 131.501, 8], [33.281, 131.502, 8.5]];
+    let k = 0; for (const [la, ln, hr] of spots) for (let j = 0; j < 6; j++) { const port = j % 2 === 0, [b, th] = await pic(port ? 48 : 64, port ? 64 : 48, (k * 37) % 360, j === 1);
+      await __T.photoPut({ id: 'pb494_' + k, t: A, ts: t0 + hr * 36e5 + j * 6e4, lat: la, lng: ln + j * 1e-5, blob: b, thumb: th }); k++; }
+    await __T.photoBook(A);
+    for (let q = 0; q < 60 && !(__T.photoBook._last && __T.photoBook._last.book.children.length); q++) await new Promise(z => setTimeout(z, 500));
+    const L = __T.photoBook._last, d = L.days[0];
+    const cells = [...document.querySelectorAll('.pbw-row .pbw-m')].map(m => { const r = m.getBoundingClientRect(); return r.width / r.height; });
+    return { fly, picks: d.pick.length, total: k, mos: (d.mos || []).length, mosDom: document.querySelectorAll('.pbw-mos .pbw-mc').length, rows: cells.length, win: !!d.win, cmap: !!document.querySelector('.pbw-cmap'), wow: [...document.querySelectorAll('.pbw-wow b')].map(b => b.textContent) };
+  });
+  ok(r.fly > 250, '3시간에 640km 간 사진 찻길은 비행으로 봐요: ' + JSON.stringify(r));
+  ok(r.win, '비행으로 나뉜 날 지도는 사진 찍은 곳에 맞춰요: ' + JSON.stringify(r));
+  ok(r.picks > 30, '사진은 24장으로 줄이지 않고 다 넣어요(닮은 사진만 한 장): ' + JSON.stringify(r));
+  ok(r.mos >= 3 && r.mosDom >= 3, '날 첫 쪽은 여러 곳 사진 모음: ' + JSON.stringify(r));
+  ok(r.rows + r.mos >= r.picks - 1, '모음 밖 사진은 쪽에 다 들어가요: ' + JSON.stringify(r));
+  ok(r.cmap, '표지 아래 여행 전체 길 지도: ' + JSON.stringify(r));
+  ok(r.wow.length >= 1 && /km/.test(r.wow[0]), '마지막 쪽 깜짝 숫자(함께 움직인 거리): ' + JSON.stringify(r.wow));
+  noErr(page, '포토북 날 첫 쪽');
+});
+
 await test('말로 묻기 · 중계가 없으면 마이크 없음 · 답하고 화면 열기 · 한도는 안 됐어요 창 (판 -490)', async page => {
   let calls = [], mode = 'tool';
   await page.route(u => u.href.startsWith('https://ai.test/'), async route => { const b = JSON.parse(route.request().postData() || '{}'); calls.push(b);
