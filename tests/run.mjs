@@ -3750,6 +3750,13 @@ await test('포토북 링크 · 받은 사람도 같은 포토북으로 (판 -48
     ok(r.book && r.title === '뚱꼬떡 큐슈 대작전', '받은 링크가 포토북으로 열리고 보낸 제목이 보여야 해요: ' + JSON.stringify(r));
     ok(r.picks.length === 5 && !r.picks.some(id => /k1_2/.test(id)), '보낸 사람이 뺀 사진은 받은 쪽에서도 빠져요: ' + JSON.stringify(r));
     noErr(rp, '포토북 링크');
+    // 판 -493 다시 열면 사진을 서버에서 다시 받지 않아요(이 브라우저에 기억)
+    let again = 0; await rp.unroute(u => true).catch(() => {}); await rp.route(u => u.href.startsWith(FS), r => { if (/\/p\//.test(r.request().url())) again++; return fsRoute(r); });
+    await rp.evaluate(() => { __T.photoBook._last = null; }); await rp.reload();
+    await rp.waitForFunction(() => window.__T && __T.photoBook._last && __T.photoBook._last.book.children.length, null, { timeout: 30000 });
+    ok(again === 0, '다시 열 땐 사진 조각을 새로 안 받아요: ' + again);
+    const myKeys = await rp.evaluate(() => Object.keys(localStorage).filter(k => /^track:|^albums$/.test(k)).length);
+    ok(myKeys === 0, '받은 사진 기억은 받은 사람 MPD 자료와 따로예요: ' + myKeys);
   } finally { await rp.ctx.close(); }
 });
 
