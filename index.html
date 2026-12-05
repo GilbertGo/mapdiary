@@ -2007,7 +2007,7 @@ function famPick(els, la, ln) {
 }
 async function famName(la, ln) { famV2();
   const k = `${la.toFixed(4)}_${ln.toFixed(4)}`, c = `${la.toFixed(5)},${ln.toFixed(5)}`, T = '["tourism"~"^(attraction|viewpoint|theme_park|zoo|museum|gallery)$"]';
-  const q = `[out:json][timeout:20];(nwr(around:800,${c})${T}[name];nwr(around:800,${c})["historic"][name];nwr(around:800,${c})["natural"~"^(peak|cliff|cave_entrance|arch|waterfall|rock|valley|spring)$"][name];nwr(around:800,${c})["leisure"~"^(park|garden)$"][name];nwr(around:800,${c})["aeroway"~"^(aerodrome|terminal)$"][name];nwr(around:300,${c})["railway"="station"][name];nwr(around:4000,${c})${T}[name][wikidata];nwr(around:4000,${c})["natural"~"^(peak|cliff|waterfall|cave_entrance)$"][name][wikidata];nwr(around:4000,${c})["historic"][name][wikidata];)->.a;.a out tags center 80;is_in(${c})->.i;area.i["name"]["boundary"~"^(national_park|protected_area)$"]->.b;area.i["name"]["leisure"~"^(park|nature_reserve)$"]->.p;area.i["name"]["tourism"]->.t;area.i["name"]["aeroway"="aerodrome"]->.f;(.b;.p;.t;.f;);out tags;`;
+  const q = `[out:json][timeout:20];(nwr(around:800,${c})${T}[name];nwr(around:800,${c})["historic"][name];nwr(around:800,${c})["natural"~"^(peak|cliff|cave_entrance|arch|waterfall|rock|valley|spring)$"][name];nwr(around:800,${c})["leisure"~"^(park|garden)$"][name];nwr(around:800,${c})["aeroway"~"^(aerodrome|terminal)$"][name];nwr(around:300,${c})["railway"="station"][name];nwr(around:800,${c})["amenity"="place_of_worship"][name][wikidata];nwr(around:4000,${c})${T}[name][wikidata];nwr(around:4000,${c})["natural"~"^(peak|cliff|waterfall|cave_entrance)$"][name][wikidata];nwr(around:4000,${c})["historic"][name][wikidata];)->.a;.a out tags center 80;is_in(${c})->.i;area.i["name"]["boundary"~"^(national_park|protected_area)$"]->.b;area.i["name"]["leisure"~"^(park|nature_reserve)$"]->.p;area.i["name"]["tourism"]->.t;area.i["name"]["aeroway"="aerodrome"]->.f;(.b;.p;.t;.f;);out tags;`;
   for (const h of ['overpass-api.de', 'overpass.kumi.systems']) { try { const j = await (await fetchT(`https://${h}/api/interpreter?data=` + encodeURIComponent(q), {}, 20000)).json(); if (!j || !j.elements) continue;
     j.elements.forEach(e => { if (e.type === 'area') e._in = 1; });
     const n = famPick(j.elements, la, ln), F = ls.get('famNames', {}) || {}, ks = Object.keys(F); if (n && la > 24 && la < 46 && ln > 128.9 && ln < 146 && !famKr(la, ln)) { const J = ls.get('sbJp', {}) || {}; J[n] = 1; ls.set('sbJp', J); } if (ks.length > 400) ks.slice(0, 100).forEach(q2 => delete F[q2]); F[k] = n; ls.set('famNames', F); return n; } catch {} }
@@ -11926,10 +11926,12 @@ async function photoBook(t, plan) {
     const CL = []; pp.forEach(r => { let c = r._g ? CL.find(q => q.g === r._g) : null;
       if (!c && !r._g && realLL(r)) c = CL.find(q => q.la != null && dist(q.la, q.ln, r.la, r.ln) < 300);
       if (!c) { c = { g: r._g || null, la: realLL(r) ? r.la : null, ln: realLL(r) ? r.ln : null, L: [] }; CL.push(c); } c.L.push(r); });
-    const ppl = pp.map(r => [r, F(r)]).filter(([, f]) => f && f.sk > 0.06).sort((a, b) => (b[1].sk + 0.3 * b[1].q) - (a[1].sk + 0.3 * a[1].q))[0];
-    const pick = []; if (ppl) pick.push(ppl[0]);
-    const land = L => { const S = L.map(r => [r, F(r)]); if (S.every(([, f]) => f)) return S.sort((a, b) => (b[1].q + b[1].cf - b[1].sk) - (a[1].q + a[1].cf - a[1].sk))[0][0]; return L.find(r => r.m) || L[Math.floor(L.length / 2)]; };
-    CL.filter(c => !pick.length || !c.L.includes(pick[0]) || CL.length < 4).sort((a, b) => b.L.length - a.L.length).forEach(c => { if (pick.length >= 4) return; const r = land(c.L.filter(x => !pick.includes(x))); if (r) pick.push(r); });
+    // 곳마다 한 장 = 그곳에서 서로 닮은 사진이 많은 장면(phBest: 그곳을 대표하는 장면·사람·밝기), 메모 있는 사진 먼저. 크게 놓을 첫 칸 = 사진을 가장 많이 찍은 곳
+    const rep = L => { const m = L.find(r => r.m); if (m) return m; const R = L.filter(r => r.rec); let b = null; try { b = phBest(R.map(r => r.rec)); } catch {} return (b && L.find(r => r.rec === b)) || L[Math.floor(L.length / 2)]; };
+    const pick = []; CL.sort((a, b) => b.L.length - a.L.length).forEach(c => { if (pick.length >= 4) return; const r = rep(c.L); if (r && (!F(r) || F(r).q > 0.25)) pick.push(r); });
+    // 함께 간 사람들: 사람 살빛이 크게 나온 사진(뚜렷할 때만)이 모음에 없으면 둘째 칸에
+    const ppl = pp.map(r => [r, F(r)]).filter(([, f]) => f && f.sk > 0.16 && f.q > 0.35).sort((a, b) => b[1].sk - a[1].sk)[0];
+    if (ppl && !pick.includes(ppl[0])) { pick.splice(1, 0, ppl[0]); pick.length = Math.min(pick.length, 4); }
     if (pick.length < 2) return; const head = pick[0]; d.mos = [head, ...pick.slice(1).sort((a, b) => a.ts - b.ts)]; d.hero = head; });
   const named = d => [...new Set(d.groups.map(g => g.n).filter(Boolean))];
   // 판 -494 (큐슈 1일차 제목이 아침 공항 사진 한 장의 이름): 날 제목은 그날 사진을 가장 많이 찍은 곳 둘(시간 차례로), 지나간 곳은 뒤로
