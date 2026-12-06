@@ -3827,8 +3827,8 @@ await test('포토북 링크 · 받은 사람도 같은 포토북으로 (판 -48
   const sd = await page.evaluate(async () => { await __T.photoBook('album_kyu'); const L = __T.photoBook._last, ph = await L.tzPick(), b = await L.tzDraw(ph), bm = await createImageBitmap(b);
     L.share(); const t0 = Date.now(); let st = ''; while (Date.now() - t0 < 25000) { const im = document.querySelector('.sheet img[alt="예고편"]'), btn = [...document.querySelectorAll('.sheet button')].find(x => /링크 복사|포토북 보내기/.test(x.textContent)), tz = [...document.querySelectorAll('.sheet button')].find(x => /예고편/.test(x.textContent));
       if (im && im.src && btn && !btn.disabled && tz && !tz.disabled) { st = 'ok'; break; } await new Promise(z => setTimeout(z, 200)); }
-    return { n: ph.length, hid: ph.some(r => /k1_2/.test(String(r.id))), w: bm.width, h: bm.height, type: b.type, st, head: [...document.querySelectorAll('.sheet h2')].map(x => x.textContent), z: +getComputedStyle(document.querySelector('.sheet').parentElement).zIndex }; });
-  ok(sd.n === 3 && !sd.hid && sd.w === 1080 && sd.h === 1350 && sd.type === 'image/jpeg', '예고편 그림은 사진 셋으로 1080×1350(판 -510): ' + JSON.stringify(sd));
+    return { n: ph.length, cv: ph.includes(L.cover()), hid: ph.some(r => /k1_2/.test(String(r.id))), w: bm.width, h: bm.height, type: b.type, st, head: [...document.querySelectorAll('.sheet h2')].map(x => x.textContent), z: +getComputedStyle(document.querySelector('.sheet').parentElement).zIndex }; });
+  ok(sd.n === 3 && !sd.cv && !sd.hid && sd.w === 1080 && sd.h === 1350 && sd.type === 'image/jpeg', '예고편 그림은 사진 셋으로 1080×1350(판 -510): ' + JSON.stringify(sd));
   ok(sd.st === 'ok' && sd.head.includes('포토북 보내기') && sd.z > 4300, '보내기 창이 포토북 위에 뜨고 예고편·링크 단추가 켜져요(판 -510): ' + JSON.stringify(sd));
   noErr(page, '포토북 예고편');
 });
