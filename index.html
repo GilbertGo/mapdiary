@@ -2980,8 +2980,9 @@ function showPhoto(p, list, cover) {
   const show = n => {
     i = (n + all.length) % all.length; const r = all[i];
     try { vid.pause(); } catch {}
-    if (url) URL.revokeObjectURL(url); url = URL.createObjectURL(r.blob); sc = 1; tx = ty = 0;
-    if (isVid(r)) { img.style.display = 'none'; img.removeAttribute('src'); vid.style.display = ''; vid.poster = r.thumb || ''; vid.src = url; }
+    if (url) URL.revokeObjectURL(url); url = r.blob ? URL.createObjectURL(r.blob) : null; sc = 1; tx = ty = 0;
+    if (isVid(r)) { img.style.display = 'none'; img.removeAttribute('src'); vid.style.display = ''; vid.poster = r.thumb || ''; vid.onerror = null;
+      if (url) vid.src = url; else if (r._vs) { vid.src = gvVidUrl(r); vid.onerror = () => { if (all[i] === r) failSheet('동영상을 열지 못했어요', '인터넷이 끊겼거나, 보낸 사람이 이 동영상을 지웠어요.', ['인터넷 연결을 확인하고 다시 눌러 주세요']); }; vid.play().catch(() => {}); } else vid.removeAttribute('src'); }   // 판 -504 받은 링크 동영상은 바로 스트리밍
     else { vid.style.display = 'none'; vid.removeAttribute('src'); img.style.display = ''; img.src = url; apply(false);
       if (GV && r._o && !r._big) origGet(r).then(b => { if (b && all[i] === r) { if (url) URL.revokeObjectURL(url); url = URL.createObjectURL(b); img.src = url; } }).catch(() => {}); }   // 판 -399 받은 사람은 원본으로
     cap.textContent = `${all.length > 1 ? `${i + 1} / ${all.length} · ` : ''}${isVid(r) ? `동영상 ${fmtVidDur(r.dur)} · ` : ''}${fmtClock(r.ts)}`;
@@ -4586,9 +4587,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.12.06-503-recapfix';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.12.06-504-vidlink';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "돌아보기 영상에서 사진이 많은 앨범도 AI가 사진을 골라요(전에는 100장이 넘으면 AI 고르기가 안 됐어요) · '함께한 32일' 대신 '사진을 남긴 날'로 고쳤어요 · 숫자 화면이 까맣게 비지 않아요";
+const UI_NOTES = "보낸 링크와 포토북에도 동영상이 나와요(누르면 바로 재생) · 동영상은 와이파이일 때 뒤에서 올라가요 · 5분 넘는 동영상은 빠져요";
 window.MPD_VER = UI_VER;
 // 판 -296 (사용자 'MPD는 좀 불안해, 가끔씩 딴 화면으로 바뀌고 사진도 바뀌고'): 화면을 한 번이라도 만졌으면 앱이 저절로 다시 불러오지 않아요
 var MD_TOUCHED = false;
@@ -4725,6 +4726,78 @@ function origGet(p, room, kstr) {
     p.blob = b; p._big = 1; if (phSrc.m) { const u = phSrc.m.get(p.id); if (u) URL.revokeObjectURL(u); phSrc.m.delete(p.id); } return b; })();
   p._og.catch(() => { p._og = null; }); return p._og;
 }
+// ---------- 🎬 받은 링크 동영상 (판 -504, 사용자 '내 앱에서 볼 땐 아주 재밌는데, 포토북으론 재미덜하다. 특히 동영상이 없으니' → Firebase Storage(Blaze, 예산 알림 1천 원)) ----------
+// '들어와서 보기'·포토북 링크에 동영상도 실어요. Firebase 파일 창고 gv/{방}/{익명 번호}/{무작위 18자}에 올리고 그 주소는 잠근 본문 안에만 둬요.
+//   동영상은 잠그지 않아요(사용자와 정함: 잠그면 받는 쪽이 통째로 받아 풀어야 재생 — 카톡 안에서 수십 초, 버킷 CORS 설정도 필요). 규칙은 get만(목록 보기 막음),
+//   그래서 링크 본문을 푼 사람만 주소를 알아요. 받은 사람은 <video src>로 바로 스트리밍(1~2초). 8MB 넘으면 휴대폰에서 720p로 줄여(제 속도로 한 번 재생) 올려요,
+//   5분 넘는 동영상은 빼요. 사진·글을 먼저 올리고 동영상은 뒤에서(와이파이·컴퓨터일 때만, 데이터 요금), 다 올리면 본문만 다시.
+//   지운 동영상은 창고에서도 지워요. 규칙은 저장소 storage.rules(콘솔 Storage → 규칙에 붙여 넣음)
+const VID_BUCKET = 'map-photo-diary.firebasestorage.app', VID_ST = `https://firebasestorage.googleapis.com/v0/b/${VID_BUCKET}/o`;
+const GV_VID_MAX_S = 300, GV_VID_KEEP = 8 * 1024 * 1024, GV_VID_CAP = 60 * 1024 * 1024;
+const gvVidNet = () => { const c = navigator.connection; return !c || !c.type || c.type === 'wifi' || c.type === 'ethernet' || c.type === 'unknown' || !IN_NATIVE; };
+// 720p로 줄여요: 동영상을 소리 없이(소리는 Web Audio로 녹음에만) 한 번 재생하며 캔버스에 그려 MediaRecorder로. 안 되면 null
+function vidShrink(blob, max = 1280) {
+  return new Promise(res => {
+    if (typeof MediaRecorder === 'undefined') return res(null);
+    const type = ['video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm'].find(x => { try { return MediaRecorder.isTypeSupported(x); } catch { return false; } }); if (!type) return res(null);
+    const v = document.createElement('video'), u = URL.createObjectURL(blob); let done = false, rec = null, ac = null; const parts = [];
+    const fin = b => { if (done) return; done = true; try { rec && rec.state !== 'inactive' && rec.stop(); } catch {} try { v.pause(); } catch {} URL.revokeObjectURL(u); try { ac && ac.close(); } catch {} res(b); };
+    v.playsInline = true; v.preload = 'auto'; v.src = u;
+    v.onerror = () => fin(null);
+    v.onloadedmetadata = async () => {
+      try {
+        const dur = v.duration || 0, sc = Math.min(1, max / Math.max(v.videoWidth || max, v.videoHeight || max)), W = Math.max(2, Math.round((v.videoWidth || 1280) * sc / 2) * 2), H = Math.max(2, Math.round((v.videoHeight || 720) * sc / 2) * 2);
+        const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+        const st = c.captureStream(30);
+        try { ac = new (window.AudioContext || window.webkitAudioContext)(); const src = ac.createMediaElementSource(v), dst = ac.createMediaStreamDestination(); src.connect(dst); dst.stream.getAudioTracks().forEach(tk => st.addTrack(tk)); } catch { v.muted = true; }
+        const vbr = Math.max(700000, Math.min(2500000, Math.floor((GV_VID_CAP * 0.85 * 8) / Math.max(1, dur))));
+        rec = new MediaRecorder(st, { mimeType: type, videoBitsPerSecond: vbr, audioBitsPerSecond: 96000 });
+        rec.ondataavailable = e => { if (e.data && e.data.size) parts.push(e.data); };
+        rec.onstop = () => fin(parts.length ? new Blob(parts, { type: type.split(';')[0] }) : null);
+        const draw = () => { if (done) return; try { g.drawImage(v, 0, 0, W, H); } catch {} if (!v.ended) (v.requestVideoFrameCallback ? v.requestVideoFrameCallback(draw) : requestAnimationFrame(draw)); };
+        v.onended = () => setTimeout(() => { try { rec.state !== 'inactive' && rec.stop(); } catch { fin(null); } }, 150);
+        rec.start(1000); if (ac && ac.state === 'suspended') await ac.resume().catch(() => {});
+        await v.play(); draw();
+        setTimeout(() => fin(null), (dur + 30) * 1000);   // 멈추면 그만
+      } catch { fin(null); }
+    };
+  });
+}
+async function vidStore(method, path, body, ct) {
+  const a = await fsAnon(); if (!a) throw new Error('auth');
+  const u = method === 'POST' ? `${VID_ST}?uploadType=media&name=${encodeURIComponent(path)}` : `${VID_ST}/${encodeURIComponent(path)}`;
+  const r = await fetch(u, { method, headers: Object.assign({ Authorization: 'Firebase ' + a.tok }, body ? { 'content-type': ct || 'application/octet-stream' } : {}), body });
+  if (!r.ok && !(method === 'DELETE' && r.status === 404)) throw new Error('st ' + r.status); return a;
+}
+let gvVidBusy = false;
+async function gvVidUp(t) {
+  if (gvVidBusy || GV || !navigator.onLine || !gvVidNet()) return;
+  const all0 = ls.get('guestLinks', {}) || {}, g0 = all0[t]; if (!g0 || !g0.phOn) return;
+  const vids = (await photoList(t)).filter(p => p.v && p.blob && !(g0.vd && g0.vd[String(p.id)])); if (!vids.length) return;
+  gvVidBusy = true; let n = 0;
+  try {
+    for (const p of vids) {
+      if (!gvVidNet() || !navigator.onLine) break;
+      const id = String(p.id); let v = null;
+      try {
+        if ((p.dur || 0) > GV_VID_MAX_S) v = { x: 'long' };
+        else {
+          let b = p.blob, vt = b.type || 'video/mp4';
+          if (b.size > GV_VID_KEEP) { const s2 = await vidShrink(b); if (s2 && s2.size < b.size) { b = s2; vt = s2.type; } }
+          if (b.size > GV_VID_CAP) v = { x: 'big' };
+          else { const a = await fsAnon(); if (!a) throw 0; const path = `gv/${g0.r}/${a.uid}/${rid(18)}`;
+            await vidStore('POST', path, b, String(vt).split(';')[0]); v = { vs: path, vt: String(vt).split(';')[0], z: b.size }; }
+        }
+      } catch { v = null; }
+      if (!v) continue;   // 인터넷이 끊기면 다음에 다시
+      const all = ls.get('guestLinks', {}) || {}, st = all[t]; if (!st) break;
+      st.vd = Object.assign(st.vd || {}, { [id]: v }); all[t] = st; ls.set('guestLinks', all); if (v.vs) n++;
+    }
+  } finally { gvVidBusy = false; }
+  if (n) guestLink({ t, hide: g0.hide, ph: g0.phOn }).catch(() => {});   // 받은 사람이 동영상을 알게 본문만 다시
+}
+// 받은 사람: 동영상 주소(바로 스트리밍). 예전 판처럼 통째로 받지 않아요
+const gvVidUrl = rec => rec && rec._vs ? `${VID_ST}/${encodeURIComponent(rec._vs)}?alt=media` : '';
 // ---------- 👀 들어와서 보기 (판 -360, 사용자 '이걸 공유하면, 나와 똑같이 볼 수 있게 해줘' · '요약본만 보이니 재미 없어 하더라') ----------
 // 내 기록(하루·여러 날 여행)을 받은 사람도 내 기록 화면(viewMyOne) 그대로 봐요: 대표 사진·제목·숫자·지도·사진 전부·날마다
 //   서버(rooms/gv…, 고치기·지우기가 되는 칸)에 잠가서(AES-GCM) 올리고, 열쇠는 링크 # 뒤에만. 링크는 기록마다 하나(ls guestLinks[기록] = {r, k, ph, mn, sig, hide, phOn})
@@ -4767,6 +4840,9 @@ async function guestPut(g, prog) {
   const os = origSt(st.r);
   for (const [id, q] of Object.entries(st.ph)) if (!keep.has(id)) { for (let i = 0; i < (q.n || 1); i++) try { await fsDel(`rooms/${st.r}/p/${q.h}_${i}`); } catch {}
     if (os.og && os.og[id] === 1) { await origDel(st.r, q.h); delete os.og[id]; origSave(st.r, os); } delete st.ph[id]; }   // 판 -399: 지운 사진은 원본 창구에서도
+  // 판 -504 동영상: 지운 것은 창고에서도 지우고, 올린 것만 본문에(올리기는 뒤에서 gvVidUp)
+  const vds = st.phOn ? (await photoList(t)).filter(p => p.v && p.blob) : [], vkeep = new Set(vds.map(p => String(p.id)));
+  for (const [id, q] of Object.entries(st.vd || {})) if (!vkeep.has(id)) { if (q && q.vs) try { await vidStore('DELETE', q.vs); } catch {} delete st.vd[id]; }
   const todo = phs.filter(p => !st.ph[String(p.id)]); let n = 0;
   for (const p of todo) {
     if (prog) prog(++n, todo.length);
@@ -4779,13 +4855,15 @@ async function guestPut(g, prog) {
     all[t] = st; ls.set('guestLinks', all);   // 중간에 끊겨도 올린 사진은 다시 안 올려요
   }
   const man = { v: 1, t, kv, at: Date.now(), ph: phs.filter(p => st.ph[String(p.id)]).map(p => { const z = inZone && inZone(p.lat, p.lng); const q = st.ph[String(p.id)];
-    return Object.assign({ id: String(p.id), t: p.t, ts: p.ts, lat: z ? null : p.lat, lng: z ? null : p.lng, m: p.m || '', th: p.thumb || '', h: q.h, n: q.n }, p.ots ? { ots: p.ots } : {}, p.tq ? { tq: String(p.tq) } : {}, p.gs ? { gs: 1 } : {}, ORIG_URL && os.og && os.og[String(p.id)] === 1 ? { o: 1 } : {}); }) };
+    return Object.assign({ id: String(p.id), t: p.t, ts: p.ts, lat: z ? null : p.lat, lng: z ? null : p.lng, m: p.m || '', th: p.thumb || '', h: q.h, n: q.n }, p.ots ? { ots: p.ots } : {}, p.tq ? { tq: String(p.tq) } : {}, p.gs ? { gs: 1 } : {}, ORIG_URL && os.og && os.og[String(p.id)] === 1 ? { o: 1 } : {}); }).concat(vds.filter(p => st.vd && st.vd[String(p.id)] && st.vd[String(p.id)].vs).map(p => { const z = inZone && inZone(p.lat, p.lng), q = st.vd[String(p.id)];
+      return Object.assign({ id: String(p.id), t: p.t, ts: p.ts, lat: z ? null : p.lat, lng: z ? null : p.lng, m: p.m || '', th: p.thumb || '', v: 1, dur: +p.dur || 0, vs: q.vs, vt: q.vt || 'video/mp4' }, p.gs ? { gs: 1 } : {}); })) };
   const parts = gvChunks(await sealBytes(new TextEncoder().encode(JSON.stringify(man)), key));
   for (let i = 0; i < parts.length; i++) await fsPut(`rooms/${st.r}/m/${i}`, parts[i]);
   await fsPut(`rooms/${st.r}/m/h`, JSON.stringify({ n: parts.length, at: man.at }));
   for (let i = parts.length; i < (st.mn || 0); i++) try { await fsDel(`rooms/${st.r}/m/${i}`); } catch {}
-  st.mn = parts.length; st.sig = guestSig(t, phs); st.at = man.at;
+  st.mn = parts.length; st.sig = guestSig(t, phs.concat(vds)); st.at = man.at;
   all[t] = st; ls.set('guestLinks', all);
+  if (st.phOn && vds.some(p => !(st.vd && st.vd[String(p.id)]))) setTimeout(() => gvVidUp(t).catch(() => {}), 2000);   // 판 -504 동영상은 뒤에서
   if (ORIG_URL) setTimeout(() => origUp(t).catch(() => {}), 3000);   // 판 -399 원본은 뒤에서 천천히(와이파이일 때만)
   return `${APP_BASE}?v=${st.r}#k=${st.k}`;
 }
@@ -4898,7 +4976,7 @@ function mateSection(t) {
 // 내가 그 기록을 열 때: 보낸 링크가 있고 바뀐 게 있으면 조용히 같은 링크에 다시 올려요
 async function guestAuto(t) {
   const st = (ls.get('guestLinks', {}) || {})[t]; if (!st || !navigator.onLine) return;
-  setTimeout(async () => { try { const phs = st.phOn ? (await photoImgs(t)).filter(p => p.blob) : []; if (guestSig(t, phs) === st.sig) return; await guestLink({ t, hide: st.hide, ph: st.phOn }); } catch {} }, 4000);
+  setTimeout(async () => { try { const phs = st.phOn ? (await photoList(t)).filter(p => p.blob) : []; if (guestSig(t, phs) === st.sig) { if (phs.some(p => p.v && !(st.vd && st.vd[String(p.id)]))) gvVidUp(t).catch(() => {}); return; } await guestLink({ t, hide: st.hide, ph: st.phOn }); } catch {} }, 4000);
 }
 // 기록을 지우면 보낸 링크도 서버에서 지워요(본문·사진 모두)
 async function guestDrop(t) {
@@ -4906,6 +4984,7 @@ async function guestDrop(t) {
   delete all[t]; ls.set('guestLinks', all);
   try { await fsDel(`rooms/${st.r}/m/h`); for (let i = 0; i < (st.mn || 1); i++) await fsDel(`rooms/${st.r}/m/${i}`);
     for (const q of Object.values(st.ph || {})) for (let i = 0; i < (q.n || 1); i++) await fsDel(`rooms/${st.r}/p/${q.h}_${i}`); } catch {}
+  for (const q of Object.values(st.vd || {})) if (q && q.vs) try { await vidStore('DELETE', q.vs); } catch {}   // 판 -504 동영상도
   await origDel(st.r); origSave(st.r, null);   // 판 -399 원본 창구의 그 방도 통째로
 }
 // 사진을 지우면 그 사진이 든 링크를 다시 올려요(본문의 작은 그림까지 빠지게)
@@ -4944,8 +5023,8 @@ async function viewGuest() {
   GV.r = r; GV.loading = false; GV.kv.clear();
   for (const [k, v] of Object.entries(man.kv || {})) if (typeof v === 'string') GV.kv.set(k, v);
   const toBlob = u => { try { const [h, b] = String(u).split(','); return new Blob([b64u8(b)], { type: (/data:([^;]+)/.exec(h) || [])[1] || 'image/jpeg' }); } catch { return null; } };
-  GV.photos = (man.ph || []).filter(p => p && p.id && p.t).map(p => ({ id: 'gv_' + p.id, t: String(p.t), ts: +p.ts || 0, ...(p.ots ? { ots: +p.ots } : {}), ...(p.tq ? { tq: String(p.tq) } : {}), ...(p.gs ? { gs: 1 } : {}), lat: num(p.lat), lng: num(p.lng), m: typeof p.m === 'string' ? p.m.slice(0, 200) : '', thumb: typeof p.th === 'string' && p.th.startsWith('data:image/') ? p.th : '', blob: null, _h: p.h, _n: +p.n || 1, _o: p.o === 1 ? 1 : 0 }));
-  GV.photos.forEach(p => { p.blob = p.thumb ? toBlob(p.thumb) : null; });
+  GV.photos = (man.ph || []).filter(p => p && p.id && p.t).map(p => ({ id: 'gv_' + p.id, t: String(p.t), ts: +p.ts || 0, ...(p.ots ? { ots: +p.ots } : {}), ...(p.tq ? { tq: String(p.tq) } : {}), ...(p.gs ? { gs: 1 } : {}), lat: num(p.lat), lng: num(p.lng), m: typeof p.m === 'string' ? p.m.slice(0, 200) : '', thumb: typeof p.th === 'string' && p.th.startsWith('data:image/') ? p.th : '', blob: null, _h: p.h, _n: +p.n || 1, _o: p.o === 1 ? 1 : 0, ...(p.v === 1 && typeof p.vs === 'string' && /^gv\/gv[a-z0-9]{6,24}\/[A-Za-z0-9_-]{6,40}\/[a-z0-9]{12,24}$/.test(p.vs) ? { v: 1, dur: +p.dur || 0, _vs: p.vs, _vt: /^video\/(mp4|webm|quicktime)/.test(p.vt || '') ? p.vt : 'video/mp4' } : {}) }));
+  GV.photos.forEach(p => { p.blob = p.v ? null : p.thumb ? toBlob(p.thumb) : null; });   // 판 -504 동영상은 볼 때 주소로 바로(gvVidUrl)
   // 대표 사진·사진 순서 키도 'gv_' 아이디로 맞춰요
   for (const [k, v] of [...GV.kv]) { if (k.startsWith('walkCover:')) { try { const c = JSON.parse(v); if (c && c !== 'none') GV.kv.set(k, JSON.stringify('gv_' + c)); } catch {} }
     if (k.startsWith('walkPhOrder:')) { try { GV.kv.set(k, JSON.stringify((JSON.parse(v) || []).map(x => 'gv_' + x))); } catch {} } }
@@ -4953,7 +5032,7 @@ async function viewGuest() {
   await viewMyOne(t);
   // 큰 사진: 대표 사진 먼저, 그다음 차례대로 · 몇 장마다 화면을 새로
   const pbB = qs.get('pb') ? ls.get('pbBook:' + man.t, null) : null, mid = GV.photos.length ? GV.photos[Math.floor(GV.photos.length / 2)].id : null;   // 판 -490 포토북 링크는 포토북 표지 → 대표 사진 → 가운데 사진
-  const cid = (pbB && pbB.cv) || ls.get('walkCover:' + man.t, null) || (qs.get('pb') ? mid : null), order = GV.photos.slice().sort((a, b) => (b.id === cid) - (a.id === cid));
+  const cid = (pbB && pbB.cv) || ls.get('walkCover:' + man.t, null) || (qs.get('pb') ? mid : null), order = GV.photos.filter(p => !p.v).sort((a, b) => (b.id === cid) - (a.id === cid));
   let got = 0;
   // 판 -488 포토북 링크(&pb=1): 사진을 다 받은 뒤 웹 포토북으로 바로 열어요(그동안 표지 대신 받는 중 화면)
   // 판 -490 (사용자 '이 화면을 좀 더 이쁘게 · 지금은 까매 · 대표 사진을 하나 띄우고 모래시계가 돌아가고'): 받는 동안 여행 대표 사진을 화면 가득(먼저 작은 그림을 흐리게, 큰 사진이 오면 바꿈) + 여행 이름·날짜 + 도는 모래시계·막대
@@ -11845,8 +11924,8 @@ async function pbSource(t, plan) {
     if (tr.length) { if (!gen(wp.start)) pts.push({ n: String(wp.start).trim(), lat: tr[0][0], lng: tr[0][1], r: 150 }); if (!gen(wp.end)) pts.push({ n: String(wp.end).trim(), lat: tr[tr.length - 1][0], lng: tr[tr.length - 1][1], r: 150 }); }
     const all = await photoList(id), ph = all.filter(r => !r.v).map(r => ({ id: r.id, ts: r.ts, m: String(r.m || '').trim(), la: r.gs ? NaN : r.lat, ln: r.gs ? NaN : r.lng, blob: r.blob || r.thumb, rec: r }));   // 짐작 자리(gs)는 지도·이름에 안 씀
     // 판 -482 웹 포토북: 동영상도(그 칸에서 재생). PDF엔 첫 장면(thumb)을 사진처럼 + ▶
-    const vids = []; for (const r of all.filter(r => r.v && r.blob)) { let tb = null; try { if (r.thumb) tb = await (await fetch(r.thumb)).blob(); } catch {}
-      vids.push({ id: r.id, ts: r.ts, m: String(r.m || '').trim(), la: r.gs ? NaN : r.lat, ln: r.gs ? NaN : r.lng, blob: tb, vid: r.blob, v: 1, rec: r }); }
+    const vids = []; for (const r of all.filter(r => r.v && (r.blob || r._vs))) { let tb = null; try { if (r.thumb) tb = await (await fetch(r.thumb)).blob(); } catch {}
+      vids.push({ id: r.id, ts: r.ts, m: String(r.m || '').trim(), la: r.gs ? NaN : r.lat, ln: r.gs ? NaN : r.lng, blob: tb, vid: r.blob || null, v: 1, rec: r }); }
     allPh.push(...ph);
     let made = 0; tr.forEach(q => { if (!Number.isFinite(q[3])) made++; });
     days.push({ id, vids, date: new Date(tr.length ? tr[0][2] : (ph[0] || {}).ts || Date.now()), ph, segs: tr.length > 1 ? [tr] : [], names, pts, note: ((n => /거꾸로 만든 기록|^📷/.test(n) ? '' : n)(String(ls.get('walkNote:' + id, '') || '').trim())),   // 판 -486: 앱이 붙인 '📷 사진 n장으로 거꾸로 만든 기록이에요…'는 포토북 글로 안 씀
@@ -12349,7 +12428,9 @@ async function photoBook(t, plan) {
   if (GV) addEventListener('gv-big', onBig);
   function media(r) {   // 사진 또는 동영상 한 칸(동영상은 소리 없이 재생, 누르면 소리 켜고 끄기)
     const m = el('div', { class: 'pbw-m' });
-    if (r.v && r.vid) { const v = el('video', { muted: true, playsinline: true, loop: true, preload: 'metadata', poster: r.rec && r.rec.thumb || '' }); v.muted = true; v.setAttribute('playsinline', ''); v.setAttribute('webkit-playsinline', ''); v.src = uOf(r.vid);
+    if (r.v && (r.vid || (r.rec && r.rec._vs))) { const v = el('video', { muted: true, playsinline: true, loop: true, preload: 'metadata', poster: r.rec && r.rec.thumb || '' }); v.muted = true; v.setAttribute('playsinline', ''); v.setAttribute('webkit-playsinline', '');
+      if (r.vid) v.src = uOf(r.vid);
+      else v._gvLoad = () => { if (v._gvOn) return; v._gvOn = 1; v.src = gvVidUrl(r.rec); const q = v.getBoundingClientRect(); if (q.left > -innerWidth / 2 && q.left < innerWidth / 2) v.play().catch(() => {}); };   // 판 -504 받은 링크: 이 쪽 가까이 오면 주소를 넣어 바로 스트리밍
       const snd = el('button', { class: 'pbw-snd', type: 'button', 'aria-label': '소리', text: '🔇' });
       const tog = e => { e.stopPropagation(); const on = v.muted; book.querySelectorAll('video').forEach(o => { o.muted = true; }); book.querySelectorAll('.pbw-snd').forEach(b => { b.textContent = '🔇'; }); v.muted = !on; snd.textContent = on ? '🔊' : '🔇'; v.play().catch(() => {}); };
       snd.onclick = tog; m.onclick = tog; m.append(v, el('span', { class: 'pbw-vt', text: '▶ 동영상' }), snd); }
@@ -12561,7 +12642,7 @@ async function photoBook(t, plan) {
     const at = Math.round(book.scrollLeft / Math.max(1, book.clientWidth));   // 판 -500 다시 옆으로 넘기기(아내가 좋다고 한 위아래는 포토북을 닫으면 나오는 여행 결과 화면이었음)
     book.replaceChildren(...P); book.scrollLeft = Math.min(at, P.length - 1) * book.clientWidth;
     if (io) io.disconnect();
-    const want = i => { if (!GV || !GV.want) return; const ids = []; for (let k = i; k < Math.min(P.length, i + 3); k++) P[k].querySelectorAll('img.pbw-lo[data-pid]').forEach(im => ids.push(im.dataset.pid)); GV.want(ids); };   // 지금 쪽과 다음 두 쪽 사진 먼저
+    const want = i => { if (!GV) return; for (let k = i; k < Math.min(P.length, i + 2); k++) P[k].querySelectorAll('video').forEach(v => v._gvLoad && v._gvLoad()); if (!GV.want) return; const ids = []; for (let k = i; k < Math.min(P.length, i + 3); k++) P[k].querySelectorAll('img.pbw-lo[data-pid]').forEach(im => ids.push(im.dataset.pid)); GV.want(ids); };   // 지금 쪽과 다음 두 쪽 사진 먼저
     io = new IntersectionObserver(es => es.forEach(e => { const on = e.isIntersecting && e.intersectionRatio >= .6;
       if (!on) { e.target.querySelectorAll('video').forEach(v => { try { v.pause(); } catch {} }); return; }
       const i = P.indexOf(e.target); pill.textContent = `${i + 1} / ${P.length}`; maps.filter(o => o.pg === e.target).forEach(mapInit); want(i);
