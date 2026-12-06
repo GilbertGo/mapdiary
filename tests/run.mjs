@@ -3964,6 +3964,43 @@ await test('받은 링크·포토북에도 동영상 (판 -504)', async page => 
   ok(/const gvVidNet = \(\) =>/.test(src) && /GV_VID_MAX_S = 300/.test(src), '데이터 요금·긴 동영상 막는 코드가 빠졌어요');
 });
 
+await test('포토북 사진 쪽 배치: 큰 사진 하나는 안 자르고 · 작은 칸은 같은 크기 · 여백은 고르게 · 사진 빠짐 없음 (판 -509)', async page => {
+  await page.setViewportSize({ width: 412, height: 860 });
+  await page.goto(BASE + '?my=1'); await sleep(600);
+  const r = await page.evaluate(async () => {
+    const set = (k, v) => localStorage.setItem(k, JSON.stringify(v)), id = 'walk_pbg', t0 = new Date('2025-08-25T10:00:00+09:00').getTime(), tr = [];
+    for (let i = 0; i < 40; i++) tr.push([33.30 + i * 0.0003, 126.40 + i * 0.0002, t0 + i * 60000, 10, 1]);
+    set('track:' + id, tr); set('trackName:' + id, '제주 3일차'); set('walkMode:' + id, 'travel');
+    // 실제 휴대폰 사진 모양: 세로 3:4·9:16, 가로 4:3이 섞임 · 곳 셋(6장씩)
+    const AR = [0.75, 0.75, 0.5625, 0.75, 1.333, 0.5625, 0.75, 0.75, 0.5625, 0.75, 1.333, 0.5625, 0.75, 0.75, 0.5625, 0.75, 0.75, 1.333], ids = [];
+    for (let i = 0; i < AR.length; i++) { const cv = document.createElement('canvas'); cv.width = Math.round(300 * AR[i]); cv.height = 300; const x = cv.getContext('2d');
+      x.fillStyle = `hsl(${i * 25},60%,55%)`; x.fillRect(0, 0, cv.width, cv.height); for (let k = 0; k < 40; k++) { x.fillStyle = `hsl(${(i * 25 + k * 9) % 360},70%,${30 + k % 40}%)`; x.fillRect((k * 37 + i * 11) % cv.width, (k * 53 + i * 7) % cv.height, 20, 20); }
+      const b = await new Promise(z => cv.toBlob(z, 'image/jpeg', .9));
+      await __T.photoPut({ id: 'pg' + i, t: id, ts: t0 + (2 + i * 2) * 60000, lat: 33.30 + Math.floor(i / 6) * 0.05 + i * 0.0001, lng: 126.40, blob: b, thumb: cv.toDataURL('image/jpeg', .7) }); ids.push('pg' + i); }
+    await __T.photoBook(id);
+    for (let k = 0; k < 100 && !(__T.photoBook._last && __T.photoBook._last.book.children.length); k++) await new Promise(z => setTimeout(z, 100));
+    await new Promise(z => setTimeout(z, 1500));
+    const L = __T.photoBook._last; window.__tw = L.days.map(d => d.twin); const out = [], seen = new Set([...L.book.querySelectorAll('img[data-pid]')].map(i => i.dataset.pid));
+    for (const pg of L.book.children) { const gr = pg.querySelector('.pbw-lay'); if (!gr) continue;
+      const g = gr.getBoundingClientRect(), cells = [...gr.querySelectorAll('.pbw-c')], bx = cells.map(c => c.querySelector('.pbw-m').getBoundingClientRect());
+      const top = Math.min(...bx.map(q => q.top)) - g.top, bot = g.bottom - Math.max(...cells.map(c => c.getBoundingClientRect().bottom));
+      const rows = [...gr.querySelectorAll('.pbw-row')].map(rw => { const cs = [...rw.children].map(c => c.getBoundingClientRect()); return [Math.min(...cs.map(c => c.left)) - g.left, g.right - Math.max(...cs.map(c => c.right))]; });
+      const heroImg = cells[0].querySelector('img'), hb = bx[0];
+      const crop = heroImg && heroImg.naturalWidth ? Math.abs(hb.width / hb.height - heroImg.naturalWidth / heroImg.naturalHeight) / (heroImg.naturalWidth / heroImg.naturalHeight) : 0;
+      const tiles = [...gr.querySelectorAll('.pbw-tile .pbw-m')].map(m => { const q = m.getBoundingClientRect(); return Math.round(q.width) + 'x' + Math.round(q.height); });
+      out.push({ n: cells.length, top: Math.round(top), bot: Math.round(bot), rows: rows.map(x => x.map(Math.round)), crop: +crop.toFixed(3), tiles: [...new Set(tiles)], over: Math.round(gr.scrollHeight - gr.clientHeight) }); }
+    return { out, miss: ids.filter(i => !seen.has(i)), tw: window.__tw }; });
+  console.log(JSON.stringify(r));
+  const pages = r.out; ok(pages.length > 0, '사진 쪽이 있어야 해요');
+  ok(r.miss.length === r.tw.reduce((x, y) => x + y, 0), '사진은 빠짐없이 포토북에 들어가요(몇 초 사이 거의 같은 사진만 한 장으로, 판 -484): ' + JSON.stringify(r));
+  ok(pages.every(p => p.over <= 1), '쪽 밖으로 넘치는 사진이 없어요: ' + JSON.stringify(pages.map(p => p.over)));
+  ok(pages.every(p => Math.abs(p.top - p.bot) <= 4), '위아래 여백은 똑같아요: ' + JSON.stringify(pages.map(p => [p.top, p.bot])));
+  ok(pages.every(p => p.rows.every(([l, rr]) => Math.abs(l - rr) <= 3)), '줄마다 양옆 여백이 똑같아요(가운데): ' + JSON.stringify(pages.map(p => p.rows)));
+  ok(pages.every(p => p.crop < 0.03), '큰 사진은 자르지 않아요(칸 모양 = 사진 모양): ' + JSON.stringify(pages.map(p => p.crop)));
+  ok(pages.every(p => p.tiles.length <= 1), '한 쪽의 작은 칸은 모두 같은 크기: ' + JSON.stringify(pages.map(p => p.tiles)));
+  ok(pages.some(p => p.n >= 3), '사진이 많은 곳은 크게 1 + 작게 여러 장: ' + JSON.stringify(pages.map(p => p.n)));
+});
+
 await test('영상 사진은 찍은 곳에서 입체로 일어섬 (판 -499)', async page => {
   await page.goto(BASE + '?my=1'); await sleep(300);
   const src = await page.evaluate(() => [...document.scripts].map(s => s.textContent).join(''));
