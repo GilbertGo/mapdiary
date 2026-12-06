@@ -10,7 +10,7 @@ import { chromium } from 'playwright';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const LEAF = path.join(ROOT, 'tests/node_modules/leaflet/dist');
-const EXPOSE = ['recapAi', 'revPick', 'askCfg', 'askOpen', 'askReady', 'planAgencyOf', 'planTextStart', 'planBasicParse', 'planImportSheet', 'recvSus', 'galTime', 'tsFixFind', 'tsFixUndo', 'carLike', 'bindFind', 'bindMake', 'bindUndo', 'recDaysSet', 'recapSel', 'recapPlan', 'recapOpen', 'photoBook', 'toast', 'phStarSet', 'phGoneTsOf', 'phBest', 'phPrep', 'phFeat', 'galTime', 'tsFixFind', 'tsFixLine', 'tsFixUndo', 'phPickList', 'kanaKo', 'jaRead', 'stayKo', 'famKr', 'postRevName', 'backupSave', 'backupWrite', 'heroFit', 'phEdge', 'phEdgeMake', 'phPreUndo', 'satWire', 'jsAll', 'jsSugs', 'pastTrips', 'albumHeal', 'tsGet', 'tsLoad', 'albumJoin', 'albumJoinUndo', 'joinCands', 'filmAutoSec', 'pfOpen', 'albSugs', 'sugAll', 'tripScanRun', 'pfAlb', 'albumSplitUndo', 'tripFind', 'albumsMergeIn', 'tsLegKind', 'updNote', 'ptSimplify', 'lsRoom', 'trackModesCalc', 'ls', 'lsUse', 'tripGeoThin', 'pfRead', 'pfFind', 'tripHome', 'planNameNear', 'famPick', 'famKr', 'tsDayData', 'addPhotos', 'phDedupe', 'tsSame', 'tripPhotoPick', 'photoDayOf', 'photoAddFiles', 'cloudSync', 'recSig', 'recPack', 'planOwnNear', 'planOwnHero', 'planRealDay', 'planDayOfTs', 'planSeenT', 'planDone', 'tripLocEnd', 'photoReplace', 'photoPlace', 'modeGrid', 'crewGet', 'photoLive', 'icoSvg', 'mateAdd', 'mateList', 'mateDel', 'mateBig', 'origFind', 'origGet', 'origCfg', 'sealRaw', 'openRaw', 'albumDayN', 'dayNameFix', 'albumPlan', 'spotMarkers', 'nmDeclutter', 'gapFill', 'gapUndo', 'trackGaps', 'hzKind', 'planRealSegs', 'tripAutoEnsure', 'albumRoll', 'planPast', 'mapHzArgs', 'destFx', 'cardDistStats', 'trackStats', 'recApply', 'permSheet', 'koNameInfo', 'koPlaceCC', 'koHanjaLoad', 'expWho', 'planAskName', 'permOf', 'permIsV', 'trSet', 'planPhotos', 'filmTripRange', 'filmInset', 'filmAutoStyle', 'photoPut', 'photoDel', 'photoList', 'planSave', 'planDel', 'planAll', 'planMerge', 'errSheet', 'trackAdd', 'trackLoad', 'trackStats', 'trackModes', 'flyFlags', 'planCopy', 'planPack', 'planUnpack', 'backupMake', 'backupLoad', 'goneMark', 'recMerge', 'trRoom', 'trSet', 'autoFix', 'autoSt', 'expCalc', 'expGuess', 'decoSync', 'planHeroAll', 'planHeroTake', 'tripMeSync', 'trLocOne', 'trLoginNeed', 'permIsV0', 'ptMake', 'ptOpen', 'ptWallTs', 'ptRoute', 'cRecordSheet', 'filmSplitSel', 'filmSplitAt', 'filmDirector', 'filmPhotoPlace', 'filmAt', 'FILM_STYLES', 'filmAiHero', 'vtGet', 'koHanjaWire', 'filmPath', 'filmCoverG', 'stepDayFeed', 'guestLink', 'guestDrop', 'shrinkImage', 'mapTiles', 'showPhoto', 'galleryOffer', 'stepSample', 'stepShake', 'gapAuto', 'photoPtsFill', 'ptFixDays'];
+const EXPOSE = ['gvVidUp', 'gvVidUrl', 'vidShrink', 'recapAi', 'revPick', 'askCfg', 'askOpen', 'askReady', 'planAgencyOf', 'planTextStart', 'planBasicParse', 'planImportSheet', 'recvSus', 'galTime', 'tsFixFind', 'tsFixUndo', 'carLike', 'bindFind', 'bindMake', 'bindUndo', 'recDaysSet', 'recapSel', 'recapPlan', 'recapOpen', 'photoBook', 'toast', 'phStarSet', 'phGoneTsOf', 'phBest', 'phPrep', 'phFeat', 'galTime', 'tsFixFind', 'tsFixLine', 'tsFixUndo', 'phPickList', 'kanaKo', 'jaRead', 'stayKo', 'famKr', 'postRevName', 'backupSave', 'backupWrite', 'heroFit', 'phEdge', 'phEdgeMake', 'phPreUndo', 'satWire', 'jsAll', 'jsSugs', 'pastTrips', 'albumHeal', 'tsGet', 'tsLoad', 'albumJoin', 'albumJoinUndo', 'joinCands', 'filmAutoSec', 'pfOpen', 'albSugs', 'sugAll', 'tripScanRun', 'pfAlb', 'albumSplitUndo', 'tripFind', 'albumsMergeIn', 'tsLegKind', 'updNote', 'ptSimplify', 'lsRoom', 'trackModesCalc', 'ls', 'lsUse', 'tripGeoThin', 'pfRead', 'pfFind', 'tripHome', 'planNameNear', 'famPick', 'famKr', 'tsDayData', 'addPhotos', 'phDedupe', 'tsSame', 'tripPhotoPick', 'photoDayOf', 'photoAddFiles', 'cloudSync', 'recSig', 'recPack', 'planOwnNear', 'planOwnHero', 'planRealDay', 'planDayOfTs', 'planSeenT', 'planDone', 'tripLocEnd', 'photoReplace', 'photoPlace', 'modeGrid', 'crewGet', 'photoLive', 'icoSvg', 'mateAdd', 'mateList', 'mateDel', 'mateBig', 'origFind', 'origGet', 'origCfg', 'sealRaw', 'openRaw', 'albumDayN', 'dayNameFix', 'albumPlan', 'spotMarkers', 'nmDeclutter', 'gapFill', 'gapUndo', 'trackGaps', 'hzKind', 'planRealSegs', 'tripAutoEnsure', 'albumRoll', 'planPast', 'mapHzArgs', 'destFx', 'cardDistStats', 'trackStats', 'recApply', 'permSheet', 'koNameInfo', 'koPlaceCC', 'koHanjaLoad', 'expWho', 'planAskName', 'permOf', 'permIsV', 'trSet', 'planPhotos', 'filmTripRange', 'filmInset', 'filmAutoStyle', 'photoPut', 'photoDel', 'photoList', 'planSave', 'planDel', 'planAll', 'planMerge', 'errSheet', 'trackAdd', 'trackLoad', 'trackStats', 'trackModes', 'flyFlags', 'planCopy', 'planPack', 'planUnpack', 'backupMake', 'backupLoad', 'goneMark', 'recMerge', 'trRoom', 'trSet', 'autoFix', 'autoSt', 'expCalc', 'expGuess', 'decoSync', 'planHeroAll', 'planHeroTake', 'tripMeSync', 'trLocOne', 'trLoginNeed', 'permIsV0', 'ptMake', 'ptOpen', 'ptWallTs', 'ptRoute', 'cRecordSheet', 'filmSplitSel', 'filmSplitAt', 'filmDirector', 'filmPhotoPlace', 'filmAt', 'FILM_STYLES', 'filmAiHero', 'vtGet', 'koHanjaWire', 'filmPath', 'filmCoverG', 'stepDayFeed', 'guestLink', 'guestDrop', 'shrinkImage', 'mapTiles', 'showPhoto', 'galleryOffer', 'stepSample', 'stepShake', 'gapAuto', 'photoPtsFill', 'ptFixDays'];
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.json': 'application/json', '.webmanifest': 'application/json', '.txt': 'text/plain; charset=utf-8' };
 
 // 저장소를 /mapdiary/ 주소로 띄움 (GitHub Pages와 같은 모양)
@@ -3792,6 +3792,67 @@ await test('포토북 링크 · 받은 사람도 같은 포토북으로 (판 -48
       await sp.waitForFunction(() => window.__T && __T.photoBook._last && __T.photoBook._last.book.children.length, null, { timeout: 20000 });
       ok(Date.now() - t0 < 9000, '사진을 다 받기 전에 포토북이 열려야 해요(판 -498): ' + (Date.now() - t0) + 'ms'); } finally { await sp.ctx.close(); }
   } finally { await rp.ctx.close(); }
+});
+
+await test('받은 링크·포토북에도 동영상 (판 -504)', async page => {
+  const store = new Map(), vst = new Map(), FS = 'https://firestore.googleapis.com/v1/projects/map-photo-diary/databases/(default)/documents/', ST = 'https://firebasestorage.googleapis.com/v0/b/map-photo-diary.firebasestorage.app/o';
+  const fsRoute = async route => { const req = route.request(), u = req.url(), path = decodeURIComponent(u.slice(FS.length).split('?')[0]);
+    if (req.method() === 'PATCH') { const f = JSON.parse(req.postData() || '{}').fields || {}; store.set(path, f.d ? f.d.stringValue : ''); return route.fulfill({ status: 200, body: '{}', contentType: 'application/json' }); }
+    if (req.method() === 'DELETE') { store.delete(path); return route.fulfill({ status: 200, body: '{}', contentType: 'application/json' }); }
+    if (!store.has(path)) return route.fulfill({ status: 404, body: '{}', contentType: 'application/json' });
+    return route.fulfill({ status: 200, body: JSON.stringify({ fields: { d: { stringValue: store.get(path) } } }), contentType: 'application/json' }); };
+  let auth = 0, badAuth = 0;
+  const stRoute = async route => { const req = route.request(), u = new URL(req.url());
+    if (req.method() === 'POST') { if (!/^Firebase /.test(req.headers()['authorization'] || '')) badAuth++; const name = u.searchParams.get('name'); vst.set(name, { b: req.postDataBuffer(), ct: req.headers()['content-type'] }); return route.fulfill({ status: 200, body: '{}', contentType: 'application/json' }); }
+    const name = decodeURIComponent(u.pathname.split('/o/')[1] || '');
+    if (req.method() === 'DELETE') { vst.delete(name); return route.fulfill({ status: 204, body: '' }); }
+    const f = vst.get(name); if (!f) return route.fulfill({ status: 404, body: '{}' });
+    return route.fulfill({ status: 200, body: f.b, contentType: f.ct }); };
+  const idRoute = r => { auth++; return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ idToken: 'tok', refreshToken: 'rt', localId: 'uidTEST01', expiresIn: '3600' }) }); };
+  const wire = async pg => { await pg.route(u => u.href.startsWith(FS), fsRoute); await pg.route(u => u.href.startsWith(ST), stRoute); await pg.route(u => /identitytoolkit|securetoken/.test(u.href), idRoute); };
+  await wire(page);
+  await page.goto(BASE + '?my=1'); await sleep(800);
+  const url = await page.evaluate(async () => {
+    const set = (k, v) => localStorage.setItem(k, JSON.stringify(v)), id = 'walk_vd1', t0 = new Date('2025-03-10T10:00:00+09:00').getTime(), tr = [];
+    for (let i = 0; i < 40; i++) tr.push([33.59 + i * 0.0003, 130.40 + i * 0.0002, t0 + i * 60000, 10, 1]);
+    set('track:' + id, tr); set('trackName:' + id, '동영상 나들이'); set('walkMode:' + id, 'travel');
+    const cv = document.createElement('canvas'); cv.width = 64; cv.height = 48; const x = cv.getContext('2d');
+    for (let i = 0; i < 2; i++) { x.fillStyle = `hsl(${i * 90},70%,50%)`; x.fillRect(0, 0, 64, 48); const b = await new Promise(z => cv.toBlob(z, 'image/jpeg', .9));
+      await __T.photoPut({ id: 'vp' + i, t: id, ts: t0 + (5 + i * 10) * 60000, lat: 33.59 + i * 0.003, lng: 130.40, blob: b, thumb: cv.toDataURL('image/jpeg', .8) }); }
+    // 진짜 동영상 하나(캔버스 녹화 2초)
+    const c2 = document.createElement('canvas'); c2.width = 160; c2.height = 120; const g = c2.getContext('2d'), st = c2.captureStream(20), type = ['video/webm', 'video/mp4'].find(t => MediaRecorder.isTypeSupported(t));
+    const rec = new MediaRecorder(st, { mimeType: type }), parts = []; rec.ondataavailable = e => parts.push(e.data); let f = 0; const iv = setInterval(() => { g.fillStyle = `hsl(${f++ * 9},70%,50%)`; g.fillRect(0, 0, 160, 120); }, 50);
+    rec.start(); await new Promise(z => setTimeout(z, 2000)); rec.stop(); await new Promise(z => rec.onstop = z); clearInterval(iv);
+    await __T.photoPut({ id: 'vv1', t: id, ts: t0 + 12 * 60000, lat: 33.592, lng: 130.401, v: 1, dur: 2, blob: new Blob(parts, { type }), thumb: cv.toDataURL('image/jpeg', .8) });
+    set('pbBook:' + id, { title: '동영상 포토북', story: '', end: '', dt: [null], cv: '' });
+    return await __T.guestLink({ t: id, hide: 0, ph: 1 });
+  });
+  // 사진·글이 먼저, 동영상은 뒤에서(2초 뒤) 올라가고 본문이 다시 올라가요
+  await page.waitForFunction(() => { const g = (JSON.parse(localStorage.getItem('guestLinks') || '{}') || {}).walk_vd1; return g && g.vd && g.vd.vv1 && g.vd.vv1.vs; }, null, { timeout: 20000 });
+  await sleep(2500);
+  ok(vst.size === 1 && badAuth === 0, '동영상 하나가 창고에 올라가요(익명 로그인 표와 함께): ' + vst.size + '/' + badAuth);
+  const path = [...vst.keys()][0];
+  ok(/^gv\/gv[a-z0-9]+\/uidTEST01\/[a-z0-9]{18}$/.test(path) && /^video\//.test(vst.get(path).ct), '창고 주소는 gv/방/익명 번호/무작위, 종류는 동영상: ' + path + ' ' + vst.get(path).ct);
+  const rp = await newPage(); await wire(rp);
+  try {
+    await rp.goto(url.replace(/^.*?\?/, BASE + '?').replace('#', '&pb=1#'));
+    await rp.waitForFunction(() => window.__T && __T.photoBook._last && __T.photoBook._last.book.children.length, null, { timeout: 30000 });
+    const r = await rp.evaluate(async () => { const L = __T.photoBook._last, vids = [...L.book.querySelectorAll('video')];
+      // 동영상이 든 쪽으로 넘겨요
+      const pg = vids[0] && vids[0].closest('.pbw-pg'), b = L.book; if (pg) { b.scrollLeft = pg.offsetLeft; await new Promise(z => setTimeout(z, 1500)); }
+      return { n: vids.length, src: vids[0] ? vids[0].getAttribute('src') || '' : '', ph: L.days.flatMap(d => d.pick).filter(p => !p.v).length }; });
+    ok(r.n === 1, '받은 포토북에 동영상 칸이 있어요: ' + JSON.stringify(r));
+    ok(r.src.includes(encodeURIComponent(path)) && r.src.includes('alt=media'), '동영상 쪽에 오면 창고 주소로 바로 재생해요(통째로 받지 않음): ' + r.src.slice(0, 160));
+    ok(r.ph === 2, '사진은 그대로 2장: ' + r.ph);
+    const mine = await rp.evaluate(() => Object.keys(localStorage).filter(k => /^guestLinks$|^track:/.test(k)).length);
+    ok(mine === 0, '받은 쪽 MPD 자료는 안 건드려요: ' + mine);
+    noErr(rp, '동영상 링크');
+  } finally { await rp.ctx.close(); }
+  // 보낸 사람이 동영상을 지우면 창고에서도 지워요
+  await page.evaluate(async () => { await __T.photoDel('vv1'); await __T.guestLink({ t: 'walk_vd1', hide: 0, ph: 1 }); });
+  ok(vst.size === 0, '지운 동영상은 창고에서도 지워요: ' + vst.size);
+  const src = await page.evaluate(() => [...document.scripts].map(s => s.textContent).join(''));
+  ok(/const gvVidNet = \(\) =>/.test(src) && /GV_VID_MAX_S = 300/.test(src), '데이터 요금·긴 동영상 막는 코드가 빠졌어요');
 });
 
 await test('영상 사진은 찍은 곳에서 입체로 일어섬 (판 -499)', async page => {
