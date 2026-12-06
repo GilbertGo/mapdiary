@@ -4601,9 +4601,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.12.07-511-pbteaser2';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.12.07-512-pbhow';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "포토북 예고편에는 표지 사진을 안 써요 · 바로 뒤 카톡 카드에서 처음 공개돼요 · 카톡 카드 둘째 줄은 깜짝 선물 안내가 잘리지 않게 짧게";
+const UI_NOTES = "포토북 그림 예고편은 뺐어요 · 보내는 글과 카톡 카드에 보는 법을 담았어요 · 와이파이에서 선명하게 보기와 동영상 보기 안내 · 동영상이 링크에 얼마나 올라갔는지 보내기 창에 보여요";
 window.MPD_VER = UI_VER;
 // 판 -296 (사용자 'MPD는 좀 불안해, 가끔씩 딴 화면으로 바뀌고 사진도 바뀌고'): 화면을 한 번이라도 만졌으면 앱이 저절로 다시 불러오지 않아요
 var MD_TOUCHED = false;
@@ -12333,68 +12333,40 @@ async function photoBook(t, plan) {
   // 판 -488 📖 포토북 링크 (사용자 '뚱꼬떡이 감동할 만한 웹 포토북을 하나 만들어 봅시다' → 큐슈): 위 오른쪽 보내기 = 링크 하나.
   //   '들어와서 보기' 링크(guestLink, 잠근 사진 1280px)에 &pb=1을 붙여 받은 사람도 이 웹 포토북으로 바로 열려요. 제목·AI 글·뺀 사진·표지는 pbBook:{기록}에 남겨 같이 보내요
   //   동영상은 아직 안 실려요(올릴 창구가 있어야 함) — 받은 쪽은 사진만. 계획 포토북은 예전대로 PDF
-  // 판 -510 (사용자 '포토북 보내기 전에 예고편 보내서 관심끌고, 재밋게보는 팁을 주자' → 1·2·3 '네'): 보내기 창 = ① 예고편 그림(흐린 사진 셋 + '곧 도착해요', 링크 없음) ② 카톡 카드는 이 여행 대표 사진·이름·날짜 ③ 글에 보는 팁
+  // 판 -510·-512 (사용자 '예고를 보내서 궁금함 자극 · 화질좋게 보는법 · 동영상 보는법 등을 설명해주려고' → '예고 보내지 말고 알려주는 방법을 써'): 그림 예고편은 뺌.
+  //   보내는 글·카톡 카드에 궁금하게 하는 한 줄 + 보는 법(와이파이에서 선명·동영상 소리·카톡에서 동영상이 안 나오면 다른 브라우저) · 받은 사람 표지에도 처음 한 번
   const pbHas3 = () => !plan && days.some(d => d.segs.length);
-  const pbTip = () => pbHas3() ? '옆으로 넘겨 보세요 · 끝까지 가면 깜짝 선물이 있어요(소리 켜고)' : '옆으로 넘겨 보세요 · 지도·사진은 톡 누르면 크게 봐요';
-  async function tzPick() {   // 예고편 사진 셋: 표지 → 날마다 좋은 사진(밖 풍경·별표·점수) · 집 둘레 5km 사진은 빼요(집을 모르면 위치로 가리지 않음)
-    let home = null; try { home = await homeGuess(); } catch {}
-    const ok = r => r && r.rec && !r.v && !XS.has(String(r.id)) && (!home || (realLL(r) && dist(r.la, r.ln, home[0], home[1]) > 5000));
-    const sc = r => { const f = fOf(r); return (f && f.sky > .4 ? 1 : 0) + fSc(f) + (r.m || r.rec.star ? .5 : 0); };
-    // 판 -511 (사용자 카톡 캡처: 예고편 가운데 사진 = 바로 뒤 카톡 카드 사진): 표지는 '공개' 때 보여 줄 사진이라 예고편에 안 써요(표지밖에 없을 때만)
-    const out = [], byDay = days.map(d => d.ph.filter(r => ok(r) && r !== cover && !twin(r, cover)).sort((a, b) => sc(b) - sc(a)));
-    for (let k = 0; out.length < 3 && k < 12; k++) for (const D of byDay) { const r = D[k]; if (r && out.length < 3 && !out.includes(r) && !(out.some(o => twin(o, r)))) out.push(r); }
-    if (!out.length && ok(cover)) out.push(cover);
-    return out;
-  }
-  async function tzDraw(L) {   // 1080×1350 그림 · 흐리게는 작게 줄였다 늘려서(아이폰 사파리는 canvas filter가 안 돼요)
-    const bms = (await Promise.all(L.map(bmOf))).filter(Boolean); if (!bms.length) return null;
-    const soft = (bm, w) => { const c = document.createElement('canvas'), s = w / bm.width; c.width = Math.max(4, Math.round(w)); c.height = Math.max(4, Math.round(bm.height * s)); const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(bm, 0, 0, c.width, c.height); return c; };
-    const W2 = 1080, H2 = 1350, c = document.createElement('canvas'); c.width = W2; c.height = H2; const g = c.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
-    { const s0 = soft(bms[0], 28), s = Math.max(W2 / s0.width, H2 / s0.height); g.drawImage(s0, (W2 - s0.width * s) / 2, (H2 - s0.height * s) / 2, s0.width * s, s0.height * s); g.fillStyle = 'rgba(12,16,22,.62)'; g.fillRect(0, 0, W2, H2); }
-    const card = (bm, cx, cy, w, h, deg) => { const src = soft(bm, 70); g.save(); g.translate(cx, cy); g.rotate(deg * Math.PI / 180);
-      g.shadowColor = 'rgba(0,0,0,.55)'; g.shadowBlur = 44; g.shadowOffsetY = 18; g.fillStyle = '#fff'; g.beginPath(); g.roundRect(-w / 2, -h / 2, w, h, 20); g.fill(); g.shadowColor = 'transparent';
-      const p = 18, iw = w - 2 * p, ih = h - 2 * p, s = Math.max(iw / src.width, ih / src.height); g.beginPath(); g.roundRect(-w / 2 + p, -h / 2 + p, iw, ih, 10); g.clip();
-      g.drawImage(src, -src.width * s / 2, -h / 2 + p + (ih - src.height * s) / 2.4, src.width * s, src.height * s); g.fillStyle = 'rgba(255,255,255,.08)'; g.fillRect(-w / 2, -h / 2, w, h); g.restore(); };
-    const n = bms.length, cy = 650, cw = 470, ch = 590;
-    if (n >= 3) { card(bms[1], 330, cy + 30, cw, ch, -11); card(bms[2], 750, cy + 30, cw, ch, 10); } else if (n === 2) card(bms[1], 700, cy + 20, cw, ch, 9);
-    card(bms[0], n === 2 ? 420 : 540, cy, cw + 30, ch + 40, n === 2 ? -6 : -2);
-    g.textAlign = 'center'; g.fillStyle = CO; g.font = `800 30px ${F}`; g.fillText('C O M I N G   S O O N', W2 / 2, 128);
-    let fs = 66; g.font = `800 ${fs}px ${F}`; while (fs > 40 && g.measureText(S.title).width > W2 - 140) { fs -= 2; g.font = `800 ${fs}px ${F}`; }
-    let tt = S.title; while (tt.length > 2 && g.measureText(tt).width > W2 - 140) tt = tt.slice(0, -2) + '…';
-    g.fillStyle = '#fff'; g.shadowColor = 'rgba(0,0,0,.5)'; g.shadowBlur = 16; g.fillText(tt, W2 / 2, 128 + 30 + fs);
-    g.font = `800 56px ${F}`; g.fillText('포토북이 곧 도착해요', W2 / 2, 1118);
-    g.shadowBlur = 0; g.fillStyle = 'rgba(255,255,255,.78)'; g.font = `600 32px ${F}`; g.fillText([nn || range, `사진 ${allPh.length}장`].filter(Boolean).join('  ·  '), W2 / 2, 1182);
-    g.fillStyle = 'rgba(255,255,255,.5)'; g.font = `600 24px ${F}`; g.fillText('Map Photo Diary', W2 / 2, H2 - 44);
-    return new Promise(z => c.toBlob(z, 'image/jpeg', .9));
-  }
+  const pbNV = () => days.reduce((s, d) => s + d.pick.filter(r => r.v).length, 0);
+  const pbHow = nV => [`📶 와이파이에서 열면 사진${nV ? '·동영상' : ''}이 선명하고 빨라요`, '🖼 흐린 사진은 잠깐 기다리면 선명해져요 · 톡 누르면 크게',
+    ...(nV ? ['▶ 동영상은 누르면 소리와 함께 크게 · 카톡 안에서 안 나오면 오른쪽 위 ⋮ → 다른 브라우저로 열기'] : []),
+    pbHas3() ? '🎁 옆으로 넘기다 끝까지 가면 깜짝 선물이 있어요(소리 켜고)' : '👉 옆으로 넘겨 보세요'];
   const pbShare = async () => {
     if (plan) return send();
-    const nPh = days.reduce((s, d) => s + d.pick.filter(r => !r.v).length, 0), nV = days.reduce((s, d) => s + d.pick.filter(r => r.v).length, 0);
-    const out = async url => { const txt = `📖 ${S.title}\n${range}${nn ? ' · ' + nn : ''} · 사진 ${nPh}장\n👉 ${pbTip()}\n${url}`;
+    const nPh = days.reduce((s, d) => s + d.pick.filter(r => !r.v).length, 0), nV = pbNV();
+    const head = `📖 ${S.title} 포토북이 왔어요`, sub = [range, nn, `사진 ${nPh}장`, nV ? `동영상 ${nV}개` : ''].filter(Boolean).join(' · ');
+    const out = async url => { const txt = [head, sub, '', '이렇게 보면 더 좋아요', ...pbHow(nV), '', '👉 ' + url].join('\n');
       try { if (navigator.share) { await navigator.share({ text: txt }); return; } }   /* 판 -493 title을 같이 주면 카톡이 제목을 두 번 붙여요 */ catch (e) { if (e && e.name === 'AbortError') return; }
       let ok = false; try { await navigator.clipboard.writeText(txt); ok = true; } catch {}
       const inp = el('input', { value: url, readonly: true, style: 'width:100%;font-size:14px;padding:10px;border-radius:10px;border:1px solid #DDE3E8' });
-      const sh = labSheet('포토북 링크', el('div', { class: 'sub', style: 'font-size:13.5px;margin-bottom:10px', text: ok ? '링크를 복사했어요 · 카톡·문자에 붙여 넣으면 받은 사람도 이 포토북을 넘겨 봐요' : '아래 링크를 길게 눌러 복사해 보내 주세요' }), inp,
+      const sh = labSheet('포토북 링크', el('div', { class: 'sub', style: 'font-size:13.5px;margin-bottom:10px', text: ok ? '보는 법과 링크를 복사했어요 · 카톡·문자에 붙여 넣으면 받은 사람도 이 포토북을 넘겨 봐요' : '아래 링크를 길게 눌러 복사해 보내 주세요' }), inp,
         el('button', { class: 'btn primary full', type: 'button', style: 'margin-top:10px', text: '복사', onclick: () => navigator.clipboard.writeText(txt).then(() => toast('복사했어요'), () => { inp.select(); }) })); sh.style.zIndex = 4450; };
     if (GV) return out(location.href);
     if (!navigator.onLine) return failSheet('포토북 링크를 만들지 못했어요', '인터넷이 연결되어 있지 않아요', ['와이파이나 데이터를 켜고 위 오른쪽 보내기를 다시 눌러 주세요']);
     let url = null, kimg = null;
     const st = el('div', { class: 'sub', style: 'font-weight:700', text: '🔗 포토북 링크를 만드는 중…' });
-    const kb = kakaoOK() ? kakaoBtn(() => { if (!url) return; try { const r = Kakao.Share.sendDefault({ objectType: 'feed', content: { title: `📖 ${S.title}`, description: `${[nn || range, `사진 ${nPh}장`].filter(Boolean).join(' · ')}\n${pbHas3() ? '끝까지 넘기면 깜짝 선물이 있어요 🎁' : '옆으로 넘기며 보세요'}`, imageUrl: kimg ? kimg.url : APP_BASE.replace(/[^/]*$/, '') + 'og.png', imageWidth: kimg ? kimg.width : 1200, imageHeight: kimg ? kimg.height : 630, link: { mobileWebUrl: url, webUrl: url } }, buttons: [{ title: '포토북 넘겨 보기', link: { mobileWebUrl: url, webUrl: url } }] }); if (r && r.catch) r.catch(() => {}); } catch (e) { toast('⚠ 카카오톡을 못 열었어요 · 아래 ‘다른 앱으로 보내기’를 써 주세요'); } }, '카카오톡으로 포토북 보내기') : null;
+    // 카톡 카드는 글이 두 줄만 보여요: 첫 줄 숫자, 둘째 줄 가장 중요한 보는 법 하나(나머지는 받은 사람이 열면 표지에)
+    const kb = kakaoOK() ? kakaoBtn(() => { if (!url) return; try { const r = Kakao.Share.sendDefault({ objectType: 'feed', content: { title: `📖 ${S.title}`, description: `${[nn || range, `사진 ${nPh}장`, nV ? `동영상 ${nV}개` : ''].filter(Boolean).join(' · ')}\n와이파이에서 열면 ${nV ? '사진·동영상이' : '사진이'} 선명해요`, imageUrl: kimg ? kimg.url : APP_BASE.replace(/[^/]*$/, '') + 'og.png', imageWidth: kimg ? kimg.width : 1200, imageHeight: kimg ? kimg.height : 630, link: { mobileWebUrl: url, webUrl: url } }, buttons: [{ title: '포토북 넘겨 보기', link: { mobileWebUrl: url, webUrl: url } }] }); if (r && r.catch) r.catch(() => {}); } catch (e) { toast('⚠ 카카오톡을 못 열었어요 · 아래 ‘다른 앱으로 보내기’를 써 주세요'); } }, '카카오톡으로 포토북 보내기') : null;
     const other = el('button', { class: kb ? 'btn line full' : 'btn primary full', type: 'button', text: kb ? '다른 앱으로 보내기 · 링크 복사' : '📖 포토북 보내기', onclick: () => url && out(url) });
-    const tzImg = el('img', { alt: '예고편', style: 'width:100%;aspect-ratio:4/5;object-fit:cover;border-radius:14px;display:block;background:#2B3440' });
-    const tzNote = el('div', { class: 'sub', style: 'font-size:13px', text: '흐린 사진 셋과 ‘곧 도착해요’만 가요 · 링크가 없어 포토북은 아직 못 열어요' });
-    const tzBtn = el('button', { class: 'btn line full', type: 'button', text: '🎬 예고편 먼저 보내기', disabled: true });
-    const tzBox = el('div', { class: 'stack', style: 'gap:8px' }, el('div', { style: 'width:62%;margin:0 auto' }, tzImg), tzBtn, tzNote);
-    let tzBlob = null;
-    tzBtn.onclick = async () => { if (!tzBlob) return; const f = new File([tzBlob], `MPD_teaser_${Date.now()}.jpg`, { type: 'image/jpeg' }), text = `📖 ${S.title} 포토북이 곧 도착해요\n어디가 나올지 맞혀 보세요 😉`;
-      try { if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], text }); tzNote.textContent = '예고편을 보냈다면, 조금 뒤 아래에서 포토북을 보내 주세요'; return; } } catch (e) { if (e && e.name === 'AbortError') return; }
-      if (IN_KAKAO) return failSheet('예고편을 보내지 못했어요', '카카오톡 안 브라우저는 그림을 보내거나 저장할 수 없어요', ['오른쪽 위 ⋮ → 다른 브라우저로 열기를 누른 뒤 다시 보내 주세요']);
-      savePhotoBlob(tzBlob, f.name); toast('예고편 그림을 저장했어요 · 카톡에 사진으로 보내 주세요', false, 5000); };
-    const sh = labSheet('포토북 보내기', el('div', { class: 'sub', style: 'font-size:13.5px', text: '예고편으로 먼저 궁금하게 만들고, 나중에 포토북을 보내 보세요' }), tzBox, el('div', { style: 'height:1px;background:#E6EAEE;margin:4px 0' }), st, ...(kb ? [kb] : []), other);
+    const how = el('div', { class: 'pb-how' }, el('div', { class: 'pb-how-h', text: '받은 사람에게 이렇게 알려 줘요(보내는 글·포토북 첫 장)' }), ...pbHow(nV).map(x => el('div', { text: x })));
+    const vst = el('div', { class: 'sub', style: 'font-size:13px' });
+    const vPaint = () => { if (!nV) return; const g = (ls.get('guestLinks', {}) || {})[t] || {}, up = Object.values(g.vd || {}).filter(q => q && q.vs).length, skip = Object.values(g.vd || {}).filter(q => q && q.x).length;
+      vst.textContent = up + skip >= nV ? (skip ? `동영상 ${up}개가 링크에 들어갔어요 · ${skip}개는 너무 길거나 커서 빠져요` : `동영상 ${up}개가 링크에 들어갔어요`)
+        : gvVidNet() ? `동영상 ${nV}개를 뒤에서 올리는 중이에요(${up}/${nV}) · 다 올라가기 전에 연 사람은 그 동영상이 첫 장면으로만 보여요`
+        : `동영상 ${nV}개는 와이파이에 연결되면 올라가요 · 그 전에 연 사람은 첫 장면으로만 보여요`; };
+    const sh = labSheet('포토북 보내기', how, st, vst, ...(kb ? [kb] : []), other);
     sh.style.zIndex = 4400;
     [kb, other].forEach(b => b && (b.disabled = true));
-    (async () => { try { const L = await tzPick(); tzBlob = L.length ? await tzDraw(L) : null; } catch {} if (!tzBlob) { tzBox.remove(); return; } tzImg.src = uOf(tzBlob); tzBtn.disabled = false; })();
+    const vT = setInterval(() => { if (!sh.isConnected) return clearInterval(vT); vPaint(); }, 3000); vPaint();
     const kPrep = async () => { if (!kb || !cover) return; try { const bm = await bmOf(cover); if (!bm) return; const s = Math.min(1, 1280 / Math.max(bm.width, bm.height)), c = document.createElement('canvas'); c.width = Math.round(bm.width * s); c.height = Math.round(bm.height * s); c.getContext('2d').drawImage(bm, 0, 0, c.width, c.height);
       const jb = await new Promise(z => c.toBlob(z, 'image/jpeg', .88)); const up = await Kakao.Share.uploadImage({ file: [new File([jb], 'book.jpg', { type: 'image/jpeg' })] }); kimg = up && up.infos && up.infos.original || null; } catch {} };
     const B = { title: S.title, story: S.story || '', end: S.end || '', dt: days.map(d => d.aiX || d.aiT ? [d.aiT ? d.title || '' : '', d.text || '', d.aiT ? 1 : 0] : null), mc: days.map(d => (d.mosAI || []).map(r => String(r.rec ? r.rec.id : r.id))), nm: Object.fromEntries([...NM].filter(([, v]) => v && v.n).slice(0, 300).map(([k, v]) => [k, [v.n, v.src || '']])), /* 판 -494 찾아 둔 곳 이름도 같이(받은 사람이 몇 분씩 다시 찾지 않게) */  nv: 3, cv: cover && cover.rec ? String(cover.rec.id) : '' };
@@ -12405,8 +12377,7 @@ async function photoBook(t, plan) {
     const [u0] = await Promise.all([mk, kPrep()]);
     if (!u0) { st.textContent = '⚠ 포토북 링크를 못 만들었어요'; return failSheet('포토북 링크를 만들지 못했어요', /fs 429|RESOURCE|quota/i.test(why) ? '오늘 서버 사용량이 다 찼어요(무료 한도)' : `서버에 올리다 멈췄어요${why ? ` (${why.slice(0, 40)})` : ''}`, ['잠시 뒤 위 오른쪽 보내기를 다시 눌러 주세요 · 이미 올린 사진은 다시 안 올려요', '그래도 안 되면 알려 주세요(오류 기록은 저절로 보내요)']); }
     url = addQuery(u0, '&pb=1');
-    st.textContent = '✅ 포토북을 보낼 준비가 됐어요' + (kb && !kimg ? ' · 카드에 사진 없이 가요' : ''); [kb, other].forEach(b => b && (b.disabled = false));
-    if (nV) toast(`동영상 ${nV}개는 아직 링크에 안 들어가요 · 받은 사람에겐 사진만 보여요`, true, 5000);
+    st.textContent = '✅ 포토북을 보낼 준비가 됐어요' + (kb && !kimg ? ' · 카드에 사진 없이 가요' : ''); [kb, other].forEach(b => b && (b.disabled = false)); vPaint();
   };
   const row = (txt, on) => el('button', { class: 'n-row', style: 'width:100%;border:none;font:inherit;font-weight:600;text-align:left', onclick: on }, txt);
   // 판 -486 (사용자 태안 포토북 — AI 열쇠가 없으면 손글씨 메모·와이파이 안내·인터넷 그림이 그대로 들어감): ⋯ '넣을 사진 고르기' — 누르면 빼기/다시 넣기, 사진 자체는 그대로(이 포토북에서만)
@@ -12449,6 +12420,7 @@ async function photoBook(t, plan) {
 .pbw-dot{display:block;width:12px;height:12px;border-radius:50%;background:#FF6B4A;border:2.5px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.35);transform:translate(-6px,-6px)}.pbw-dot.pop{animation:pbwDot .35s ease-out}@keyframes pbwDot{from{opacity:0;transform:translate(-6px,-6px) scale(.2)}to{opacity:1;transform:translate(-6px,-6px) scale(1)}}
 .pbw-s{font-size:14.5px;opacity:.92;margin-top:4px}
 .pbw-chips{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}.pbw-chips span{background:rgba(255,255,255,.22);backdrop-filter:blur(6px);border-radius:99px;padding:6px 12px;font-size:13px;font-weight:700}
+.pb-how{background:#F4F6F8;border-radius:14px;padding:12px 14px;font-size:13.5px;line-height:1.5;color:#2B3A48;display:flex;flex-direction:column;gap:4px}.pb-how-h{font-weight:800;color:#1B2B3A;margin-bottom:2px}
 .pbw-tip{margin-top:16px;display:inline-flex;flex-direction:column;gap:3px;background:rgba(0,0,0,.42);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);border-radius:14px;padding:10px 14px;font-size:13.5px;font-weight:600;line-height:1.45;color:#fff}
 .pbw-swipe{position:absolute;right:22px;bottom:calc(58px + env(safe-area-inset-bottom));color:#fff;font-size:13px;opacity:.85}
 .pbw-cmap{position:absolute;left:14px;right:14px;bottom:calc(86px + env(safe-area-inset-bottom));height:32vh;min-height:200px;margin:0;box-shadow:0 8px 28px rgba(0,0,0,.35);border:2px solid rgba(255,255,255,.85)}
@@ -12654,7 +12626,7 @@ async function photoBook(t, plan) {
     { const cv = sec(cover ? imgOf(cover, 'pbw-bg') : null, el('div', { class: 'pbw-shade' }),
         el('div', { class: 'pbw-ct' }, el('div', { class: 'pbw-k', text: 'PHOTO BOOK' }), el('div', { class: 'pbw-t', text: S.title }), el('div', { class: 'pbw-s', text: [range, S.sub].filter(Boolean).join('  ·  ') }),
           el('div', { class: 'pbw-chips' }, allPh.length ? el('span', { text: `사진 ${allPh.length}` }) : null, nV ? el('span', { text: `▶ 동영상 ${nV}` }) : null),
-          tipOn() ? el('div', { class: 'pbw-tip' }, el('div', { text: '👉 옆으로 넘겨 보세요' }), el('div', { text: '🗺 지도·사진은 톡 누르면 크게' }), pbHas3() ? el('div', { text: '🎁 끝까지 가면 깜짝 선물 · 소리 켜고' }) : null) : null),
+          tipOn() ? el('div', { class: 'pbw-tip' }, ...['👉 옆으로 넘겨 보세요 · 사진·지도는 톡 누르면 크게', '🖼 흐린 사진은 잠깐 기다리면 선명해져요', ...(nV ? ['▶ 동영상은 누르면 소리와 함께 크게'] : []), ...(nV && IN_KAKAO ? ['동영상이 안 나오면 오른쪽 위 ⋮ → 다른 브라우저로 열기'] : []), ...(pbHas3() ? ['🎁 끝까지 가면 깜짝 선물 · 소리 켜고'] : [])].map(x => el('div', { text: x }))) : null),
         tipOn() ? null : el('div', { class: 'pbw-swipe', text: '옆으로 넘겨 보세요 →' })); cv.style.background = '#2B3440'; cv.classList.add('full'); if (cover) cv.firstChild.onclick = () => big(cover);
       // 판 -494 (사용자 '여행의 맨 첫 번째 사진에는 전체 경로를 보여주고 … 사진들도 좀 배치'): 표지 아래에 여행 전체 길 지도 — 길이 처음부터 그려지며 날마다 그날 대표 사진 동그라미가 톡
       const allSegs = days.flatMap(d => d.segs), ph = days.flatMap((d, di) => (d.mos && d.mos.length ? d.mos.slice(0, 2) : [d.hero]).filter(r => r && realLL(r)).map(r => ({ la: r.la, ln: r.ln, ts: r.ts, r, day: di })));
@@ -12750,7 +12722,7 @@ async function photoBook(t, plan) {
   prog.className = 'pbw-prog'; prog.removeAttribute('style');
   bg.append(book, el('div', { class: 'pbw-top' }, ib('닫기', 'x', close), el('span', { style: 'flex:1' }), ib('보내기', 'share', pbShare), ib('더보기', 'more', more)), pill, prog, wait);
   document.body.append(bg);
-  photoBook._last = { days, S, capFor, book, pdfPages, share: pbShare, tzPick, tzDraw, cover: () => cover };   // 시험이 들여다봄
+  photoBook._last = { days, S, capFor, book, pdfPages, share: pbShare, cover: () => cover };   // 시험이 들여다봄
   await fillNames(false); webBuild();   // 판 -482: 웹 포토북을 바로(PDF는 보내기·저장 때). 기억해 둔 이름으로 먼저, 모르는 곳은 인터넷으로 찾아 다시
   const more2 = await fillNames(true);
   if (trBotKey()) aiWrite(); else if (more2) { S.stale = true; webBuild(); }

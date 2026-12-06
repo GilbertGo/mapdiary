@@ -3796,7 +3796,7 @@ await test('포토북 링크 · 받은 사람도 같은 포토북으로 (판 -48
     ok(r.badge === 0, '사진 위 곳 번호는 안 보여요(판 -492): ' + r.badge);
     // 판 -510 받은 사람이 처음 열면 표지에 보는 팁 · 넘기면 사라지고 다시 열 땐 안 나와요
     const tip = await rp.evaluate(() => ({ L: [...document.querySelectorAll('.pbw-tip > div')].map(x => x.textContent), sw: document.querySelectorAll('.pbw-swipe').length }));
-    ok(tip.L.length === 3 && /깜짝 선물/.test(tip.L[2]) && tip.sw === 0, '받은 사람 첫 열기엔 표지에 보는 팁 셋(판 -510): ' + JSON.stringify(tip));
+    ok(tip.L.length === 3 && /흐린 사진/.test(tip.L[1]) && /깜짝 선물/.test(tip.L[2]) && tip.sw === 0, '받은 사람 첫 열기엔 표지에 보는 법(판 -512): ' + JSON.stringify(tip));
     ok(r.book && r.title === '뚱꼬떡 큐슈 대작전', '받은 링크가 포토북으로 열리고 보낸 제목이 보여야 해요: ' + JSON.stringify(r));
     ok(r.picks.length === 5 && !r.picks.some(id => /k1_2/.test(id)), '보낸 사람이 뺀 사진은 받은 쪽에서도 빠져요: ' + JSON.stringify(r));
     noErr(rp, '포토북 링크');
@@ -3823,14 +3823,14 @@ await test('포토북 링크 · 받은 사람도 같은 포토북으로 (판 -48
       await sp.waitForFunction(() => window.__T && __T.photoBook._last && __T.photoBook._last.book.children.length, null, { timeout: 20000 });
       ok(Date.now() - t0 < 9000, '사진을 다 받기 전에 포토북이 열려야 해요(판 -498): ' + (Date.now() - t0) + 'ms'); } finally { await sp.ctx.close(); }
   } finally { await rp.ctx.close(); }
-  // 판 -510 보내는 쪽: 보내기 창 = 예고편 그림(1080×1350, 사진 셋, 뺀 사진 안 씀) + 링크 단추
-  const sd = await page.evaluate(async () => { await __T.photoBook('album_kyu'); const L = __T.photoBook._last, ph = await L.tzPick(), b = await L.tzDraw(ph), bm = await createImageBitmap(b);
-    L.share(); const t0 = Date.now(); let st = ''; while (Date.now() - t0 < 25000) { const im = document.querySelector('.sheet img[alt="예고편"]'), btn = [...document.querySelectorAll('.sheet button')].find(x => /링크 복사|포토북 보내기/.test(x.textContent)), tz = [...document.querySelectorAll('.sheet button')].find(x => /예고편/.test(x.textContent));
-      if (im && im.src && btn && !btn.disabled && tz && !tz.disabled) { st = 'ok'; break; } await new Promise(z => setTimeout(z, 200)); }
-    return { n: ph.length, cv: ph.includes(L.cover()), hid: ph.some(r => /k1_2/.test(String(r.id))), w: bm.width, h: bm.height, type: b.type, st, head: [...document.querySelectorAll('.sheet h2')].map(x => x.textContent), z: +getComputedStyle(document.querySelector('.sheet').parentElement).zIndex }; });
-  ok(sd.n === 3 && !sd.cv && !sd.hid && sd.w === 1080 && sd.h === 1350 && sd.type === 'image/jpeg', '예고편 그림은 사진 셋으로 1080×1350(판 -510): ' + JSON.stringify(sd));
-  ok(sd.st === 'ok' && sd.head.includes('포토북 보내기') && sd.z > 4300, '보내기 창이 포토북 위에 뜨고 예고편·링크 단추가 켜져요(판 -510): ' + JSON.stringify(sd));
-  noErr(page, '포토북 예고편');
+  // 판 -512 보내는 쪽: 그림 예고편 없이 보내기 창에 보는 법 · 링크 단추가 켜지고 · 창이 포토북 위
+  const sd = await page.evaluate(async () => { await __T.photoBook('album_kyu'); const L = __T.photoBook._last; let txt = ''; navigator.share = async o => { txt = o.text; };
+    L.share(); const t0 = Date.now(); let st = ''; while (Date.now() - t0 < 25000) { const btn = [...document.querySelectorAll('.sheet button')].find(x => /링크 복사|^📖 포토북 보내기/.test(x.textContent)); if (btn && !btn.disabled) { st = 'ok'; btn.click(); break; } await new Promise(z => setTimeout(z, 200)); }
+    await new Promise(z => setTimeout(z, 300));
+    return { st, how: (document.querySelector('.pb-how') || {}).textContent || '', teaser: !!document.querySelector('.sheet img[alt="예고편"]'), txt, z: +getComputedStyle(document.querySelector('.pb-how').closest('.sheet-bg')).zIndex }; });
+  ok(sd.st === 'ok' && !sd.teaser && /와이파이/.test(sd.how) && sd.z > 4300, '보내기 창: 예고편 그림 없이 보는 법·링크 단추, 포토북 위(판 -512): ' + JSON.stringify(sd));
+  ok(/이렇게 보면 더 좋아요/.test(sd.txt) && /와이파이/.test(sd.txt) && /흐린 사진/.test(sd.txt) && /&pb=1/.test(sd.txt), '보내는 글에 보는 법과 링크(판 -512): ' + sd.txt);
+  noErr(page, '포토북 보내기');
 });
 
 // ─── 판 -505: 여행을 열면 그 날 사진첩 동영상을 앱이 찾아 넣고 여행 결과에 보여요 (사용자 '여기도 동영상 넣자 · 찾아서 넣어줘' → '앱기능을 그렇게 설계하란 얘기') ───
