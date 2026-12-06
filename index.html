@@ -4645,9 +4645,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.12.07-518-updfix';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.12.07-519-moments';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "앱이 예전 판으로 되돌아가던 것을 고쳤어요 · 받아 둔 새 판이 지워지지 않게 따로 두고, 없어졌으면 다시 받아요";
+const UI_NOTES = "보낸 여행 링크를 일행이 열면 우리 얼굴이 나온 단체 사진과 웃는 순간이 날마다 먼저 보여요(사진은 AI가 골라요)";
 window.MPD_VER = UI_VER;
 // 판 -296 (사용자 'MPD는 좀 불안해, 가끔씩 딴 화면으로 바뀌고 사진도 바뀌고'): 화면을 한 번이라도 만졌으면 앱이 저절로 다시 불러오지 않아요
 var MD_TOUCHED = false;
@@ -4912,7 +4912,9 @@ async function guestPut(g, prog) {
     } catch {}
     all[t] = st; ls.set('guestLinks', all);   // 중간에 끊겨도 올린 사진은 다시 안 올려요
   }
-  const man = { v: 1, t, kv, at: Date.now(), ph: phs.filter(p => st.ph[String(p.id)]).map(p => { const z = inZone && inZone(p.lat, p.lng); const q = st.ph[String(p.id)];
+  // 판 -519 우리가 나온 장면: 사진마다 AI 판단(중계, 이 휴대폰에 기억) — 못 받으면 없이 보내요(받는 쪽은 예전 화면)
+  let ai = null; if (st.phOn && phs.length) { try { const r0 = await aiPickFor(t, phs.filter(p => st.ph[String(p.id)])); if (r0) ai = r0; } catch {} }
+  const man = { v: 1, t, kv, at: Date.now(), ...(ai ? { ai } : {}), ph: phs.filter(p => st.ph[String(p.id)]).map(p => { const z = inZone && inZone(p.lat, p.lng); const q = st.ph[String(p.id)];
     return Object.assign({ id: String(p.id), t: p.t, ts: p.ts, lat: z ? null : p.lat, lng: z ? null : p.lng, m: p.m || '', th: p.thumb || '', h: q.h, n: q.n }, p.ots ? { ots: p.ots } : {}, p.tq ? { tq: String(p.tq) } : {}, p.gs ? { gs: 1 } : {}, ORIG_URL && os.og && os.og[String(p.id)] === 1 ? { o: 1 } : {}); }).concat(vds.filter(p => st.vd && st.vd[String(p.id)] && st.vd[String(p.id)].vs).map(p => { const z = inZone && inZone(p.lat, p.lng), q = st.vd[String(p.id)];
       return Object.assign({ id: String(p.id), t: p.t, ts: p.ts, lat: z ? null : p.lat, lng: z ? null : p.lng, m: p.m || '', th: p.thumb || '', v: 1, dur: +p.dur || 0, vs: q.vs, vt: q.vt || 'video/mp4' }, p.gs ? { gs: 1 } : {}); })) };
   const parts = gvChunks(await sealBytes(new TextEncoder().encode(JSON.stringify(man)), key));
@@ -4927,6 +4929,123 @@ async function guestPut(g, prog) {
 }
 function guestSig(t, phs) { const A = String(t).startsWith('album_') ? albumGet(t) : null, ids = A ? [...(A.days || []), t] : [t];
   return hash32(JSON.stringify(ids.map(recPack)) + JSON.stringify(A || '') + '|' + (phs || []).map(p => p.id + ':' + (p.m || '') + ':' + p.lat).join(',')); }
+// ---------- 🙌 우리가 나온 장면 (판 -519, 사용자 지인 피드백 '별로 볼게 없대. 자기 얼굴도 안나오고 · 관심 없는 사진만 보이고' → 시안 '어 좋은 아이디어 같다') ----------
+// 같이 간 일행이 받은 링크를 열면 맨 먼저 '우리가 나온 장면' — 대표 단체 사진 한 장 + 날마다 우리 얼굴·웃는 순간 사진 3~5장(시간 차례),
+//   간판·영수증·진열대 같은 기록용 사진은 '사진 n장 모두 보기'(예전 여행 결과 화면) 안에만. 지도는 '어디를 다녔나 · 지도'로 따로.
+// 사진 판단은 보낸 사람 휴대폰이 링크를 만들 때 MPD 중계(AI_URL /pick, 열쇠는 중계에만)로 384px 작은 그림을 보내 받아요:
+//   사진마다 [사람 수, 단체, 얼굴 크게, 순간, 기록용, 음식, 풍경, 품질 1~5]. 이 휴대폰에 aiPk:{여행}(사진 아이디마다, 4KB 남짓)으로 기억해 다시 안 물어요
+// 판단이 없거나(중계 꺼짐·인터넷) 60% 안 되면 이 화면 없이 예전처럼 여행 결과 화면으로 열어요(다른 길로 해냄 → 안 됐어요 창 없음, 오류 기록만)
+const AIPK = 'aiPk:';
+async function aiPickFor(t, phs) {
+  if (!AI_URL || !phs.length) return null;
+  const C = ls.get(AIPK + t, {}) || {}, keep = new Set(phs.map(p => String(p.id)));
+  for (const k of Object.keys(C)) if (!keep.has(k)) delete C[k];
+  const need = phs.filter(p => p.blob && !Array.isArray(C[String(p.id)])), B = [];
+  for (let i = 0; i < need.length; i += 40) B.push(need.slice(i, i + 40));
+  let bad = '';
+  const run = async L => {
+    try {
+      const photos = [];
+      for (let j = 0; j < L.length; j++) { try { const u = await shrinkImage(L[j].blob, 384, 'url', 0.78); photos.push({ i: j, b64: String(u).split(',')[1] }); } catch {} }
+      if (!photos.length) return;
+      const r = await fetchT(AI_URL + '/pick', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ d: devId(), photos }) }, 90000);
+      if (!r.ok) { bad = 'http ' + r.status; return; }
+      const j = await r.json(), tx = (j.content || []).map(c => c.text || '').join(''), o = JSON.parse(tx.slice(tx.indexOf('{'), tx.lastIndexOf('}') + 1));
+      for (const x of (o && o.p) || []) { const p = L[+x.i]; if (!p) continue;
+        C[String(p.id)] = [Math.max(0, Math.min(20, +x.n || 0)), x.g ? 1 : 0, x.f ? 1 : 0, x.m ? 1 : 0, x.r ? 1 : 0, x.food ? 1 : 0, x.view ? 1 : 0, Math.max(1, Math.min(5, +x.q || 3))]; }
+    } catch (e) { bad = String(e && e.message || e).slice(0, 60); }
+  };
+  for (let i = 0; i < B.length; i += 4) await Promise.all(B.slice(i, i + 4).map(run));
+  if (bad && window.mpdErr) window.mpdErr('사진 고르기(AI) 못 함: ' + bad);
+  ls.set(AIPK + t, C);
+  const out = {}; for (const p of phs) if (Array.isArray(C[String(p.id)])) out[String(p.id)] = C[String(p.id)];
+  return Object.keys(out).length ? out : null;
+}
+// 고르기: L 사진(동영상 빼고), lab 아이디→판단, dk 시각→날 번호. 같은 장면(8분 안, 또는 250m 안 1시간 안)은 한 장
+function momentPick(L, lab, dk) {
+  const X = p => { const a = lab[p.id]; return Array.isArray(a) ? { n: +a[0] || 0, g: a[1], f: a[2], m: a[3], r: a[4], food: a[5], view: a[6], q: +a[7] || 3 } : null; };
+  const sc = x => (x.g ? 3 : 0) + (x.m ? 2.5 : 0) + (x.f ? 1 : 0) + Math.min(x.n, 8) * 0.3 + x.q * 0.5;
+  const P = L.map(p => ({ p, x: X(p) })).filter(o => o.x);
+  if (!P.length || P.length < L.length * 0.6) return null;
+  if (P.filter(o => o.x.n > 0 && !o.x.r).length < 3) return null;   // 사람 사진이 거의 없는 여행(혼자 간 산행 등)은 예전 여행 결과 화면이 나아요
+  const pos = p => Number.isFinite(p.lat) && Number.isFinite(p.lng);
+  const same = (a, b) => Math.abs(a.p.ts - b.p.ts) < 8 * 60e3 || (pos(a.p) && pos(b.p) && Math.abs(a.p.ts - b.p.ts) < 3600e3 && dist(a.p.lat, a.p.lng, b.p.lat, b.p.lng) < 250);
+  const ppl = o => o.x.n > 0 && !o.x.r && o.x.q >= 3;
+  const cover = P.filter(o => o.x.g && !o.x.r).sort((a, b) => (b.x.n + b.x.q) - (a.x.n + a.x.q) || a.p.ts - b.p.ts)[0] || P.filter(ppl).sort((a, b) => sc(b.x) - sc(a.x))[0] || null;
+  const byDay = new Map(); for (const o of P) { const k = dk(o.p.ts); if (!byDay.has(k)) byDay.set(k, []); byDay.get(k).push(o); }
+  const days = [];
+  for (const [k, os] of [...byDay].sort((a, b) => a[0] - b[0])) {
+    const pick = [], ok = o => o !== cover && [...pick, ...(cover ? [cover] : [])].every(q => !same(o, q));
+    for (const o of os.filter(ppl).sort((a, b) => sc(b.x) - sc(a.x))) { if (pick.length >= 5) break; if (ok(o)) pick.push(o); }
+    if (pick.length < 2) for (const o of os.filter(o => !o.x.r && !o.x.food && o.x.q >= 3).sort((a, b) => b.x.q - a.x.q || (b.x.view - a.x.view))) { if (pick.length >= 2) break; if (ok(o)) pick.push(o); }
+    if (!pick.length) continue;
+    const big = pick.slice().sort((a, b) => sc(b.x) - sc(a.x))[0];
+    days.push({ k, n: os.length, ph: pick.sort((a, b) => a.p.ts - b.p.ts).map(o => o.p), big: big.p });
+  }
+  return days.length ? { cover: cover && cover.p, days, people: P.filter(o => o.x.n > 0).length } : null;
+}
+async function viewMoments(man, M, z) {
+  document.documentElement.classList.add('n-page', 'mo-on');
+  if (!document.getElementById('moCss')) document.head.append(el('style', { id: 'moCss', text: `
+html.mo-on,html.mo-on body{background:#fff}html.mo-on #app{padding:0!important;max-width:none!important;margin:0!important}
+.mo{max-width:560px;margin:0 auto;background:#fff;color:#111;padding-bottom:calc(30px + env(safe-area-inset-bottom))}
+.mo img{display:block;width:100%;background:#eef1f4;cursor:pointer}
+.mo-hd h1{margin:18px 20px 0;font-size:26px;font-weight:800;letter-spacing:-.5px;word-break:keep-all}
+.mo-hd p{margin:6px 20px 0;font-size:14px;color:#666}
+.mo-dy{margin-top:30px}.mo-dy h2{margin:0 20px;font-size:13px;font-weight:700;color:#1D9EC0;letter-spacing:1px}
+.mo-dy h3{margin:2px 20px 12px;font-size:20px;font-weight:800;letter-spacing:-.4px}
+.mo-one{margin-bottom:4px}.mo-two{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-bottom:4px}
+.mo-two img{aspect-ratio:4/3;object-fit:cover;object-position:center 35%}
+.mo-go{display:grid;gap:10px;margin:32px 20px 0}
+.mo-go a,.mo-go button{display:flex;justify-content:space-between;align-items:center;padding:16px 18px;border:0;border-radius:14px;background:#f3f5f7;font:inherit;font-size:16px;font-weight:600;color:#111;text-decoration:none;text-align:left;cursor:pointer}
+.mo-mate{margin:26px 20px 0}
+.mo-map.sheet-bg{position:fixed;inset:0;z-index:3000;background:#fff;padding:0;display:block}.mo-map .m{position:absolute;inset:0}
+.mo-map .x{position:absolute;z-index:1000;top:calc(12px + env(safe-area-inset-top));right:12px;width:40px;height:40px;border-radius:50%;border:0;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.2);font-size:20px}
+.mo-pin{width:38px;height:38px;border-radius:50%;border:2px solid #fff;box-shadow:0 1px 6px rgba(0,0,0,.35);background:#ccc center/cover}` }));
+  const A = albumGet(man.t), ttl = (A && A.name) || ls.get('trackName:' + man.t, '') || '여행', allN = GV.photos.filter(p => !p.v).length;
+  const DOW = '일월화수목금토', dl = ts => { const d = tzAt(ts, z); return `${d.getMonth() + 1}월 ${d.getDate()}일`; };
+  const list = [...(M.cover ? [M.cover] : []), ...M.days.flatMap(d => d.ph)];
+  const im = p => el('img', { src: phSrc(p), alt: '사진', 'data-id': p.id, loading: 'lazy', onclick: () => showPhoto(p, list) });
+  const d0 = M.days[0].ph[0].ts, d1 = M.days[M.days.length - 1].ph.slice(-1)[0].ts;
+  const page = el('div', { class: 'mo' },
+    el('div', { class: 'mo-hd' }, M.cover ? im(M.cover) : null, el('h1', { text: ttl }),
+      el('p', { text: `${dl(Math.min(d0, M.cover ? M.cover.ts : d0))}${M.days.length > 1 ? ' – ' + dl(Math.max(d1, M.cover ? M.cover.ts : d1)) : ''} · 사진 ${allN}장` }),
+      M.people ? el('p', { text: '우리가 나온 장면만 먼저 모았어요' }) : null));
+  M.days.forEach((d, i) => {
+    const t0 = tzAt(d.ph[0].ts, z), box = el('div', { class: 'mo-dy' }, el('h2', { text: `DAY ${i + 1}` }), el('h3', { text: `${t0.getMonth() + 1}월 ${t0.getDate()}일 ${DOW[t0.getDay()]}요일` }));
+    let buf = [];
+    const flush = () => { for (let j = 0; j < buf.length; j += 2) box.append(buf[j + 1] ? el('div', { class: 'mo-two' }, im(buf[j]), im(buf[j + 1])) : el('div', { class: 'mo-one' }, im(buf[j]))); buf = []; };
+    for (const p of d.ph) { if (p === d.big) { flush(); box.append(el('div', { class: 'mo-one' }, im(p))); } else buf.push(p); }
+    flush(); page.append(box);
+  });
+  const allHref = `./?v=${GV.r}&all=1${location.hash}`;
+  page.append(el('div', { class: 'mo-go' },
+    el('a', { href: allHref }, el('span', { text: `사진 ${allN}장 모두 보기` }), el('span', { text: '›' })),
+    el('button', { type: 'button', onclick: () => moMap(man, list) }, el('span', { text: '어디를 다녔나 · 지도' }), el('span', { text: '›' }))));
+  try { const mt = mateSection(man.t); if (mt) page.append(el('div', { class: 'mo-mate' }, mt)); } catch {}
+  app.replaceChildren(page); scrollTo(0, 0);
+  addEventListener('gv-big', e => { for (const x of page.querySelectorAll(`img[data-id="${CSS.escape(String(e.detail))}"]`)) { const p = GV.photos.find(q => q.id === e.detail); if (p) x.src = phSrc(p); } });
+}
+// 어디를 다녔나: 화면 가득 지도 — 날마다 다른 색 길 + 고른 사진 동그라미(누르면 크게) · ✕·휴대폰 뒤로 닫기
+function moMap(man, list) {
+  const A = albumGet(man.t), ids = A ? (A.days || []) : [man.t], C = ['#E4572E', '#1D9EC0', '#7B61FF', '#F29D35', '#2EAD6B', '#D6336C', '#3B5BDB'];
+  // 창 칸(sheet-bg)으로 두어 휴대폰 뒤로·Esc가 이 지도만 닫게(앱 공용 ovGuard·ovCloseTop)
+  const mEl = el('div', { class: 'm' }), box = el('div', { class: 'sheet-bg mo-map', role: 'dialog', 'aria-label': '다닌 길 지도' }, mEl);
+  let m = null; const close = () => { try { m && m.remove(); m = null; } catch {} box.remove(); };
+  box.addEventListener('click', e => { if (e.target === box) close(); });
+  box.append(el('button', { class: 'x', type: 'button', 'aria-label': '닫기', onclick: e => { e.stopPropagation(); close(); }, text: '✕' }));
+  document.body.append(box);
+  try {
+    m = L.map(mEl, { zoomControl: false, attributionControl: true }); mdTileLayer({ keep: true }).addTo(m);
+    const b = L.latLngBounds([]);
+    ids.map(id => ({ id, tr: trackLoad(id) })).filter(o => o.tr.length > 1).sort((a, b2) => a.tr[0][2] - b2.tr[0][2]).forEach((o, i) => {
+      const ll = o.tr.map(q => [q[0], q[1]]); L.polyline(ll, { color: C[i % C.length], weight: 4, opacity: 0.85 }).addTo(m); ll.forEach(x => b.extend(x)); });
+    for (const p of list) if (Number.isFinite(p.lat) && Number.isFinite(p.lng)) {
+      const mk = L.marker([p.lat, p.lng], { icon: L.divIcon({ className: '', html: `<div class="mo-pin" style="background-image:url('${phSrc(p)}')"></div>`, iconSize: [38, 38], iconAnchor: [19, 19] }) }).addTo(m);
+      mk.on('click', () => showPhoto(p, list)); b.extend([p.lat, p.lng]); }
+    if (b.isValid()) m.fitBounds(b, { padding: [40, 40] }); else m.setView([36.5, 127.8], 6);
+  } catch (e) { close(); failSheet('지도를 열지 못했어요', '지도를 그리다 오류가 났어요(' + String(e && e.message || e).slice(0, 40) + ').', ['인터넷 연결을 확인하고 다시 눌러 주세요', '그래도 안 되면 알려 주세요(오류 기록은 저절로 보내요)']); }
+}
 // ---------- 👥 일행 사진 모으기 (판 -400, 사용자 '여행멤버들에게 어떻게 보여주는게 가장 좋은가' → '별로...' → 다 같이 모으는 앨범 '해보자') ----------
 // '들어와서 보기' 링크를 받은 일행이 앱 없이 자기 사진을 보태요. 같은 열쇠로 잠가 rooms/{방}/c/{사진}(본문: 이름·시각·위치·작은 그림·조각 수)과
 //   rooms/{방}/q/{사진}_{i}(1280px 조각)에 올리고, 원본은 창구(ORIG_URL)가 있으면 R2 /o/{방}/c{사진}에도.
@@ -5087,10 +5206,19 @@ async function viewGuest() {
   for (const [k, v] of [...GV.kv]) { if (k.startsWith('walkCover:')) { try { const c = JSON.parse(v); if (c && c !== 'none') GV.kv.set(k, JSON.stringify('gv_' + c)); } catch {} }
     if (k.startsWith('walkPhOrder:')) { try { GV.kv.set(k, JSON.stringify((JSON.parse(v) || []).map(x => 'gv_' + x))); } catch {} } }
   const t = qs.get('d') || man.t;
-  await viewMyOne(t);
+  // 판 -519 우리가 나온 장면: 보낸 사람이 AI 판단을 실어 보냈으면 맨 먼저 이 화면(모두 보기·날 링크·포토북·예전 화면은 그대로)
+  let MO = null;
+  if (man.ai && typeof man.ai === 'object' && !qs.get('all') && !qs.get('pb') && !qs.get('d') && !qs.get('full')) {
+    try { const lab = {}; for (const [k, v] of Object.entries(man.ai)) lab['gv_' + k] = v;
+      const A0 = albumGet(man.t), z = recTz(A0 ? (A0.days || [])[0] : man.t);
+      MO = momentPick(GV.photos.filter(p => !p.v), lab, ts => { const d = tzAt(ts, z); return d.getFullYear() * 1e4 + d.getMonth() * 100 + d.getDate(); });
+      if (MO) await viewMoments(man, MO, z);
+    } catch (e) { MO = null; try { window.mpdErr && window.mpdErr('장면 화면 못 엶: ' + String(e && e.message || e).slice(0, 80)); } catch {} }
+  }
+  if (!MO) await viewMyOne(t);
   // 큰 사진: 대표 사진 먼저, 그다음 차례대로 · 몇 장마다 화면을 새로
   const pbB = qs.get('pb') ? ls.get('pbBook:' + man.t, null) : null, mid = GV.photos.length ? GV.photos[Math.floor(GV.photos.length / 2)].id : null;   // 판 -490 포토북 링크는 포토북 표지 → 대표 사진 → 가운데 사진
-  const cid = (pbB && pbB.cv) || ls.get('walkCover:' + man.t, null) || (qs.get('pb') ? mid : null), order = GV.photos.filter(p => !p.v).sort((a, b) => (b.id === cid) - (a.id === cid));
+  const cid = (MO && MO.cover && MO.cover.id) || (pbB && pbB.cv) || ls.get('walkCover:' + man.t, null) || (qs.get('pb') ? mid : null), order = GV.photos.filter(p => !p.v).sort((a, b) => (b.id === cid) - (a.id === cid));
   let got = 0;
   // 판 -488 포토북 링크(&pb=1): 사진을 다 받은 뒤 웹 포토북으로 바로 열어요(그동안 표지 대신 받는 중 화면)
   // 판 -490 (사용자 '이 화면을 좀 더 이쁘게 · 지금은 까매 · 대표 사진을 하나 띄우고 모래시계가 돌아가고'): 받는 동안 여행 대표 사진을 화면 가득(먼저 작은 그림을 흐리게, 큰 사진이 오면 바꿈) + 여행 이름·날짜 + 도는 모래시계·막대
@@ -5131,6 +5259,7 @@ async function viewGuest() {
   GV.want = ids => { GV.prio = (ids || []).filter(id => { const p = byId.get(id); return p && !p._done && !p._busy; }); };
   const nextP = () => { while (GV.prio.length) { const p = byId.get(GV.prio.shift()); if (p && !p._done && !p._busy) return p; } while (oi < order.length) { const p = order[oi++]; if (!p._done && !p._busy) return p; } return null; };
   let oi = 0;
+  if (MO) GV.want([...(MO.cover ? [MO.cover] : []), ...MO.days.flatMap(x => x.ph)].map(p => p.id));   // 판 -519 장면 사진 먼저
   const one = async p => {
     p._busy = 1;
     if (pbGo) { pbGo.querySelector('.pbg-n').textContent = `사진을 받고 있어요 · ${++seen}/${order.length}`; pbBar.style.width = Math.round(seen / Math.max(1, order.length) * 100) + '%'; }
@@ -21716,9 +21845,10 @@ function cSearch() {
 //   첫 화면 머리 줄 마이크 → 말(SpeechRecognition — 앱은 native.js가 휴대폰 음성 인식으로 바꿔 끼움 · 안 되면 글로) → MPD 중계(AI_URL, Cloudflare Worker mpd-ai, 열쇠는 거기에만)
 //   → Claude가 내 기록 목록(이름·날짜·종류·장소 이름만, 길·사진은 안 보냄)을 보고 짧게 답하거나 화면을 열어 줘요(기록 열기·포토북·기록하기·지난 사진에서 여행 찾기). 답은 소리로도
 //   AI_URL이 비어 있으면 마이크가 안 보여요. 하루 횟수는 중계가 기기 번호(devId)로 세요
-var AI_URL = '';
-function askCfg(u) { AI_URL = String(u || '').replace(/\/+$/, ''); return AI_URL; }
-function askReady() { return !!AI_URL && !GV; }
+var AI_URL = 'https://mpd-ai-549211708851.asia-northeast3.run.app';   // 판 -519 Firebase(Blaze) 안 Cloud Run 함수 mpd-ai(서울), 열쇠는 Secret Manager에만
+function askCfg(u) { AI_URL = String(u || '').replace(/\/+$/, ''); ASK_ON = !!AI_URL; return AI_URL; }   // 판 -519: 말로 묻기를 다시 켤 땐 이걸로(시험도)
+var ASK_ON = false;   // 판 -519: 중계는 사진 고르기에 쓰고 말로 묻기 마이크는 꺼 둠(사용자 '쓸 일이 없을 것 같다')
+function askReady() { return ASK_ON && !!AI_URL && !GV; }
 function askListen() {   // 앱은 native.js가 SpeechRecognition을 휴대폰 음성 인식으로 바꿔 끼워 둠(처음 한 번 마이크 허용 창)
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR) return Promise.resolve(null);
   return new Promise(res => { let done = false; const fin = v => { if (!done) { done = true; res(v); } };
