@@ -1,0 +1,52 @@
+// MPD AI 중계 (판 -513, 사용자 'AI중계 켜' — Cloudflare 로그인이 안 돼서 이미 Blaze인 Firebase 프로젝트 map-photo-diary 안에 둠)
+// 열쇠(ANTHROPIC_KEY)는 Secret Manager에만 있고 앱에는 없어요. 요금은 MPD(열쇠 주인)가 내요.
+//   POST /chat {d, system, messages, tools}  → 말로 묻기(글만, 판 -490 worker/ai와 같음)
+//   POST /pick {d, photos:[{i, b64}]}       → 여행 사진 고르기: 사진마다 사람 수·단체·순간·기록용·한 줄 (작은 그림 384px까지, 한 번에 40장까지)
+// 요금이 새지 않게: 모델·길이는 여기서 정하고, 기기마다·전체 하루 횟수를 Firestore aiCount/{날짜}에 세요
+const { onRequest } = require('firebase-functions/v2/https');
+const { defineSecret } = require('firebase-functions/params');
+const admin = require('firebase-admin');
+admin.initializeApp();
+const KEY = defineSecret('ANTHROPIC_KEY');
+const ORIGINS = ['https://gilbertgo.github.io', 'https://localhost', 'http://localhost', 'capacitor://localhost'];
+const DEV = /^[A-Za-z0-9_-]{8,40}$/;
+const MODEL = 'claude-haiku-5-5';
+const LIM = { chat: [30, 300], pick: [20, 200] };   // [기기마다 하루, 전체 하루] (pick은 40장 묶음 한 번 = 1)
+const day = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+const textOnly = c => typeof c === 'string' ? c.slice(0, 4000) : Array.isArray(c) ? c.filter(b => b && (b.type === 'text' || b.type === 'tool_use' || b.type === 'tool_result'))
+  .map(b => b.type === 'text' ? { type: 'text', text: String(b.text || '').slice(0, 4000) } : b.type === 'tool_use' ? { type: 'tool_use', id: String(b.id), name: String(b.name), input: b.input || {} }
+    : { type: 'tool_result', tool_use_id: String(b.tool_use_id), content: typeof b.content === 'string' ? b.content.slice(0, 4000) : '' }) : '';
+const PICK_SYS = `너는 여행 사진첩을 정리하는 사람이야. 같이 여행 간 일행이 이 사진들을 보고 "아 우리 그때 이랬지" 하고 웃게 만드는 게 목표야.
+사진마다 아래를 JSON 한 줄로 답해. 다른 말은 쓰지 마.
+{"i":번호,"n":사람 수(얼굴이 알아볼 만한 사람만, 0~20),"g":단체 사진이면 1,"f":얼굴이 크게 잘 나왔으면 1,"m":웃음·장난·포즈·건배처럼 '순간'이면 1,"r":간판·안내문·영수증·메뉴판·화면·물건 진열처럼 기록용이면 1,"food":음식 사진이면 1,"view":풍경이 주인공이면 1,"q":사진 자체 품질 1~5,"w":무엇을 하는 장면인지 한국어 12자 이내}
+반드시 {"p":[...]} 하나만 답해.`;
+async function bump(kind, d) {
+  const db = admin.firestore(), ref = db.doc(`aiCount/${day()}`), [per, all] = LIM[kind];
+  return db.runTransaction(async t => { const s = await t.get(ref), o = s.exists ? s.data() : {}, a = o[`${kind}_all`] || 0, m = o[`${kind}_${d}`] || 0;
+    if (a >= all) return { ok: false, why: 'day', left: 0 }; if (m >= per) return { ok: false, why: 'limit', left: 0 };
+    t.set(ref, { [`${kind}_all`]: a + 1, [`${kind}_${d}`]: m + 1 }, { merge: true }); return { ok: true, left: per - m - 1 }; });
+}
+exports.ai = onRequest({ region: 'asia-northeast3', secrets: [KEY], memory: '512MiB', timeoutSeconds: 120, maxInstances: 5, cors: ORIGINS.concat([/^http:\/\/127\.0\.0\.1(:\d+)?$/]) }, async (req, res) => {
+  res.set('access-control-expose-headers', 'x-left');
+  if (req.method !== 'POST') return res.status(404).json({ error: 'not found' });
+  const path = (req.path || '/').replace(/\/+$/, ''), b = req.body || {};
+  if (!DEV.test(String(b.d || ''))) return res.status(400).json({ error: 'bad' });
+  const key = KEY.value(); if (!key) return res.status(503).json({ error: 'nokey' });
+  let body, kind;
+  if (path === '/chat') {
+    kind = 'chat'; if (!Array.isArray(b.messages) || !b.messages.length) return res.status(400).json({ error: 'bad' });
+    body = { model: MODEL, max_tokens: 700, system: String(b.system || '').slice(0, 20000),
+      messages: b.messages.slice(-12).map(m => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: textOnly(m.content) })),
+      ...(Array.isArray(b.tools) && b.tools.length ? { tools: b.tools.slice(0, 12).map(t => ({ name: String(t.name), description: String(t.description || '').slice(0, 600), input_schema: t.input_schema || { type: 'object', properties: {} } })) } : {}) };
+  } else if (path === '/pick') {
+    kind = 'pick'; const P = Array.isArray(b.photos) ? b.photos.slice(0, 40) : [];
+    if (!P.length || P.some(p => typeof p.b64 !== 'string' || p.b64.length > 120000)) return res.status(400).json({ error: 'bad' });
+    const content = [];
+    P.forEach(p => { content.push({ type: 'text', text: `사진 ${+p.i}` }); content.push({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: p.b64 } }); });
+    content.push({ type: 'text', text: '위 사진들을 하나씩 판단해 {"p":[...]}로만 답해.' });
+    body = { model: MODEL, max_tokens: 60 * P.length + 200, system: PICK_SYS, messages: [{ role: 'user', content }] };
+  } else return res.status(404).json({ error: 'not found' });
+  const c = await bump(kind, b.d); if (!c.ok) { res.set('x-left', '0'); return res.status(429).json({ error: c.why }); }
+  const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01' }, body: JSON.stringify(body) });
+  res.set('x-left', String(c.left)); res.status(r.status).type('application/json').send(await r.text());
+});
