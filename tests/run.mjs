@@ -2724,6 +2724,27 @@ await test('대표 사진 · 가로 사진은 칸 높이를 맞추거나 전체�
   noErr(page, '대표 사진 칸');
 });
 
+// ─── 판 -513 ───
+await test('순서 바꾸기 · 여행사 이동 글·앞 구간 직선도 그 구간에만 (판 -513)', async page => {
+  await page.goto(BASE + '?my=1'); await sleep(500);
+  await page.evaluate(() => { const it = (i, t, n, k, lat, lng, x = {}) => Object.assign({ id: 'r' + i, d: 0, t, n, k, lat, lng, m: '' }, x);
+    localStorage.setItem('tripPlans', JSON.stringify([{ id: 'plt', name: '오사카 이동글', start: '2027-03-02', nd: 1, at: 1, u: 1, it: [
+      it(1, '08:00', '호텔', 'stay', 34.6687, 135.5013), it(2, '09:00', '오사카성', 'spot', 34.6873, 135.5262, { lt: '전철로 이동' }),
+      it(3, '11:00', '우메다', 'spot', 34.7053, 135.4906, { st: 1 }), it(4, '15:00', '신사이바시', 'shop', 34.675, 135.5013)] }])); });
+  await page.goto(BASE + '?plan=1&p=plt'); await sleep(1500);
+  const legs = () => page.evaluate(() => { window.__op = []; window.open = u => { window.__op.push(u); };
+    return [...document.querySelectorAll('.tv-tl .tv-leg')].map(l => { const b = l.querySelector('.tv-lgo'); if (b) b.click(); const u = decodeURIComponent(window.__op.pop() || ''), m = u.match(/destination=([^&]*)&travelmode=(\w+)/); return m ? m[1] + ' ' + m[2] : ''; }).filter(Boolean); });
+  const a = await legs();
+  ok(a.includes('34.6873,135.5262 transit'), '처음엔 호텔→오사카성 전철(여행사 글): ' + JSON.stringify(a));
+  await page.evaluate(() => [...document.querySelectorAll('button')].find(b => /순서 바꾸기/.test(b.textContent)).click()); await sleep(400);
+  await page.evaluate(() => [...document.querySelectorAll('.sheet-bg button')].filter(b => b.textContent === '↓')[1].click()); await sleep(500);   // 오사카성 ↔ 우메다
+  const b = await legs(), P = await page.evaluate(() => JSON.parse(localStorage.getItem('tripPlans'))[0].it.map(x => x.n));
+  ok(P.join(',') === '호텔,우메다,오사카성,신사이바시', '바뀐 차례: ' + P.join(','));
+  ok(!b.includes('34.7053,135.4906 transit') && !b.includes('34.6873,135.5262 transit'), '여행사 전철 글은 새 구간에 안 따라감: ' + JSON.stringify(b));
+  ok(await page.evaluate(() => !__T.planAll()[0].it.find(x => x.n === '우메다').lf || __T.planAll()[0].it.find(x => x.n === '우메다').lf === 'r2'), '우메다 직선은 예전 앞 장소(오사카성)에 묶임');
+  noErr(page, '순서 바꾸기 이동 글');
+});
+
 // ─── 판 -511: 순서를 바꾸면 길찾기·가는 방법·시각이 바뀐 차례대로 (사용자 '여행지 순서변경하면 길찾기도 따라서 변경되어야하는데') ───
 await test('순서 바꾸기 · 고른 가는 방법은 그 구간에만 · 시각은 칸 자리 · 이동 칸은 뒤 장소와 같이 (판 -511)', async page => {
   await page.goto(BASE + '?my=1'); await sleep(500);
