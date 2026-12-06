@@ -4645,9 +4645,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.12.07-517-sameday';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.12.07-518-updfix';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "같은 날 둘로 나뉜 여행 기록은 여행 화면 맨 위 합치기 한 번으로 하나가 돼요 (되돌리기는 ⋯ 안)";
+const UI_NOTES = "앱이 예전 판으로 되돌아가던 것을 고쳤어요 · 받아 둔 새 판이 지워지지 않게 따로 두고, 없어졌으면 다시 받아요";
 window.MPD_VER = UI_VER;
 // 판 -296 (사용자 'MPD는 좀 불안해, 가끔씩 딴 화면으로 바뀌고 사진도 바뀌고'): 화면을 한 번이라도 만졌으면 앱이 저절로 다시 불러오지 않아요
 var MD_TOUCHED = false;
@@ -16903,27 +16903,46 @@ function tripAutoEnsure(force, test) {   // test: 자동 시험에서만(앱 밖
 // 판 -377 (사용자 '업데이트가 왜 안되냐? · 안되!!! 똑 같아'): 373은 앱을 켜자마자 여행 기록을 시작해서(autoStart) 앱 속 native.js(예전 APK)가 늘 '기록 중'이라 새 판을 안 받았고,
 //   이 화면 쪽 받기는 Capacitor.Plugins에서 플러그인을 못 찾으면 말없이 그만뒀음 → registerPlugin으로 찾고, 켠 뒤 아직 안 만졌으면 바로 바꿔 끼우고(setWeb), 실패하면 오류 기록에 남김
 var REC_UP_T0 = Date.now();
-async function recUpdate() {
+// 판 -518 (사용자 첫 화면 캡처 '화면 487' · '512까지 내가 봤는데. 거꾸로 갔어'): 받아 둔 새 판 폴더(web/…)를 앱 속 native.js cleanWeb이
+//   화면을 옮길 때마다(페이지를 새로 열 때마다) '지금 판이 아닌 폴더'로 보고 지웠음 → 다음에 앱을 새로 켜면 Capacitor가 폴더가 없어서 앱 속 화면(APK에 든 판 487)으로 돌아감,
+//   그리고 'mdWebNext = 받아 둠' 표시는 남아 있어 다시 받지도 않았음. 고침: 새 판은 cleanWeb이 안 보는 webn/ 폴더에 두고, 켤 때마다 받아 둔 폴더가 정말 있는지 보고
+//   없으면 표시를 지우고 다시 받음, 있으면 '다음에 켤 때 이 폴더'를 다시 적어 둠. 지금 판·받아 둔 판이 아닌 webn/ 폴더는 이 화면이 지움
+function updPlug() { const C = window.Capacitor, P = n => C && ((C.Plugins && C.Plugins[n]) || (C.registerPlugin && C.registerPlugin(n))); return { FS: P('Filesystem'), MA: P('MdApp') }; }
+async function updHas(FS, h) { if (!h) return ''; const d = 'webn/' + h.slice(0, 16); try { await FS.stat({ path: d + '/index.html', directory: 'DATA' }); return d; } catch { return ''; } }
+async function updPath(FS, dir) { const { uri } = await FS.getUri({ path: dir, directory: 'DATA' }); return decodeURIComponent(uri.replace(/^file:\/\//, '')); }
+async function updClean(FS, keep) { try { const { files } = await FS.readdir({ path: 'webn', directory: 'DATA' }); for (const f of files || []) { const n = f.name || f; if (!keep.some(h => h && h.startsWith(n))) await FS.rmdir({ path: 'webn/' + n, directory: 'DATA', recursive: true }).catch(() => {}); } } catch {} }
+async function recUpdate(force) {
   let step = '시작';
   try {
-    const C = window.Capacitor, P = n => C && ((C.Plugins && C.Plugins[n]) || (C.registerPlugin && C.registerPlugin(n)));
-    const FS = P('Filesystem'), MA = P('MdApp'), APP = window.MD_APP, WEB = window.MD_WEB_BASE;
-    if (!IN_NATIVE || !APP || !WEB || !ls.get('walkNow', null)) return;
+    const { FS, MA } = updPlug(), APP = window.MD_APP, WEB = window.MD_WEB_BASE;
+    if (!(IN_NATIVE || force) || GV || !APP || !WEB) return;
     if (!FS || !MA) { window.mpdErr && window.mpdErr('새 판 받기: 플러그인 없음 ' + (!FS ? 'Filesystem' : 'MdApp')); return; }
+    step = '받아 둔 판';
+    const nx = localStorage.getItem('mdWebNext'), nxDir = nx && nx !== APP.h ? await updHas(FS, nx) : '';
+    if (nx && nx !== APP.h && !nxDir) { localStorage.removeItem('mdWebNext'); localStorage.removeItem('mdWebNextV'); window.mpdErr && window.mpdErr('새 판 받기: 받아 둔 판 폴더가 없어 다시 받아요'); }
+    else if (nxDir) await MA.setWebNext({ path: await updPath(FS, nxDir) });   // native.js가 web/ 폴더로 바꿔 적어 두었어도 다시 webn/로
+    const at = +localStorage.getItem('mdUpAt') || 0;
+    if (!force && nxDir && Date.now() - at < 10 * 60000) return;   // 받아 둔 판이 있고 10분 안에 확인했으면 또 받지 않음(화면을 옮길 때마다 1.8MB를 받지 않게)
     step = '받기'; const r = await fetch(WEB + 'index.html?u=' + Date.now(), { cache: 'no-store' }); if (!r.ok) return;
-    const txt = await r.text(), at = txt.indexOf('<script'); if (txt.length < 100000 || at < 0 || !/Map (Photo )?Diary/.test(txt)) return;
+    const txt = await r.text(), ai = txt.indexOf('<script'); if (txt.length < 100000 || ai < 0 || !/Map (Photo )?Diary/.test(txt)) return;
+    try { localStorage.setItem('mdUpAt', String(Date.now())); } catch {}
     const h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(txt)))].map(b => b.toString(16).padStart(2, '0')).join('');
+    if (h === APP.h) { updClean(FS, [APP.h]); return; }
     const fresh = !MD_TOUCHED && Date.now() - REC_UP_T0 < 90000;   // 판 -380: 해외·느린 인터넷에선 받는 데 20초가 넘어서 90초   // 켠 뒤 아직 화면을 안 만졌으면 바로 새 판으로(기록은 그대로 이어져요)
-    if (h === APP.h || (localStorage.getItem('mdWebNext') === h && !fresh)) return;
-    const dir = 'web/' + h.slice(0, 16), html = txt.slice(0, at) + `<script>window.MD_APP=${JSON.stringify(Object.assign({}, APP, { h }))}<\/script>\n<script src="native.js"><\/script>\n` + txt.slice(at);
-    step = '저장'; await FS.writeFile({ path: dir + '/index.html', data: html, directory: 'DATA', encoding: 'utf8', recursive: true });
-    await FS.writeFile({ path: dir + '/native.js', data: await (await fetch('/native.js')).text(), directory: 'DATA', encoding: 'utf8', recursive: true });
-    for (const f of ['icon-192.png', 'icon-512.png', 'apple-touch-icon.png']) { try { const b = await (await fetch('/' + f)).blob(); const d = await new Promise(res => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(',')[1]); fr.readAsDataURL(b); }); await FS.writeFile({ path: dir + '/' + f, data: d, directory: 'DATA', recursive: true }); } catch {} }
-    const { uri } = await FS.getUri({ path: dir, directory: 'DATA' }), path = decodeURIComponent(uri.replace(/^file:\/\//, ''));
-    const m = /const UI_VER = '([^']+)'/.exec(txt), vn = m ? ' ' + m[1].split('-')[1] : '';
-    if (fresh && !MD_TOUCHED) { step = '바꾸기'; try { sessionStorage.setItem('mdBack', location.search + location.hash); sessionStorage.setItem('mdToast', `새 판${vn}으로 바꿨어요 · 기록은 그대로 이어져요`); } catch {} await MA.setWeb({ path }); return; }
+    const m = /const UI_VER = '([^']+)'/.exec(txt), vn = m ? ' ' + m[1].split('-')[1] : '', had = localStorage.getItem('mdWebNext') === h;
+    let dir = await updHas(FS, h);
+    if (!dir) {
+      step = '저장'; dir = 'webn/' + h.slice(0, 16);
+      const html = txt.slice(0, ai) + `<script>window.MD_APP=${JSON.stringify(Object.assign({}, APP, { h }))}<\/script>\n<script src="native.js"><\/script>\n` + txt.slice(ai);
+      await FS.writeFile({ path: dir + '/native.js', data: await (await fetch('/native.js')).text(), directory: 'DATA', encoding: 'utf8', recursive: true });
+      for (const f of ['icon-192.png', 'icon-512.png', 'apple-touch-icon.png']) { try { const b = await (await fetch('/' + f)).blob(); const d = await new Promise(res => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(',')[1]); fr.readAsDataURL(b); }); await FS.writeFile({ path: dir + '/' + f, data: d, directory: 'DATA', recursive: true }); } catch {} }
+      await FS.writeFile({ path: dir + '/index.html', data: html, directory: 'DATA', encoding: 'utf8', recursive: true });   // index.html은 맨 끝에(이게 있어야 '받아 둔 판'으로 봐요)
+    }
+    const path = await updPath(FS, dir);
+    updClean(FS, [APP.h, h]);
+    if (fresh && !MD_TOUCHED && !document.querySelector('.sheet-bg')) { step = '바꾸기'; try { sessionStorage.setItem('mdBack', location.search + location.hash); sessionStorage.setItem('mdToast', `새 판${vn}으로 바꿨어요` + (ls.get('walkNow', null) ? ' · 기록은 그대로 이어져요' : '')); } catch {} await MA.setWeb({ path }); return; }
     step = '다음 판'; await MA.setWebNext({ path }); localStorage.setItem('mdWebNext', h); try { localStorage.setItem('mdWebNextV', m ? m[1] : ''); localStorage.removeItem('mdUpErr'); } catch {}
-    toast(`새 판${vn}을 받아 뒀어요 · 기록은 그대로, 앱을 다시 켜면 바뀌어요`);
+    if (!had) toast(`새 판${vn}을 받아 뒀어요 · 앱을 다시 켜면 바뀌어요`);
   } catch (e) { try { window.mpdErr && window.mpdErr('새 판 받기(' + step + '): ' + (e && e.message || e)); localStorage.setItem('mdUpErr', step + ' · ' + String(e && e.message || e).slice(0, 60)); } catch {} }
 }
 // 판 -380 (사용자 '기록중에도 업데이트 되게 했는데. 안되는 것 같네?'): 첫 화면 맨 아래 판 번호 옆에 받아 둔 새 판·못 받은 까닭을 보여요
@@ -16934,9 +16953,9 @@ function updNote() { try { const v = localStorage.getItem('mdWebNextV') || '', e
 var UPD_HID = 0;
 async function updResume() {
   try { if (!IN_NATIVE || GV || document.querySelector('.sheet-bg')) return; const APP = window.MD_APP, nx = localStorage.getItem('mdWebNext'); if (!APP || !nx || nx === APP.h) return;
-    const C = window.Capacitor, P = n => C && ((C.Plugins && C.Plugins[n]) || (C.registerPlugin && C.registerPlugin(n))), FS = P('Filesystem'), MA = P('MdApp'); if (!FS || !MA) return;
-    const dir = 'web/' + nx.slice(0, 16); await FS.stat({ path: dir + '/index.html', directory: 'DATA' });   // 받아 둔 판이 정말 있을 때만
-    const { uri } = await FS.getUri({ path: dir, directory: 'DATA' }), path = decodeURIComponent(uri.replace(/^file:\/\//, ''));
+    const { FS, MA } = updPlug(); if (!FS || !MA) return;
+    const dir = await updHas(FS, nx); if (!dir) { recUpdate(); return; }   // 받아 둔 판이 정말 있을 때만(판 -518 webn/), 없으면 다시 받기
+    const path = await updPath(FS, dir);
     try { sessionStorage.setItem('mdBack', location.search + location.hash); sessionStorage.setItem('mdToast', '새 판으로 바꿨어요' + (ls.get('walkNow', null) ? ' · 기록은 그대로 이어져요' : '')); } catch {}
     await MA.setWeb({ path });
   } catch (e) { try { window.mpdErr && window.mpdErr('새 판 바꾸기(다시 열 때): ' + (e && e.message || e)); } catch {} }
