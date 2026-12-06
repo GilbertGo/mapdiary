@@ -4601,9 +4601,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.12.07-512-pbhow';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.12.07-513-invopen';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "포토북 그림 예고편은 뺐어요 · 보내는 글과 카톡 카드에 보는 법을 담았어요 · 와이파이에서 선명하게 보기와 동영상 보기 안내 · 동영상이 링크에 얼마나 올라갔는지 보내기 창에 보여요";
+const UI_NOTES = "카톡으로 받은 여행 초대 링크가 카톡 안이 아니라 휴대폰 기본 브라우저로 바로 열려요 · 초대받은 일행이 바탕화면에 둔 MPD 아이콘을 누르면 그 여행 계획이 바로 열려요 · 여행이 끝나면 첫 화면으로 열려요";
 window.MPD_VER = UI_VER;
 // 판 -296 (사용자 'MPD는 좀 불안해, 가끔씩 딴 화면으로 바뀌고 사진도 바뀌고'): 화면을 한 번이라도 만졌으면 앱이 저절로 다시 불러오지 않아요
 var MD_TOUCHED = false;
@@ -5728,6 +5728,10 @@ function route() {
   if (LAB_QUIET) return setTimeout(viewLabCheck);   // 🔎 발견 점검 (읽기만, 2026-11-08)
   if (qs.get('lab')) return setTimeout(viewLab);   // 🧪 실험실 · AI 추억 발견 (아래쪽 const가 준비된 뒤에)
   if (qs.get('film')) return setTimeout(viewFilm);   // 🎬 이동 기록 영상 만들기 (실험, 2026-11-12) · 계획 영상(?film=1&plan=)도 여기
+  // 판 -513 (사용자 '처음부터 카톡말고 다른 앱으로 열리게는 안되냐?'): 카톡으로 받은 여행 초대 링크(?plan=1#ps=…)를 카톡 안 화면으로 열면 곧바로 휴대폰 기본 브라우저(크롬·삼성 인터넷·Safari)로 넘김
+  //   카톡 안에선 로그인(구글)·바탕화면 두기·사진 저장이 막혀서. 카톡이 링크를 처음 여는 건 막을 수 없어 0.3초쯤 뒤 넘어가고, 한 번만(돌아오면 그대로 카톡 안에서 보임)
+  if (qs.get('plan') && IN_KAKAO && /(^#|&)ps=/.test(location.hash)) { let once = false; try { once = sessionStorage.getItem('kkPlanOut') === '1'; sessionStorage.setItem('kkPlanOut', '1'); } catch {}
+    if (!once) setTimeout(() => { const u = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(location.href); if (window.__kkTest) window.__kkTest.push(u); else location.href = u; }, 300); }
   if (qs.get('plan')) return setTimeout(viewPlan);   // 🗓 여행 계획 (2026-11-14)
   if (qs.get('troom')) return setTimeout(() => { const h = new URLSearchParams(location.hash.slice(1)), c = h.get('tr'); if (c) viewTripRoom(c, h.get('n') || '', null); else location.replace('./'); });   // 💬 일행 채팅(크롬에서 원본 올리기)
   if (qs.get('album')) return setTimeout(viewAlbum);   // 가족 앨범 (아래쪽 const가 준비된 뒤에)
@@ -14029,7 +14033,8 @@ function invInstall(p, rd) {
   if (IS_APP || GV || !p || !p.room || !p.room.code || p.room.mk || ls.get('installHide', false) || (ls.get('installed', false) && !installEv) || !ls.get('planMe:' + p.id, '')) return null;
   const S = permCached(p); if (S && S.own && S.own.by === trMe()) return null;
   if (!invInstall.done && !IN_KAKAO && qs.get('install') === '1') { invInstall.done = 1; try { const u = new URL(location.href); u.searchParams.delete('install'); history.replaceState(history.state, '', u.pathname + u.search + u.hash); } catch {} if (IS_IOS) setTimeout(howToInstall, 900); }   // 카톡에서 넘어온 바로 뒤: 아이폰은 순서 창을 바로(안드로이드는 이 줄의 '두기' 한 번)
-  const go = IN_KAKAO ? kakaoOut : installEv ? async () => { const e = installEv; installEv = null; e.prompt(); const r = await e.userChoice.catch(() => null); if (r && r.outcome === 'accepted') ls.set('installed', true); else installEv = e; rd && rd(); } : howToInstall;
+  const go0 = IN_KAKAO ? kakaoOut : installEv ? async () => { const e = installEv; installEv = null; e.prompt(); const r = await e.userChoice.catch(() => null); if (r && r.outcome === 'accepted') ls.set('installed', true); else installEv = e; rd && rd(); } : howToInstall;
+  const go = () => { ls.set('invOpen', p.id); return go0(); };   // 판 -513: 바탕화면 아이콘을 누르면 이 여행으로(여행이 끝나기 전까지)
   return el('div', { class: 'pm-ban inv', role: 'button', onclick: e => { if (!e.target.closest('.inv-x')) go(); } },
     el('img', { src: 'icon-192.png', alt: '', width: 34, height: 34, style: 'border-radius:9px;flex:none' }),
     el('div', { style: 'flex:1;min-width:0;display:flex;flex-direction:column' }, el('b', { text: '바탕화면에 MPD 두기' }), el('span', { text: IN_KAKAO ? '카톡 안에선 안 돼요 · 누르면 기본 브라우저로 열고 이어서 해요' : '다음엔 아이콘 하나로 이 여행을 바로 열어요' })),
@@ -22208,6 +22213,10 @@ function viewRealMapConcept() {
 
 function viewLanding() {
   if (qs.get('design') === '1') return viewRealMapConcept();
+  // 판 -513 (사용자 '이것도 안 했냐?' — 판 -507 초대받은 사람 바탕화면 아이콘이 여행이 아니라 첫 화면으로 열렸음): 계획 화면에서 '바탕화면에 MPD 두기'로 둔 아이콘(브라우저 앱, 휴대폰 앱 아님)은
+  //   켤 때 그 여행 계획으로 바로(앱을 켤 때 한 번, 거기서 뒤로 가면 첫 화면). 여행이 끝났거나 계획이 없어지면 첫 화면 그대로
+  if (IS_APP && !IN_NATIVE && !location.search.replace('?', '')) { const id = ls.get('invOpen', ''), q = id && planGet(id); let once = false; try { once = sessionStorage.getItem('invOpened') === '1'; sessionStorage.setItem('invOpened', '1'); } catch {}
+    if (q && !planDone(q) && !once) { location.replace('./?plan=1&p=' + encodeURIComponent(id)); return; } }
   // 카톡 안에서 첫 화면을 열면 기록이 카톡 안에만 남고 설치도 안 돼서, 바로 기본 브라우저로 넘겨요 (한 번만, '카톡에서 계속 보기'를 누르면 안 넘겨요)
   if (IN_KAKAO && !IS_APP) { let stay = false; try { stay = sessionStorage.getItem('kakaoStay') === '1'; } catch {} if (!stay) { try { sessionStorage.setItem('kakaoStay', '1'); } catch {} setTimeout(kakaoOut, 300); } }
   else if (qs.get('install') === '1') { try { const u = new URL(location.href); u.searchParams.delete('install'); history.replaceState(history.state, '', u.pathname + u.search + u.hash); } catch {} }
