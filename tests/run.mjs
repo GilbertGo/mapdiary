@@ -3575,7 +3575,7 @@ await test('여행 결과 화면 · 곳마다 큰 사진에 이름, 이름 없�
     const c2 = document.querySelector('.ts-sc[data-k="0-1"]'); scrollTo(0, c2.getBoundingClientRect().top + scrollY - 380); await w(500);
     o.fol = document.querySelector('.ts-map').classList.contains('ts-fol'); o.cur = document.querySelectorAll('.ts-pin.cur').length; o.go = document.querySelectorAll('.ts-go').length; o.done = document.querySelectorAll('.leaflet-tsDone-pane path').length;
     scrollTo(0, 0); await w(500); o.off = !document.querySelector('.ts-map').classList.contains('ts-fol') && !document.querySelector('.ts-pin.cur'); return o; });
-  ok(r.n === 2 && r.names[0] === '천문산' && r.names[1] === '' && r.small === 3 && r.more === '+1', '곳 카드(큰 사진+작은 셋, +n, 이름 없는 곳 제목 비움): ' + JSON.stringify(r));
+  ok(r.n === 2 && r.names[0] === '천문산' && r.names[1] === '' && r.small === 4 && r.more === undefined, '곳 카드(큰 사진+작은 사진 모두, +n 없음(판 -508), 이름 없는 곳 제목 비움): ' + JSON.stringify(r));
   ok(r.t1 === '천문산' && r.mos === 4 && r.t2 === '' && r.dot === 1 && r.closed, '한 곳 화면·다음 곳·뒤로 닫기: ' + JSON.stringify(r));
   ok(r.fol && r.cur === 1 && r.go === 1 && r.done >= 2 && r.off, '넘기면 지도가 따라가요(지금 곳 핀·달리는 점·지나온 길), 맨 위로 가면 풀려요: ' + JSON.stringify(r));
   noErr(page, '한 곳 화면');
