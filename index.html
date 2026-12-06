@@ -4601,9 +4601,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.12.06-508-flyph';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.12.06-509-pblay';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "비행기 창밖처럼 움직이며 찍은 사진은 더 이상 들른 곳 카드가 되지 않아요 · 그런 사진은 비행 줄 아래 작은 사진으로 모여 보이고 아래 땅 이름(군·시)이 붙지 않아요 · 포토북에서도 같은 사진엔 땅 이름을 안 붙여요 · 여행 결과의 곳 카드는 +n으로 숨기지 않고 그곳 사진을 모두 보여요";
+const UI_NOTES = "포토북 사진 쪽을 다시 짰어요 · 곳마다 가장 좋은 사진 한 장을 크게(자르지 않아요) 나머지는 같은 크기로 작게 · 여백은 위아래 양옆 고르게";
 window.MPD_VER = UI_VER;
 // 판 -296 (사용자 'MPD는 좀 불안해, 가끔씩 딴 화면으로 바뀌고 사진도 바뀌고'): 화면을 한 번이라도 만졌으면 앱이 저절로 다시 불러오지 않아요
 var MD_TOUCHED = false;
@@ -11996,6 +11996,8 @@ async function fileSaveAny(blob, fname, mime) {   // 앱: 다운로드 폴더(�
   const u = URL.createObjectURL(blob), a = el('a', { href: u, download: fname }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 10000);
   return `✅ 다운로드 폴더에 ${fname}(으)로 받았어요`;
 }
+// 판 -509 포토북 쪽에서 사진 말고 쓰는 높이(위 제목 칸·아래 번호 칸 자리): 휴대폰 위 시계 줄(safe-area)까지 실제로 재요
+function pbwChrome() { try { const q = document.createElement('div'); q.style.cssText = 'position:fixed;visibility:hidden;padding-top:env(safe-area-inset-top)'; document.body.append(q); const t = parseFloat(getComputedStyle(q).paddingTop) || 0; q.remove(); return Math.round(60 + t + 17 + 10 + 90); } catch { return 177; } }
 async function photoBook(t, plan) {
   toast('포토북 만드는 중…');
   const src = await pbSource(t, plan); if (!src) return;
@@ -12411,7 +12413,7 @@ async function photoBook(t, plan) {
 .pbw-hd{padding:calc(60px + env(safe-area-inset-top)) 20px 10px;font-size:13px;font-weight:800;color:#FF6B4A}
 .pbw-hd b{display:block;color:#1B2B3A;font-size:21px;margin-top:4px;word-break:keep-all}
 .pbw-gr{display:grid;gap:10px;padding:0 16px 90px}
-.pbw-gr.pbw-fl{display:flex;flex-direction:column;gap:8px;align-items:center}.pbw-row{display:flex;gap:8px;justify-content:center;width:100%}.pbw-row .pbw-m{border-radius:12px}
+.pbw-gr.pbw-fl{display:flex;flex-direction:column;gap:8px;align-items:center}.pbw-gr.pbw-lay{justify-content:center;padding-bottom:0;box-sizing:border-box}.pbw-row{display:flex;gap:8px;justify-content:center;width:100%}.pbw-row .pbw-m{border-radius:12px}
 .pbw-c{position:relative;min-width:0}
 .pbw-m{position:relative;border-radius:18px;overflow:hidden;background:#DDE3E8;cursor:pointer}
 .pbw-m img,.pbw-m video{width:100%;height:100%;object-fit:cover;display:block}
@@ -12614,27 +12616,45 @@ async function photoBook(t, plan) {
       if (mapEl) maps.push({ pg, el: mapEl, segs: d.segs, marks, win: d.win, car: d.car, dots: 1 });
       if (hMap) maps.push({ pg, el: hMap, segs: d.segs, marks: [], win: d.win, car: d.car, ph: d.mapPh.map(r => ({ la: r.la, ln: r.ln, ts: r.ts, r })), lg: 1 });
       P.push(pg);
-      // 사진·동영상 쪽: 동영상이 있으면 그 쪽 맨 위 크게, 나머지는 큰 1+작은 2 / 위아래 2 / 2×2 / 한 장 가득 돌아가며
-      // 판 -494 (사용자 '사진들이 일부는 잘리고 … 다 보여주는 것 같지도 않고 · 사진 보는 재미가 너무 없었어'): 사진은 다 넣고 자르지 않아요.
-      //   칸 모양 = 사진 모양(가로 사진은 한 줄 가득, 세로 사진은 둘씩 나란히, 같은 높이로 맞춤), 쪽 높이에 맞게 줄을 채워 넘김. 메모·별표 사진은 한 쪽에 크게 혼자
+      // 판 -509 사진 쪽 배치 기준 (사용자 '여백이 이상해 · 좋은 사진 골라서 크게하고 · 비슷한 사진은 작게 여러개 … 뭐 이런 기준 없어?' → 포토북 배치 원칙(쪽마다 주인공 사진 하나,
+      //   적은 수의 틀을 되풀이, 여백은 고르게·일부러) 시안 → '해봐'):
+      //   ① 한 쪽 = 한 곳(r._g, 사진 1~2장뿐인 곳은 이어진 곳끼리 3장까지 한 쪽) ② 틀은 넷만: 한 장 크게 / 둘 나란히(또는 위아래) / 크게 1 + 작게 2~4 / 크게 1 + 작게 3장씩 두 줄
+      //   ③ 큰 사진 = 대표 → 별표 → 점수(fSc) 1등, 큰 사진은 안 자름(사진 모양 그대로) ④ 작은 칸은 같은 크기(살짝 잘림, 누르면 전체) ⑤ 쪽 안 여백은 위아래·양옆 고르게(가운데)
+      //   ⑥ 빽빽한 쪽(작은 칸 3장 넘음)이 두 번 이어지면 다음 곳의 좋은 사진 한 장을 크게 따로(쉬어 가는 쪽) ⑦ 메모·별표 사진·동영상은 늘 혼자 크게
       const rest = mapDay ? d.pick.slice() : d.mos && d.mos.length > 1 ? d.pick.filter(r => !d.mos.includes(r)) : d.rest.slice();
-      const W = Math.max(240, Math.min(book.clientWidth || innerWidth, 760) - 32), HP = Math.max(300, (book.clientHeight || innerHeight) - 210), GAP = 8;
+      const W = Math.max(240, Math.min(book.clientWidth || innerWidth, 760) - 32), HP = Math.max(300, (book.clientHeight || innerHeight) - pbwChrome()), GAP = 8;
       const arOf = r => { const f = r.rec ? PHR.get(r.rec.id) : null; return f && f.ar ? Math.max(0.45, Math.min(2.4, f.ar)) : (r.v ? 16 / 9 : 4 / 3); };
-      const solo = r => r.m || (r.rec && r.rec.star);
-      const rows = []; for (let i = 0; i < rest.length; i++) { const r = rest[i], a = arOf(r);
-        if (solo(r)) { rows.push({ set: [r], h: Math.min(HP - 30, W / a), solo: 1 }); continue; }
-        const nx = rest[i + 1];   // 둘 나란히 놓아 높이가 140px 넘으면 짝(세로+세로, 세로+가로), 아니면 혼자(가로 사진)
-        if (nx && !solo(nx)) { const b = arOf(nx), h2 = (W - GAP) / (a + b); if (h2 >= 140) { rows.push({ set: [r, nx], h: h2 }); i++; continue; } }
-        if (a < 1.1) { rows.push({ set: [r], h: Math.min(HP * .62, W / a) }); continue; }
-        rows.push({ set: [r], h: W / a }); }
-      const capH = row => row.set.some(r => capFor(r)) ? 22 : 0;
-      let pq = [], used = 0; const flush = () => { if (!pq.length) return; const nms = [...new Set(pq.flatMap(row => row.set.map(r => r._g && /[가-힣]/.test(r._g.n || '') && !(r._g.src === 'rev' && !/(?:시|군|구|읍|면)$/.test(r._g.n)) ? r._g.n : '')).filter(Boolean))].slice(0, 2), nm = nms.join(' · ');   // 가게 이름(진데·돈키호테)은 쪽 제목에 안 씀   // 판 -495 그 쪽 사진들의 곳 이름(없으면 비움 — '그날의 사진'이 쪽마다 되풀이되던 것)
-        const gr = el('div', { class: 'pbw-gr pbw-fl' }, ...pq.map(row => el('div', { class: 'pbw-row' }, ...row.set.map(r => { const w = Math.round(row.h * arOf(r)); const c = cell(r, Math.round(row.h) + 'px'); c.style.width = w + 'px'; c.style.flex = '0 0 ' + w + 'px'; return c; }))));
-        P.push(sec(el('div', { class: 'pbw-hd' }, head, nm ? el('b', { text: nm }) : null), gr)); pq = []; used = 0; };   // 판 -500 한 장씩 넘기니 장마다 머리글(어느 날·어느 곳)
-      rows.forEach(row => { let h = row.h + capH(row) + GAP; if (row.solo) { flush(); pq = [row]; flush(); return; }
-        if (pq.length && used + h > HP) { const rem = HP - used - capH(row) - GAP; if (rem >= Math.max(150, row.h * .55)) { row.h = rem; h = HP - used; } else flush(); }   // 남은 칸이 넉넉하면 줄을 조금 작게 해서 채워요(빈 쪽 줄이기)
-        pq.push(row); used += h; });
-      flush();
+      const solo = r => r.m || (r.rec && r.rec.star) || r.v;
+      const score = r => (r === cover ? 10 : 0) + (r.rec && r.rec.star ? 5 : 0) + fSc(fOf(r));
+      const nmOf = r => r._g && /[가-힣]/.test(r._g.n || '') && !(r._g.src === 'rev' && !/(?:시|군|구|읍|면)$/.test(r._g.n)) ? r._g.n : '';   // 가게 이름(진데·돈키호테)은 쪽 제목에 안 씀
+      const fitBox = (a, mw, mh) => { let w = mw, h = w / a; if (h > mh) { h = mh; w = h * a; } return [Math.round(w), Math.round(h)]; };
+      const capFor0 = capFor;
+      const fixed = (r, w, h, cap) => { const c = el('div', { class: 'pbw-c' }, (() => { const m = media(r); m.style.height = h + 'px'; return m; })(), cap ? el('div', { class: 'pbw-cap', text: cap }) : null); c.style.width = w + 'px'; c.style.flex = '0 0 ' + w + 'px'; return c; };
+      const page = (items, nm) => { const gr = el('div', { class: 'pbw-gr pbw-fl pbw-lay' }); gr.style.height = HP + 'px';
+        const capFor = r => { const c = capFor0(r); return c && c !== nm && !(nm || '').split(' · ').includes(c) ? c : ''; };   // 쪽 위 곳 이름과 같은 글은 사진 밑에 또 안 써요(실제 큐슈: '유후시'가 두 번)
+        const capH = r => capFor(r) ? 26 : 0, row = (...k) => el('div', { class: 'pbw-row' }, ...k);
+        if (items.length === 1) { const r = items[0], [w, h] = fitBox(arOf(r), W, HP - capH(r)); gr.append(row(fixed(r, w, h, capFor(r)))); }   // ① 한 장 크게
+        else if (items.length === 2) { const [p, q] = items, a = arOf(p), b = arOf(q), h2 = (W - GAP) / (a + b);
+          const hs = Math.min(h2, HP), fv = Math.min(1, (HP - GAP) / (W / a + W / b)), wv = W * fv;   // 나란히와 위아래 가운데 사진이 더 크게 보이는 쪽(실제 큐슈 사진: 가로+세로 둘이 나란히면 아래위가 262px씩 비었음)
+          if (hs * hs * (a + b) >= wv * wv * (1 / a + 1 / b)) gr.append(row(fixed(p, Math.round(hs * a), Math.round(hs)), fixed(q, Math.round(hs * b), Math.round(hs))));   // ② 둘 나란히(안 자름)
+          else { const w = Math.round(wv); gr.append(row(fixed(p, w, Math.round(w / a))), row(fixed(q, w, Math.round(w / b)))); } }   // 위아래(같은 폭)
+        else { const hero = items.reduce((x, y) => score(y) > score(x) ? y : x), sm = items.filter(r => r !== hero), k = sm.length;   // ③④ 크게 1 + 작게
+          const cols = k === 2 || k === 4 ? 2 : 3, nr = Math.ceil(k / cols), por = sm.filter(r => arOf(r) < 1).length * 2 >= k, tw = Math.floor((W - (cols - 1) * GAP) / cols);
+          let th = Math.round(tw * (por ? 4 / 3 : 3 / 4)); const maxSm = (HP - GAP) * 0.5; if (nr * th + (nr - 1) * GAP > maxSm) th = Math.floor((maxSm - (nr - 1) * GAP) / nr);
+          const [hw, hh] = fitBox(arOf(hero), W, HP - GAP - nr * th - (nr - 1) * GAP - capH(hero));
+          const tiles = sm.map(r => { const c = fixed(r, tw, th); c.classList.add('pbw-tile'); return c; });
+          gr.append(row(fixed(hero, hw, hh, capFor(hero)))); for (let i = 0; i < nr; i++) gr.append(row(...tiles.slice(i * cols, i * cols + cols))); }
+        P.push(sec(el('div', { class: 'pbw-hd' }, head, nm ? el('b', { text: nm }) : null), gr)); };   // 판 -500 장마다 머리글(어느 날·어느 곳)
+      // 곳마다 묶기(시간 차례 그대로), 혼자 크게 둘 사진은 따로
+      const G2 = []; rest.forEach(r => { const L = G2[G2.length - 1]; if (solo(r)) { G2.push({ s: 1, L: [r] }); return; } if (L && !L.s && L.g === r._g) L.L.push(r); else G2.push({ g: r._g, L: [r] }); });
+      const G3 = []; G2.forEach(g => { const L = G3[G3.length - 1]; if (L && !L.s && !g.s && L.L.length <= 2 && g.L.length <= 2 && L.L.length + g.L.length <= 3) { L.L.push(...g.L); L.many = 1; } else G3.push(g); });   // 사진 1~2장뿐인 곳은 이어서 3장까지 한 쪽
+      const sizes = n => n <= 5 || n === 7 ? [n] : n === 6 ? [3, 3] : n === 8 ? [4, 4] : [7, ...sizes(n - 7)];   // 작게 칸이 2·3·4·6장이 되게(5장이면 줄이 비어 보임)
+      let dense = 0;
+      G3.forEach(g => { if (g.s) { page(g.L, nmOf(g.L[0])); dense = 0; return; }
+        let L = g.L.slice();
+        if (dense >= 2 && L.length >= 3) { const b = L.reduce((x, y) => score(y) > score(x) ? y : x); page([b], nmOf(b)); L = L.filter(r => r !== b); dense = 0; }   // 쉬어 가는 쪽
+        let i = 0; for (const n of sizes(L.length)) { const it = L.slice(i, i + n); i += n; const nm = [...new Set(it.map(nmOf).filter(Boolean))].slice(0, 2).join(' · ');
+          page(it, nm); dense = n >= 5 ? dense + 1 : 0; } });
     });
     // 다녀온 길
     { const segs = days.flatMap(d => d.segs), mapEl = segs.length ? el('div', { class: 'pbw-map', style: 'margin:0;height:34vh' }) : null;
