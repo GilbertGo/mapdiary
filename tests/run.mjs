@@ -2724,6 +2724,33 @@ await test('대표 사진 · 가로 사진은 칸 높이를 맞추거나 전체�
   noErr(page, '대표 사진 칸');
 });
 
+// ─── 판 -511: 순서를 바꾸면 길찾기·가는 방법·시각이 바뀐 차례대로 (사용자 '여행지 순서변경하면 길찾기도 따라서 변경되어야하는데') ───
+await test('순서 바꾸기 · 고른 가는 방법은 그 구간에만 · 시각은 칸 자리 · 이동 칸은 뒤 장소와 같이 (판 -511)', async page => {
+  await page.goto(BASE + '?my=1'); await sleep(500);
+  await page.evaluate(() => { const it = (i, t, n, k, lat, lng, x = {}) => Object.assign({ id: 'r' + i, d: 0, t, n, k, lat, lng, m: '' }, x);
+    localStorage.setItem('tripPlans', JSON.stringify([{ id: 'pord', name: '오사카 시험', start: '2027-03-02', nd: 1, at: 1, u: 1, it: [
+      it(1, '08:00', '호텔 조식', 'food', 34.6687, 135.5013), it(2, '', '전용버스로 이동', 'move', null, null), it(3, '09:00', '오사카성', 'spot', 34.6873, 135.5262),
+      it(4, '11:00', '우메다 공중정원', 'spot', 34.7053, 135.4906, { lm: 'rail' }), it(5, '15:00', '신사이바시', 'shop', 34.675, 135.5013)] }])); });
+  await page.goto(BASE + '?plan=1&p=pord'); await sleep(1500);
+  const legs = () => page.evaluate(() => { window.__op = []; window.open = u => { window.__op.push(u); };
+    return [...document.querySelectorAll('.tv-tl .tv-leg')].map(l => { const b = l.querySelector('.tv-lgo'); if (b) b.click(); const u = decodeURIComponent(window.__op.pop() || ''), m = u.match(/destination=([^&]*)&travelmode=(\w+)/); return m ? m[1] + ' ' + m[2] : ''; }).filter(Boolean); });
+  const a = await legs();
+  ok(a.includes('34.7053,135.4906 transit'), '처음엔 오사카성→우메다 전철: ' + JSON.stringify(a));
+  await page.evaluate(() => [...document.querySelectorAll('button')].find(b => /순서 바꾸기/.test(b.textContent)).click()); await sleep(400);
+  const rows = await page.evaluate(() => [...document.querySelectorAll('.sheet-bg .btn.small')].length);
+  ok(rows === 8, '이동 칸은 따로 줄이 없고 뒤 장소와 한 줄(4줄): ' + rows);
+  await page.evaluate(() => [...document.querySelectorAll('.sheet-bg button')].filter(b => b.textContent === '↑')[2].click()); await sleep(500);
+  const P = await page.evaluate(() => JSON.parse(localStorage.getItem('tripPlans'))[0].it.map(x => x.n + '@' + (x.t || '')));
+  ok(P.join(',') === '호텔 조식@08:00,우메다 공중정원@09:00,전용버스로 이동@,오사카성@11:00,신사이바시@15:00', '차례·시각 칸 자리·이동 칸 같이: ' + P.join(','));
+  const b = await legs();
+  ok(b[0] === '34.7053,135.4906 driving', '호텔→우메다는 예전 구간의 전철을 따라가지 않음: ' + JSON.stringify(b));
+  ok(b[1] === '34.6873,135.5262 driving' && b[2] === '34.675,135.5013 driving', '나머지 길찾기도 바뀐 차례대로: ' + JSON.stringify(b));
+  await page.evaluate(() => [...document.querySelectorAll('.sheet-bg button')].find(b => /처음대로/.test(b.textContent)).click()); await sleep(500);
+  const c = await legs();
+  ok(c.includes('34.7053,135.4906 transit'), '처음대로 하면 전철도 돌아옴: ' + JSON.stringify(c));
+  noErr(page, '순서 바꾸기');
+});
+
 // ─── 판 -489: 여행사 상품 주소(하나투어 말고) → 일정 글 복사해 오는 길 · 붙여 넣은 일정표 출발일 (사용자 '모두투어 링크 넣기를 … 선택으로') ───
 await test('여행사 주소 · 모두투어 주소만 넣으면 가져오는 방법 · 일정 글을 붙이면 출발일·곳·참고 상품 (판 -489)', async page => {
   await page.goto(BASE + '?plan=1'); await sleep(600);
