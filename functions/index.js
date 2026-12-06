@@ -35,7 +35,7 @@ exports.ai = onRequest({ region: 'asia-northeast3', secrets: [KEY], memory: '512
   let body, kind;
   if (path === '/chat') {
     kind = 'chat'; if (!Array.isArray(b.messages) || !b.messages.length) return res.status(400).json({ error: 'bad' });
-    body = { model: MODEL, max_tokens: 700, system: String(b.system || '').slice(0, 20000),
+    body = { model: MODEL, max_tokens: 700, thinking: { type: 'disabled' }, system: String(b.system || '').slice(0, 20000),
       messages: b.messages.slice(-12).map(m => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: textOnly(m.content) })),
       ...(Array.isArray(b.tools) && b.tools.length ? { tools: b.tools.slice(0, 12).map(t => ({ name: String(t.name), description: String(t.description || '').slice(0, 600), input_schema: t.input_schema || { type: 'object', properties: {} } })) } : {}) };
   } else if (path === '/pick') {
@@ -44,7 +44,7 @@ exports.ai = onRequest({ region: 'asia-northeast3', secrets: [KEY], memory: '512
     const content = [];
     P.forEach(p => { content.push({ type: 'text', text: `사진 ${+p.i}` }); content.push({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: p.b64 } }); });
     content.push({ type: 'text', text: '위 사진들을 하나씩 판단해 {"p":[...]}로만 답해.' });
-    body = { model: MODEL, max_tokens: 60 * P.length + 200, system: PICK_SYS, messages: [{ role: 'user', content }] };
+    body = { model: MODEL, max_tokens: 90 * P.length + 400, thinking: { type: 'disabled' }, system: PICK_SYS, messages: [{ role: 'user', content }] };
   } else return res.status(404).json({ error: 'not found' });
   const c = await bump(kind, b.d); if (!c.ok) { res.set('x-left', '0'); return res.status(429).json({ error: c.why }); }
   const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01' }, body: JSON.stringify(body) });
