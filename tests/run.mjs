@@ -10,7 +10,7 @@ import { chromium } from 'playwright';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const LEAF = path.join(ROOT, 'tests/node_modules/leaflet/dist');
-const EXPOSE = ['phMoving', 'vidAuto', 'gvVidUp', 'gvVidUrl', 'vidShrink', 'recapAi', 'revPick', 'askCfg', 'askOpen', 'askReady', 'planAgencyOf', 'planTextStart', 'planBasicParse', 'planImportSheet', 'recvSus', 'galTime', 'tsFixFind', 'tsFixUndo', 'carLike', 'bindFind', 'bindMake', 'bindUndo', 'recDaysSet', 'recapSel', 'recapPlan', 'recapOpen', 'photoBook', 'toast', 'phStarSet', 'phGoneTsOf', 'phBest', 'phPrep', 'phFeat', 'tsFixLine', 'phPickList', 'kanaKo', 'jaRead', 'stayKo', 'famKr', 'postRevName', 'backupSave', 'backupWrite', 'heroFit', 'phEdge', 'phEdgeMake', 'phPreUndo', 'satWire', 'jsAll', 'jsSugs', 'pastTrips', 'albumHeal', 'tsGet', 'tsLoad', 'albumJoin', 'albumJoinUndo', 'joinCands', 'filmAutoSec', 'pfOpen', 'albSugs', 'sugAll', 'tripScanRun', 'pfAlb', 'albumSplitUndo', 'tripFind', 'albumsMergeIn', 'tsLegKind', 'updNote', 'ptSimplify', 'lsRoom', 'trackModesCalc', 'ls', 'lsUse', 'tripGeoThin', 'pfRead', 'pfFind', 'tripHome', 'planNameNear', 'famPick', 'tsDayData', 'addPhotos', 'phDedupe', 'tsSame', 'tripPhotoPick', 'photoDayOf', 'photoAddFiles', 'cloudSync', 'recSig', 'recPack', 'planOwnNear', 'planOwnHero', 'planRealDay', 'planDayOfTs', 'planSeenT', 'planDone', 'tripLocEnd', 'photoReplace', 'photoPlace', 'modeGrid', 'crewGet', 'photoLive', 'icoSvg', 'mateAdd', 'mateList', 'mateDel', 'mateBig', 'origFind', 'origGet', 'origCfg', 'sealRaw', 'openRaw', 'albumDayN', 'dayNameFix', 'albumPlan', 'spotMarkers', 'nmDeclutter', 'gapFill', 'gapUndo', 'trackGaps', 'hzKind', 'planRealSegs', 'tripAutoEnsure', 'albumRoll', 'planPast', 'mapHzArgs', 'destFx', 'cardDistStats', 'trackStats', 'recApply', 'permSheet', 'koNameInfo', 'koPlaceCC', 'koHanjaLoad', 'expWho', 'planAskName', 'permOf', 'permIsV', 'trSet', 'planPhotos', 'filmTripRange', 'filmInset', 'filmAutoStyle', 'photoPut', 'photoDel', 'photoList', 'planSave', 'planDel', 'planAll', 'planMerge', 'errSheet', 'trackAdd', 'trackLoad', 'trackModes', 'flyFlags', 'planCopy', 'planPack', 'planUnpack', 'backupMake', 'backupLoad', 'goneMark', 'recMerge', 'trRoom', 'autoFix', 'autoSt', 'expCalc', 'expGuess', 'decoSync', 'planHeroAll', 'planHeroTake', 'tripMeSync', 'trLocOne', 'trLoginNeed', 'permIsV0', 'ptMake', 'ptOpen', 'ptWallTs', 'ptRoute', 'cRecordSheet', 'filmSplitSel', 'filmSplitAt', 'filmDirector', 'filmPhotoPlace', 'filmAt', 'FILM_STYLES', 'filmAiHero', 'vtGet', 'koHanjaWire', 'filmPath', 'filmCoverG', 'stepDayFeed', 'guestLink', 'guestDrop', 'shrinkImage', 'mapTiles', 'showPhoto', 'galleryOffer', 'stepSample', 'stepShake', 'gapAuto', 'photoPtsFill', 'ptFixDays', 'permAskW'];
+const EXPOSE = ['koHzWrap', 'planWhoTxt', 'planMeMark', 'phMoving', 'vidAuto', 'gvVidUp', 'gvVidUrl', 'vidShrink', 'recapAi', 'revPick', 'askCfg', 'askOpen', 'askReady', 'planAgencyOf', 'planTextStart', 'planBasicParse', 'planImportSheet', 'recvSus', 'galTime', 'tsFixFind', 'tsFixUndo', 'carLike', 'bindFind', 'bindMake', 'bindUndo', 'recDaysSet', 'recapSel', 'recapPlan', 'recapOpen', 'photoBook', 'toast', 'phStarSet', 'phGoneTsOf', 'phBest', 'phPrep', 'phFeat', 'tsFixLine', 'phPickList', 'kanaKo', 'jaRead', 'stayKo', 'famKr', 'postRevName', 'backupSave', 'backupWrite', 'heroFit', 'phEdge', 'phEdgeMake', 'phPreUndo', 'satWire', 'jsAll', 'jsSugs', 'pastTrips', 'albumHeal', 'tsGet', 'tsLoad', 'albumJoin', 'albumJoinUndo', 'joinCands', 'filmAutoSec', 'pfOpen', 'albSugs', 'sugAll', 'tripScanRun', 'pfAlb', 'albumSplitUndo', 'tripFind', 'albumsMergeIn', 'tsLegKind', 'updNote', 'ptSimplify', 'lsRoom', 'trackModesCalc', 'ls', 'lsUse', 'tripGeoThin', 'pfRead', 'pfFind', 'tripHome', 'planNameNear', 'famPick', 'tsDayData', 'addPhotos', 'phDedupe', 'tsSame', 'tripPhotoPick', 'photoDayOf', 'photoAddFiles', 'cloudSync', 'recSig', 'recPack', 'planOwnNear', 'planOwnHero', 'planRealDay', 'planDayOfTs', 'planSeenT', 'planDone', 'tripLocEnd', 'photoReplace', 'photoPlace', 'modeGrid', 'crewGet', 'photoLive', 'icoSvg', 'mateAdd', 'mateList', 'mateDel', 'mateBig', 'origFind', 'origGet', 'origCfg', 'sealRaw', 'openRaw', 'albumDayN', 'dayNameFix', 'albumPlan', 'spotMarkers', 'nmDeclutter', 'gapFill', 'gapUndo', 'trackGaps', 'hzKind', 'planRealSegs', 'tripAutoEnsure', 'albumRoll', 'planPast', 'mapHzArgs', 'destFx', 'cardDistStats', 'trackStats', 'recApply', 'permSheet', 'koNameInfo', 'koPlaceCC', 'koHanjaLoad', 'expWho', 'planAskName', 'permOf', 'permIsV', 'trSet', 'planPhotos', 'filmTripRange', 'filmInset', 'filmAutoStyle', 'photoPut', 'photoDel', 'photoList', 'planSave', 'planDel', 'planAll', 'planMerge', 'errSheet', 'trackAdd', 'trackLoad', 'trackModes', 'flyFlags', 'planCopy', 'planPack', 'planUnpack', 'backupMake', 'backupLoad', 'goneMark', 'recMerge', 'trRoom', 'autoFix', 'autoSt', 'expCalc', 'expGuess', 'decoSync', 'planHeroAll', 'planHeroTake', 'tripMeSync', 'trLocOne', 'trLoginNeed', 'permIsV0', 'ptMake', 'ptOpen', 'ptWallTs', 'ptRoute', 'cRecordSheet', 'filmSplitSel', 'filmSplitAt', 'filmDirector', 'filmPhotoPlace', 'filmAt', 'FILM_STYLES', 'filmAiHero', 'vtGet', 'koHanjaWire', 'filmPath', 'filmCoverG', 'stepDayFeed', 'guestLink', 'guestDrop', 'shrinkImage', 'mapTiles', 'showPhoto', 'galleryOffer', 'stepSample', 'stepShake', 'gapAuto', 'photoPtsFill', 'ptFixDays', 'permAskW'];
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.json': 'application/json', '.webmanifest': 'application/json', '.txt': 'text/plain; charset=utf-8' };
 
 // 저장소를 /mapdiary/ 주소로 띄움 (GitHub Pages와 같은 모양)
@@ -1030,6 +1030,16 @@ await test('한 기록 여러 날 여행도 여행 결과 화면 · 날마다 �
   ok(await page.evaluate(() => !document.documentElement.classList.contains('ts-on')), '기록 숫자(full=1)는 예전 화면');
 });
 
+// 판 -515 역·정류장 이름(확대 단계 step zoom)에 한자 읽기를 넣어도 zoom이 맨 바깥에 남아야(휴대폰 오류 'zoom expression may only be used as input to a top-level step')
+await test('지도 이름 읽기: 확대 단계 이름은 step을 맨 바깥에 둠', async page => {
+  await page.goto(BASE + '?my=1');
+  const r = await page.evaluate(() => { const fb = ['step', ['zoom'], ['case', ['==', ['get', 'class'], 'bus'], '', ['get', 'name']], 16, ['get', 'name']];
+    const w = __T.koHzWrap(fb, ['北京', '북경']), plain = __T.koHzWrap(['get', 'name'], ['北京', '북경']);
+    const zoomInside = x => Array.isArray(x) && (x[0] === 'match' ? JSON.stringify(x).includes('"zoom"') : x.some(zoomInside));
+    return { top: w[0], z: w[1][0], b0: w[2][0], b1: w[4][0], stop: w[3], inner: zoomInside(w), plain: plain[0] }; });
+  ok(r.top === 'step' && r.z === 'zoom' && r.b0 === 'match' && r.b1 === 'match' && r.stop === 16 && !r.inner && r.plain === 'match', JSON.stringify(r));
+});
+
 // ─── 11. 백업을 불러와도 지운 사진·기록이 안 살아남 ───
 await test('백업 불러오기: 지운 사진·기록은 안 살아남 · 남은 건 그대로', async page => {
   const t = await seed(page);
@@ -1700,7 +1710,7 @@ await test('일행 권한 · 들어온 사람 표(일행 여부·권한·보는 
   await page.click('.pm-ban.inv .inv-x'); await sleep(400);
   ok(!(await page.isVisible('.pm-ban.inv').catch(() => false)), '✕를 누르면 사라져야 해요');
   noErr(page, '바탕화면 두기');
-  // 판 -514: 계획에서 '두기'를 누른 뒤 바탕화면 아이콘(브라우저 앱)으로 켜면 그 여행 계획이 바로 열림, 한 번만
+  // 판 -516: 계획에서 '두기'를 누른 뒤 바탕화면 아이콘(브라우저 앱)으로 켜면 그 여행 계획이 바로 열림, 한 번만
   ok(await page.evaluate(() => JSON.parse(localStorage.getItem('invOpen') || '""')) === 'pinv1', "'두기'를 누르면 이 여행을 기억해야 해요");
   await page.evaluate(() => { const t = Date.now(), d = new Date(t + 5 * 864e5); const q = __T.planAll().find(x => x.id === 'pinv1'); q.start = d.toISOString().slice(0, 10); __T.planSave(q); });
   await page.addInitScript(() => { Object.defineProperty(navigator, 'standalone', { get: () => true }); });
@@ -1710,7 +1720,7 @@ await test('일행 권한 · 들어온 사람 표(일행 여부·권한·보는 
   ok(!/[?&]p=pinv1/.test(page.url()), '거기서 첫 화면으로 가면 다시 끌려가지 않아야 해요: ' + page.url());
 });
 
-// ─── 판 -514: 카톡으로 받은 여행 초대 링크는 카톡 안에서 열리면 곧바로 기본 브라우저로(한 번만) ───
+// ─── 판 -516: 카톡으로 받은 여행 초대 링크는 카톡 안에서 열리면 곧바로 기본 브라우저로(한 번만) ───
 await test('카톡 안에서 연 여행 초대 링크는 기본 브라우저로', async page => {
   await page.addInitScript(() => { Object.defineProperty(navigator, 'userAgent', { get: () => 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36 KAKAOTALK 10.9.0' }); window.__kkTest = []; });
   await page.goto(BASE + '?plan=1#ps=abcdefghij.KEYKEY'); await sleep(1200);
@@ -2742,6 +2752,20 @@ await test('대표 사진 · 가로 사진은 칸 높이를 맞추거나 전체�
   ok(r.fit2 && r.fitImg === 'contain', '글이 얹힌 여행 화면 칸은 사진 전체 + 흐린 바탕: ' + JSON.stringify(r));
   ok(r.pos3 === 'center 30%' && r.h3 === 440, '세로 사진은 칸 그대로, 위쪽을 더 남김: ' + JSON.stringify(r));
   noErr(page, '대표 사진 칸');
+});
+
+// ─── 판 -514: 누가 고쳤나 = AI(시킨 사람)·앱(시킨 사람)·사람 이름 (사용자 '여행계획 누가 수정한 것인지도 정확히 넣어 · AI(아빠) 이런식으로') ───
+await test('누가 고쳤나 · AI(이름)·앱(이름)·사람 이름 · 같이 쓰는 계획은 직접 고친 칸도 바로 이름 (판 -514)', async page => {
+  await page.goto(BASE + '?my=1'); await sleep(500);
+  const r = await page.evaluate(() => { localStorage.setItem('nick', JSON.stringify('아빠'));
+    const p = { id: 'pw', name: '시험', nd: 1, shOn: 1, it: [{ id: 'a', d: 0, n: 'A', k: 'spot' }, { id: 'b', d: 0, n: 'B', k: 'spot' }] };
+    const p2 = { id: 'pw2', name: '혼자', nd: 1, it: [{ id: 'c', d: 0, n: 'C', k: 'spot' }] };
+    __T.planMeMark(p, [p.it[0]]); __T.planMeMark(p2, [p2.it[0]]);
+    return { ai: __T.planWhoTxt('ai', '아빠', '', false), aiw: __T.planWhoTxt('ai', '아빠', '예약 캡처 읽기', false), app: __T.planWhoTxt('app', '엄마', '', false), p: __T.planWhoTxt('p', '딸', '', false), me0: __T.planWhoTxt('me', '', '', false),
+      mk: [p.it[0].ebk, p.it[0].ew && p.it[0].ew.k, !!p.it[1].eb, !!p2.it[0].eb] }; });
+  ok(r.ai === '✨ AI(아빠)' && r.aiw === '✨ AI(아빠) · 예약 캡처 읽기' && r.app === '⚙ 앱(엄마)' && r.p === '✎ 딸' && r.me0 === '✎ 나', 'AI(이름) 꼴: ' + JSON.stringify(r));
+  ok(JSON.stringify(r.mk) === JSON.stringify(['me', 'me', false, false]), '같이 쓰는 계획만 직접 고친 칸에 표시: ' + JSON.stringify(r.mk));
+  noErr(page, '누가 고쳤나');
 });
 
 // ─── 판 -513 ───
