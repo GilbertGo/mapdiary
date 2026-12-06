@@ -1710,6 +1710,26 @@ await test('일행 권한 · 들어온 사람 표(일행 여부·권한·보는 
   await page.click('.pm-ban.inv .inv-x'); await sleep(400);
   ok(!(await page.isVisible('.pm-ban.inv').catch(() => false)), '✕를 누르면 사라져야 해요');
   noErr(page, '바탕화면 두기');
+  // 판 -516: 계획에서 '두기'를 누른 뒤 바탕화면 아이콘(브라우저 앱)으로 켜면 그 여행 계획이 바로 열림, 한 번만
+  ok(await page.evaluate(() => JSON.parse(localStorage.getItem('invOpen') || '""')) === 'pinv1', "'두기'를 누르면 이 여행을 기억해야 해요");
+  await page.evaluate(() => { const t = Date.now(), d = new Date(t + 5 * 864e5); const q = __T.planAll().find(x => x.id === 'pinv1'); q.start = d.toISOString().slice(0, 10); __T.planSave(q); });
+  await page.addInitScript(() => { Object.defineProperty(navigator, 'standalone', { get: () => true }); });
+  await page.goto(BASE); await sleep(2000);
+  ok(/[?&]p=pinv1/.test(page.url()), '바탕화면 아이콘으로 켜면 그 여행 계획이 열려야 해요: ' + page.url());
+  await page.goto(BASE); await sleep(1500);
+  ok(!/[?&]p=pinv1/.test(page.url()), '거기서 첫 화면으로 가면 다시 끌려가지 않아야 해요: ' + page.url());
+});
+
+// ─── 판 -516: 카톡으로 받은 여행 초대 링크는 카톡 안에서 열리면 곧바로 기본 브라우저로(한 번만) ───
+await test('카톡 안에서 연 여행 초대 링크는 기본 브라우저로', async page => {
+  await page.addInitScript(() => { Object.defineProperty(navigator, 'userAgent', { get: () => 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36 KAKAOTALK 10.9.0' }); window.__kkTest = []; });
+  await page.goto(BASE + '?plan=1#ps=abcdefghij.KEYKEY'); await sleep(1200);
+  const k = await page.evaluate(() => window.__kkTest.slice());
+  ok(k.length === 1 && /^kakaotalk:\/\/web\/openExternal\?url=/.test(k[0]) && decodeURIComponent(k[0].split('url=')[1]).includes('#ps=abcdefghij.KEYKEY'), '초대 링크(열쇠 #ps 포함)를 기본 브라우저로 넘겨야 해요: ' + JSON.stringify(k));
+  await page.goto(BASE + '?plan=1#ps=abcdefghij.KEYKEY'); await sleep(1000);
+  ok((await page.evaluate(() => window.__kkTest.length)) === 0, '돌아온 뒤엔 다시 넘기지 않아야 해요');
+  await page.goto(BASE + '?plan=1&p=xx'); await sleep(800);
+  ok((await page.evaluate(() => window.__kkTest.length)) === 0, '초대 링크가 아닌 계획 화면은 넘기지 않아요');
 });
 
 // ─── 판 -350: 안드로이드 휴대폰 브라우저 첫 화면은 '바탕화면에 추가' 대신 'MPD 앱 받기' ───
