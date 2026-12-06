@@ -165,7 +165,11 @@ if (Capacitor.isNativePlatform()) {
     if (txt.length < 100000 || at < 0 || !/Map (Photo )?Diary/.test(txt)) return;   // 와이파이 로그인 화면 같은 엉뚱한 쪽이면 안 써요
     const h = await hex(txt);
     if (h === APP.h) return;
-    if ((touched || recording()) && localStorage.getItem('mdWebNext') === h) return;   // 이미 다음 판으로 받아 둠
+    if ((touched || recording()) && localStorage.getItem('mdWebNext') === h) {   // 이미 다음 판으로 받아 둠
+      // 판 -518: 받아 둔 폴더가 정말 있을 때만(예전엔 폴더가 지워져도 표시만 보고 다시 안 받아서 APK 속 예전 판에 멈췄음)
+      let ok = false; for (const d of ['webn/', 'web/']) { try { await Filesystem.stat({ path: d + h.slice(0, 16) + '/index.html', directory: Directory.Data }); ok = true; break; } catch {} }
+      if (ok) return;
+    }
     const dir = 'web/' + h.slice(0, 16);
     const html = txt.slice(0, at) + `<script>window.MD_APP=${JSON.stringify({ ...APP, h })}</script>\n<script src="native.js"></script>\n` + txt.slice(at);
     await Filesystem.writeFile({ path: dir + '/index.html', data: html, directory: Directory.Data, encoding: Encoding.UTF8, recursive: true });
@@ -189,7 +193,8 @@ if (Capacitor.isNativePlatform()) {
   // 지난 화면 폴더는 지워요 (지금 쓰는 것만 남기고)
   async function cleanWeb() {
     try { const { files } = await Filesystem.readdir({ path: 'web', directory: Directory.Data });
-      for (const f of files) if (APP.h && !APP.h.startsWith(f.name)) await Filesystem.rmdir({ path: 'web/' + f.name, directory: Directory.Data, recursive: true }).catch(() => {}); } catch {}
+      const nx = localStorage.getItem('mdWebNext') || '';   // 판 -518: 받아 둔 다음 판 폴더는 지우지 않아요(예전엔 화면을 옮길 때마다 지워서 다음에 켜면 APK 속 예전 판으로 돌아갔음)
+      for (const f of files) if (APP.h && !APP.h.startsWith(f.name) && !(nx && nx.startsWith(f.name))) await Filesystem.rmdir({ path: 'web/' + f.name, directory: Directory.Data, recursive: true }).catch(() => {}); } catch {}
   }
   // 새 판(APK) 알림: 휴대폰 기능이 바뀌어 다시 설치해야 할 때만 GitHub에 새 판이 올라와요(mdrun-번호 = 판 번호)
   const PAGE = { run: 'run.html', pgolf: 'golf.html' }[APP.mode] || 'md.html';
