@@ -3832,6 +3832,31 @@ await test('동영상 저절로 · 지난 여행도 그 날 하루 동영상을 
   noErr(page, '동영상 저절로');
 });
 
+// ─── 판 -506: 여행 결과 화면 동영상은 보이면 소리 없이 저절로 재생 (사용자 '동영상 자동 재생되고 있으면 좋겠다') ───
+await test('동영상 저절로 재생 · 보이면 소리 없이 되풀이 · 안 보이면 멈춤 · 한 번에 둘까지 · 누르기는 그대로 (판 -506)', async page => {
+  await page.goto(BASE + '?my=1'); await sleep(800);
+  await page.evaluate(async () => {
+    const set = (k, v) => localStorage.setItem(k, JSON.stringify(v)), D = 864e5, H = 3600e3, m = new Date(); m.setHours(0, 0, 0, 0); const d0 = m.getTime() - 40 * D;
+    const mk = (id, day) => { const t = d0 + day * D + 10 * H; set('track:' + id, [[33.25, 126.56, t], [33.26, 126.57, t + H], [33.27, 126.58, t + 3 * H]]); set('walkMode:' + id, 'travel'); set('trackName:' + id, '제주 ' + (day + 1) + '일차'); set('walkAlbum:' + id, 'album_v506'); };
+    mk('ve1', 0); mk('ve2', 1); set('albums', [{ id: 'album_v506', name: '제주 여행', days: ['ve1', 've2'], mode: 'travel', last: d0 + D }]); set('vidScan', { album_v506: Date.now() });
+    const cv = document.createElement('canvas'); cv.width = 64; cv.height = 48; const x = cv.getContext('2d'); const st = cv.captureStream(20), rec = new MediaRecorder(st, { mimeType: 'video/webm' }), ch = [];
+    rec.ondataavailable = e => ch.push(e.data); let k = 0; const iv = setInterval(() => { x.fillStyle = `hsl(${k++ * 20},70%,50%)`; x.fillRect(0, 0, 64, 48); }, 50); rec.start(); await new Promise(z => setTimeout(z, 900)); rec.stop(); await new Promise(z => rec.onstop = z); clearInterval(iv);
+    const vid = new Blob(ch, { type: 'video/webm' }), th = cv.toDataURL('image/jpeg'), pb = await new Promise(z => cv.toBlob(z, 'image/jpeg'));
+    await __T.photoPut({ id: 'wp1', t: 've1', ts: d0 + 10.5 * H, lat: 33.2551, lng: 126.5651, blob: pb, thumb: th });
+    for (let i = 0; i < 4; i++) await __T.photoPut({ id: 'wv' + i, t: 've1', ts: d0 + (10.6 + i * .05) * H, lat: 33.2552, lng: 126.5652, v: 1, dur: 1, blob: vid, thumb: th });
+  });
+  await page.goto(BASE + '?my=1&t=album_v506'); await sleep(3500);
+  await page.evaluate(() => { const v = document.querySelector('video.vlive'); v && v.closest('.ts-sc, .ts-ph').scrollIntoView({ block: 'center' }); }); await sleep(2500);
+  const r = await page.evaluate(() => { const V = [...document.querySelectorAll('video.vlive')]; return { n: V.length, muted: V.every(v => v.muted && v.loop && v.playsInline), pe: V.every(v => getComputedStyle(v).pointerEvents === 'none'), playing: V.filter(v => !v.paused && v.isConnected).length, badge: document.querySelectorAll('.ts-v i, .sc-play').length }; });
+  ok(r.n >= 2 && r.muted && r.pe, '동영상 칸에 소리 없는 되풀이 동영상, 손가락은 안 받음: ' + JSON.stringify(r));
+  ok(r.playing >= 1 && r.playing <= 2, '보이는 동영상은 재생, 둘까지만: ' + JSON.stringify(r));
+  ok(r.badge > 0, '▶ 길이 표시는 그대로: ' + JSON.stringify(r));
+  await page.evaluate(() => { document.querySelectorAll('video.vlive').forEach(v => { const b = v.closest('.ts-sc, .ts-ph'); b && (b.style.marginTop = '300vh'); }); window.scrollTo(0, 0); }); await sleep(2600);
+  const off = await page.evaluate(() => [...document.querySelectorAll('video.vlive')].filter(v => !v.paused).length);
+  ok(off === 0, '화면 밖이면 멈춰요: ' + off);
+  noErr(page, '동영상 저절로 재생');
+});
+
 await test('받은 링크·포토북에도 동영상 (판 -504)', async page => {
   const store = new Map(), vst = new Map(), FS = 'https://firestore.googleapis.com/v1/projects/map-photo-diary/databases/(default)/documents/', ST = 'https://firebasestorage.googleapis.com/v0/b/map-photo-diary.firebasestorage.app/o';
   const fsRoute = async route => { const req = route.request(), u = req.url(), path = decodeURIComponent(u.slice(FS.length).split('?')[0]);
