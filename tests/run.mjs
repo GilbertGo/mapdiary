@@ -10,7 +10,7 @@ import { chromium } from 'playwright';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const LEAF = path.join(ROOT, 'tests/node_modules/leaflet/dist');
-const EXPOSE = ['gvVidUp', 'gvVidUrl', 'vidShrink', 'recapAi', 'revPick', 'askCfg', 'askOpen', 'askReady', 'planAgencyOf', 'planTextStart', 'planBasicParse', 'planImportSheet', 'recvSus', 'galTime', 'tsFixFind', 'tsFixUndo', 'carLike', 'bindFind', 'bindMake', 'bindUndo', 'recDaysSet', 'recapSel', 'recapPlan', 'recapOpen', 'photoBook', 'toast', 'phStarSet', 'phGoneTsOf', 'phBest', 'phPrep', 'phFeat', 'galTime', 'tsFixFind', 'tsFixLine', 'tsFixUndo', 'phPickList', 'kanaKo', 'jaRead', 'stayKo', 'famKr', 'postRevName', 'backupSave', 'backupWrite', 'heroFit', 'phEdge', 'phEdgeMake', 'phPreUndo', 'satWire', 'jsAll', 'jsSugs', 'pastTrips', 'albumHeal', 'tsGet', 'tsLoad', 'albumJoin', 'albumJoinUndo', 'joinCands', 'filmAutoSec', 'pfOpen', 'albSugs', 'sugAll', 'tripScanRun', 'pfAlb', 'albumSplitUndo', 'tripFind', 'albumsMergeIn', 'tsLegKind', 'updNote', 'ptSimplify', 'lsRoom', 'trackModesCalc', 'ls', 'lsUse', 'tripGeoThin', 'pfRead', 'pfFind', 'tripHome', 'planNameNear', 'famPick', 'famKr', 'tsDayData', 'addPhotos', 'phDedupe', 'tsSame', 'tripPhotoPick', 'photoDayOf', 'photoAddFiles', 'cloudSync', 'recSig', 'recPack', 'planOwnNear', 'planOwnHero', 'planRealDay', 'planDayOfTs', 'planSeenT', 'planDone', 'tripLocEnd', 'photoReplace', 'photoPlace', 'modeGrid', 'crewGet', 'photoLive', 'icoSvg', 'mateAdd', 'mateList', 'mateDel', 'mateBig', 'origFind', 'origGet', 'origCfg', 'sealRaw', 'openRaw', 'albumDayN', 'dayNameFix', 'albumPlan', 'spotMarkers', 'nmDeclutter', 'gapFill', 'gapUndo', 'trackGaps', 'hzKind', 'planRealSegs', 'tripAutoEnsure', 'albumRoll', 'planPast', 'mapHzArgs', 'destFx', 'cardDistStats', 'trackStats', 'recApply', 'permSheet', 'koNameInfo', 'koPlaceCC', 'koHanjaLoad', 'expWho', 'planAskName', 'permOf', 'permIsV', 'trSet', 'planPhotos', 'filmTripRange', 'filmInset', 'filmAutoStyle', 'photoPut', 'photoDel', 'photoList', 'planSave', 'planDel', 'planAll', 'planMerge', 'errSheet', 'trackAdd', 'trackLoad', 'trackStats', 'trackModes', 'flyFlags', 'planCopy', 'planPack', 'planUnpack', 'backupMake', 'backupLoad', 'goneMark', 'recMerge', 'trRoom', 'trSet', 'autoFix', 'autoSt', 'expCalc', 'expGuess', 'decoSync', 'planHeroAll', 'planHeroTake', 'tripMeSync', 'trLocOne', 'trLoginNeed', 'permIsV0', 'ptMake', 'ptOpen', 'ptWallTs', 'ptRoute', 'cRecordSheet', 'filmSplitSel', 'filmSplitAt', 'filmDirector', 'filmPhotoPlace', 'filmAt', 'FILM_STYLES', 'filmAiHero', 'vtGet', 'koHanjaWire', 'filmPath', 'filmCoverG', 'stepDayFeed', 'guestLink', 'guestDrop', 'shrinkImage', 'mapTiles', 'showPhoto', 'galleryOffer', 'stepSample', 'stepShake', 'gapAuto', 'photoPtsFill', 'ptFixDays'];
+const EXPOSE = ['vidAuto', 'gvVidUp', 'gvVidUrl', 'vidShrink', 'recapAi', 'revPick', 'askCfg', 'askOpen', 'askReady', 'planAgencyOf', 'planTextStart', 'planBasicParse', 'planImportSheet', 'recvSus', 'galTime', 'tsFixFind', 'tsFixUndo', 'carLike', 'bindFind', 'bindMake', 'bindUndo', 'recDaysSet', 'recapSel', 'recapPlan', 'recapOpen', 'photoBook', 'toast', 'phStarSet', 'phGoneTsOf', 'phBest', 'phPrep', 'phFeat', 'galTime', 'tsFixFind', 'tsFixLine', 'tsFixUndo', 'phPickList', 'kanaKo', 'jaRead', 'stayKo', 'famKr', 'postRevName', 'backupSave', 'backupWrite', 'heroFit', 'phEdge', 'phEdgeMake', 'phPreUndo', 'satWire', 'jsAll', 'jsSugs', 'pastTrips', 'albumHeal', 'tsGet', 'tsLoad', 'albumJoin', 'albumJoinUndo', 'joinCands', 'filmAutoSec', 'pfOpen', 'albSugs', 'sugAll', 'tripScanRun', 'pfAlb', 'albumSplitUndo', 'tripFind', 'albumsMergeIn', 'tsLegKind', 'updNote', 'ptSimplify', 'lsRoom', 'trackModesCalc', 'ls', 'lsUse', 'tripGeoThin', 'pfRead', 'pfFind', 'tripHome', 'planNameNear', 'famPick', 'famKr', 'tsDayData', 'addPhotos', 'phDedupe', 'tsSame', 'tripPhotoPick', 'photoDayOf', 'photoAddFiles', 'cloudSync', 'recSig', 'recPack', 'planOwnNear', 'planOwnHero', 'planRealDay', 'planDayOfTs', 'planSeenT', 'planDone', 'tripLocEnd', 'photoReplace', 'photoPlace', 'modeGrid', 'crewGet', 'photoLive', 'icoSvg', 'mateAdd', 'mateList', 'mateDel', 'mateBig', 'origFind', 'origGet', 'origCfg', 'sealRaw', 'openRaw', 'albumDayN', 'dayNameFix', 'albumPlan', 'spotMarkers', 'nmDeclutter', 'gapFill', 'gapUndo', 'trackGaps', 'hzKind', 'planRealSegs', 'tripAutoEnsure', 'albumRoll', 'planPast', 'mapHzArgs', 'destFx', 'cardDistStats', 'trackStats', 'recApply', 'permSheet', 'koNameInfo', 'koPlaceCC', 'koHanjaLoad', 'expWho', 'planAskName', 'permOf', 'permIsV', 'trSet', 'planPhotos', 'filmTripRange', 'filmInset', 'filmAutoStyle', 'photoPut', 'photoDel', 'photoList', 'planSave', 'planDel', 'planAll', 'planMerge', 'errSheet', 'trackAdd', 'trackLoad', 'trackStats', 'trackModes', 'flyFlags', 'planCopy', 'planPack', 'planUnpack', 'backupMake', 'backupLoad', 'goneMark', 'recMerge', 'trRoom', 'trSet', 'autoFix', 'autoSt', 'expCalc', 'expGuess', 'decoSync', 'planHeroAll', 'planHeroTake', 'tripMeSync', 'trLocOne', 'trLoginNeed', 'permIsV0', 'ptMake', 'ptOpen', 'ptWallTs', 'ptRoute', 'cRecordSheet', 'filmSplitSel', 'filmSplitAt', 'filmDirector', 'filmPhotoPlace', 'filmAt', 'FILM_STYLES', 'filmAiHero', 'vtGet', 'koHanjaWire', 'filmPath', 'filmCoverG', 'stepDayFeed', 'guestLink', 'guestDrop', 'shrinkImage', 'mapTiles', 'showPhoto', 'galleryOffer', 'stepSample', 'stepShake', 'gapAuto', 'photoPtsFill', 'ptFixDays'];
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.json': 'application/json', '.webmanifest': 'application/json', '.txt': 'text/plain; charset=utf-8' };
 
 // 저장소를 /mapdiary/ 주소로 띄움 (GitHub Pages와 같은 모양)
@@ -3792,6 +3792,44 @@ await test('포토북 링크 · 받은 사람도 같은 포토북으로 (판 -48
       await sp.waitForFunction(() => window.__T && __T.photoBook._last && __T.photoBook._last.book.children.length, null, { timeout: 20000 });
       ok(Date.now() - t0 < 9000, '사진을 다 받기 전에 포토북이 열려야 해요(판 -498): ' + (Date.now() - t0) + 'ms'); } finally { await sp.ctx.close(); }
   } finally { await rp.ctx.close(); }
+});
+
+// ─── 판 -505: 여행을 열면 그 날 사진첩 동영상을 앱이 찾아 넣고 여행 결과에 보여요 (사용자 '여기도 동영상 넣자 · 찾아서 넣어줘' → '앱기능을 그렇게 설계하란 얘기') ───
+await test('동영상 저절로 · 지난 여행도 그 날 하루 동영상을 찾아 넣고 · 겹침·지운 것·큰 것 빼고 · 예전 앱 안내 · 여행 결과에 ▶ (판 -505)', async page => {
+  await page.goto(BASE + '?my=1'); await sleep(800);
+  const r = await page.evaluate(async () => {
+    const set = (k, v) => localStorage.setItem(k, JSON.stringify(v)), D = 864e5, m = new Date(); m.setHours(0, 0, 0, 0); const d0 = m.getTime() - 30 * D, H = 3600e3;
+    const mk = (id, day) => { const t = d0 + day * D + 10 * H; set('track:' + id, [[33.25, 126.56, t], [33.26, 126.57, t + H], [33.27, 126.58, t + 3 * H]]); set('walkMode:' + id, 'travel'); set('trackName:' + id, '제주 ' + (day + 1) + '일차'); set('walkAlbum:' + id, 'album_v505'); };
+    mk('vd1', 0); mk('vd2', 1); set('albums', [{ id: 'album_v505', name: '제주 여행', days: ['vd1', 'vd2'], mode: 'travel', last: d0 + D }]);
+    const vid = new Blob([new Uint8Array(2048)], { type: 'video/mp4' });
+    const G = [{ uri: 'v1', ts: d0 + 11 * H, name: 'a.mp4', type: 'video/mp4', v: 1, dur: 15, size: 2048, lat: 33.255, lng: 126.565 },
+      { uri: 'v3', ts: d0 + D + 7 * H, name: 'b.mp4', type: 'video/mp4', v: 1, dur: 40, size: 2048 },   // 기록 시작 3시간 전(그 날)
+      { uri: 'v2', ts: d0 + 12 * H, name: 'c.mp4', type: 'video/mp4', v: 1, dur: 600, size: 400 * 1048576 }];
+    let OLD = false;
+    window.mdNativePhotos = { range: async () => ({ items: [] }), blob: async () => vid, small: async () => null, between: async () => [] };
+    window.Capacitor = { convertFileSrc: u => u, Plugins: { MdApp: { photosRange: async o => { const items = G.filter(x => x.ts >= o.from && x.ts <= o.to).map(x => ({ ...x })); return OLD ? { items: [] } : { items, vid: true }; } } } };
+    const a1 = await __T.vidAuto(['vd1', 'vd2'], 'album_v505');
+    const n1 = (await __T.photoList('vd1')).filter(p => p.v).length + (await __T.photoList('vd2')).filter(p => p.v).length;
+    const a2 = await __T.vidAuto(['vd1', 'vd2'], 'album_v505');   // 7일 안엔 다시 안 찾음
+    localStorage.removeItem('vidScan'); const a3 = await __T.vidAuto(['vd1', 'vd2'], 'album_v505');   // 다시 찾아도 겹침 없음
+    const A = JSON.parse(localStorage.getItem('vidAdded:album_v505')); for (const [id] of A.ids) await __T.photoDel(id);
+    localStorage.removeItem('vidScan'); const a4 = await __T.vidAuto(['vd1', 'vd2'], 'album_v505');   // 뺀 건 다시 안 넣음
+    localStorage.removeItem('vidScan'); localStorage.removeItem('vidAdded:album_v505'); await __T.vidAuto(['vd1', 'vd2'], 'album_v505');   // (지운 묘비 때문에 0)
+    OLD = true; localStorage.removeItem('vidScan'); const a5 = await __T.vidAuto(['vd1', 'vd2'], 'album_v505');
+    return { a1, n1, a2, a3, a4, a5 };
+  });
+  ok(r.a1 && r.a1.n === 2 && r.a1.big === 1 && r.n1 === 2, '그 날 하루 동영상 2개(기록 시간 밖 것도), 너무 큰 것 빼기: ' + JSON.stringify(r));
+  ok(r.a2 === null && r.a3.n === 0 && r.a4.n === 0, '다시 찾아도 겹치지 않고, 뺀 건 다시 안 넣어요: ' + JSON.stringify(r));
+  ok(r.a5 && r.a5.old === 1, '예전 앱이면 새 앱 안내: ' + JSON.stringify(r));
+  // 여행 결과 화면: 동영상이 ▶ 길이와 함께
+  await page.evaluate(async () => { const vid = new Blob([new Uint8Array(64)], { type: 'video/mp4' }); const cv = document.createElement('canvas'); cv.width = 32; cv.height = 24; cv.getContext('2d').fillRect(0, 0, 32, 24);
+    const D = 864e5, m = new Date(); m.setHours(0, 0, 0, 0); const d0 = m.getTime() - 30 * D, H = 3600e3, th = cv.toDataURL('image/jpeg');
+    await __T.photoPut({ id: 'vp1', t: 'vd1', ts: d0 + 10.5 * H, lat: 33.2551, lng: 126.5651, blob: await new Promise(z => cv.toBlob(z, 'image/jpeg')), thumb: th });
+    await __T.photoPut({ id: 'vv505', t: 'vd1', ts: d0 + 10.6 * H, lat: 33.2552, lng: 126.5652, v: 1, dur: 15, blob: vid, thumb: th }); delete window.Capacitor; delete window.mdNativePhotos; });
+  await page.goto(BASE + '?my=1&t=album_v505'); await sleep(3500);
+  const v = await page.evaluate(() => ({ play: [...document.querySelectorAll('.ts-v i, .sc-play')].map(e => e.textContent) }));
+  ok(v.play.some(t => /▶ 0:15/.test(t)), '여행 결과에 동영상 ▶ 길이: ' + JSON.stringify(v));
+  noErr(page, '동영상 저절로');
 });
 
 await test('받은 링크·포토북에도 동영상 (판 -504)', async page => {
