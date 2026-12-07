@@ -4408,6 +4408,44 @@ await test('일행 권한 · 같은 사람 묶기와 풀기', async page => {
   noErr(page, '같은 사람 묶기');
 });
 
+await test('여행 계획 · 여행 정보·장소 창에 갔다 돌아오면 보던 날·자리 그대로 (판 -522)', async page => {
+  await page.goto(BASE + '?my=1'); await sleep(800);
+  await page.evaluate(() => { const t = Date.now(), it = []; for (let d = 0; d < 3; d++) for (let k = 0; k < 9; k++) it.push({ id: 'i' + d + k, d, t: (9 + k) + ':00', n: '곳 ' + (d + 1) + '-' + (k + 1), k: 'food', lat: 34.68 + k * 0.01, lng: 135.5 + d * 0.01 });
+    __T.planSave({ id: 'pscr1', name: '오사카', start: '2026-03-11', nd: 3, it, at: t, u: t }); });
+  await page.goto(BASE + '?plan=1&p=pscr1'); await sleep(2200);
+  const tab = await page.evaluate(() => { const b = [...document.querySelectorAll('.pn-days button')]; b[1] && b[1].click(); return b.length; });
+  if (tab < 2) throw new Error('날 탭이 없음');
+  await sleep(500);
+  const H = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
+  const Y = Math.min(900, H - 10); if (Y < 300) throw new Error('일정이 짧음 ' + H);
+  await page.evaluate(y => window.scrollTo(0, y), Y); await sleep(600);
+  const seen = () => page.evaluate(() => [...document.querySelectorAll('.tv-n')].filter(b => { const r = b.getBoundingClientRect(); return r.top > 0 && r.bottom < innerHeight; }).map(b => b.textContent).join('|'));   // 지금 보이는 곳 이름(위쪽 글이 늦게 늘면 브라우저가 스크롤을 같이 밀어 같은 곳이 보임)
+  const S0 = await seen(); if (!S0) throw new Error('보이는 곳 없음');
+  // ① 휴대폰 뒤로 가기
+  await page.evaluate(() => { location.href = './?plan=1&p=pscr1&info=1'; }); await sleep(1500);
+  await page.goBack(); await sleep(2500);
+  let r = await page.evaluate(() => ({ y: scrollY, on: [...document.querySelectorAll('.pn-days button')].findIndex(b => b.classList.contains('on')) }));
+  r.s = await seen(); if (r.s !== S0 || r.y < 300 || r.on !== 1) throw new Error('뒤로 가기 후 ' + JSON.stringify(r) + ' 기대 ' + S0);
+  // ② 여행 정보 화면 맨 위 ‹ (앞 화면이 계획이면 뒤로 가기처럼)
+  await page.evaluate(() => { location.href = './?plan=1&p=pscr1&info=1'; }); await sleep(1500);
+  const n0 = await page.evaluate(() => history.length);
+  await page.click('.tv-topbar a.n-ib'); await sleep(2500);
+  r = await page.evaluate(() => ({ y: scrollY, u: location.search, n: history.length })); r.s = await seen();
+  r.S0 = S0; r.n0 = n0;
+  if (r.s !== S0 || r.u !== '?plan=1&p=pscr1' || r.n !== n0) throw new Error('‹ 후 ' + JSON.stringify(r));
+  // ③ 장소 창을 열어 둔 채 휴대폰이 창을 다시 열면(새로 고침) 그 창도 다시
+  await page.evaluate(() => { const b = [...document.querySelectorAll('.tv-n')].find(x => /곳 2-4/.test(x.textContent)); b.click(); }); await sleep(900);
+  await page.reload(); await sleep(3000);
+  r = await page.evaluate(() => ({ y: scrollY, sh: (document.querySelector('.sheet-bg .sheet') || {}).textContent || '' }));
+  if (r.y < 300 || !/곳 2-4/.test(r.sh)) throw new Error('새로 고침 후 ' + r.y + ' / ' + r.sh.slice(0, 40));
+  // ④ 처음 여는 건 맨 위부터(다른 화면에서 새로 들어옴)
+  await page.goto(BASE + '?my=1'); await sleep(800);
+  await page.evaluate(() => { location.href = './?plan=1&p=pscr1'; }); await sleep(2500);
+  r = await page.evaluate(() => ({ y: scrollY, sh: !!document.querySelector('.sheet-bg') }));
+  if (r.y > 5 || r.sh) throw new Error('처음 열기인데 ' + JSON.stringify(r));
+  noErr(page, '계획 돌아오기');
+});
+
 await browser.close();
 server.close();
 console.log(`\n결과: 통과 ${pass} · 실패 ${fail}` + (fails.length ? '\n실패: ' + fails.join(', ') : ''));

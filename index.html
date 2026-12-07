@@ -4646,9 +4646,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.12.07-521-permmerge';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.12.07-522-planback';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "일행 권한 표에서 이름을 누르면 같은 사람을 하나로 묶을 수 있어요 · 휴대폰과 컴퓨터에서 다른 이름으로 들어온 사람도 한 줄이 되고 권한도 함께 바뀌어요 · 일행 채팅에서도 한 사람으로 보여요 · 같은 자리에서 묶음 풀기도 돼요";
+const UI_NOTES = "여행 계획에서 여행 정보나 일행 채팅을 보고 돌아오면 보던 날과 자리 그대로예요 · 길찾기나 다른 앱에 다녀와도 보던 곳이 그대로 남아요 · 열어 둔 장소 창도 다시 열려요";
 window.MPD_VER = UI_VER;
 // 판 -296 (사용자 'MPD는 좀 불안해, 가끔씩 딴 화면으로 바뀌고 사진도 바뀌고'): 화면을 한 번이라도 만졌으면 앱이 저절로 다시 불러오지 않아요
 var MD_TOUCHED = false;
@@ -16073,10 +16073,13 @@ function planThumb(x, p) {
 }
 // 뒤로 단추 이름(2026-11-15 사용자 '화살표만 있으면 어쩌라는 거야'): ‹ 만 두지 말고 어디로 가는지 글자로
 function backLbl(h) { h = String(h || ''); return h === './' ? '처음 화면' : /[?&]plan=1&p=/.test(h) ? '일정' : /[?&]plan=1/.test(h) ? '여행 계획' : /[?&]my=1&t=/.test(h) ? '기록' : /[?&]my=1/.test(h) ? '내 MPD' : '뒤로'; }
+// 판 -522: 바로 앞 화면이 그 주소면 새로 열지 않고 휴대폰 뒤로 가기처럼(보던 자리 그대로, 뒤로 가기가 쌓이지 않게)
+function backNav(href) { return e => { try { const u = new URL(href, location.href), r = document.referrer && new URL(document.referrer);
+  if (r && r.href.split('#')[0] === u.href.split('#')[0] && history.length > 1) { e.preventDefault(); history.back(); } } catch {} }; }
 function tvTop(back, ...acts) {   // 사진 위 동그란 단추 줄 (뒤로 · 오른쪽 단추들)
   // 넷째 값(글자)이 있으면 그림 + 글자 알약 (판 -134: 공유 단추가 초대인 줄 몰라서 '초대')
   const ib = (svg, label, on, txt) => { const cls = 'n-ib' + (txt ? ' pill' : ''), kids = [cSvg(svg, 20), txt ? el('span', { text: txt }) : null].filter(Boolean);
-    return typeof on === 'string' ? el('a', { class: cls, href: on, 'aria-label': label, title: label }, ...kids) : el('button', { class: cls, type: 'button', 'aria-label': label, title: label, onclick: on }, ...kids); };
+    return typeof on === 'string' ? el('a', { class: cls, href: on, 'aria-label': label, title: label, onclick: backNav(on) }, ...kids) : el('button', { class: cls, type: 'button', 'aria-label': label, title: label, onclick: on }, ...kids); };
   return el('div', { class: 'tv-topbar' }, ib('back', backLbl(back) + '(으)로', back, typeof back === 'string' ? backLbl(back) : '뒤로'), el('span', { class: 'sp' }), ...acts.filter(Boolean).map(a => a instanceof Node ? a : ib(a[0], a[1], a[2], a[3])));
 }
 // 판 -383 (사용자 계획 화면 캡처 '내가 표시한 두 버튼(▶ 영상·초대)은 ··· 안으로 넣고, 이 자리에 "기록중" 넣는거 생각해봐' → 추천안 '그렇게 해'):
@@ -16100,7 +16103,7 @@ function tvBar(p, on) {   // 여행 화면 아래 메뉴
   const bar = el('nav', { class: 'tv-bar' },
     // 판 -126 (사용자 캡처 '전체일정이 필요한가? 왠만하면 지워'): '전체 일정' 칸을 뺌. 지도·일정 고치기 화면은 여행 화면 왼쪽 위 ‹ 로 가요(여행이 30일 넘게 남았거나 끝났으면 이 칸이 그 화면으로)
     // 판 -129 (사용자 '화면 구성 체계적으로, 중복 없이 딱 필요한 기능만'): 일정 · 일행 채팅(대화·사진·위치) · 준비 · 중국어(중국일 때) · 도우미, 칸마다 한 가지
-    el('a', { href: `./?plan=1&p=${id}`, class: on === 'today' || on === 'plan' ? 'on' : '' }, el('b', {}, cSvg('cal', 22)), isOn && k >= 0 ? '오늘' : '일정'),
+    el('a', { href: `./?plan=1&p=${id}`, class: on === 'today' || on === 'plan' ? 'on' : '', onclick: backNav(`./?plan=1&p=${id}`) }, el('b', {}, cSvg('cal', 22)), isOn && k >= 0 ? '오늘' : '일정'),
     room,
     el('button', { onclick: () => planPrepSheet(p, ls.get('planWx:' + p.id, null)) }, el('b', {}, cSvg('book', 22)), '준비·정보'),   // 2026-11-15 '준비 메뉴 이름은 딴것으로' — 여행 정보·함께 가는 사람·예약·체크리스트·날씨·긴급 도움을 모은 곳
     planCN(p) ? el('button', { onclick: () => planSaySheet(p) }, el('b', {}, cSvg('vol', 22)), '중국어') : planJP(p) ? el('button', { onclick: () => planSaySheet(p) }, el('b', {}, cSvg('vol', 22)), '일본어') : null,
@@ -16358,6 +16361,35 @@ async function koMapLayer(hanja, o) {
 }
 // 중국·대만·홍콩·마카오 안인지 (일본 한자 지명은 일본 소리로 써서 빼요)
 function koInHanzi(lat, lng) { return planInChina(lat, lng) && !(lng > 128.5 && lat < 45.5); }
+// 판 -522: 여행 계획 화면 돌아오기 — 보던 날·스크롤·열어 둔 장소 창을 이 창(sessionStorage)에 적어 두고
+//   뒤로 가기·새로 고침·휴대폰이 탭을 비웠다 다시 열 때·같은 계획의 여행 정보/일행 채팅/준비에서 올 때만 되살림(처음 여는 건 맨 위부터)
+function planPosBack(id) {
+  let s = null; try { s = JSON.parse(sessionStorage.getItem('planPos:' + id) || 'null'); } catch {}
+  if (!s || !(Date.now() - (s.at || 0) < 3 * 3600e3)) return null;
+  let nt = ''; try { nt = (performance.getEntriesByType('navigation')[0] || {}).type || ''; } catch {}
+  let ref = false; try { const r = new URL(document.referrer); ref = r.origin === location.origin && r.pathname === location.pathname && new URLSearchParams(r.search).get('p') === id && /[?&](info|room|today|prep)=/.test(r.search); } catch {}
+  return nt === 'back_forward' || nt === 'reload' || document.wasDiscarded || ref || window.__planBackTest ? s : null;
+}
+function planPosWatch(id, cur) {
+  let tm = 0; const save = () => { tm = 0; try { const c = cur(); const a = [...document.querySelectorAll('[data-pid]')].find(e => e.dataset.pid && e.getBoundingClientRect().bottom > 60);   // 화면 맨 위 칸과 그 자리(위쪽 글이 늦게 늘어도 같은 곳이 보이게)
+      sessionStorage.setItem('planPos:' + id, JSON.stringify({ y: Math.round(scrollY), a: a && scrollY > 80 ? a.dataset.pid : null, ay: a ? Math.round(a.getBoundingClientRect().top) : 0, d: c.d, it: c.it, at: Date.now() })); } catch {} };
+  try { history.scrollRestoration = 'manual'; } catch {}   // 브라우저가 지도·일정 그리기 전에 맨 위로 맞추지 않게(우리가 맞춤)
+  addEventListener('scroll', () => { if (!tm) tm = setTimeout(save, 250); }, { passive: true });
+  addEventListener('pagehide', save); document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
+  document.addEventListener('click', () => setTimeout(save, 400), true);
+  setTimeout(save, 600);
+}
+function planPosRestore(s, then) {   // 일정·지도가 늦게 그려져 키가 모자라면 4초까지 다시 맞춤, 손가락을 대면 그만
+  let stop = false, n = 0; const quit = () => { stop = true; };
+  ['touchstart', 'wheel', 'keydown'].forEach(e => addEventListener(e, quit, { once: true, passive: true }));
+  let ok = 0, done = false; const fin = () => { if (!done && then) { done = true; setTimeout(then, 150); } };
+  const go = () => { if (stop) return fin(); const a = s.a && [...document.querySelectorAll('[data-pid]')].find(e => e.dataset.pid === s.a);
+    const want = a ? scrollY + a.getBoundingClientRect().top - (s.ay || 0) : (s.y || 0), max = document.documentElement.scrollHeight - innerHeight;
+    if (Math.abs(scrollY - want) > 2) scrollTo(0, Math.min(want, Math.max(0, max)));
+    ok = max >= want - 2 && Math.abs(scrollY - want) < 3 ? ok + 1 : 0;   // 지도·날씨·위쪽 줄이 늦게 그려져도 맞춘 채로 잠깐 더 지켜봄
+    if (ok === 3) fin(); if (++n > 40) { stop = true; return fin(); } setTimeout(go, 100); };
+  requestAnimationFrame(go);
+}
 function viewPlanOne(id) {
   const p = planGet(id); if (!p) { const to = (ls.get('planInto', {}) || {})[id]; location.replace(to && planGet(to) ? './?plan=1&p=' + encodeURIComponent(to) + location.search.replace(/^\?/, '&').replace(/&?plan=1|&?p=[^&]*/g, '') : './?plan=1'); return; }   // 판 -191: 합쳐져 없어진 계획 주소면 남은 계획으로
   if (planLmBind(p)) planSave(p);   // 판 -511: 예전에 고른 가는 방법을 지금 구간에 묶어 둠(지도에서 고치기 등 어떤 길로 순서가 바뀌어도 따라가지 않게)
@@ -16371,6 +16403,8 @@ function viewPlanOne(id) {
   const td = planToday(p);
   let day = ls.get('planDay:' + id, null);
   if (td != null && td >= 0 && td < p.nd) day = td;   // 여행 중이면 오늘
+  const back = planPosBack(id); if (back && back.d != null) day = back.d;   // 판 -522: 돌아오면 보던 날 그대로(여행 중 '오늘'보다 먼저)
+  let openIt = null, openBg = null;
   if (day == null || day < 0 || day >= p.nd) day = 0;   // 판 -127 (사용자 '이게 아직 보이네'): '전체' 칸을 빼서 늘 하루씩, 처음엔 1일차
   const mapEl = el('div', { class: 'mapbox', style: 'height:42vh;min-height:260px' })   /* 판 -129: 그날 일정이 더 빨리 보이게 */, sumEl = el('div');
   document.documentElement.classList.add('tv-page');   // ✈ B안 '여행 매거진'
@@ -16529,6 +16563,7 @@ function viewPlanOne(id) {
         x.k === 'stay' ? el('button', { class: 'btn line', style: 'flex:1', text: x.url ? `🏨 ${x.bkSite || bookSite(x.url)}에서 보기` : '🏨 예약 앱에서 찾기', onclick: () => x.url ? bookOpen(x) : bookSearch(x, p) }) : null,
         has ? el('button', { class: 'btn primary', style: 'flex:1', text: '🧭 길찾기', onclick: () => planGo(x) }) : el('button', { class: 'btn line', style: 'flex:1', text: '📍 위치 정하기', onclick: () => { bg.remove(); fixLoc(x); } }),
         el('button', { class: 'btn line', style: 'flex:1', text: '✎ 편집', onclick: () => { bg.remove(); editItem(x); } })));
+    openIt = x.id; openBg = bg;   // 판 -522: 열어 둔 장소 창 기억
     return bg;
   }
   function editItem(x, isNew) {
@@ -16618,6 +16653,7 @@ function viewPlanOne(id) {
         !x.ok && planSeenT(p, x) ? el('div', { class: 'tv-m', text: (k => `✓ ${k !== d && k >= 0 ? `${k + 1}일차 ` : ''}${new Date(planSeenT(p, x)).toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' })} 다녀옴 · 기록한 길로 확인`)(planDayOfTs(p, planSeenT(p, x))) }) : null],   // 판 -409: 다른 날 갔으면 그날   // 판 -408: 끝난 여행은 보여 주기만
       btns: td === d || x.ok || x.k === 'stay' ? [x.k === 'stay' ? el('button', { text: x.url ? `${x.bkSite || bookSite(x.url)}에서 보기 ↗` : '예약 앱에서 찾기', onclick: () => x.url ? bookOpen(x) : bookSearch(x, p) }) : null, x.k === 'stay' && !x.url ? el('button', { text: '예약 링크 붙이기', onclick: () => planStayLinkAsk(p, x, drawAll) }) : null, 
         td === d || x.ok ? el('button', { text: x.ok ? '✓ 다녀옴' : '○ 다녀왔어요', onclick: () => { x.ok = !x.ok; if (x.ok) { x.okT = Date.now(); x.okA = 0; x.okNo = 0; } else { x.okT = 0; x.okA = 0; x.okNo = 1; } planSave(p); drawList(); } }) : null] : [] });
+    it.dataset.pid = x.id || '';   // 판 -522: 돌아올 때 보던 칸 찾기
     return it;
   }
   function drawTabs() {
@@ -16794,6 +16830,9 @@ function viewPlanOne(id) {
     // 판 -129: 한 화면 차례 = 날 고르기 → 그날 지도·요약 → 그날 일정 → (작게) 위치 확인. 준비·일행 채팅은 아래 메뉴에만
     sumEl, mapEl, tabs, p.hike && p.hike.on ? planHikeCard(p, day) : null, planChkCard(p), list, head)), tvBar(p, 'plan'));   // 판 -173: 날 탭을 지도 아래 · 일정 바로 위로 (내려 보면 위에 붙어 따라와요)
   drawAll();
+  // 판 -522 (아내 '뭐 한개열어보고 돌아가면 다시 맨처음ㅠㅠ'): 보던 날·자리·열어 둔 장소 창을 기억했다가 돌아오면 그대로
+  planPosWatch(id, () => ({ d: day, it: openBg && openBg.isConnected ? openIt : null }));
+  if (back) planPosRestore(back, () => { const x = back.it && p.it.find(q => q.id === back.it); if (x && !document.querySelector('.sheet-bg')) viewItem(x); });
   // 판 -216: 하나투어 일정 저절로 다시 받아 합치기 끔(⋯ 더보기 '하나투어 일정 다시 받기'로만)
   // 판 -129: 오늘 화면에서 하던 일(날씨 받기·여행 사진 저절로 올리기)을 여기서
   planWeather(p).then(w => { if (w) { wx = w; drawList(); } }).catch(() => {});
