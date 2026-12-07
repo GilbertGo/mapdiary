@@ -578,7 +578,7 @@ public class MainActivity extends BridgeActivity {
             if (it == null || !Intent.ACTION_SEND.equals(it.getAction())) return;
             String t = it.getStringExtra(Intent.EXTRA_TEXT); if (t == null || t.isEmpty()) return;
             String sub = it.getStringExtra(Intent.EXTRA_SUBJECT);
-            MdAppPlugin.shareText = (sub != null && !sub.isEmpty() && !t.contains(sub) ? sub + "\n" : "") + (t.length() > 2000 ? t.substring(0, 2000) : t);
+            MdAppPlugin.shareText = (sub != null && !sub.isEmpty() && !t.contains(sub) ? sub + "\\n" : "") + (t.length() > 2000 ? t.substring(0, 2000) : t);
             MdAppPlugin.shareAt = System.currentTimeMillis();
             if (getBridge() != null) getBridge().triggerWindowJSEvent("mdShareIn");
         } catch (Exception e) { }
