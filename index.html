@@ -4726,9 +4726,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.12.07-526-dom';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.12.07-527-mini';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "포토북 지도에 나라 이름과 큰 도시 이름을 넣었어요 · 사진 쪽 위에 나라와 큰 지역도 같이 보여요(예: 일본 후쿠오카 · 다자이후, 경남 · 통영) · 비행기·기차·버스 창밖으로 찍은 사진은 다녀온 곳으로 치지 않아요(머문 것이 확인된 곳만 도시 이름·지도 사진에) · 다닌 길 제목은 떠난 도시부터(서울 → 서귀포 → 제주) · 국내 여행엔 '대한민국'을 안 붙이고 제주·경기처럼 지역 이름만 써요";
+const UI_NOTES = "포토북 지도에 나라 이름과 큰 도시 이름을 넣었어요 · 사진 쪽 위에 나라와 큰 지역도 같이 보여요(예: 일본 후쿠오카 · 다자이후, 경남 · 통영) · 비행기·기차·버스 창밖으로 찍은 사진은 다녀온 곳으로 치지 않아요(머문 것이 확인된 곳만 도시 이름·지도 사진에) · 다닌 길 제목은 떠난 도시부터(서울 → 서귀포 → 제주) · 국내 여행엔 '대한민국'을 안 붙이고 제주·경기처럼 지역 이름만 써요 · 사진 쪽 작은 지도는 이 여행이 다닌 곳이 꽉 차게 보여요(제주 여행이면 제주도)";
 window.MPD_VER = UI_VER;
 // 판 -296 (사용자 'MPD는 좀 불안해, 가끔씩 딴 화면으로 바뀌고 사진도 바뀌고'): 화면을 한 번이라도 만졌으면 앱이 저절로 다시 불러오지 않아요
 var MD_TOUCHED = false;
@@ -12468,6 +12468,16 @@ async function photoBook(t, plan) {
   // 판 -526 떠난 자리 = 첫 실제 GPS 점(고도 있음) → 없으면 머문 것이 확인된 첫 사진(사진으로 만든 길의 첫 점은 창밖 사진일 수 있음)
   const orgPt = () => { for (const d of days) for (const tr of d.segs) for (const q of tr) if (q && Number.isFinite(q[3]) && q[6] !== 1) return [q[0], q[1]];
     const r = days.flatMap(d => d.ph).filter(r => realLL(r) && STAY.has(r)).sort((a, b) => a.ts - b.ts)[0]; return r ? [r.la, r.ln] : null; };
+  // 판 -526 (사용자 제주 포토북 작은 지도 캡처 '제주여행인데, 제주도를 크게보여주고 위치표시하야지'): 작은 지도는 나라 크기(줌 4.5) 고정이 아니라 이 여행이 다닌 곳(머문 사진 자리)이 꽉 차게.
+  //   해외는 줌 6까지만(어느 나라인지 보이게, 판 -525 '어는 나란지도 모르겠다'), 국내는 9까지(제주는 섬이 꽉 차게). 해외 여행의 우리나라 쪽 사진은 빼고 셈
+  //   점검자: 한 상자로 여행 전체를 재면 서울→제주(공항 사진)·부산→강릉은 한반도 전체가 됨 → 쪽마다 찍은 곳 둘레(국내 150km·해외 500km) 머문 사진만으로
+  let AREA = null; const areaBox = () => { if (AREA) return AREA; const dom = domTrip(); let P = days.flatMap(d => d.ph).filter(r => realLL(r) && !r.v && !inFly(r.ts)); const st = P.filter(r => STAY.has(r)); if (st.length) P = st;
+    if (!dom) { const f = P.filter(r => !famKr(r.la, r.ln)); if (f.length) P = f; } return (AREA = { P: P.map(r => [r.la, r.ln]), dom }); };
+  const miniView = (at, el0) => { const B = areaBox(), W = (el0 && el0.offsetWidth) || 112, H = (el0 && el0.offsetHeight) || 80, R = B.dom ? 15e4 : 5e5;
+    const N = B.P.filter(q => dist(q[0], q[1], at[0], at[1]) < R); let a = at[0], b = at[1], c = at[0], e = at[1]; N.forEach(q => { a = Math.min(a, q[0]); b = Math.min(b, q[1]); c = Math.max(c, q[0]); e = Math.max(e, q[1]); });
+    const pad = Math.max(0.15, (c - a) * 0.25, (e - b) * 0.25); a -= pad; c += pad; b -= pad; e += pad;
+    const P0 = L.CRS.EPSG3857.latLngToPoint(L.latLng(c, b), 0), P1 = L.CRS.EPSG3857.latLngToPoint(L.latLng(a, e), 0), z = Math.log2(Math.min(W / Math.max(1e-9, P1.x - P0.x), H / Math.max(1e-9, P1.y - P0.y)));
+    const zz = Math.max(3.5, Math.min(B.dom ? 9 : 6, Math.floor(z * 4) / 4)); return [zz > z + 0.01 ? at : [(a + c) / 2, (b + e) / 2], zz]; };   // 줌을 더 키워 막았으면(범위가 넓으면) 찍은 곳 가운데
   const tripCities = () => { const M = new Map(); days.forEach(d => cityList(d).forEach(([n, k]) => M.set(n, (M.get(n) || 0) + k))); return [...M]; };
   async function fillCities() {   // 모르는 도시만 인터넷으로(1초에 하나, 45곳·70초까지)
     const need = new Map(), add = (la, ln) => { if (!Number.isFinite(la) || !Number.isFinite(ln)) return; const k = cityKey(la, ln); if (!need.has(k) && !cOf(la, ln)) need.set(k, [la, ln]); };
@@ -12942,8 +12952,8 @@ async function photoBook(t, plan) {
   function mapInit(o) {
     if (o.m || !window.L || !o.el.isConnected) return;
     if (o.mini) { try { const m = L.map(o.el, { zoomControl: false, attributionControl: false, zoomSnap: 0.25, dragging: false, touchZoom: false, doubleClickZoom: false, scrollWheelZoom: false, boxZoom: false, keyboard: false, tap: false }); o.m = m;   // 판 -525 사진 쪽 작은 지도: 나라가 보이게 넓게 + 찍은 곳 점 하나, 누르면 그 자리 큰 지도
-        L.tileLayer(SAT_URL, { maxZoom: 19 }).addTo(m); m.setView(o.at, 4.5); L.marker(o.at, { interactive: false, icon: L.divIcon({ className: '', iconSize: [0, 0], html: '<i class="pbw-mdot"></i>' }) }).addTo(m);
-        o.el.addEventListener('click', e => { e.stopPropagation(); mapBig(o.big2); }); setTimeout(() => { try { m.invalidateSize(); } catch {} }, 80); } catch {} return; }
+        L.tileLayer(SAT_URL, { maxZoom: 19 }).addTo(m); { const v = miniView(o.at, o.el); m.setView(v[0], v[1]); } L.marker(o.at, { interactive: false, icon: L.divIcon({ className: '', iconSize: [0, 0], html: '<i class="pbw-mdot"></i>' }) }).addTo(m);
+        o.el.addEventListener('click', e => { e.stopPropagation(); mapBig(o.big2); }); setTimeout(() => { try { m.invalidateSize(); const v = miniView(o.at, o.el); m.setView(v[0], v[1], { animate: false }); } catch {} }, 80); } catch {} return; }
     let m; try { m = L.map(o.el, { zoomControl: false, attributionControl: false, zoomSnap: o.lg ? 0.25 : 1, ...(o.big ? {} : { dragging: false, touchZoom: false, doubleClickZoom: false, scrollWheelZoom: false, boxZoom: false, keyboard: false, tap: false }) });   // 판 -500 (사용자 '지도가 움직이지 페이지가 넘어가진 않아') 포토북 쪽 지도는 손가락을 안 붙잡아요(밀면 다음 장으로), 톡 누르면 크게(o.big)
     if (!o.big) { let d0 = null; o.el.addEventListener('pointerdown', e => { d0 = [e.clientX, e.clientY]; }); o.el.addEventListener('click', e => { e.stopPropagation(); if (d0 && Math.hypot(e.clientX - d0[0], e.clientY - d0[1]) > 10) return; mapBig(o); }); }   /* 밀고 뗀 건 넘기기, 제자리에서 톡 누른 것만 열기 */ o.m = m; L.tileLayer(SAT_URL, { maxZoom: 19 }).addTo(m); } catch { return; }   // 판 -525 포토북 지도는 위성 사진(시안 그대로, 선명한 지도 받기를 안 기다림 — 일본 글자 그림 지도가 먼저 보였음)
     { const BL = L.layerGroup().addTo(m), own = (o.cities || []).map(x => [x[0], x[1]]), DOM = domTrip();   // 국내 여행 지도엔 '대한민국' 글자 안 씀   // 판 -526 나라·큰 도시 이름(앱 안 표 BIGC·BIGN)
@@ -13019,7 +13029,7 @@ async function photoBook(t, plan) {
   const tipK = 'mpdPbTip:' + (new URLSearchParams(location.search).get('v') || '');
   const tipOn = () => { if (!GV) return false; try { return !localStorage.getItem(tipK); } catch { return true; } }, tipSeen = () => { try { localStorage.setItem(tipK, '1'); } catch {} };
   function webBuild() {
-    DOMC = null;   // 판 -526 도시 이름을 새로 찾았으면 국내 여부도 다시
+    DOMC = null; AREA = null;   // 판 -526 도시 이름을 새로 찾았으면 국내 여부·작은 지도 범위도 다시
     maps.forEach(o => { const m = o.m; o.m = null; try { if (m) { m.stop(); m.off(); m.remove(); } } catch {} }); maps.length = 0; book.querySelectorAll('video').forEach(v => { try { v.pause(); } catch {} });
     const P = [], sec = (...k) => el('section', { class: 'pbw-pg' }, ...k), nV = days.reduce((s, d) => s + d.vids.length, 0);
     // 표지 — 판 -525 (사용자 '딴 페이지 디자인도 좀 현대적으로 해' · '잘 못하면 다른 유명 앱 참고해서 해' → 시안 → '넣어'): 사진 가득, 큰 제목은 사진이 고른 쪽(위·아래)에, 날짜·n박 m일·사진 수, 여행 지역 알약
