@@ -2974,13 +2974,15 @@ await test('계획 지도 = 구글 지도 · 근처 맛집 찾아 고르면 가�
   ok(!(await page.evaluate(() => document.querySelector('.gf-sheet'))), '넣으면 창이 닫혀요');
   noErr(page, '구글 장소 넣기');
 });
-await test('구글 지도가 안 되면 예전 지도·예전 장소 넣기 창 (판 -530)', async page => {
+await test('구글 지도가 안 되면 예전 지도 · 장소 넣기는 그래도 구글 찾기 · 단추 글자 안 쪼개짐 (판 -530·-533)', async page => {
   await G530(page, false);
   ok(await page.evaluate(() => __T.PG.ok === false && !document.querySelector('.g-logo')), '구글 지도 실패 → 예전 지도');
-  await page.evaluate(() => [...document.querySelectorAll('button')].find(b => /\+ 장소 넣기/.test(b.textContent)).click()); await sleep(500);
-  const h = await page.evaluate(() => ({ find: !!document.querySelector('.gf-sheet'), old: [...document.querySelectorAll('.sheet-bg h2')].some(x => /장소 넣기/.test(x.textContent)) }));
-  ok(!h.find && h.old, '구글 장소 찾기 대신 예전 창(구글 장소를 구글 지도 아닌 곳에 안 찍게): ' + JSON.stringify(h));
-  ok(!page.__gq, '구글 장소 찾기를 부르지 않음');
+  await page.setViewportSize({ width: 360, height: 780 }); await page.addStyleTag({ content: 'html{font-size:125%} .tv-add{font-size:17px!important}' }); await sleep(300);
+  const lay = await page.evaluate(() => [...document.querySelectorAll('.tv-adds .tv-add')].map(b => { const r = b.getBoundingClientRect(); return { t: b.textContent, h: Math.round(r.height) }; }));
+  ok(lay.length >= 2 && lay.every(x => x.h < 60), '단추 글자가 한 줄(세로로 안 쪼개짐): ' + JSON.stringify(lay));
+  await page.evaluate(() => [...document.querySelectorAll('button')].find(b => /\+ 장소 넣기/.test(b.textContent)).click()); await sleep(600);
+  const h = await page.evaluate(() => ({ find: !!document.querySelector('.gf-sheet') }));
+  ok(h.find, '구글 지도가 아니어도 + 장소 넣기 = 구글 찾기 창(판 -533): ' + JSON.stringify(h));
   noErr(page, '구글 지도 없음');
 });
 
