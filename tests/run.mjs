@@ -676,7 +676,12 @@ await test('여행 결과 화면: 날마다 다닌 곳과 사진 차례', async 
   ok(r.leg.length === 2 && r.leg[0].includes('k-f') && r.leg[1].includes('k-w') && r.leg[1].endsWith(':1'), '인천 → 장가계 비행, 2일차 걸어서 그 사이 사진 한 장: ' + r.leg.join(','));
   ok(/^2일4곳3사진/.test(r.nums), '숫자 일·곳·사진: ' + r.nums);
   ok(r.pins === 4 && r.pp === 1, '지도에 모든 날 곳(사진 있는 곳은 사진 동그라미): ' + r.pins + '/' + r.pp);
-  ok(r.more.includes('full=1'), '기록 숫자는 예전 화면으로');
+  ok(!r.more, "여행 결과 화면엔 예전 화면으로 가는 줄이 없어요(판 -528 '이 화면이 필요한가?')");
+  { const u0 = await page.evaluate(() => location.search); await page.click('.vb-r button[aria-label="더보기"]'); await sleep(800);
+    const m = await page.evaluate(() => ({ vis: getComputedStyle(document.getElementById('app')).visibility, ts: !!document.querySelector('.ts-head'), rows: [...document.querySelectorAll('.sheet-bg .n-row')].map(b => b.textContent), url: location.search }));
+    ok(m.vis === 'visible' && m.ts && m.url === u0 && m.rows.some(t => /^사진 넣기/.test(t)) && m.rows.some(t => /^수정하기/.test(t)) && m.rows.some(t => /이 여행 지우기/.test(t)) && m.rows.some(t => /메모/.test(t)), '⋯ 는 여행 결과 화면 위에 메뉴만(예전 화면으로 안 넘어감, 판 -528): ' + JSON.stringify(m));
+    await page.evaluate(() => { const b = document.querySelector('.sheet-bg'); b.dispatchEvent(new MouseEvent('click', { bubbles: true })); }); await sleep(500);
+    ok(await page.evaluate(() => !document.querySelector('.sheet-bg') && !!document.querySelector('.ts-head')), '메뉴를 닫으면 여행 결과 화면 그대로'); }
   ok(r.ph && r.film.includes('film=1') && r.nd.join(',') === '여행 시작,여행 끝', '큰 사진 위 제목 · 영상 단추 · 여행 시작/끝: ' + JSON.stringify([r.ph, r.film, r.nd]));
   await page.goto(BASE + '?my=1&t=album_story1&full=1'); await sleep(2000);
   ok(/날마다/.test(await page.innerText('body')), '예전 화면(날마다)도 그대로 열려요');
@@ -1978,8 +1983,8 @@ await test('들어와서 보기: 여러 날 여행도 날마다까지 그대로'
     await rp.goto(url.replace(/^.*?\?/, BASE + '?')); await sleep(3000);
     const sv = await rp.evaluate(() => ({ h1: document.querySelector('.ts-head h1')?.textContent, dm: document.querySelector('.ts-dmore')?.getAttribute('href') || '', full: document.querySelector('.ts-more')?.getAttribute('href') || '' }));
     ok(sv.h1 === '홍콩 · 마카오 여행' && /\?v=gv[a-z0-9]+&d=walk_trip\d#k=/.test(sv.dm), '받은 여행 결과 화면(판 -420): ' + JSON.stringify(sv));
-    ok(/full=1/.test(sv.full) && /#k=/.test(sv.full), '받은 링크 기록 숫자도 링크 안으로: ' + sv.full);
-    await rp.goto(new URL(sv.full, rp.url()).href); await sleep(3000);
+    ok(!sv.full, '받은 여행 결과 화면에도 예전 화면 줄 없음(판 -528): ' + sv.full);
+    await rp.goto(new URL(sv.dm.replace(/&d=[^#]+/, '&full=1'), rp.url()).href); await sleep(3000);   // 예전 화면 주소는 그대로 열려요(예전 링크)
     const v = await rp.evaluate(() => ({ h1: document.querySelector('.vw-ttl h1')?.textContent, days: [...document.querySelectorAll('a.n-row')].map(a => a.getAttribute('href')), txt: document.body.innerText }));
     ok(v.h1 === '홍콩 · 마카오 여행', '여행 제목이 안 보여요: ' + v.h1);
     ok(v.days.length === 2 && v.days.every(h => /\?v=gv[a-z0-9]+&d=walk_trip\d#k=/.test(h)), '날마다 줄이 받은 링크 안으로 안 이어져요: ' + v.days.join(' '));
