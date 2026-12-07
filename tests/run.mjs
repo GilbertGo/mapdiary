@@ -4414,10 +4414,13 @@ await test('포토북 새 디자인 · 도시 이름·작은 지도·고치기 �
       { id: 'walk1', ts: t, lat: 35, lng: 129 }, { id: 'walk2', ts: t + 12 * M, lat: 35.004, lng: 129 },
       { id: 'bus1', ts: t + 40 * M, lat: 35.1, lng: 129.1 }, { id: 'bus2', ts: t + 44 * M, lat: 35.13, lng: 129.12 },
       { id: 'one', ts: t + 300 * M, lat: 36, lng: 128 }, { id: 'memo', ts: t + 500 * M, lat: 37, lng: 127, mark: true },
-      { id: 'gps', ts: t + 700 * M, lat: 37.5, lng: 127.5 }];
-      const tr = [0, 1, 2, 3, 4, 5, 6].map(i => [37.5 + i * 1e-5, 127.5, t + (697 + i) * M, 30]);
+      { id: 'gps', ts: t + 700 * M, lat: 37.5, lng: 127.5 },
+      { id: 'gps2', ts: t + 800 * M, lat: 37.6, lng: 127.6 },   // GPS는 머문 동안 점이 거의 없음: 앞 790분·뒤 815분 점만
+      { id: 'b1', ts: t + 900 * M, lat: 37.7, lng: 127.7 }, { id: 'b2', ts: t + 900 * M + 5e4, lat: 37.7001, lng: 127.7 },   // 한 곳에서 50초 사이 두 장
+      { id: 'w1', ts: t + 1000 * M, lat: 37.8, lng: 127.8 }, { id: 'w2', ts: t + 1000 * M + 5e4, lat: 37.81, lng: 127.8 }];   // 창밖 50초 사이 1.1km
+      const tr = [0, 1, 2, 3, 4, 5, 6].map(i => [37.5 + i * 1e-5, 127.5, t + (697 + i) * M, 30]).concat([[37.6001, 127.6, t + 790 * M, 30], [37.6002, 127.6, t + 815 * M, 30]]);
       const st = __T.phStayed(L, [tr]); return L.map(p => p.id + ':' + (st.has(p.id) ? 1 : 0)).join(','); });
-    ok(S === 'walk1:1,walk2:1,bus1:0,bus2:0,one:0,memo:1,gps:1', '머문 것이 확인된 사진만 장소로(걷기·메모·GPS 머묾 ○, 차창 밖·혼자 한 장 ✕)(판 -526): ' + S); }
+    ok(S === 'walk1:1,walk2:1,bus1:0,bus2:0,one:0,memo:1,gps:1,gps2:1,b1:1,b2:1,w1:0,w2:0', '머문 것이 확인된 사진만 장소로(걷기·메모·GPS 머묾 ○, 차창 밖·혼자 한 장 ✕)(판 -526): ' + S); }
   ok(![...r.big, ...r.hd].some(x => /공주/.test(x)), '비행기 창밖 사진 자리(공주)는 도시 이름으로 안 써요(판 -526): ' + JSON.stringify([r.big, r.hd]));
   ok(r.k3.some(k => /일본/.test(k)), "지도 장 위 작은 글에 나라 이름(판 -526): " + JSON.stringify(r.k3));
   ok(r.lbl.length >= 1, '지도 위 나라·큰 도시·다녀온 도시 이름표(판 -526): ' + JSON.stringify(r.lbl));

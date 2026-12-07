@@ -2033,15 +2033,21 @@ function phMoving(L) {
 // 판 -526 (사용자 '비행기에서, 기차에서, 버스에서 차창밖 찍은거 다 경유지로 넣을 거냐? · 경유한것으로 확인된 경우만 확인해서 위치 넣든가'):
 //   사진 자리를 '다녀온 곳'(도시 이름·지도 동그라미·제목)으로 쓰는 건 그 자리에 머문 것이 확인될 때만. 탈것 종류는 안 봐요(비행기·기차·버스·배 모두 같게)
 //   L = [{ id, ts, lat, lng, mark }] (진짜 위치만), segs = 기록 길들. 확인 = ① 사용자가 남긴 표시(메모·별표) ② 그때 GPS(고도 있는 실제 점)가 앞뒤 6분에 4분 넘게 250m 안
-//   ③ 3~60분 떨어진 다른 사진이 1.5km 안이고 그 사이 빠르기가 시속 6km 아래(걸어 다니며 찍음). 돌려줌: Set(id)
+//   ③ 3~60분 떨어진 다른 사진이 800m 안이고 그 사이 빠르기가 시속 5km 아래(걸어 다니며 찍음) ④ 45초 넘게 떨어진 다른 사진이 60m 안(한 곳에서 몇 장 — 창밖으론 안 됨)
+//   GPS는 15m 안 움직임은 안 적어서 머문 동안 점이 거의 없어요 → 사진 앞뒤 가장 가까운 실제 점(60분 안)이 둘 다 250m 안이고 4분 넘게 떨어져 있으면 머묾. 돌려줌: Set(id)
 function phStayed(L, segs) {
   const A = (L || []).filter(p => p && Number.isFinite(p.lat) && Number.isFinite(p.lng) && Number.isFinite(+p.ts)).sort((a, b) => a.ts - b.ts), out = new Set();
   const G = []; (segs || []).forEach(tr => (tr || []).forEach(q => { if (q && Number.isFinite(q[3]) && q[6] !== 1 && Number.isFinite(q[2])) G.push(q); })); G.sort((a, b) => a[2] - b[2]);
   const gIn = (a, b) => { let lo = 0, hi = G.length; while (lo < hi) { const m = (lo + hi) >> 1; if (G[m][2] < a) lo = m + 1; else hi = m; } const R = []; for (let i = lo; i < G.length && G[i][2] <= b; i++) R.push(G[i]); return R; };
   A.forEach((p, i) => {
     if (p.mark) { out.add(p.id); return; }
-    const W = gIn(p.ts - 36e4, p.ts + 36e4); if (W.length >= 3 && W[W.length - 1][2] - W[0][2] >= 24e4 && W.every(q => dist(p.lat, p.lng, q[0], q[1]) < 250)) { out.add(p.id); return; }
-    for (const dir of [-1, 1]) for (let j = i + dir; j >= 0 && j < A.length; j += dir) { const q = A[j], dt = Math.abs(q.ts - p.ts); if (dt < 18e4) continue; if (dt > 36e5) break; const d = dist(p.lat, p.lng, q.lat, q.lng); if (d < 1500 && d / 1000 / (dt / 36e5) < 6) { out.add(p.id); return; } }
+    { const W = gIn(p.ts - 36e5, p.ts + 36e5); let b = null, a = null; for (const q of W) { if (q[2] <= p.ts) b = q; else if (!a) a = q; }
+      const near = q => q && dist(p.lat, p.lng, q[0], q[1]) < 250;
+      if (near(b) && near(a) && a[2] - b[2] >= 24e4) { out.add(p.id); return; }   // 앞뒤 실제 점이 둘 다 그 자리
+      const W6 = W.filter(q => Math.abs(q[2] - p.ts) <= 36e4); if (W6.length >= 3 && W6[W6.length - 1][2] - W6[0][2] >= 24e4 && W6.filter(near).length >= W6.length * 0.8) { out.add(p.id); return; } }
+    for (const dir of [-1, 1]) for (let j = i + dir; j >= 0 && j < A.length; j += dir) { const q = A[j], dt = Math.abs(q.ts - p.ts); if (dt > 36e5) break; const d = dist(p.lat, p.lng, q.lat, q.lng);
+      if (dt >= 45e3 && d < 60) { out.add(p.id); return; }
+      if (dt >= 18e4 && d < 800 && d / 1000 / (dt / 36e5) < 5) { out.add(p.id); return; } }
   });
   return out;
 }
@@ -12300,7 +12306,7 @@ async function photoBook(t, plan) {
   const inFly = ts => ts != null && FLYW.some(w => ts > w[0] + 6e4 && ts < w[1] - 6e4);   // 하늘길 시간(뜨고 내린 1분은 빼고) 안에 찍은 사진
   let STAY = new Set();   // 판 -526 머문 것이 확인된 사진(phStayed)
   function prep() {
-    STAY = phStayed(days.flatMap(d => d.ph.filter(r => !r.v && realLL(r) && !r.gs && !(r.rec && r.rec.gs)).map(r => ({ id: r, ts: r.ts, lat: r.la, lng: r.ln, mark: !!(r.m || r.star || (r.rec && r.rec.star)) }))), days.flatMap(d => d.segs));
+    STAY = phStayed(days.flatMap(d => d.ph.concat(d.vids || []).filter(r => realLL(r) && !r.gs && !(r.rec && r.rec.gs)).map(r => ({ id: r, ts: r.ts, lat: r.la, lng: r.ln, mark: !!(r.m || r.star || (r.rec && r.rec.star)) }))), days.flatMap(d => d.segs));
     days.forEach(d => { const ph = d.ph.filter(r => !XS.has(String(r.id)) && !(r !== cover && twin(r, cover))), nv = Math.min(8, d.vids.length);
       d.pick = [...(plan ? evenPick(ph, 24 - nv) : ph), ...d.vids.slice().sort((a, b) => a.ts - b.ts).slice(0, nv)].sort((a, b) => a.ts - b.ts);
       if (!d.aiX) d.text = d.note ? d.note.split('\n').slice(0, 3).join(' ') : (d.pick.map(r => r.m).filter(Boolean).slice(0, 2).join(' · ') || (d.names.length ? d.names.slice(0, 4).join(' · ') + (d.names.length > 4 ? ' …' : '') : '')); });   // 판 -482: 동영상은 날마다 8개까지 늘 넣음
@@ -12327,7 +12333,8 @@ async function photoBook(t, plan) {
         else { cur = { la: ll ? r.la : null, ln: ll ? r.ln : null, ts: r.ts, te: r.ts, ph: [r], n: '' }; G.push(cur); }
         r._g = cur; });
       { const MVp = phMoving(d.rest.filter(r => realLL(r) && !r.gs && !(r.rec && r.rec.gs)).map(r => ({ id: r, ts: r.ts, lat: r.la, lng: r.ln })));   // 판 -508 비행기·배·차 안에서 찍은 사진 묶음은 땅 이름을 안 붙여요
-        G.forEach(g => { if (g.la != null && (g.ph.every(r => MVp.has(r) || !STAY.has(r)) || g.ph.every(r => inFly(r.ts)))) g.mv = 1; }); }   // 판 -526 머문 것이 확인 안 된 사진(차창 밖)만 있는 묶음도   // 판 -526 비행 중(하늘길 시간 안)에 찍은 창밖 사진도 땅 이름 없음(사용자 '서울에서 제주도.!!!' — 창밖 사진이 '영암'이 됐음)
+        const real = r => !r.gs && !(r.rec && r.rec.gs);
+        G.forEach(g => { if (g.la == null) return; const R = g.ph.filter(real); if (g.ph.every(r => MVp.has(r)) || g.ph.every(r => inFly(r.ts))) g.mv = g.mvr = 1; else if (R.length && R.every(r => !STAY.has(r))) g.mv = 1; }); }   // 판 -526 머문 것이 확인 안 된 사진(차창 밖)만 있는 묶음도(위치를 짐작한 사진만 있는 묶음은 예전대로) · mvr = 정말 움직이며 찍음   // 판 -526 비행 중(하늘길 시간 안)에 찍은 창밖 사진도 땅 이름 없음(사용자 '서울에서 제주도.!!!' — 창밖 사진이 '영암'이 됐음)
       let no = 0; G.forEach(g => { if (g.la != null && !g.mv && no < 15 && (!d.win || d.win.some(w => g.ts >= w[0] - 18e5 && g.ts <= w[1] + 18e5))) g.no = ++no; });
       d.groups = G; });
   }
@@ -12444,15 +12451,19 @@ async function photoBook(t, plan) {
   const cityList = (d, need) => { const inW = g => !d.win || d.win.some(w => g.ts >= w[0] - 18e5 && g.ts <= w[1] + 18e5), cnt = new Map(), seq = [];
     d.groups.filter(g => g.la != null && !g.mv && inW(g)).forEach(g => { const c = gCity(g); if (!c || !c.n) return; const n = cName(c.n); cnt.set(n, (cnt.get(n) || 0) + g.ph.length); if (seq[seq.length - 1] !== n) seq.push(n); });
     const tot = [...cnt.values()].reduce((a, b) => a + b, 0); return [...new Set(seq)].filter(n => cnt.get(n) >= (need || 2) || tot < 6).map(n => [n, cnt.get(n)]); };
-  const top4 = L => { if (L.length > 4) { const keep = new Set(L.slice().sort((a, b) => b[1] - a[1]).slice(0, 4).map(x => x[0])); L = L.filter(x => keep.has(x[0])); } return L.map(x => x[0]).join(' → '); };
+  const top4 = (L, mx = 4) => { if (L.length > mx) { const keep = new Set(L.slice().sort((a, b) => b[1] - a[1]).slice(0, mx).map(x => x[0])); L = L.filter(x => keep.has(x[0])); } return L.map(x => x[0]).join(' → '); };
   const dayTitle = (d, di) => S.fx['d' + di] || top4(cityList(d)) || (d.aiT ? d.title : '') || dLab(d.date);
   const bigOf = (c, la, ln) => { if (/일본/.test(c.c) && c.s) { const p = String(c.s).replace(/\s/g, '').replace(/^(도쿄|교토|오사카)(도|부)$/, '$1').replace(/^(.{2,}?)(현|부)$/, '$1'); if (p && p !== '홋카이도' && !/[一-龥ぁ-ゟ゠-ヿ]/.test(p)) return p; } const b = bigNear(la, ln, 100); return b ? b[0] : ''; };   // 일본은 현 이름 = 큰 도시, 나머지는 100km 안 큰 도시
   const cityPts = () => { const M = new Map(); days.forEach(d => d.groups.forEach(g => { if (g.la == null || g.mv) return; const c = gCity(g); if (!c || !c.n) return; const n = cName(c.n), o = M.get(n); if (!o || g.ph.length > o[3]) M.set(n, [g.la, g.ln, n, g.ph.length]); })); return [...M.values()]; };
   const tripCountry = () => { const C = [...new Set(tripC().map(x => x.c))]; return C.slice(0, 2).join('·'); };
   const dayCountry = d => { const L = d.groups.filter(g => g.la != null && !g.mv && (!d.win || d.win.some(w => g.ts >= w[0] - 18e5 && g.ts <= w[1] + 18e5))).map(gCity).filter(Boolean), C = [...new Set(L.map(x => x.c))]; return C.slice(0, 2).join('·'); };   // 판 -526 지도 장 위 작은 글 'DAY 1 · 일본'
+  // 판 -526 떠난 자리 = 첫 실제 GPS 점(고도 있음) → 없으면 머문 것이 확인된 첫 사진(사진으로 만든 길의 첫 점은 창밖 사진일 수 있음)
+  const orgPt = () => { for (const d of days) for (const tr of d.segs) for (const q of tr) if (q && Number.isFinite(q[3]) && q[6] !== 1) return [q[0], q[1]];
+    const r = days.flatMap(d => d.ph).filter(r => realLL(r) && STAY.has(r)).sort((a, b) => a.ts - b.ts)[0]; return r ? [r.la, r.ln] : null; };
   const tripCities = () => { const M = new Map(); days.forEach(d => cityList(d).forEach(([n, k]) => M.set(n, (M.get(n) || 0) + k))); return [...M]; };
   async function fillCities() {   // 모르는 도시만 인터넷으로(1초에 하나, 45곳·70초까지)
     const need = new Map(), add = (la, ln) => { if (!Number.isFinite(la) || !Number.isFinite(ln)) return; const k = cityKey(la, ln); if (!need.has(k) && !cOf(la, ln)) need.set(k, [la, ln]); };
+    { const o = orgPt(); if (o) add(o[0], o[1]); }
     days.forEach(d => { d.groups.forEach(g => { if (g.la != null && !g.mv) add(g.la, g.ln); }); d.segs.forEach(tr => { if (!tr.length) return; add(tr[0][0], tr[0][1]); add(tr[tr.length - 1][0], tr[tr.length - 1][1]);
       for (let i = 1; i < tr.length; i++) if (dist(tr[i - 1][0], tr[i - 1][1], tr[i][0], tr[i][1]) > 80000) { add(tr[i - 1][0], tr[i - 1][1]); add(tr[i][0], tr[i][1]); } }); });
     let n = 0; const tEnd = Date.now() + 70000; for (const [la, ln] of [...need.values()].slice(0, 45)) { if (Date.now() > tEnd || !book.isConnected) break; if (await cityAt(la, ln)) n++; } return n; }
@@ -12854,7 +12865,7 @@ async function photoBook(t, plan) {
     const at = u => { const t = u * TOT; let lo = 0, hi = D.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (D[m] < t) lo = m; else hi = m; } const k = D[hi] > D[lo] ? (t - D[lo]) / (D[hi] - D[lo]) : 0; return { la: pts[lo].la + (pts[hi].la - pts[lo].la) * k, ln: pts[lo].ln + (pts[hi].ln - pts[lo].ln) * k, i: lo, f: pts[hi].f }; };
     // 판 -502 (사용자 '3D는 기대만큼 효과가 크지 않았어 · 어디를 지나가고 있는지 느끼기 어려워서' → 분석 보고 → A 들른 곳마다 멈추기 + B 지명): 곳마다 멈춰 'DAY n · 이름'과 그곳 사진 셋
     const nmOf = (d, r) => { let bn = '', bd = 1500; (d.groups || []).forEach(gq => { if (gq.la == null || !gq.n || /점$|마트|편의|빌딩|호텔|들른 곳/.test(gq.n)) return; const dd = dist(r.la, r.ln, gq.la, gq.ln); if (dd < bd) { bd = dd; bn = gq.n; } }); return bn; };
-    const seen = new Set(), PH = []; days.forEach((d, di) => (d.mapPh && d.mapPh.length ? d.mapPh : d.mos && d.mos.length ? d.mos : [d.hero]).forEach(r => { if (!r || !realLL(r) || seen.has(r)) return; seen.add(r);
+    const seen = new Set(), PH = []; days.forEach((d, di) => (d.mapPh && d.mapPh.length ? d.mapPh : d.mos && d.mos.length ? d.mos : [d.hero]).forEach(r => { if (!r || !realLL(r) || seen.has(r) || inFly(r.ts) || !STAY.has(r)) return; seen.add(r);
       let bi = 0, bd = 1e12; for (let i = 0; i < pts.length; i += 3) { const dd = dist(r.la, r.ln, pts[i].la, pts[i].ln); if (dd < bd) { bd = dd; bi = i; } } if (bd >= 3000) return;
       const more = [...(d.pick || []), ...(d.ph || [])].filter(x => x && x !== r && realLL(x) && !seen.has(x) && dist(r.la, r.ln, x.la, x.ln) < 400).slice(0, 2); more.forEach(x => seen.add(x));
       PH.push({ r, rs: [r, ...more], u: D[bi] / TOT, day: di + 1, nm: nmOf(d, r) }); }));
@@ -13014,9 +13025,9 @@ async function photoBook(t, plan) {
         tipOn() ? null : el('div', { class: 'pbw-swipe', text: '옆으로 넘겨 보세요 →' })); cv.style.background = '#2B3440'; cv.classList.add('full'); if (cover) cv.firstChild.onclick = () => big(cover);
       P.push(cv);
       // 판 -494 여행 전체 길(표지 다음 장으로, 판 -525): 화면 가득 위성 지도, 비행은 둥근 하늘길로 날아가고 날마다 그날 대표 사진 동그라미
-      const allSegs = days.flatMap(d => d.segs), ph = days.flatMap((d, di) => (d.mos && d.mos.length ? d.mos.filter(r => !inFly(r.ts) && STAY.has(r)).slice(0, 2) : [d.hero]).filter(r => r && realLL(r) && !inFly(r.ts) && STAY.has(r)).map(r => ({ la: r.la, ln: r.ln, ts: r.ts, r, day: di }))).filter((q, i, A) => !A.slice(0, i).some(x => dist(x.la, x.ln, q.la, q.ln) < 6000));   // 같은 자리 동그라미는 한 장
-      if (many && (allSegs.length || ph.length > 1)) { const mapEl = el('div', { class: 'pbw-fmap' })   /* 하루짜리는 날 첫 쪽 지도와 같아서 안 넣음 */, km = kmAll(), TC = tripCities(), org = (() => { const tr = days[0].segs.find(t => t.length) || [], c = tr[0] ? cOf(tr[0][0], tr[0][1]) : null, n = c && c.n ? cName(c.n) : ''; return n && TC.length && TC[0][0] !== n ? n : ''; })();   /* 판 -526 떠난 도시부터('서울 → 서귀포 → 제주'), 사진이 없어도 기록 첫 자리로 */
-        const T2 = org ? TC.filter(x => x[0] !== org) : TC, rt = (org && T2.length ? org + ' → ' : '') + top4(T2.map(x => x.slice())).split(' → ').slice(0, org ? 3 : 4).join(' → ');
+      const allSegs = days.flatMap(d => d.segs), ph = days.flatMap((d, di) => (q => q.length ? q : (d.mapPh || []).slice(0, 2))((d.mos && d.mos.length ? d.mos.filter(r => !inFly(r.ts) && STAY.has(r)).slice(0, 2) : [d.hero]).filter(r => r && realLL(r) && !inFly(r.ts) && STAY.has(r))).map(r => ({ la: r.la, ln: r.ln, ts: r.ts, r, day: di }))).filter((q, i, A) => !A.slice(0, i).some(x => dist(x.la, x.ln, q.la, q.ln) < 6000));   // 같은 자리 동그라미는 한 장
+      if (many && (allSegs.length || ph.length > 1)) { const mapEl = el('div', { class: 'pbw-fmap' })   /* 하루짜리는 날 첫 쪽 지도와 같아서 안 넣음 */, km = kmAll(), TC = tripCities(), org = (() => { const o = orgPt(), c = o ? cOf(o[0], o[1]) : null, n = c && c.n ? cName(c.n) : ''; return n && TC.length && TC[0][0] !== n ? n : ''; })();   /* 판 -526 떠난 도시부터('서울 → 서귀포 → 제주'), 사진이 없어도 기록 첫 자리로 */
+        const T2 = org ? TC.filter(x => x[0] !== org) : TC, rt = (org && T2.length ? org + ' → ' : '') + top4(T2.map(x => x.slice()), org ? 3 : 4);
         const pg = sec(mapEl, el('div', { class: 'pbw-fcap' }), el('div', { class: 'pbw-cap2' }, el('div', { class: 'pbw-k3', text: [tripCountry(), many ? `${days.length}일 동안 다닌 길` : '이날 다닌 길'].filter(Boolean).join(' · ') }),
           el('div', { class: 'pbw-big' + (rt.length > 18 ? ' sm' : ''), text: rt || S.title }), km.m > 5000 ? el('div', { class: 'pbw-s3', text: `함께 움직인 거리 ${kmT(km.m)}` + (km.fk > 50000 ? ` · 하늘길 ${kmT(km.fk)}` : '') }) : null));
         pg.classList.add('pbw-dk', 'full'); maps.push({ pg, el: mapEl, segs: allSegs, marks: [], win: null, ph, car: days[0].car, lg: 1, cap: 1 }); P.push(pg); } }
@@ -13061,7 +13072,7 @@ async function photoBook(t, plan) {
       const hdOf = (items, nm) => { const r0 = items.find(r => realLL(r) && !(r._g && r._g.mv)) || null, c = r0 ? cOf(r0.la, r0.ln) : null;
         const plc = c && c.n ? (homeC.test(c.c) ? (rg => rg && rg !== cName(c.n) && rg !== c.n ? `대한민국 ${rg} · ${cName(c.n)}` : `대한민국 · ${cName(c.n)}`)(regionOf(c.c, c.s)) : (bg => bg && bg !== cName(c.n) && bg !== c.n ? `${c.c} ${bg} · ${cName(c.n)}` : `${c.c} · ${cName(c.n)}`)(bigOf(c, r0.la, r0.ln))) : '';   // 판 -526 해외는 '일본 후쿠오카 · 다자이후'
         const t0 = items.find(r => r.ts) || null, when = [many ? `DAY ${di + 1}` : dLab(d.date), t0 ? hm(t0.ts) : ''].filter(Boolean).join(' · ');
-        const name = nm ? el('b', { text: nm }) : plc ? edOn(el('b', { text: plc }), () => nameEdit('c:' + c.n, cName(c.n), '도시 이름')) : el('b', { text: items.some(r => realLL(r)) ? '이동 중' : many ? `DAY ${di + 1}` : dLab(d.date) });   // 판 -526 차창 밖 사진만 있는 쪽
+        const name = nm ? el('b', { text: nm }) : plc ? edOn(el('b', { text: plc }), () => nameEdit('c:' + c.n, cName(c.n), '도시 이름')) : el('b', { text: items.some(r => realLL(r) && r._g && r._g.mvr) ? '이동 중' : many ? `DAY ${di + 1}` : dLab(d.date) });   // 판 -526 차창 밖 사진만 있는 쪽
         let mini = null; if (r0) { mini = el('div', { class: 'pbw-mini', role: 'button', 'aria-label': '찍은 곳 지도 크게' });
           maps.push({ pg: null, el: mini, mini: 1, at: [r0.la, r0.ln], big2: { segs: d.segs, marks: [], win: d.win, car: d.car, ph: [{ la: r0.la, ln: r0.ln, ts: r0.ts, r: r0 }], lg: 1, focus: [r0.la, r0.ln], cities: cityPts(), title: plc } }); }
         const hd = el('div', { class: 'pbw-hd2' }, mini, el('div', { class: 'pbw-hdt' }, name, el('span', { text: when })));
@@ -18491,7 +18502,7 @@ function tripFind(S) {
     const ph = ds.reduce((s0, k) => s0 + ((S.n || {})[k] || 0), 0), key = g.a + '~' + g.b;
     if (ph < 10 || gone.has(key) || g.b >= today) continue;
     if (ds.filter(k => recDays.has(k)).length * 2 >= ds.length) continue;
-    const pts = geo.filter(q => { const k = tsDay(q[0]); return k >= g.a && k <= g.b && dist(hl[0], hl[1], q[1], q[2]) > 40000; }).map(q => [q[1], q[2]]);   // 판 -525 이름은 여러 자리로
+    const pts = geo.filter(q => { const k = tsDay(q[0]); return k >= g.a && k <= g.b && dist(hl[0], hl[1], q[1], q[2]) > 40000; }).map(q => [q[1], q[2], q[0]]);   // 판 -525 이름은 여러 자리로 · 판 -526 시각도(차창 밖 자리 빼기)
     out.push({ key, a: g.a, b: g.b, days: ds.length, ph, lat: g.far.g[1], lng: g.far.g[2], ts: g.far.g[0], km: Math.round(g.far.d / 1000), pts });
   }
   return out.sort((p, q) => p.a < q.a ? 1 : -1).slice(0, 6);
@@ -18533,7 +18544,7 @@ async function ptFixDays() {
 }
 async function tripSugName(s) {
   const N = ls.get('tripSugName', {}) || {};
-  if (s.pts && s.pts.length > 1) { const k2 = 'a:' + s.key; if (N[k2]) return N[k2];   // 판 -525 사진 자리 여러 곳으로 도시·지역 이름(예전엔 한 자리 고을 이름)
+  if (s.pts && s.pts.length > 1) { const k2 = 'a2:' + s.key; if (N[k2]) return N[k2];   // 판 -525 사진 자리 여러 곳으로 도시·지역 이름(예전엔 한 자리 고을 이름)
     const v = await areaOf(s.pts); if (v) { const N2 = ls.get('tripSugName', {}) || {}; N2[k2] = v; ls.set('tripSugName', N2); return v; } }
   if (N[s.key]) return N[s.key];
   await new Promise(z => setTimeout(z, (tripSugName.q = (tripSugName.q || 0) + 1) * 1100));   // Nominatim 1초에 한 번
