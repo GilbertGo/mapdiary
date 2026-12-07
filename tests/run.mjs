@@ -4393,6 +4393,7 @@ await test('포토북 새 디자인 · 도시 이름·작은 지도·고치기 �
     bk.scrollLeft = bk.clientWidth; await new Promise(z => setTimeout(z, 3000));   // 하루짜리라 둘째 장이 날 첫 쪽 지도(판 -526)
     const lbl0 = txt('.pbw-bc').concat(txt('.pbw-cn')).concat(txt('.pbw-cl'));
     bk.scrollLeft = bk.clientWidth * 2; await new Promise(z => setTimeout(z, 1200));
+    const mz = [...bk.querySelectorAll('.pbw-mini img.leaflet-tile')].map(i => +((/\/tile\/(\d+)\//.exec(i.src) || [])[1])).filter(Number.isFinite); window.__mz525 = mz;
     const hd = txt('.pbw-hdt b'), area = txt('.pbw-area'), big = txt('.pbw-big'), minis = bk.querySelectorAll('.pbw-mini').length, st = txt('.pbw-st2 b'), k3 = txt('.pbw-k3'), lbl = lbl0;
     // 쪽 위 도시 이름을 눌러 고치기
     const b0 = [...bk.querySelectorAll('.pbw-hdt b.pbw-ed')].find(e => /다자이후/.test(e.textContent)); b0.click(); await new Promise(z => setTimeout(z, 200));
@@ -4410,6 +4411,7 @@ await test('포토북 새 디자인 · 도시 이름·작은 지도·고치기 �
   ok(r.hd.some(h => h === '일본 후쿠오카 · 다자이후') && r.hd.some(h => h === '대한민국 · 인천') && r.minis >= 2, "사진 쪽 머리 = 작은 지도 + '일본 후쿠오카 · 다자이후'·'대한민국 · 인천'(판 -526): " + JSON.stringify(r.hd) + ' mini ' + r.minis);
   ok(r.st.some(v => /개 도시|벳푸|다자이후/.test(v)) || r.st.length >= 2, '마지막 장 큰 숫자: ' + JSON.stringify(r.st));
   ok(r.zi > 4300, '고치기 창이 포토북 위에 떠요: ' + r.zi);
+  { const mz = await page.evaluate(() => window.__mz525 || []); ok(mz.length && Math.max(...mz) <= 6 && Math.min(...mz) >= 4, '해외 여행 작은 지도는 나라가 보이게(줌 4~6): ' + JSON.stringify(mz.slice(0, 6))); }
   { const S = await page.evaluate(() => { const t = 1.7e12, M = 6e4, L = [
       { id: 'walk1', ts: t, lat: 35, lng: 129 }, { id: 'walk2', ts: t + 12 * M, lat: 35.004, lng: 129 },
       { id: 'bus1', ts: t + 40 * M, lat: 35.1, lng: 129.1 }, { id: 'bus2', ts: t + 44 * M, lat: 35.13, lng: 129.12 },
@@ -4447,10 +4449,12 @@ await test("국내 여행 포토북엔 '대한민국' 없이 지역 이름 (판 
     const bk = __T.photoBook._last.book; let all = '';
     for (let i = 0; i < Math.min(6, bk.children.length); i++) { bk.scrollLeft = bk.clientWidth * i; await new Promise(z => setTimeout(z, 900)); all += ' | ' + bk.textContent; }
     const hd = [...bk.querySelectorAll('.pbw-hdt b')].map(e => e.textContent), k3 = [...bk.querySelectorAll('.pbw-k3')].map(e => e.textContent), area = [...bk.querySelectorAll('.pbw-area')].map(e => e.textContent);
-    __T.photoBook._last.close && __T.photoBook._last.close(); return { kr: /대한민국/.test(all), hd, k3, area };
+    const mz = [...bk.querySelectorAll('.pbw-mini img.leaflet-tile')].map(i => +((/\/tile\/(\d+)\//.exec(i.src) || [])[1])).filter(Number.isFinite);
+    __T.photoBook._last.close && __T.photoBook._last.close(); return { kr: /대한민국/.test(all), hd, k3, area, mz };
   });
   ok(!r.kr, "국내 여행 포토북 어디에도 '대한민국'이 없어요: " + JSON.stringify(r));
   ok(r.hd.some(h => h === '제주 · 서귀포') && r.hd.some(h => h === '제주'), "사진 쪽 머리 '제주 · 서귀포': " + JSON.stringify(r.hd));
+  ok(r.mz.length && Math.min(...r.mz) >= 7, "작은 지도는 제주도가 꽉 차게(줌 7 넘게, 예전엔 4.5 나라 크기): " + JSON.stringify(r.mz.slice(0, 6)));
   noErr(page, '국내 여행 포토북');
 });
 
