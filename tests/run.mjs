@@ -677,11 +677,11 @@ await test('여행 결과 화면: 날마다 다닌 곳과 사진 차례', async 
   ok(/^2일4곳3사진/.test(r.nums), '숫자 일·곳·사진: ' + r.nums);
   ok(r.pins === 4 && r.pp === 1, '지도에 모든 날 곳(사진 있는 곳은 사진 동그라미): ' + r.pins + '/' + r.pp);
   ok(!r.more, "여행 결과 화면엔 예전 화면으로 가는 줄이 없어요(판 -528 '이 화면이 필요한가?')");
-  { await page.click('.vb-r button[aria-label="더보기"]'); await sleep(1500);
-    const m = await page.evaluate(() => ({ hid: getComputedStyle(document.getElementById('app')).visibility, rows: [...document.querySelectorAll('.sheet-bg .n-row')].map(b => b.textContent), url: location.search }));
-    ok(m.hid === 'hidden' && m.rows.some(t => /이동 영상/.test(t)) && m.rows.some(t => /수정하기/.test(t)) && !/full=1/.test(m.url), '⋯ 는 메뉴만 띄우고 예전 화면은 안 보여요(판 -528): ' + JSON.stringify(m));
-    await page.evaluate(() => { const b = document.querySelector('.sheet-bg'); b.dispatchEvent(new MouseEvent('click', { bubbles: true })); }); await sleep(2500);
-    ok(await page.evaluate(() => document.documentElement.classList.contains('ts-on') && !!document.querySelector('.ts-head')), '메뉴를 닫으면 여행 결과 화면으로 돌아와요'); }
+  { const u0 = await page.evaluate(() => location.search); await page.click('.vb-r button[aria-label="더보기"]'); await sleep(800);
+    const m = await page.evaluate(() => ({ vis: getComputedStyle(document.getElementById('app')).visibility, ts: !!document.querySelector('.ts-head'), rows: [...document.querySelectorAll('.sheet-bg .n-row')].map(b => b.textContent), url: location.search }));
+    ok(m.vis === 'visible' && m.ts && m.url === u0 && m.rows.some(t => /^사진 넣기/.test(t)) && m.rows.some(t => /^수정하기/.test(t)) && m.rows.some(t => /이 여행 지우기/.test(t)) && !m.rows.some(t => /메모/.test(t)), '⋯ 는 여행 결과 화면 위에 메뉴만(예전 화면으로 안 넘어감, 판 -528): ' + JSON.stringify(m));
+    await page.evaluate(() => { const b = document.querySelector('.sheet-bg'); b.dispatchEvent(new MouseEvent('click', { bubbles: true })); }); await sleep(500);
+    ok(await page.evaluate(() => !document.querySelector('.sheet-bg') && !!document.querySelector('.ts-head')), '메뉴를 닫으면 여행 결과 화면 그대로'); }
   ok(r.ph && r.film.includes('film=1') && r.nd.join(',') === '여행 시작,여행 끝', '큰 사진 위 제목 · 영상 단추 · 여행 시작/끝: ' + JSON.stringify([r.ph, r.film, r.nd]));
   await page.goto(BASE + '?my=1&t=album_story1&full=1'); await sleep(2000);
   ok(/날마다/.test(await page.innerText('body')), '예전 화면(날마다)도 그대로 열려요');

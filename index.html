@@ -20207,12 +20207,59 @@ async function viewTripStory(x) {
   if (!GV && ids.length) setTimeout(() => phDedupe(a.days || ids), 700);   // 판 -430 겹친 같은 사진 정리
   const live = ls.get('walkNow', null), isLive = ids.includes(live);
   const DOW = '일월화수목금토', hm = (ts, tz) => { const d = tzAt(ts, tz), h = d.getHours(); return `${h < 12 ? '오전' : '오후'} ${h % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}`; };
+  // 판 -528 (사용자 예전 여행 화면 캡처 '이 화면이 필요한가?' → '그게 알기도 어려워'): ⋯ 는 예전 화면으로 넘어가지 않고 이 화면 위에 메뉴만.
+  //   예전 화면 ⋯(viewMyOne moreSheet)의 여행에 쓰는 항목을 그대로 · 메모는 여행 화면에 안 보여 뺌 · '사진 넣기'를 더함(예전엔 예전 화면 사진 줄 '+'에만 있었음)
+  const tripMore = () => {
+    const t = aid, ids = (a.days || []).length ? a.days : [aid], name = info.name;
+    const go = (txt, fn, red, desc) => el('button', { class: 'n-row', style: `width:100%;border:none;font:inherit;font-weight:600;text-align:left;cursor:pointer;padding:13px 16px${red ? ';color:#D64545' : ''}`, onclick: () => { bg.remove(); fn(); } },
+      el('span', { style: 'flex:1;min-width:0' }, el('span', { style: 'display:block;font-size:16px', text: txt }), desc ? el('span', { style: 'display:block;font-size:12.5px;font-weight:500;color:#8B95A1;margin-top:2px', text: desc }) : null), el('span', { class: 'chv', text: '›' }));
+    const grp = (h, ...rows) => { rows = rows.filter(Boolean); return rows.length ? el('div', { class: 'stack', style: 'gap:6px' }, el('div', { style: 'font-size:12.5px;font-weight:700;color:#8B95A1;margin:4px 4px 0', text: h }), ...rows) : null; };
+    const hasPh = phOnly().length > 0, live = isLive, U = k => ls.get(k, null);
+    const gapDays = ids.map(d => [d, trackGaps(trackLoad(d)).length]).filter(d => d[1]), undoDays = ids.filter(d => ls.get('gapUndo:' + d, null));
+    const gapGo = async () => { let n = 0, ph = 0; toast('끊긴 길을 찾는 중이에요 · 잠시만요');
+      for (const [d] of gapDays) { const r = await gapFill(d, mm => toast(mm)); n += r.n || 0; ph += r.ph || 0; }
+      toastLater(n ? `끊긴 ${n}곳을 채웠어요${ph ? ` · 그때 찍은 사진 ${ph}장 위치로` : ''} · 되돌리기: ⋯ → 길 채우기 되돌리기` : '채울 곳을 못 찾았어요'); location.reload(); };
+    const goT = b => { location.href = './?my=1' + (b ? '&t=' + encodeURIComponent(b) : ''); };
+    const del = async () => {
+      if (live) return toast('기록 중인 MPD는 먼저 끝내야 지울 수 있어요');
+      if (!confirm(`'${name}'${!one ? ` 여행(${ids.length}일치 기록)` : ''}을(를) 이 휴대폰에서 지울까요? 사진과 별표도 함께 지워지고, 되돌릴 수 없어요.\n(이미 보낸 지도 링크나 모임방에 올린 MPD는 그대로 남아요)`)) return;
+      guestDrop(t); cloudForget(ids); goneMark(ids); ids.forEach(id => { if (rxMiss(id)) rxSet(id, null); });
+      for (const id of ids) { for (const p of await photoList(id)) await photoDel(p.id); MD_KEYS.forEach(k => { try { localStorage.removeItem(k + id); } catch {} }); }
+      if (!one) { ls.set('albums', albumsLoad().filter(z => z.id !== t)); ['walkMode:', 'walkPlaces:'].forEach(k => { try { localStorage.removeItem(k + t); } catch {} }); }
+      else { const aid2 = ls.get('walkAlbum:' + t, null), al = aid2 && albumGet(aid2); if (al) { al.days = al.days.filter(z => z !== t); if (al.days.length) albumSave(al); else ls.set('albums', albumsLoad().filter(z => z.id !== aid2)); } }
+      toastLater(`'${name}'을(를) 지웠어요`); location.replace('./?my=1'); };
+    const bg = labSheet(name,
+      grp('여행',
+        live ? null : go('사진 넣기', () => phAddOpen(ids), false, '이 여행 날짜의 사진첩 사진을 보고 고르기'),
+        live ? null : go('수정하기', () => editMD(x), false, '제목 · 모드 · 장소 · 사진 순서 · 길 자르기'),
+        hasPh ? go('대표 사진 바꾸기', () => coverPick(t)) : null,
+        gapDays.length ? go('끊긴 길 채우기', gapGo, false, `기록이 끊겨 곧은 줄로 이어진 ${gapDays.reduce((q, d) => q + d[1], 0)}곳을 그때 찍은 사진 위치와 걷는 길로`) : null,
+        undoDays.length ? go('길 채우기 되돌리기', () => { undoDays.forEach(gapUndo); toastLater('채우기 전 길로 되돌렸어요'); location.reload(); }) : null,
+        !one && !live && ids.length >= 2 ? go('여행 나누기', () => albumSplitOpen(t), false, '두 여행이 하나로 묶였을 때 날짜에서 둘로') : null,
+        !live && joinCands(t).length >= 2 ? go('여행으로 합치기', () => albumJoinOpen(t), false, '따로 된 날들을 여행 하나로') : null,
+        (V => V && (V.id === t || Object.keys(V.wa || {}).includes(t)))(U('albumJoinUndo')) ? go('합치기 되돌리기', () => { const b = albumJoinUndo(); toastLater('합치기 전으로 되돌렸어요'); goT(b); }) : null,
+        (V => V && (V.to === t || V.al === t || V.al === joinOwn(t)))(U('sdUndo')) ? go('같은 날 합치기 되돌리기', async () => { const b = await sdUndo(); toastLater('합치기 전으로 되돌렸어요'); goT(b); }) : null,
+        (V => V && (V.own === t || V.own === joinOwn(t)))(U('tsFixUndo')) ? go('사진 차례 되돌리기', async () => { await tsFixUndo(); toastLater('사진을 예전 차례로 되돌렸어요'); location.reload(); }) : null,
+        !(B => B && B.al === t)(U('bindUndo')) && (V => V && (V.al === t || V.f === t || (V.ids || []).includes(t)))(U('preAddUndo')) ? go('더한 날 되돌리기', async () => { const b = await phPreUndo(); toastLater('더한 날 기록을 뺐어요 · 사진첩 원본은 그대로예요'); goT(b || t); }) : null,
+        (V => V && V.al === t)(U('bindUndo')) ? go('묶기 되돌리기', async () => { const b = await bindUndo(); toastLater('묶기 전으로 되돌렸어요 · 기록은 그대로예요'); goT(b); }) : null,
+        (V => V && (V.a.id === t || V.b === t))(U('albumSplitUndo')) ? go('나누기 되돌리기', () => { const V = U('albumSplitUndo'); albumSplitUndo(); toastLater('나누기 전 여행으로 되돌렸어요'); goT(V.a.id); }) : null),
+      live ? null : grp('만들기',
+        hasPh ? go('포토북', () => photoBook(t), false, '넘겨 보는 웹 포토북 · 링크로 보내기') : null,
+        hasPh ? go('포토스토리', () => photoStory(t), false, '사진 한 장 카드 · 카톡·인스타에 바로') : null,
+        go('그림 앨범', () => storyBook(t), false, '동화책 같은 약도와 사진'),
+        go('여행 후기', () => recPost(t), false, '블로그·인스타 글과 사진')),
+      grp('내보내기',
+        phs.length ? go('사진 모두 휴대폰에 저장', () => savePhotos(phs, name), false, `사진·동영상 ${phs.length}개`) : null,
+        live ? null : go('가족 앨범에 올리기', () => famFromMD(t, name)),
+        go('GPX 받기', () => gpxSave(name, ids.flatMap(id => trackLoad(id))), false, '다른 지도·등산 앱에서 열기')),
+      el('div', { style: 'margin-top:6px' }, go('이 여행 지우기', del, true)));
+  };
   const ib = (svg, label, on) => el('button', { class: 'vb-ib', type: 'button', 'aria-label': label, title: label, onclick: on }, cSvg(svg, 22));
   const lg = cLogoSvg(); { const sv = lg.querySelector('svg'); if (sv) { sv.setAttribute('width', '18'); sv.setAttribute('height', '21'); } }
   const bar = el('div', { class: 'vw-bar' },
     GV ? el('span', { class: 'vb-ib' }) : el('a', { class: 'vb-ib', href: './?my=1', 'aria-label': '내 MPD로', title: '내 MPD로' }, cSvg('back', 22)),
     el('a', { class: 'vb-logo', href: './', 'aria-label': 'MPD 처음 화면' }, lg, el('b', { text: 'MPD' })),
-    GV ? el('span', { class: 'vb-r' }) : el('span', { class: 'vb-r' }, ib('share', '공유', () => openBrag(Object.assign({}, info), aid, 0, false)), ib('more', '더보기', () => { location.href = fullHref + '&menu=1'; })));   /* 판 -528 ⋯ = 메뉴만(예전 화면은 안 보임) */
+    GV ? el('span', { class: 'vb-r' }) : el('span', { class: 'vb-r' }, ib('share', '공유', () => openBrag(Object.assign({}, info), aid, 0, false)), ib('more', '더보기', () => tripMore())));   /* 판 -528 ⋯ = 메뉴만(예전 화면은 안 보임) */
   const hero = el('div', { class: 'ts-hero' }), nums = el('div', { class: 'ts-nums' });
   const top = el('div', { class: 'ts-top' }, hero, el('div', { class: 'ts-head' },
     el('small', { text: [info.dateText || '', info.durText || ''].filter(Boolean).join(' · ') }), el('h1', { text: info.name }), nums));
@@ -20230,8 +20277,8 @@ async function viewTripStory(x) {
     : el('div', { class: 'ts-acts' }, isLive ? null : el('a', { class: 'p', href: './?film=1&t=' + encodeURIComponent(aid) }, '▶ 여행 영상'),
       el('button', { type: 'button', onclick: () => openBrag(Object.assign({}, info), aid, 0, false) }, '보내기'));
   app.replaceChildren(el('div', { class: 'stack ts-page' }, bar, top,
-    el('div', { class: 'ts-mapw' }, mapEl), body, acts,
-    null));   // 판 -528 (사용자 예전 여행 화면 캡처 '이 화면이 필요한가?' → '그게 알기도 어려워'): 같은 여행을 보여 주는 두 번째 화면(틀린 '걸은 거리'·주소 이름·한반도 전체 지도)으로 가는 줄은 뺌
+    el('div', { class: 'ts-mapw' }, mapEl), body, (() => { try { return mateSection(aid); } catch { return null; } })(), acts,
+    null));   /* 판 -528 일행 사진(판 -400)도 이 화면에 */   // 판 -528 (사용자 예전 여행 화면 캡처 '이 화면이 필요한가?' → '그게 알기도 어려워'): 같은 여행을 보여 주는 두 번째 화면(틀린 '걸은 거리'·주소 이름·한반도 전체 지도)으로 가는 줄은 뺌
   { const jl = jsLine(aid); if (jl) top.after(jl); else sdLine(aid, top); if (!isLive) { edgeLine(aid, top); tsFixLine(aid, top); } vidLine((a.days || []).length ? a.days : [aid], aid, top); }   // 판 -465 · 판 -473 앞뒤 날 · 판 -476 받은 사진 차례
   // 지도: 모든 날 길(걷기·차·비행 색) + 그곳 사진 동그라미(사진 없는 곳은 작은 점). 맞춤은 사진 있는 곳 먼저(비행으로 간 출발지는 빼고)
   // 판 -477 한 곳 큰 사진: 고른 대표 → ★ → phBest(사진을 보고) → 첫 장
@@ -20567,13 +20614,6 @@ async function viewMyOne(t) {
         go(off ? '대회 기록 고치기' : '대회 기록으로 맞추기', () => { const sp = runSpan(tr); officialEdit(t, sp ? tr[sp.b][2] - tr[sp.a][2] : 0); })) : null,
       el('div', { style: 'margin-top:6px' }, go('이 기록 지우기', del, true)));
   };
-  if (qs.get('menu') && !GV) {   // 판 -528 여행 결과 화면의 ⋯: 예전 화면은 숨기고 메뉴 창만, 창이 다 닫히면 여행 결과로 되돌아감(다시 불러오기도 여행 결과로)
-    app.style.visibility = 'hidden'; try { history.replaceState(null, '', './?my=1&t=' + encodeURIComponent(t)); } catch {}
-    //   메뉴에서 고른 일이 창(포토북·수정하기 등)을 늦게 열 수 있어서, 고른 뒤엔 창이 뜰 때까지(20초) 기다렸다가 그 창까지 다 닫히면 되돌아감
-    setTimeout(() => { try { moreSheet(); } catch (e) { app.style.visibility = ''; return; } let idle = 0, acted = 0, seen = 0;
-      document.addEventListener('click', e => { if (e.target && e.target.closest && e.target.closest('.sheet-bg .n-row')) { acted = Date.now(); seen = 0; } }, true);
-      const iv = setInterval(() => { if (document.querySelector('.sheet-bg')) { idle = 0; if (acted) seen = 1; return; } if (acted && !seen && Date.now() - acted < 2e4) return;
-        if (++idle >= 3) { clearInterval(iv); if (history.length > 1) history.back(); else location.reload(); } }, 250); }, 0); }
   app.replaceChildren(el('div', { class: 'stack', style: 'position:relative' },
     (() => {   // 판 -247 사용자 '맨 위 헤드라인 디자인 수정 · MPD 로고 넣는 것 고려': 얇은 앱 머리줄 ‹ · MPD 로고 · 공유 ⋯ (테두리·그림자 없는 그림 단추)
       const ib = (svg, label, on) => el('button', { class: 'vb-ib', type: 'button', 'aria-label': label, title: label, onclick: on }, cSvg(svg, 22));
