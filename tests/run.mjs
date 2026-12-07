@@ -4348,7 +4348,7 @@ await test('포토북 날 첫 쪽 사진 모음·사진 다·안 자름·비행 
   ok(r.mos >= 3, '날 첫 쪽 사진 모음을 골라요: ' + JSON.stringify(r));
   ok(r.mapDay === 1 && r.mapPh >= 2, '멀리 움직인 날(다자이후→벳푸)은 날 첫 쪽이 큰 지도와 길 위 사진(판 -496): ' + JSON.stringify(r));
   ok(r.rows >= r.picks - 1, '모음 밖 사진은 쪽에 다 들어가요: ' + JSON.stringify(r));
-  ok(r.cmap, '표지 다음 장은 여행 전체 길 지도(판 -525): ' + JSON.stringify(r));
+  ok(!r.cmap, '하루짜리 포토북은 여행 전체 길 장을 따로 안 넣어요(날 첫 쪽 지도와 같음, 판 -526): ' + JSON.stringify(r));
   ok(!r.rep, "쪽마다 '그날의 사진'을 되풀이하지 않아요(판 -495)");
   ok(r.wow.length >= 1 && /km/.test(r.wow[0]), '마지막 쪽 깜짝 숫자(함께 움직인 거리): ' + JSON.stringify(r.wow));
   noErr(page, '포토북 날 첫 쪽');
@@ -4390,8 +4390,10 @@ await test('포토북 새 디자인 · 도시 이름·작은 지도·고치기 �
     __T.photoBook._last = null; await __T.photoBook(A);
     for (let q = 0; q < 60 && !(__T.photoBook._last && __T.photoBook._last.book.children.length); q++) await new Promise(z => setTimeout(z, 500));
     const bk = __T.photoBook._last.book, txt = q => [...bk.querySelectorAll(q)].map(e => e.textContent);
+    bk.scrollLeft = bk.clientWidth; await new Promise(z => setTimeout(z, 3000));   // 하루짜리라 둘째 장이 날 첫 쪽 지도(판 -526)
+    const lbl0 = txt('.pbw-bc').concat(txt('.pbw-cn')).concat(txt('.pbw-cl'));
     bk.scrollLeft = bk.clientWidth * 2; await new Promise(z => setTimeout(z, 1200));
-    const hd = txt('.pbw-hdt b'), area = txt('.pbw-area'), big = txt('.pbw-big'), minis = bk.querySelectorAll('.pbw-mini').length, st = txt('.pbw-st2 b'), k3 = txt('.pbw-k3'), lbl = txt('.pbw-bc').concat(txt('.pbw-cn')).concat(txt('.pbw-cl'));
+    const hd = txt('.pbw-hdt b'), area = txt('.pbw-area'), big = txt('.pbw-big'), minis = bk.querySelectorAll('.pbw-mini').length, st = txt('.pbw-st2 b'), k3 = txt('.pbw-k3'), lbl = lbl0;
     // 쪽 위 도시 이름을 눌러 고치기
     const b0 = [...bk.querySelectorAll('.pbw-hdt b.pbw-ed')].find(e => /다자이후/.test(e.textContent)); b0.click(); await new Promise(z => setTimeout(z, 200));
     const sh = [...document.querySelectorAll('.sheet-bg')].pop(), zi = +getComputedStyle(sh).zIndex; sh.querySelector('input').value = '다자이후 텐만구'; sh.querySelector('.btn.primary').click(); await new Promise(z => setTimeout(z, 400));
