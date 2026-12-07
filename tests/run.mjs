@@ -2869,6 +2869,67 @@ await test('누가 고쳤나 · AI(이름)·앱(이름)·사람 이름 · 같이
 });
 
 // ─── 판 -513 ───
+// ─── 판 -520: 대략 위치는 구글로 정확한 자리 · 대략 위치 다음 구간도 바로 앞 장소에서 (사용자 호텔 아래 '간사이 국제공항에서' 캡처 → '그래') ───
+async function G520(page, places) { let n = 0;
+  await page.route(u => u.hostname === 'places.googleapis.com', async r => { const u = r.request().url();
+    if (u.includes(':searchText')) { const fm = r.request().headers()['x-goog-fieldmask'] || ''; if (fm.includes('location')) n++; return r.fulfill({ contentType: 'application/json', body: JSON.stringify({ places }) }); }
+    return r.fulfill({ status: 404, body: '{}' }); });
+  return () => n; }
+const P520 = (x = {}) => { const it = (i, t, n, k, lat, lng, y = {}) => Object.assign({ id: 'g' + i, d: 0, t, n, k, lat, lng, m: '' }, y);
+  return [{ id: 'pgl', name: '오사카 구글', start: '2027-03-02', nd: 1, at: 1, u: 1, it: [
+    it(1, '12:20', '간사이 국제공항', 'spot', 34.4347, 135.2440), it(2, '15:30', '아크 호텔 오사카 신사이바시', 'stay', 34.6600, 135.5100, { ap: 1, src: 'ai' }),
+    it(3, '17:00', '이치란 라멘 도톤보리점', 'food', 34.6687, 135.5030)] }]; };
+const LEGS520 = page => page.evaluate(() => { window.__op = []; window.open = u => { window.__op.push(u); };
+  return [...document.querySelectorAll('.tv-tl .tv-leg')].map(l => { const b = l.querySelector('.tv-lgo'); if (b) b.click(); const u = decodeURIComponent(window.__op.pop() || '');
+    return { o: (u.match(/origin=([^&]*)/) || [])[1] || '', d: (u.match(/destination=([^&]*)/) || [])[1] || '', t: l.textContent }; }); });
+await test('대략 위치 다음 구간은 바로 앞 장소에서 · 공항으로 되돌아가지 않음 (판 -520)', async page => {
+  await page.goto(BASE + '?my=1'); await sleep(500);
+  await page.route(u => u.hostname === 'places.googleapis.com', r => r.fulfill({ status: 500, body: '{}' }));   // 구글이 안 될 때
+  await page.evaluate(v => localStorage.setItem('tripPlans', JSON.stringify(v)), P520());
+  await page.goto(BASE + '?plan=1&p=pgl'); await sleep(1800);
+  const L = await LEGS520(page), last = L.find(x => x.d === '34.6687,135.503');
+  ok(last && last.o === '34.66,135.51', '호텔(대략) → 라멘집은 호텔에서: ' + JSON.stringify(L));
+  ok(last && !/간사이 국제공항에서/.test(last.t) && /대략 위치/.test(last.t), '공항에서가 아니라 대략 위치라고만: ' + (last && last.t));
+  ok(!L.some(x => /거리 모름 · 대략 위치/.test(x.t)), '대략 위치라도 거리는 셈: ' + L.map(x => x.t).join(' | '));
+  noErr(page, '대략 위치 구간');
+});
+await test('대략 위치는 구글로 정확한 자리 · 표시·되돌리기 · 후보 여럿은 사진으로 고르기 (판 -520)', async page => {
+  await page.goto(BASE + '?my=1'); await sleep(500);
+  const cnt = await G520(page, [{ id: 'ChIJark', displayName: { text: '아크 호텔 오사카 신사이바시' }, formattedAddress: '오사카 주오구 미나미센바 3-4', location: { latitude: 34.6765, longitude: 135.5005 } },
+    { id: 'ChIJkyo', displayName: { text: '아크 호텔 교토' }, formattedAddress: '교토', location: { latitude: 35.0, longitude: 135.76 } }]);
+  await page.evaluate(v => localStorage.setItem('tripPlans', JSON.stringify(v)), P520());
+  await page.goto(BASE + '?plan=1&p=pgl'); await sleep(2500);
+  const h = await page.evaluate(() => __T.planAll()[0].it.find(x => x.id === 'g2'));
+  ok(h.gfx === 1 && h.lat === 34.6765 && !h.ap && h.gid === 'ChIJark' && h.gu && h.gu.lat === 34.66, '이름 맞는 곳 하나 → 바로 바꾸고 예전 자리 남김: ' + JSON.stringify(h));
+  ok(cnt() >= 1, '구글에 물어봄');
+  const tx = await page.evaluate(() => document.querySelector('.tv-tl').textContent);
+  ok(/구글에서 찾은 자리 · 되돌리기/.test(tx) && !/대략 위치 · 고치기/.test(tx.split('이치란')[0].split('아크 호텔')[1] || ''), '카드에 구글 자리 표시, 호텔 경고는 사라짐');
+  const L = await LEGS520(page), last = L.find(x => x.d === '34.6687,135.503');
+  ok(last && last.o === '34.6765,135.5005' && !/대략 위치/.test(last.t), '라멘집 구간은 호텔 진짜 자리에서: ' + JSON.stringify(last));
+  await page.evaluate(() => [...document.querySelectorAll('.tv-gfx')][0].click()); await sleep(500);
+  const h2 = await page.evaluate(() => __T.planAll()[0].it.find(x => x.id === 'g2'));
+  ok(h2.lat === 34.66 && h2.ap === 1 && h2.gno === 1 && !h2.gfx, '되돌리기 → 예전 대략 자리, 다시 안 바꿈: ' + JSON.stringify(h2));
+  await page.reload(); await sleep(2500);
+  ok(await page.evaluate(() => !__T.planAll()[0].it.find(x => x.id === 'g2').gfx), '다시 열어도 되돌린 그대로');
+  // 후보 여럿: 같은 이름 두 지점(서로 떨어짐) → 고르기
+  await page.evaluate(v => { localStorage.removeItem('gFixTry'); v[0].it[1].n = '아크 호텔'; localStorage.setItem('tripPlans', JSON.stringify(v)); }, P520());
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+  await G520(page, [{ id: 'A1', displayName: { text: '아크 호텔 신사이바시' }, formattedAddress: '오사카 신사이바시', location: { latitude: 34.6765, longitude: 135.5005 } },
+    { id: 'A2', displayName: { text: '아크 호텔 난바' }, formattedAddress: '오사카 난바', location: { latitude: 34.6650, longitude: 135.5010 } }]);
+  await page.goto(BASE + '?plan=1&p=pgl'); await sleep(2500);
+  const h3 = await page.evaluate(() => __T.planAll()[0].it.find(x => x.id === 'g2'));
+  ok(!h3.gfx && (h3.gc || []).length === 2 && h3.ap === 1, '후보 여럿이면 바꾸지 않고 후보만: ' + JSON.stringify(h3));
+  const btn = await page.evaluate(() => [...document.querySelectorAll('.tv-warn')].map(b => b.textContent).join('|'));
+  ok(/자리 후보 2곳 · 고르기/.test(btn), '자리 고르기 단추: ' + btn);
+  await page.evaluate(() => [...document.querySelectorAll('.tv-warn')].find(b => /자리 후보/.test(b.textContent)).click()); await sleep(500);
+  const sh = await page.evaluate(() => document.querySelector('.sheet-bg').textContent);
+  ok(/아크 호텔 난바/.test(sh) && /오사카 난바/.test(sh) && !/34\.66/.test(sh), '고르기 창은 이름·주소(좌표 없음): ' + sh.slice(0, 120));
+  await page.evaluate(() => [...document.querySelectorAll('.sheet-bg button.card')].find(b => /난바/.test(b.textContent)).click()); await sleep(500);
+  const h4 = await page.evaluate(() => __T.planAll()[0].it.find(x => x.id === 'g2'));
+  ok(h4.gfx === 1 && h4.gid === 'A2' && h4.lat === 34.665 && !h4.gc, '고른 곳으로: ' + JSON.stringify(h4));
+  noErr(page, '구글 자리');
+});
+
 await test('순서 바꾸기 · 여행사 이동 글·앞 구간 직선도 그 구간에만 (판 -513)', async page => {
   await page.goto(BASE + '?my=1'); await sleep(500);
   await page.evaluate(() => { const it = (i, t, n, k, lat, lng, x = {}) => Object.assign({ id: 'r' + i, d: 0, t, n, k, lat, lng, m: '' }, x);
