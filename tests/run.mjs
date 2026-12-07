@@ -4442,7 +4442,7 @@ await test("국내 여행 포토북엔 '대한민국' 없이 지역 이름 (판 
     const C = {}; [[33.25, 126.56, '대한민국', '제주특별자치도', '서귀포'], [33.5, 126.53, '대한민국', '제주특별자치도', '제주']].forEach(([la, ln, c, s0, n]) => { for (const dl of [0, 0.01]) C[__T.cityKey(la, ln + dl)] = [c, s0, n]; });
     set('cityAt', C);
     const cv = document.createElement('canvas'), x = cv.getContext('2d'); let k = 0;
-    for (const [la, ln, hr] of [[33.25, 126.56, 0.5], [33.5, 126.53, 5.5]]) for (let j = 0; j < 4; j++) { cv.width = 48; cv.height = 64; x.fillStyle = `hsl(${k * 40},60%,45%)`; x.fillRect(0, 0, 48, 64);
+    for (const [la, ln, hr] of [[37.558, 126.79, -1.5], [33.25, 126.56, 0.5], [33.5, 126.53, 5.5]]) for (let j = 0; j < 4; j++)   /* 김포공항 사진(머묾) + 제주 — 서울→제주 비행기 여행(점검자) */ { cv.width = 48; cv.height = 64; x.fillStyle = `hsl(${k * 40},60%,45%)`; x.fillRect(0, 0, 48, 64);
       const b = await new Promise(z => cv.toBlob(z, 'image/jpeg', .9)); await __T.photoPut({ id: 'pbdom_' + k, t: A, ts: t0 + hr * 36e5 + j * 24e4, lat: la, lng: ln + j * 1e-5, blob: b, thumb: cv.toDataURL('image/jpeg', .7) }); k++; }
     __T.photoBook._last = null; await __T.photoBook(A);
     for (let q = 0; q < 60 && !(__T.photoBook._last && __T.photoBook._last.book.children.length); q++) await new Promise(z => setTimeout(z, 500));

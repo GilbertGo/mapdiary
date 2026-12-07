@@ -12470,13 +12470,14 @@ async function photoBook(t, plan) {
     const r = days.flatMap(d => d.ph).filter(r => realLL(r) && STAY.has(r)).sort((a, b) => a.ts - b.ts)[0]; return r ? [r.la, r.ln] : null; };
   // 판 -526 (사용자 제주 포토북 작은 지도 캡처 '제주여행인데, 제주도를 크게보여주고 위치표시하야지'): 작은 지도는 나라 크기(줌 4.5) 고정이 아니라 이 여행이 다닌 곳(머문 사진 자리)이 꽉 차게.
   //   해외는 줌 6까지만(어느 나라인지 보이게, 판 -525 '어는 나란지도 모르겠다'), 국내는 9까지(제주는 섬이 꽉 차게). 해외 여행의 우리나라 쪽 사진은 빼고 셈
+  //   점검자: 한 상자로 여행 전체를 재면 서울→제주(공항 사진)·부산→강릉은 한반도 전체가 됨 → 쪽마다 찍은 곳 둘레(국내 150km·해외 500km) 머문 사진만으로
   let AREA = null; const areaBox = () => { if (AREA) return AREA; const dom = domTrip(); let P = days.flatMap(d => d.ph).filter(r => realLL(r) && !r.v && !inFly(r.ts)); const st = P.filter(r => STAY.has(r)); if (st.length) P = st;
-    if (!dom) { const f = P.filter(r => !famKr(r.la, r.ln)); if (f.length) P = f; }
-    if (!P.length) return null; let a = 90, b = 180, c = -90, e = -180; P.forEach(r => { a = Math.min(a, r.la); b = Math.min(b, r.ln); c = Math.max(c, r.la); e = Math.max(e, r.ln); }); return (AREA = { a, b, c, e, dom }); };
-  const miniView = (at, el0) => { const B = areaBox(), W = (el0 && el0.offsetWidth) || 160, H = (el0 && el0.offsetHeight) || 112; if (!B) return [at, 4.5];
-    let a = Math.min(B.a, at[0]), b = Math.min(B.b, at[1]), c = Math.max(B.c, at[0]), e = Math.max(B.e, at[1]); const pad = Math.max(0.15, (c - a) * 0.25, (e - b) * 0.25); a -= pad; c += pad; b -= pad; e += pad;
+    if (!dom) { const f = P.filter(r => !famKr(r.la, r.ln)); if (f.length) P = f; } return (AREA = { P: P.map(r => [r.la, r.ln]), dom }); };
+  const miniView = (at, el0) => { const B = areaBox(), W = (el0 && el0.offsetWidth) || 112, H = (el0 && el0.offsetHeight) || 80, R = B.dom ? 15e4 : 5e5;
+    const N = B.P.filter(q => dist(q[0], q[1], at[0], at[1]) < R); let a = at[0], b = at[1], c = at[0], e = at[1]; N.forEach(q => { a = Math.min(a, q[0]); b = Math.min(b, q[1]); c = Math.max(c, q[0]); e = Math.max(e, q[1]); });
+    const pad = Math.max(0.15, (c - a) * 0.25, (e - b) * 0.25); a -= pad; c += pad; b -= pad; e += pad;
     const P0 = L.CRS.EPSG3857.latLngToPoint(L.latLng(c, b), 0), P1 = L.CRS.EPSG3857.latLngToPoint(L.latLng(a, e), 0), z = Math.log2(Math.min(W / Math.max(1e-9, P1.x - P0.x), H / Math.max(1e-9, P1.y - P0.y)));
-    const zz = Math.max(3.5, Math.min(B.dom ? 9 : 6, Math.floor(z * 4) / 4)); return [[(a + c) / 2, (b + e) / 2], zz]; };
+    const zz = Math.max(3.5, Math.min(B.dom ? 9 : 6, Math.floor(z * 4) / 4)); return [zz > z + 0.01 ? at : [(a + c) / 2, (b + e) / 2], zz]; };   // 줌을 더 키워 막았으면(범위가 넓으면) 찍은 곳 가운데
   const tripCities = () => { const M = new Map(); days.forEach(d => cityList(d).forEach(([n, k]) => M.set(n, (M.get(n) || 0) + k))); return [...M]; };
   async function fillCities() {   // 모르는 도시만 인터넷으로(1초에 하나, 45곳·70초까지)
     const need = new Map(), add = (la, ln) => { if (!Number.isFinite(la) || !Number.isFinite(ln)) return; const k = cityKey(la, ln); if (!need.has(k) && !cOf(la, ln)) need.set(k, [la, ln]); };
@@ -12952,7 +12953,7 @@ async function photoBook(t, plan) {
     if (o.m || !window.L || !o.el.isConnected) return;
     if (o.mini) { try { const m = L.map(o.el, { zoomControl: false, attributionControl: false, zoomSnap: 0.25, dragging: false, touchZoom: false, doubleClickZoom: false, scrollWheelZoom: false, boxZoom: false, keyboard: false, tap: false }); o.m = m;   // 판 -525 사진 쪽 작은 지도: 나라가 보이게 넓게 + 찍은 곳 점 하나, 누르면 그 자리 큰 지도
         L.tileLayer(SAT_URL, { maxZoom: 19 }).addTo(m); { const v = miniView(o.at, o.el); m.setView(v[0], v[1]); } L.marker(o.at, { interactive: false, icon: L.divIcon({ className: '', iconSize: [0, 0], html: '<i class="pbw-mdot"></i>' }) }).addTo(m);
-        o.el.addEventListener('click', e => { e.stopPropagation(); mapBig(o.big2); }); setTimeout(() => { try { m.invalidateSize(); } catch {} }, 80); } catch {} return; }
+        o.el.addEventListener('click', e => { e.stopPropagation(); mapBig(o.big2); }); setTimeout(() => { try { m.invalidateSize(); const v = miniView(o.at, o.el); m.setView(v[0], v[1], { animate: false }); } catch {} }, 80); } catch {} return; }
     let m; try { m = L.map(o.el, { zoomControl: false, attributionControl: false, zoomSnap: o.lg ? 0.25 : 1, ...(o.big ? {} : { dragging: false, touchZoom: false, doubleClickZoom: false, scrollWheelZoom: false, boxZoom: false, keyboard: false, tap: false }) });   // 판 -500 (사용자 '지도가 움직이지 페이지가 넘어가진 않아') 포토북 쪽 지도는 손가락을 안 붙잡아요(밀면 다음 장으로), 톡 누르면 크게(o.big)
     if (!o.big) { let d0 = null; o.el.addEventListener('pointerdown', e => { d0 = [e.clientX, e.clientY]; }); o.el.addEventListener('click', e => { e.stopPropagation(); if (d0 && Math.hypot(e.clientX - d0[0], e.clientY - d0[1]) > 10) return; mapBig(o); }); }   /* 밀고 뗀 건 넘기기, 제자리에서 톡 누른 것만 열기 */ o.m = m; L.tileLayer(SAT_URL, { maxZoom: 19 }).addTo(m); } catch { return; }   // 판 -525 포토북 지도는 위성 사진(시안 그대로, 선명한 지도 받기를 안 기다림 — 일본 글자 그림 지도가 먼저 보였음)
     { const BL = L.layerGroup().addTo(m), own = (o.cities || []).map(x => [x[0], x[1]]), DOM = domTrip();   // 국내 여행 지도엔 '대한민국' 글자 안 씀   // 판 -526 나라·큰 도시 이름(앱 안 표 BIGC·BIGN)
