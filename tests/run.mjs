@@ -3427,10 +3427,15 @@ await test('기록 보기 · 사진 한 번 누르면 바로 크게(작은 지�
     const g = document.querySelector('.gallery'), im = [...g.querySelectorAll('img[data-pid]')].find(e => !e.classList.contains('sel'));   // 판 -444: 처음엔 가운데 사진이 골라져 있어요
     im.click(); await new Promise(z => setTimeout(z, 600));
     const sel = g.querySelectorAll('.sel').length, pin = document.querySelectorAll('.ph-sel').length;
-    return { sel, pin, big: !!document.querySelector('img[alt="찍은 사진"]'), mm: !!document.querySelector('.ph-mm.leaflet-container:not([style*="display: none"])'), pos: getComputedStyle(document.querySelector('.vw-mapw')).position };
+    const big = !!document.querySelector('img[alt="찍은 사진"]'), mm = !!document.querySelector('.ph-mm.leaflet-container:not([style*="display: none"])');
+    document.querySelector('.ph-mm').click(); await new Promise(z => setTimeout(z, 400)); const wOpen = [...document.querySelectorAll('[aria-label="닫기"]')].length;
+    history.back(); await new Promise(z => setTimeout(z, 500));
+    const after = { photo: !!document.querySelector('img[alt="찍은 사진"]'), where: [...document.querySelectorAll('div')].some(d => /찍은 곳$/.test(d.textContent || '') && d.children.length === 0) };
+    return { sel, pin, big, mm, wOpen, after, pos: getComputedStyle(document.querySelector('.vw-mapw')).position };
   });
   ok(r.sel === 1 && r.pin === 1, '누른 사진이 골라지고 지도에 찍은 곳: ' + JSON.stringify(r));
   ok(r.big && r.mm, '사진을 한 번 누르면 바로 크게, 작은 지도도(판 -529): ' + JSON.stringify(r));
+  ok(r.after.photo && !r.after.where, '작은 지도로 연 큰 지도는 휴대폰 뒤로에 먼저 닫혀요(사진 보기는 남음): ' + JSON.stringify(r));
   ok(r.pos === 'sticky', '기록 화면 지도도 고정이어야 해요(판 -426): ' + JSON.stringify(r));
   noErr(page, '고른 사진 빨간 테두리');
 });
@@ -3853,7 +3858,7 @@ await test('여행 결과 화면 · 곳 카드, 이름 없는 들른 곳은 제�
     o.fol = document.querySelector('.ts-map').classList.contains('ts-fol'); o.cur = document.querySelectorAll('.ts-pin.cur').length; o.go = document.querySelectorAll('.ts-go').length; o.done = document.querySelectorAll('.leaflet-tsDone-pane path').length;
     scrollTo(0, 0); await w(500); o.off = !document.querySelector('.ts-map').classList.contains('ts-fol') && !document.querySelector('.ts-pin.cur'); return o; });
   ok(r.n === 2 && r.names[0] === '' && r.names[1] === '' && r.small === 4 && r.more === undefined, '곳 카드(큰 사진+작은 사진 모두, +n 없음(판 -508), 이름 없는 곳 제목 비움): ' + JSON.stringify(r));
-  ok(r.big && !r.sv, '곳 카드 사진을 누르면 바로 크게(한 곳 화면 안 거침): ' + JSON.stringify(r));
+  ok(r.big && !r.sv && /\/\s*5$/.test(r.cnt), '곳 카드 사진을 누르면 바로 크게, 그곳 사진 5장만 넘겨 봄(한 곳 화면 안 거침): ' + JSON.stringify(r));
   ok(r.fol && r.cur === 1 && r.go === 1 && r.done >= 2 && r.off, '넘기면 지도가 따라가요(지금 곳 핀·달리는 점·지나온 길), 맨 위로 가면 풀려요: ' + JSON.stringify(r));
   noErr(page, '한 곳 화면');
 });
