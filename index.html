@@ -12405,6 +12405,7 @@ async function photoBook(t, plan) {
     const tot = [...cnt.values()].reduce((a, b) => a + b, 0); return [...new Set(seq)].filter(n => cnt.get(n) >= (need || 2) || tot < 6).map(n => [n, cnt.get(n)]); };
   const top4 = L => { if (L.length > 4) { const keep = new Set(L.slice().sort((a, b) => b[1] - a[1]).slice(0, 4).map(x => x[0])); L = L.filter(x => keep.has(x[0])); } return L.map(x => x[0]).join(' → '); };
   const dayTitle = (d, di) => S.fx['d' + di] || top4(cityList(d)) || (d.aiT ? d.title : '') || dLab(d.date);
+  const cityPts = () => { const M = new Map(); days.forEach(d => d.groups.forEach(g => { if (g.la == null || g.mv) return; const c = gCity(g); if (!c || !c.n) return; const n = cName(c.n), o = M.get(n); if (!o || g.ph.length > o[3]) M.set(n, [g.la, g.ln, n, g.ph.length]); })); return [...M.values()]; };
   const tripCities = () => { const M = new Map(); days.forEach(d => cityList(d).forEach(([n, k]) => M.set(n, (M.get(n) || 0) + k))); return [...M]; };
   async function fillCities() {   // 모르는 도시만 인터넷으로(1초에 하나, 45곳·70초까지)
     const need = new Map(), add = (la, ln) => { if (!Number.isFinite(la) || !Number.isFinite(ln)) return; const k = cityKey(la, ln); if (!need.has(k) && !cOf(la, ln)) need.set(k, [la, ln]); };
@@ -12756,7 +12757,7 @@ async function photoBook(t, plan) {
 .pbw-php.xl{width:70px;height:70px;transform:translate(-35px,-35px);animation:pbwPhX .45s ease-out;box-shadow:0 6px 18px rgba(0,0,0,.4)}@keyframes pbwPhX{from{opacity:0;transform:translate(-35px,-35px) scale(.3)}to{opacity:1;transform:translate(-35px,-35px) scale(1)}}
 .pbw-fly2 i{position:absolute;left:0;top:0;width:30px;height:30px;transform:translate(-50%,-50%)}.pbw-fly2 svg{width:100%;height:100%;display:block}.pbw-fly2 .pl svg{fill:#fff;filter:drop-shadow(0 0 1px rgba(0,0,0,.45))}.pbw-fly2 .sh{opacity:.32;filter:blur(2.5px)}.pbw-fly2 .sh svg{fill:#000}
 .pbw-fo,.pbw-fd{position:absolute;display:block;width:12px;height:12px;border-radius:50%;box-sizing:border-box;transform:translate(-50%,-50%)}.pbw-fo{border:2.5px solid #fff}.pbw-fd{background:#FF6B4A;border:2px solid #fff;box-shadow:0 0 0 6px rgba(255,107,74,.25)}
-.pbw-flb{position:absolute;left:11px;top:-9px;white-space:nowrap;color:#fff;font-size:13px;font-weight:800;text-shadow:0 1px 4px rgba(0,0,0,.9)}.pbw-flb.r{left:auto;right:11px}
+.pbw-cl{position:absolute;transform:translate(-50%,26px);white-space:nowrap;color:#fff;font-size:13.5px;font-weight:800;text-shadow:0 1px 5px rgba(0,0,0,.95),0 0 2px rgba(0,0,0,.8)}.pbw-flb{position:absolute;left:11px;top:-9px;white-space:nowrap;color:#fff;font-size:13px;font-weight:800;text-shadow:0 1px 4px rgba(0,0,0,.9)}.pbw-flb.r{left:auto;right:11px}
 .pbw-hd2{display:flex;align-items:center;gap:12px;padding:calc(60px + env(safe-area-inset-top)) 16px 16px}
 .pbw-mini{position:relative;flex:none;width:112px;height:80px;border-radius:16px;overflow:hidden;background:#c9d3dc;box-shadow:0 0 0 .5px rgba(0,0,0,.12),0 4px 14px rgba(0,0,0,.08);cursor:pointer}.pbw-mini .leaflet-container{background:#c9d3dc}
 .pbw-mini::after{content:'';position:absolute;right:6px;top:6px;width:18px;height:18px;border-radius:50%;background:rgba(255,255,255,.92) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7' fill='none' stroke='%23111' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E") center/11px no-repeat;z-index:500;box-shadow:0 1px 3px rgba(0,0,0,.2)}
@@ -12881,13 +12882,17 @@ async function photoBook(t, plan) {
         L.tileLayer(SAT_URL, { maxZoom: 19 }).addTo(m); m.setView(o.at, 4.5); L.marker(o.at, { interactive: false, icon: L.divIcon({ className: '', iconSize: [0, 0], html: '<i class="pbw-mdot"></i>' }) }).addTo(m);
         o.el.addEventListener('click', e => { e.stopPropagation(); mapBig(o.big2); }); setTimeout(() => { try { m.invalidateSize(); } catch {} }, 80); } catch {} return; }
     let m; try { m = L.map(o.el, { zoomControl: false, attributionControl: false, zoomSnap: o.lg ? 0.25 : 1, ...(o.big ? {} : { dragging: false, touchZoom: false, doubleClickZoom: false, scrollWheelZoom: false, boxZoom: false, keyboard: false, tap: false }) });   // 판 -500 (사용자 '지도가 움직이지 페이지가 넘어가진 않아') 포토북 쪽 지도는 손가락을 안 붙잡아요(밀면 다음 장으로), 톡 누르면 크게(o.big)
-    if (!o.big) { let d0 = null; o.el.addEventListener('pointerdown', e => { d0 = [e.clientX, e.clientY]; }); o.el.addEventListener('click', e => { e.stopPropagation(); if (d0 && Math.hypot(e.clientX - d0[0], e.clientY - d0[1]) > 10) return; mapBig(o); }); }   /* 밀고 뗀 건 넘기기, 제자리에서 톡 누른 것만 열기 */ o.m = m; (o.big ? mdTileLayer({ sat: true }) : L.tileLayer(SAT_URL, { maxZoom: 19 })).addTo(m); } catch { return; }   // 판 -525 포토북 지도는 위성 사진(시안 그대로 글자 없이, 선명한 지도 받기를 안 기다림) · 크게 연 지도만 우리말 지명을 얹은 위성
+    if (!o.big) { let d0 = null; o.el.addEventListener('pointerdown', e => { d0 = [e.clientX, e.clientY]; }); o.el.addEventListener('click', e => { e.stopPropagation(); if (d0 && Math.hypot(e.clientX - d0[0], e.clientY - d0[1]) > 10) return; mapBig(o); }); }   /* 밀고 뗀 건 넘기기, 제자리에서 톡 누른 것만 열기 */ o.m = m; L.tileLayer(SAT_URL, { maxZoom: 19 }).addTo(m); } catch { return; }   // 판 -525 포토북 지도는 위성 사진(시안 그대로, 선명한 지도 받기를 안 기다림 — 일본 글자 그림 지도가 먼저 보였음)
+    if (o.cities) o.cities.forEach(([la, ln, n]) => { try { L.marker([la, ln], { interactive: false, icon: L.divIcon({ className: '', iconSize: [0, 0], html: `<span class="pbw-cl">${String(n).replace(/[&<>"]/g, '')}</span>` }) }).addTo(m); } catch {} });   // 크게 연 지도엔 이 여행에서 찾은 도시 이름(우리말)
     // 판 -494 (사용자 '한국에서 일본으로 가는 거를 샥 보여주고 그 다음에 그날 일본에서 관광한 거를 자자자작'): 쪽이 보이면 ① 비행은 둥근 점선 위로 ✈가 샥 ② 그날 다닌 곳으로 들어가 ③ 길이 차례로 그려지며 곳 번호가 하나씩
     //   비행을 찻길·배로 잘못 이은 길도 modeRuns가 둥근 줄로 바꿔요(예전엔 길을 그대로 그려 한국 찻길이 지도에 나왔음)
-    const PAD = o.cap ? { paddingTopLeft: [44, 250], paddingBottomRight: [44, o.strip ? 200 : 90] } : o.lg ? { paddingTopLeft: [40, 160], paddingBottomRight: [40, 210] } : { padding: [26, 26] };   // 판 -525 위에 제목이 얹힌 화면 가득 지도   // 판 -496 큰 지도는 위 단추·아래 제목에 사진이 안 가리게
+    const PAD = o.cap ? { paddingTopLeft: [62, 250], paddingBottomRight: [62, o.strip ? 200 : 90] } : o.lg ? { paddingTopLeft: [40, 160], paddingBottomRight: [40, 210] } : { padding: [26, 26] };   // 판 -525 위에 제목이 얹힌 화면 가득 지도   // 판 -496 큰 지도는 위 단추·아래 제목에 사진이 안 가리게
     const inW = q => !o.win || o.win.some(w => q[2] >= w[0] && q[2] <= w[1]), B = [], ALL = [], fly = [], route = [];
     o.segs.forEach(tr => { const T = tr.filter(q => q && Number.isFinite(q[0])); if (T.length < 2) return; let md = ''; try { md = trackModes(T, o.car || 15); } catch {}
       let runs; try { runs = modeRuns(T.map(q => [q[0], q[1], q[2]]), md); } catch { runs = [{ k: 'w', pts: T.map(q => [q[0], q[1], q[2]]) }]; }
+      // 판 -525 한 번 난 비행이 중간에 한두 점 땅 위로 잘려 두 번 난 것처럼 보이지 않게: 비행 사이 땅 길이 짧으면(끝과 다음 시작 200km 안·중간 30km 안) 한 비행으로
+      for (let i = 0; i < runs.length; i++) { if (runs[i].k !== 'f') continue; for (let j = i + 1; j < Math.min(runs.length, i + 4); j++) { if (runs[j].k !== 'f') continue; const a = runs[i].pts[runs[i].pts.length - 1], b = runs[j].pts[0]; let mid = 0; for (let k = i + 1; k < j; k++) { const P2 = runs[k].pts; for (let q = 1; q < P2.length; q++) mid += dist(P2[q - 1][0], P2[q - 1][1], P2[q][0], P2[q][1]); }
+          if (a && b && dist(a[0], a[1], b[0], b[1]) < 200000 && mid < 30000) { runs[i] = { k: 'f', pts: [...runs[i].pts, ...runs[j].pts] }; runs.splice(i + 1, j - i); j = i; } } }
       runs.forEach(r => { if (r.k === 'f') { if (r.pts.length > 1) fly.push(r.pts); return; } const pts = r.pts.filter(q => Number.isFinite(q[0])); if (pts.length < 2) return;
         const ts = (pts.find(q => q[2] != null) || [])[2]; route.push({ pts, inw: pts.some(q => q[2] == null || inW(q)), ts: ts == null ? 0 : ts }); });
       T.forEach(q => { ALL.push([q[0], q[1]]); if (inW(q)) B.push([q[0], q[1]]); }); });
@@ -12905,7 +12910,7 @@ async function photoBook(t, plan) {
       for (let i = 0; i <= 64; i++) { const k = i / 64, ll = m.unproject(L.point((1 - k) ** 2 * pa.x + 2 * (1 - k) * k * c.x + k * k * pb.x, (1 - k) ** 2 * pa.y + 2 * (1 - k) * k * c.y + k * k * pb.y), 5); out.push([ll.lat, ll.lng]); } return out; };
     const fEsc = v => String(v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     const fEnds = A => { [[A[0], 'pbw-fo'], [A[A.length - 1], 'pbw-fd']].forEach(([q, k], i) => { L.marker(q, { interactive: false, icon: L.divIcon({ className: '', iconSize: [0, 0], html: `<i class="${k}"></i>` }) }).addTo(m);
-      const c = cOf(q[0], q[1]); if (c && c.n) L.marker(q, { interactive: false, icon: L.divIcon({ className: '', iconSize: [0, 0], html: `<span class="pbw-flb${i ? ' r' : ''}">${fEsc(cName(c.n))}</span>` }) }).addTo(m); }); };
+      const c = cOf(q[0], q[1]); if (c && c.n && !(i && o.ph && o.ph.length)) L.marker(q, { interactive: false, icon: L.divIcon({ className: '', iconSize: [0, 0], html: `<span class="pbw-flb${i ? ' r' : ''}">${fEsc(cName(c.n))}</span>` }) }).addTo(m); }); };
     const fDone = (A, n) => [L.polyline(A.slice(0, n), { color: '#FF6B4A', weight: 10, opacity: .28, interactive: false }).addTo(m), L.polyline(A.slice(0, n), { color: '#FFB199', weight: 3, opacity: .95, lineCap: 'round', interactive: false }).addTo(m)];
     const flyStatic = F => { const A = arc(F); fDone(A, A.length); fEnds(A); };
     const still = matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -12958,7 +12963,7 @@ async function photoBook(t, plan) {
         tipOn() ? null : el('div', { class: 'pbw-swipe', text: '옆으로 넘겨 보세요 →' })); cv.style.background = '#2B3440'; cv.classList.add('full'); if (cover) cv.firstChild.onclick = () => big(cover);
       P.push(cv);
       // 판 -494 여행 전체 길(표지 다음 장으로, 판 -525): 화면 가득 위성 지도, 비행은 둥근 하늘길로 날아가고 날마다 그날 대표 사진 동그라미
-      const allSegs = days.flatMap(d => d.segs), ph = days.flatMap((d, di) => (d.mos && d.mos.length ? d.mos.slice(0, 2) : [d.hero]).filter(r => r && realLL(r)).map(r => ({ la: r.la, ln: r.ln, ts: r.ts, r, day: di })));
+      const allSegs = days.flatMap(d => d.segs), ph = days.flatMap((d, di) => (d.mos && d.mos.length ? d.mos.slice(0, 2) : [d.hero]).filter(r => r && realLL(r)).map(r => ({ la: r.la, ln: r.ln, ts: r.ts, r, day: di }))).filter((q, i, A) => !A.slice(0, i).some(x => dist(x.la, x.ln, q.la, q.ln) < 6000));   // 같은 자리 동그라미는 한 장
       if (allSegs.length || ph.length > 1) { const mapEl = el('div', { class: 'pbw-fmap' }), km = kmAll(), TC = tripCities(), rt = top4(TC.map(x => x.slice())) || '';
         const pg = sec(mapEl, el('div', { class: 'pbw-fcap' }), el('div', { class: 'pbw-cap2' }, el('div', { class: 'pbw-k3', text: many ? `${days.length}일 동안 다닌 길` : '이날 다닌 길' }),
           el('div', { class: 'pbw-big' + (rt.length > 18 ? ' sm' : ''), text: rt || S.title }), km.m > 5000 ? el('div', { class: 'pbw-s3', text: `함께 움직인 거리 ${kmT(km.m)}` + (km.fk > 50000 ? ` · 하늘길 ${kmT(km.fk)}` : '') }) : null));
@@ -13006,7 +13011,7 @@ async function photoBook(t, plan) {
         const t0 = items.find(r => r.ts) || null, when = [many ? `DAY ${di + 1}` : dLab(d.date), t0 ? hm(t0.ts) : ''].filter(Boolean).join(' · ');
         const name = nm ? el('b', { text: nm }) : plc ? edOn(el('b', { text: plc }), () => nameEdit('c:' + c.n, cName(c.n), '도시 이름')) : el('b', { text: many ? `DAY ${di + 1}` : dLab(d.date) });
         let mini = null; if (r0) { mini = el('div', { class: 'pbw-mini', role: 'button', 'aria-label': '찍은 곳 지도 크게' });
-          maps.push({ pg: null, el: mini, mini: 1, at: [r0.la, r0.ln], big2: { segs: d.segs, marks: [], win: d.win, car: d.car, ph: [{ la: r0.la, ln: r0.ln, ts: r0.ts, r: r0 }], lg: 1, focus: [r0.la, r0.ln] } }); }
+          maps.push({ pg: null, el: mini, mini: 1, at: [r0.la, r0.ln], big2: { segs: d.segs, marks: [], win: d.win, car: d.car, ph: [{ la: r0.la, ln: r0.ln, ts: r0.ts, r: r0 }], lg: 1, focus: [r0.la, r0.ln], cities: cityPts() } }); }
         const hd = el('div', { class: 'pbw-hd2' }, mini, el('div', { class: 'pbw-hdt' }, name, el('span', { text: when })));
         if (mini) maps[maps.length - 1].hd = hd; return hd; };
       const page = (items, nm) => { const gr = el('div', { class: 'pbw-gr pbw-fl pbw-lay' }); gr.style.height = HP + 'px';
