@@ -10,7 +10,7 @@ import { chromium } from 'playwright';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const LEAF = path.join(ROOT, 'tests/node_modules/leaflet/dist');
-const EXPOSE = ['bigNear', 'areaName', 'phStayed', 'cityShort', 'regionOf', 'cityKey', 'tsOwnName', 'momentPick', 'aiPickFor', 'recUpdate', 'sdPairs', 'sdDo', 'sdUndo', 'koHzWrap', 'planWhoTxt', 'planMeMark', 'phMoving', 'vidAuto', 'gvVidUp', 'gvVidUrl', 'vidShrink', 'recapAi', 'revPick', 'askCfg', 'askOpen', 'askReady', 'planAgencyOf', 'planTextStart', 'planBasicParse', 'planImportSheet', 'recvSus', 'galTime', 'tsFixFind', 'tsFixUndo', 'carLike', 'bindFind', 'bindMake', 'bindUndo', 'recDaysSet', 'recapSel', 'recapPlan', 'recapOpen', 'photoBook', 'toast', 'phStarSet', 'phGoneTsOf', 'phBest', 'phPrep', 'phFeat', 'tsFixLine', 'phPickList', 'kanaKo', 'jaRead', 'stayKo', 'famKr', 'postRevName', 'backupSave', 'backupWrite', 'heroFit', 'phEdge', 'phEdgeMake', 'phPreUndo', 'satWire', 'jsAll', 'jsSugs', 'pastTrips', 'albumHeal', 'tsGet', 'tsLoad', 'albumJoin', 'albumJoinUndo', 'joinCands', 'filmAutoSec', 'pfOpen', 'albSugs', 'sugAll', 'tripScanRun', 'pfAlb', 'albumSplitUndo', 'tripFind', 'albumsMergeIn', 'tsLegKind', 'updNote', 'ptSimplify', 'lsRoom', 'trackModesCalc', 'ls', 'lsUse', 'tripGeoThin', 'pfRead', 'pfFind', 'tripHome', 'planNameNear', 'famPick', 'tsDayData', 'addPhotos', 'phDedupe', 'tsSame', 'tripPhotoPick', 'photoDayOf', 'photoAddFiles', 'cloudSync', 'recSig', 'recPack', 'planOwnNear', 'planOwnHero', 'planRealDay', 'planDayOfTs', 'planSeenT', 'planDone', 'tripLocEnd', 'photoReplace', 'photoPlace', 'modeGrid', 'crewGet', 'photoLive', 'icoSvg', 'mateAdd', 'mateList', 'mateDel', 'mateBig', 'origFind', 'origGet', 'origCfg', 'sealRaw', 'openRaw', 'albumDayN', 'dayNameFix', 'albumPlan', 'spotMarkers', 'nmDeclutter', 'gapFill', 'gapUndo', 'trackGaps', 'hzKind', 'planRealSegs', 'tripAutoEnsure', 'albumRoll', 'planPast', 'mapHzArgs', 'destFx', 'cardDistStats', 'trackStats', 'recApply', 'permSheet', 'koNameInfo', 'koPlaceCC', 'koHanjaLoad', 'expWho', 'planAskName', 'permOf', 'permIsV', 'trSet', 'planPhotos', 'filmTripRange', 'filmInset', 'filmAutoStyle', 'photoPut', 'photoDel', 'photoList', 'planSave', 'planDel', 'planAll', 'planMerge', 'errSheet', 'trackAdd', 'trackLoad', 'trackModes', 'flyFlags', 'planCopy', 'planPack', 'planUnpack', 'backupMake', 'backupLoad', 'goneMark', 'recMerge', 'trRoom', 'autoFix', 'autoSt', 'expCalc', 'expGuess', 'decoSync', 'planHeroAll', 'planHeroTake', 'tripMeSync', 'trLocOne', 'trLoginNeed', 'permIsV0', 'ptMake', 'ptOpen', 'ptWallTs', 'ptRoute', 'cRecordSheet', 'filmSplitSel', 'filmSplitAt', 'filmDirector', 'filmPhotoPlace', 'filmAt', 'FILM_STYLES', 'filmAiHero', 'vtGet', 'koHanjaWire', 'filmPath', 'filmCoverG', 'stepDayFeed', 'guestLink', 'guestDrop', 'shrinkImage', 'mapTiles', 'showPhoto', 'galleryOffer', 'stepSample', 'stepShake', 'gapAuto', 'photoPtsFill', 'ptFixDays', 'permAskW'];
+const EXPOSE = ['uiNewCheck', 'bigNear', 'areaName', 'phStayed', 'cityShort', 'regionOf', 'cityKey', 'tsOwnName', 'momentPick', 'aiPickFor', 'recUpdate', 'sdPairs', 'sdDo', 'sdUndo', 'koHzWrap', 'planWhoTxt', 'planMeMark', 'phMoving', 'vidAuto', 'gvVidUp', 'gvVidUrl', 'vidShrink', 'recapAi', 'revPick', 'askCfg', 'askOpen', 'askReady', 'planAgencyOf', 'planTextStart', 'planBasicParse', 'planImportSheet', 'recvSus', 'galTime', 'tsFixFind', 'tsFixUndo', 'carLike', 'bindFind', 'bindMake', 'bindUndo', 'recDaysSet', 'recapSel', 'recapPlan', 'recapOpen', 'photoBook', 'toast', 'phStarSet', 'phGoneTsOf', 'phBest', 'phPrep', 'phFeat', 'tsFixLine', 'phPickList', 'kanaKo', 'jaRead', 'stayKo', 'famKr', 'postRevName', 'backupSave', 'backupWrite', 'heroFit', 'phEdge', 'phEdgeMake', 'phPreUndo', 'satWire', 'jsAll', 'jsSugs', 'pastTrips', 'albumHeal', 'tsGet', 'tsLoad', 'albumJoin', 'albumJoinUndo', 'joinCands', 'filmAutoSec', 'pfOpen', 'albSugs', 'sugAll', 'tripScanRun', 'pfAlb', 'albumSplitUndo', 'tripFind', 'albumsMergeIn', 'tsLegKind', 'updNote', 'ptSimplify', 'lsRoom', 'trackModesCalc', 'ls', 'lsUse', 'tripGeoThin', 'pfRead', 'pfFind', 'tripHome', 'planNameNear', 'famPick', 'tsDayData', 'addPhotos', 'phDedupe', 'tsSame', 'tripPhotoPick', 'photoDayOf', 'photoAddFiles', 'cloudSync', 'recSig', 'recPack', 'planOwnNear', 'planOwnHero', 'planRealDay', 'planDayOfTs', 'planSeenT', 'planDone', 'tripLocEnd', 'photoReplace', 'photoPlace', 'modeGrid', 'crewGet', 'photoLive', 'icoSvg', 'mateAdd', 'mateList', 'mateDel', 'mateBig', 'origFind', 'origGet', 'origCfg', 'sealRaw', 'openRaw', 'albumDayN', 'dayNameFix', 'albumPlan', 'spotMarkers', 'nmDeclutter', 'gapFill', 'gapUndo', 'trackGaps', 'hzKind', 'planRealSegs', 'tripAutoEnsure', 'albumRoll', 'planPast', 'mapHzArgs', 'destFx', 'cardDistStats', 'trackStats', 'recApply', 'permSheet', 'koNameInfo', 'koPlaceCC', 'koHanjaLoad', 'expWho', 'planAskName', 'permOf', 'permIsV', 'trSet', 'planPhotos', 'filmTripRange', 'filmInset', 'filmAutoStyle', 'photoPut', 'photoDel', 'photoList', 'planSave', 'planDel', 'planAll', 'planMerge', 'errSheet', 'trackAdd', 'trackLoad', 'trackModes', 'flyFlags', 'planCopy', 'planPack', 'planUnpack', 'backupMake', 'backupLoad', 'goneMark', 'recMerge', 'trRoom', 'autoFix', 'autoSt', 'expCalc', 'expGuess', 'decoSync', 'planHeroAll', 'planHeroTake', 'tripMeSync', 'trLocOne', 'trLoginNeed', 'permIsV0', 'ptMake', 'ptOpen', 'ptWallTs', 'ptRoute', 'cRecordSheet', 'filmSplitSel', 'filmSplitAt', 'filmDirector', 'filmPhotoPlace', 'filmAt', 'FILM_STYLES', 'filmAiHero', 'vtGet', 'koHanjaWire', 'filmPath', 'filmCoverG', 'stepDayFeed', 'guestLink', 'guestDrop', 'shrinkImage', 'mapTiles', 'showPhoto', 'galleryOffer', 'stepSample', 'stepShake', 'gapAuto', 'photoPtsFill', 'ptFixDays', 'permAskW'];
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.json': 'application/json', '.webmanifest': 'application/json', '.txt': 'text/plain; charset=utf-8' };
 
 // 저장소를 /mapdiary/ 주소로 띄움 (GitHub Pages와 같은 모양)
@@ -3363,7 +3363,7 @@ await test('사진 넣기 창 · 새 사진이 없으면 그렇다고 알리고 
   noErr(page, '새 사진 없음');
 });
 
-await test('사진 줄 · 가운데 사진 저절로 고르기 · 누르면 가운데로 · 지도가 따라감 (판 -444·-456)', async page => {
+await test('사진 줄 · 가운데 사진 저절로 고르기 · 지도가 따라감 · 누르면 바로 크게+작은 지도 (판 -444·-456·-529)', async page => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(BASE + '?my=1'); await sleep(500);
   await page.evaluate(async () => {
@@ -3378,25 +3378,42 @@ await test('사진 줄 · 가운데 사진 저절로 고르기 · 누르면 가�
     const W = ms => new Promise(z => setTimeout(z, ms)), g = document.querySelector('.gallery'), L = [...g.querySelectorAll('img[data-pid]')];
     const mid = e => { const a = g.getBoundingClientRect(), b = e.getBoundingClientRect(); return Math.abs(b.left + b.width / 2 - (a.left + a.width / 2)); };
     const ord0 = L.map(e => e.dataset.pid).join(), first = g.querySelectorAll('.sel').length;
-    const tgt = L[6]; tgt.click(); await W(1200);
-    const centered = mid(tgt) < 20, sel6 = tgt.classList.contains('sel'), big0 = !!document.querySelector('img[alt="찍은 사진"]');
+    const tgt = L[6]; g.scrollBy({ left: tgt.getBoundingClientRect().left - g.getBoundingClientRect().left - (g.clientWidth - tgt.getBoundingClientRect().width) / 2 }); await W(900);
+    const centered = mid(tgt) < tgt.getBoundingClientRect().width, sel6 = tgt.classList.contains('sel'), big0 = !!document.querySelector('img[alt="찍은 사진"]');
     g.scrollBy({ left: tgt.getBoundingClientRect().width * 2.2 }); await W(700);
     const now = g.querySelector('.sel'), auto = now && now !== tgt && mid(now) < tgt.getBoundingClientRect().width;
     // 판 -456: 고른 사진 자리로 지도가 따라가요(지도 가운데 가까이에 파란 동그라미)
     const mp = document.querySelector('.vw-mapw .leaflet-container') || document.querySelector('.leaflet-container'), pin = document.querySelector('.ph-sel'), ma = mp.getBoundingClientRect(), pa = pin.getBoundingClientRect();
     const follow = Math.hypot(pa.left + pa.width / 2 - (ma.left + ma.width / 2), pa.top + pa.height / 2 - (ma.top + ma.height / 2)) < 30;
-    now.click(); await W(400);
-    return { first, centered, sel6, big0, auto, follow, big: !!document.querySelector('img[alt="찍은 사진"]'), same: [...g.querySelectorAll('img[data-pid]')].map(e => e.dataset.pid).join() === ord0, pin: document.querySelectorAll('.ph-sel').length };
+    now.click(); await W(600);
+    return { first, centered, sel6, big0, auto, follow, mm: !!document.querySelector('.ph-mm.leaflet-container:not([style*="display: none"])'), big: !!document.querySelector('img[alt="찍은 사진"]'), same: [...g.querySelectorAll('img[data-pid]')].map(e => e.dataset.pid).join() === ord0, pin: document.querySelectorAll('.ph-sel').length };
   });
   ok(r.first === 1, '처음에 가운데 사진이 골라져 있어야 해요: ' + JSON.stringify(r));
-  ok(r.centered && r.sel6 && !r.big0, '누른 사진이 가운데로 오고 골라져야 해요(크게는 아님): ' + JSON.stringify(r));
+  ok(r.centered && r.sel6 && !r.big0, '넘겨서 가운데 온 사진이 골라져야 해요(크게는 아님): ' + JSON.stringify(r));
   ok(r.auto && r.pin === 1, '넘기다 멈추면 가운데 사진이 골라져야 해요: ' + JSON.stringify(r));
   ok(r.follow, '넘기면 지도가 고른 사진 자리로 따라가야 해요(판 -456): ' + JSON.stringify(r));
-  ok(r.big && r.same, '가운데(골라진) 사진을 누르면 크게, 사진 차례는 그대로: ' + JSON.stringify(r));
+  ok(r.big && r.same && r.mm, '사진을 누르면 바로 크게(오른쪽 위 작은 지도), 사진 차례는 그대로: ' + JSON.stringify(r));
   noErr(page, '사진 줄 가운데');
 });
 // ─── 판 -419: 고른 사진과 찍은 곳 빨간 테두리 ───
-await test('기록 보기 · 사진 한 번 누르면 고르고 지도에 찍은 곳, 한 번 더 누르면 크게 (판 -419·-426)', async page => {
+await test('쓰는 사람 불편 줄이기 · 새 판 창은 큰 변화 때만 · 안내 줄 하나씩 · 새로 고쳐도 보던 자리 (판 -529)', async page => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(BASE + '?my=1'); await sleep(500);
+  const a = await page.evaluate(async () => { localStorage.setItem('uiSeen', JSON.stringify('2020.01.01-1')); localStorage.setItem('lastMode', JSON.stringify('walk'));
+    __T.uiNewCheck(); await new Promise(z => setTimeout(z, 300)); return { pop: !!document.querySelector('.upd-card'), seen: JSON.parse(localStorage.getItem('uiSeen')) !== '2020.01.01-1' }; });
+  ok(!a.pop && a.seen, '작은 고침(UI_BIG 비움)엔 새 판 창이 안 떠야 해요: ' + JSON.stringify(a));
+  const b = await page.evaluate(async () => { const app = document.getElementById('app'); for (let i = 0; i < 3; i++) app.prepend(Object.assign(document.createElement('div'), { className: 'js-line', textContent: '줄' + i }));
+    await new Promise(z => setTimeout(z, 200)); return [...app.querySelectorAll('.js-line')].filter(e => e.style.display !== 'none').length; });
+  ok(b === 1, '맨 위 안내 줄은 한 번에 하나만: ' + b);
+  await page.evaluate(async () => { const t0 = Date.now() - 864e5; for (let k = 0; k < 30; k++) localStorage.setItem('track:pg' + k, JSON.stringify([[37.5 + k * .01, 127, t0 - k * 864e5], [37.51 + k * .01, 127.01, t0 - k * 864e5 + 3600e3]])); });
+  await page.goto(BASE + '?my=1'); await sleep(1500);
+  const y0 = await page.evaluate(async () => { scrollTo(0, 900); await new Promise(z => setTimeout(z, 600)); return scrollY; });
+  await page.reload(); await page.waitForFunction(() => window.__T, null, { timeout: 15000 }).catch(() => {}); await sleep(2000);
+  const y1 = await page.evaluate(() => scrollY);
+  ok(y0 > 300 && Math.abs(y1 - y0) < 40, '새로 고쳐도 보던 자리: ' + JSON.stringify({ y0, y1 }));
+  noErr(page, '불편 줄이기');
+});
+await test('기록 보기 · 사진 한 번 누르면 바로 크게(작은 지도에 찍은 곳), 지도에도 찍은 곳 (판 -419·-529)', async page => {
   await page.goto(BASE + '?my=1'); await sleep(500);
   await page.evaluate(async () => {
     const t0 = Date.now() - 864e5, tr = []; for (let k = 0; k < 40; k++) tr.push([37.58 + k * .0005, 126.96 + k * .0004, t0 + k * 60e3]);
@@ -3408,13 +3425,12 @@ await test('기록 보기 · 사진 한 번 누르면 고르고 지도에 찍은
   await page.goto(BASE + '?my=1&t=hs1'); await sleep(1500);
   const r = await page.evaluate(async () => {
     const g = document.querySelector('.gallery'), im = [...g.querySelectorAll('img[data-pid]')].find(e => !e.classList.contains('sel'));   // 판 -444: 처음엔 가운데 사진이 골라져 있어요
-    im.click(); await new Promise(z => setTimeout(z, 300));
-    const sel = g.querySelectorAll('.sel').length, pin = document.querySelectorAll('.ph-sel').length, big0 = !!document.querySelector('img[alt="찍은 사진"]');
-    im.click(); await new Promise(z => setTimeout(z, 300));
-    return { sel, pin, big0, big: !!document.querySelector('img[alt="찍은 사진"]'), pos: getComputedStyle(document.querySelector('.vw-mapw')).position };
+    im.click(); await new Promise(z => setTimeout(z, 600));
+    const sel = g.querySelectorAll('.sel').length, pin = document.querySelectorAll('.ph-sel').length;
+    return { sel, pin, big: !!document.querySelector('img[alt="찍은 사진"]'), mm: !!document.querySelector('.ph-mm.leaflet-container:not([style*="display: none"])'), pos: getComputedStyle(document.querySelector('.vw-mapw')).position };
   });
-  ok(r.sel === 1 && r.pin === 1 && !r.big0, '사진을 한 번 누르면 고르기만(사진·지도 찍은 곳 표시): ' + JSON.stringify(r));
-  ok(r.big, '고른 사진을 한 번 더 누르면 크게 보여야 해요(판 -426): ' + JSON.stringify(r));
+  ok(r.sel === 1 && r.pin === 1, '누른 사진이 골라지고 지도에 찍은 곳: ' + JSON.stringify(r));
+  ok(r.big && r.mm, '사진을 한 번 누르면 바로 크게, 작은 지도도(판 -529): ' + JSON.stringify(r));
   ok(r.pos === 'sticky', '기록 화면 지도도 고정이어야 해요(판 -426): ' + JSON.stringify(r));
   noErr(page, '고른 사진 빨간 테두리');
 });
@@ -3449,7 +3465,7 @@ await test('내 MPD 달력 · 기록 칸이 주소 글자로 찍히지 않음 (�
 });
 
 // ─── 판 -425: 여행 결과 화면 사진 한 번 = 지도 표시, 두 번 = 크게 ───
-await test('여행 결과 화면 · 사진 한 번 누르면 지도에 찍은 곳, 두 번이면 크게 · 지도 고정 (판 -425)', async page => {
+await test('여행 결과 화면 · 사진 한 번 누르면 바로 크게(작은 지도) · 지도에 찍은 곳 · 지도 고정 (판 -425·-529)', async page => {
   await page.goto(BASE + '?my=1'); await sleep(400);
   await page.evaluate(async () => {
     const D = 864e5, t0 = Date.now() - 5 * D, set = (k, v) => localStorage.setItem(k, JSON.stringify(v));
@@ -3462,17 +3478,13 @@ await test('여행 결과 화면 · 사진 한 번 누르면 지도에 찍은 �
   await page.goto(BASE + '?my=1&t=album_ts'); await sleep(1800);
   const r = await page.evaluate(async () => {
     const img = document.querySelector('.ts-sc img'); if (!img) return { none: true };
-    img.click(); await new Promise(z => setTimeout(z, 100));
-    const sel = img.classList.contains('sel'), pin = document.querySelectorAll('.ph-sel').length, big0 = !!document.querySelector('img[alt="찍은 사진"]') || !!document.querySelector('.ts-sv');
-    await new Promise(z => setTimeout(z, 900)); const zoomIn = !!document.querySelector('.ts-map .ph-sel');
-    img.click(); await new Promise(z => setTimeout(z, 300));   // 판 -444: 한 번 더 = 그곳 크게(한 곳 화면), 거기서 사진을 누르면 크게 보기
-    const sv = !!document.querySelector('.ts-sv .sv-hero img'), nm = (document.querySelector('.ts-sv h2') || {}).textContent;
-    document.querySelector('.ts-sv .sv-hero img').click(); await new Promise(z => setTimeout(z, 300));
-    const big = !!document.querySelector('img[alt="찍은 사진"]'), pos = getComputedStyle(document.querySelector('.ts-mapw')).position;
-    return { sel, pin, big0, zoomIn, sv, big, pos, nm, txt: document.querySelector('.ts-sv').textContent.includes('null') };
+    img.click(); await new Promise(z => setTimeout(z, 900));
+    const pin = document.querySelectorAll('.ts-map .ph-sel').length, sv = !!document.querySelector('.ts-sv');
+    const big = !!document.querySelector('img[alt="찍은 사진"]'), mm = !!document.querySelector('.ph-mm.leaflet-container:not([style*="display: none"])'), pos = getComputedStyle(document.querySelector('.ts-mapw')).position;
+    return { pin, sv, big, mm, pos };
   });
-  ok(r.sel && r.pin === 1 && !r.big0, '사진을 한 번 누르면 사진·지도 찍은 곳만 표시(크게 보기 아님): ' + JSON.stringify(r));
-  ok(r.sv && r.big && !r.txt, '같은 사진을 두 번 누르면 그곳이 화면 가득, 거기서 누르면 크게 보여야 해요: ' + JSON.stringify(r));
+  ok(r.big && r.mm && !r.sv, '사진을 한 번 누르면 바로 크게(작은 지도, 한 곳 화면 안 거침): ' + JSON.stringify(r));
+  ok(r.pin === 1, '지도에도 찍은 곳 표시: ' + JSON.stringify(r));
   ok(r.pos === 'sticky', '여행 결과 화면 지도는 고정(sticky)이어야 해요: ' + JSON.stringify(r));
   noErr(page, '여행 결과 화면 사진 누르기');
 });
@@ -3819,7 +3831,7 @@ await test('여행 결과 화면 곳 이름 · 짐작한 이름 빼고 사용자
 });
 
 // ─── 판 -445: 폴라스텝스식 한 곳 카드 · 한 곳 크게 · 옆으로 넘기기 ───
-await test('여행 결과 화면 · 곳마다 큰 사진에 이름, 이름 없는 들른 곳은 제목 비움, 한 곳 화면에서 다음 곳으로 · 넘기면 지도가 따라가요 (판 -445·-447)', async page => {
+await test('여행 결과 화면 · 곳 카드, 이름 없는 들른 곳은 제목 비움, 카드 사진 누르면 그곳 사진 크게 · 넘기면 지도가 따라가요 (판 -445·-447·-529)', async page => {
   await page.goto(BASE + '?my=1'); await sleep(400);
   await page.evaluate(async () => { const set = (k, v) => localStorage.setItem(k, JSON.stringify(v)), t0 = Date.now() - 4 * 864e5, tr = [];
     for (let i = 0; i <= 200; i++) tr.push([29.10 + i * 0.001, 110.44 + i * 0.001, t0 + i * 60e3]);
@@ -3833,16 +3845,15 @@ await test('여행 결과 화면 · 곳마다 큰 사진에 이름, 이름 없�
   await page.goto(BASE + '?my=1&t=album_sv'); await sleep(1800);
   const r = await page.evaluate(async () => { const cards = [...document.querySelectorAll('.ts-sc')], w = z => new Promise(y => setTimeout(y, z));
     const o = { n: cards.length, names: cards.map(c => (c.querySelector('.sc-nm') || {}).textContent || ''), more: (cards[0].querySelector('.sc-n') || {}).textContent, small: cards[0].querySelectorAll('.sc-two img').length };
-    const img = cards[0].querySelector('.sc-big img'); img.click(); await w(80); img.click(); await w(300);
-    const sv = document.querySelector('.ts-sv'); o.t1 = sv.querySelector('h2').textContent; o.mos = sv.querySelectorAll('.sv-mos img').length;
-    sv.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' })); await w(200); o.t2 = sv.querySelector('h2').textContent; o.dot = sv.querySelectorAll('.sv-dots i.on').length;
-    sv.querySelector('.sv-x').click(); await w(400); o.closed = !document.querySelector('.ts-sv') && /album_sv/.test(location.href);
+    const img = cards[0].querySelector('.sc-big img'); img.click(); await w(500);
+    o.big = !!document.querySelector('img[alt="찍은 사진"]'); o.sv = !!document.querySelector('.ts-sv'); o.cnt = (document.body.innerText.match(/\d+\s*\/\s*5\b/) || [''])[0];
+    history.back(); await w(500); [...document.querySelectorAll('body > div')].forEach(d => { if (d.querySelector('img[alt="찍은 사진"]')) d.remove(); });
     // 판 -447 지도 따라가기: 둘째 곳 카드를 지도 밑으로 올리면 그 곳 핀만 크게(.cur)·지도 따라가기 표시(.ts-fol)·달리는 점, 맨 위로 가면 풀림
     const c2 = document.querySelector('.ts-sc[data-k="0-1"]'); scrollTo(0, c2.getBoundingClientRect().top + scrollY - 380); await w(500);
     o.fol = document.querySelector('.ts-map').classList.contains('ts-fol'); o.cur = document.querySelectorAll('.ts-pin.cur').length; o.go = document.querySelectorAll('.ts-go').length; o.done = document.querySelectorAll('.leaflet-tsDone-pane path').length;
     scrollTo(0, 0); await w(500); o.off = !document.querySelector('.ts-map').classList.contains('ts-fol') && !document.querySelector('.ts-pin.cur'); return o; });
   ok(r.n === 2 && r.names[0] === '' && r.names[1] === '' && r.small === 4 && r.more === undefined, '곳 카드(큰 사진+작은 사진 모두, +n 없음(판 -508), 이름 없는 곳 제목 비움): ' + JSON.stringify(r));
-  ok(r.t1 === '' && r.mos === 4 && r.t2 === '' && r.dot === 1 && r.closed, '한 곳 화면·다음 곳·뒤로 닫기: ' + JSON.stringify(r));
+  ok(r.big && !r.sv, '곳 카드 사진을 누르면 바로 크게(한 곳 화면 안 거침): ' + JSON.stringify(r));
   ok(r.fol && r.cur === 1 && r.go === 1 && r.done >= 2 && r.off, '넘기면 지도가 따라가요(지금 곳 핀·달리는 점·지나온 길), 맨 위로 가면 풀려요: ' + JSON.stringify(r));
   noErr(page, '한 곳 화면');
 });
