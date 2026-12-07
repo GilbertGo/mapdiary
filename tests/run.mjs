@@ -10,7 +10,7 @@ import { chromium } from 'playwright';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const LEAF = path.join(ROOT, 'tests/node_modules/leaflet/dist');
-const EXPOSE = ['GV', 'vidLive', 'uiNewCheck', 'bigNear', 'areaName', 'phStayed', 'cityShort', 'regionOf', 'cityKey', 'tsOwnName', 'momentPick', 'aiPickFor', 'recUpdate', 'sdPairs', 'sdDo', 'sdUndo', 'koHzWrap', 'planWhoTxt', 'planMeMark', 'planBookApply', 'planStayDups', 'PG', 'gShareQuery', 'gKind', 'gPrice', 'pdocSync', 'planMoveUnit', 'planDaySum', 'phMoving', 'vidAuto', 'gvVidUp', 'gvVidUrl', 'vidShrink', 'recapAi', 'revPick', 'askCfg', 'askOpen', 'askReady', 'planAgencyOf', 'planTextStart', 'planBasicParse', 'planImportSheet', 'recvSus', 'galTime', 'tsFixFind', 'tsFixUndo', 'carLike', 'bindFind', 'bindMake', 'bindUndo', 'recDaysSet', 'recapSel', 'recapPlan', 'recapOpen', 'photoBook', 'toast', 'phStarSet', 'phGoneTsOf', 'phBest', 'phPrep', 'phFeat', 'tsFixLine', 'phPickList', 'kanaKo', 'jaRead', 'stayKo', 'famKr', 'postRevName', 'backupSave', 'backupWrite', 'heroFit', 'phEdge', 'phEdgeMake', 'phPreUndo', 'satWire', 'jsAll', 'jsSugs', 'pastTrips', 'albumHeal', 'tsGet', 'tsLoad', 'albumJoin', 'albumJoinUndo', 'joinCands', 'filmAutoSec', 'pfOpen', 'albSugs', 'sugAll', 'tripScanRun', 'pfAlb', 'albumSplitUndo', 'tripFind', 'albumsMergeIn', 'tsLegKind', 'updNote', 'ptSimplify', 'lsRoom', 'trackModesCalc', 'ls', 'lsUse', 'tripGeoThin', 'pfRead', 'pfFind', 'tripHome', 'planNameNear', 'famPick', 'tsDayData', 'addPhotos', 'phDedupe', 'tsSame', 'tripPhotoPick', 'photoDayOf', 'photoAddFiles', 'cloudSync', 'recSig', 'recPack', 'planOwnNear', 'planOwnHero', 'planRealDay', 'planDayOfTs', 'planSeenT', 'planDone', 'tripLocEnd', 'photoReplace', 'photoPlace', 'modeGrid', 'crewGet', 'photoLive', 'icoSvg', 'mateAdd', 'mateList', 'mateDel', 'mateBig', 'origFind', 'origGet', 'origCfg', 'sealRaw', 'openRaw', 'albumDayN', 'dayNameFix', 'albumPlan', 'spotMarkers', 'nmDeclutter', 'gapFill', 'gapUndo', 'trackGaps', 'hzKind', 'planRealSegs', 'tripAutoEnsure', 'albumRoll', 'planPast', 'mapHzArgs', 'destFx', 'cardDistStats', 'trackStats', 'recApply', 'permSheet', 'koNameInfo', 'koPlaceCC', 'koHanjaLoad', 'expWho', 'planAskName', 'permOf', 'permIsV', 'trSet', 'planPhotos', 'filmTripRange', 'filmInset', 'filmAutoStyle', 'photoPut', 'photoDel', 'photoList', 'planSave', 'planDel', 'planAll', 'planMerge', 'errSheet', 'trackAdd', 'trackLoad', 'trackModes', 'flyFlags', 'planCopy', 'planPack', 'planUnpack', 'backupMake', 'backupLoad', 'goneMark', 'recMerge', 'trRoom', 'autoFix', 'autoSt', 'expCalc', 'expGuess', 'decoSync', 'planHeroAll', 'planHeroTake', 'tripMeSync', 'trLocOne', 'trLoginNeed', 'permIsV0', 'ptMake', 'ptOpen', 'ptWallTs', 'ptRoute', 'cRecordSheet', 'filmSplitSel', 'filmSplitAt', 'filmDirector', 'filmPhotoPlace', 'filmAt', 'FILM_STYLES', 'filmAiHero', 'vtGet', 'koHanjaWire', 'filmPath', 'filmCoverG', 'stepDayFeed', 'guestLink', 'guestDrop', 'shrinkImage', 'mapTiles', 'showPhoto', 'galleryOffer', 'stepSample', 'stepShake', 'gapAuto', 'photoPtsFill', 'ptFixDays', 'permAskW'];
+const EXPOSE = ['GV', 'vidLive', 'uiNewCheck', 'bigNear', 'areaName', 'phStayed', 'cityShort', 'regionOf', 'cityKey', 'tsOwnName', 'momentPick', 'aiPickFor', 'recUpdate', 'sdPairs', 'sdDo', 'sdUndo', 'koHzWrap', 'planWhoTxt', 'planMeMark', 'planBookApply', 'planStayDups', 'PG', 'gShareQuery', 'gKind', 'gPrice', 'pdocSync', 'planMoveUnit', 'planDaySum', 'wishAll', 'wishBack', 'wishPasteNames', 'wishAdd', 'wishShareNames', 'wishSrcOf', 'phMoving', 'vidAuto', 'gvVidUp', 'gvVidUrl', 'vidShrink', 'recapAi', 'revPick', 'askCfg', 'askOpen', 'askReady', 'planAgencyOf', 'planTextStart', 'planBasicParse', 'planImportSheet', 'recvSus', 'galTime', 'tsFixFind', 'tsFixUndo', 'carLike', 'bindFind', 'bindMake', 'bindUndo', 'recDaysSet', 'recapSel', 'recapPlan', 'recapOpen', 'photoBook', 'toast', 'phStarSet', 'phGoneTsOf', 'phBest', 'phPrep', 'phFeat', 'tsFixLine', 'phPickList', 'kanaKo', 'jaRead', 'stayKo', 'famKr', 'postRevName', 'backupSave', 'backupWrite', 'heroFit', 'phEdge', 'phEdgeMake', 'phPreUndo', 'satWire', 'jsAll', 'jsSugs', 'pastTrips', 'albumHeal', 'tsGet', 'tsLoad', 'albumJoin', 'albumJoinUndo', 'joinCands', 'filmAutoSec', 'pfOpen', 'albSugs', 'sugAll', 'tripScanRun', 'pfAlb', 'albumSplitUndo', 'tripFind', 'albumsMergeIn', 'tsLegKind', 'updNote', 'ptSimplify', 'lsRoom', 'trackModesCalc', 'ls', 'lsUse', 'tripGeoThin', 'pfRead', 'pfFind', 'tripHome', 'planNameNear', 'famPick', 'tsDayData', 'addPhotos', 'phDedupe', 'tsSame', 'tripPhotoPick', 'photoDayOf', 'photoAddFiles', 'cloudSync', 'recSig', 'recPack', 'planOwnNear', 'planOwnHero', 'planRealDay', 'planDayOfTs', 'planSeenT', 'planDone', 'tripLocEnd', 'photoReplace', 'photoPlace', 'modeGrid', 'crewGet', 'photoLive', 'icoSvg', 'mateAdd', 'mateList', 'mateDel', 'mateBig', 'origFind', 'origGet', 'origCfg', 'sealRaw', 'openRaw', 'albumDayN', 'dayNameFix', 'albumPlan', 'spotMarkers', 'nmDeclutter', 'gapFill', 'gapUndo', 'trackGaps', 'hzKind', 'planRealSegs', 'tripAutoEnsure', 'albumRoll', 'planPast', 'mapHzArgs', 'destFx', 'cardDistStats', 'trackStats', 'recApply', 'permSheet', 'koNameInfo', 'koPlaceCC', 'koHanjaLoad', 'expWho', 'planAskName', 'permOf', 'permIsV', 'trSet', 'planPhotos', 'filmTripRange', 'filmInset', 'filmAutoStyle', 'photoPut', 'photoDel', 'photoList', 'planSave', 'planDel', 'planAll', 'planMerge', 'errSheet', 'trackAdd', 'trackLoad', 'trackModes', 'flyFlags', 'planCopy', 'planPack', 'planUnpack', 'backupMake', 'backupLoad', 'goneMark', 'recMerge', 'trRoom', 'autoFix', 'autoSt', 'expCalc', 'expGuess', 'decoSync', 'planHeroAll', 'planHeroTake', 'tripMeSync', 'trLocOne', 'trLoginNeed', 'permIsV0', 'ptMake', 'ptOpen', 'ptWallTs', 'ptRoute', 'cRecordSheet', 'filmSplitSel', 'filmSplitAt', 'filmDirector', 'filmPhotoPlace', 'filmAt', 'FILM_STYLES', 'filmAiHero', 'vtGet', 'koHanjaWire', 'filmPath', 'filmCoverG', 'stepDayFeed', 'guestLink', 'guestDrop', 'shrinkImage', 'mapTiles', 'showPhoto', 'galleryOffer', 'stepSample', 'stepShake', 'gapAuto', 'photoPtsFill', 'ptFixDays', 'permAskW'];
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.json': 'application/json', '.webmanifest': 'application/json', '.txt': 'text/plain; charset=utf-8' };
 
 // 저장소를 /mapdiary/ 주소로 띄움 (GitHub Pages와 같은 모양)
@@ -1996,8 +1996,8 @@ await test('들어와서 보기: 여러 날 여행도 날마다까지 그대로'
   } finally { await rp.ctx.close(); }
 });
 
-// ─── 판 -534: 받은 링크 사진은 보이는 것부터 · 그 자리에서 선명하게 · 동영상 큰 ▶ · 위아래로 밀어도 넘어감 ───
-await test('받은 링크 · 보이는 사진부터 받아 그 자리에서 선명하게 · 화면 다시 안 그림 (판 -534)', async page => {
+// ─── 판 -535: 받은 링크 사진은 보이는 것부터 · 그 자리에서 선명하게 · 동영상 큰 ▶ · 위아래로 밀어도 넘어감 ───
+await test('받은 링크 · 보이는 사진부터 받아 그 자리에서 선명하게 · 화면 다시 안 그림 (판 -535)', async page => {
   const store = new Map(), FS = 'https://firestore.googleapis.com/v1/projects/map-photo-diary/databases/(default)/documents/';
   const fsRoute = async route => { const req = route.request(), u = req.url(), path = decodeURIComponent(u.slice(FS.length).split('?')[0]);
     if (req.method() === 'PATCH') { const f = JSON.parse(req.postData() || '{}').fields || {}; store.set(path, f.d ? f.d.stringValue : ''); return route.fulfill({ status: 200, body: '{}', contentType: 'application/json' }); }
@@ -2040,7 +2040,7 @@ await test('받은 링크 · 보이는 사진부터 받아 그 자리에서 선�
   } finally { await rp.ctx.close(); }
 });
 
-await test('동영상 · 저절로 재생이 막히면 가운데 큰 ▶ · 포토북은 위로 밀어도 다음 장 (판 -534)', async page => {
+await test('동영상 · 저절로 재생이 막히면 가운데 큰 ▶ · 포토북은 위로 밀어도 다음 장 (판 -535)', async page => {
   await page.goto(BASE + '?my=1'); await sleep(500);
   const r = await page.evaluate(async () => {
     HTMLMediaElement.prototype.play = function () { return Promise.reject(new DOMException('막힘', 'NotAllowedError')); };   // 절전·카톡 안 브라우저처럼
@@ -3083,6 +3083,69 @@ await test('계획 하루 요약 줄 · 꾹 눌러 끌어 순서 바꾸기 (판 
   ok(r.n === 0 && r.same, '권한 없으면 반만 옮기지 않음: ' + JSON.stringify(r));
   ok(r.stayOnly === '' && r.noLoc === '3곳', '숙소만인 날 요약 없음 · 위치 없는 칸 사이는 안 셈: ' + JSON.stringify(r));
   noErr(page, '끌어 순서');
+});
+
+// ─── 판 -534: ☆ 가볼 곳(날짜 안 정한 후보 목록) ───
+await test('가볼 곳 · ☆ 담기·추천·붙여 넣기·일차에 넣으면 빠짐·일정에서 빼면 돌아옴 (판 -534)', async page => {
+  await G530(page, true);
+  const tab = await page.evaluate(() => { const b = [...document.querySelectorAll('.pn-days button')].find(x => /가볼 곳/.test(x.textContent)); if (b) b.click(); return b && b.textContent; }); await sleep(900);
+  ok(/가볼 곳/.test(tab || ''), '날 탭 끝에 가볼 곳 칸: ' + tab);
+  const v = await page.evaluate(() => ({ empty: !!document.querySelector('.pw-empty'), rec: [...document.querySelectorAll('.pw-rec .pw-row .gf-nm')].map(x => x.textContent), add: !!document.querySelector('.tv-tl') }));
+  ok(v.empty && v.rec.includes('로바다야끼 카쿠레차야') && !v.add, '처음엔 안내 + 근처 추천: ' + JSON.stringify(v));
+  await page.evaluate(() => [...document.querySelectorAll('.pw-rec .pw-row')].find(r => /카쿠레차야/.test(r.textContent)).querySelector('.pw-star').click()); await sleep(500);
+  const w1 = await page.evaluate(() => ({ W: (__T.planAll()[0].wish || []).map(w => w.n + '#' + w.gid + '/' + w.k), tab: [...document.querySelectorAll('.pn-days button')].pop().textContent, rows: document.querySelectorAll('.pw-wrap > .pw-row').length, pin: document.querySelectorAll('.pw-pin').length }));
+  ok(w1.W.join() === '로바다야끼 카쿠레차야#G1/food' && /가볼 곳 1/.test(w1.tab) && w1.rows === 1 && w1.pin >= 1, '☆ 누르면 담기·칸 수·지도 ☆ 핀: ' + JSON.stringify(w1));
+  const nm = await page.evaluate(() => __T.wishPasteNames('1. 이치란 도톤보리점\n- 구로몬 시장 (아침)\nhttps://naver.me/x\n구로몬 시장, 551 호라이'));
+  ok(JSON.stringify(nm) === JSON.stringify(['이치란 도톤보리점', '구로몬 시장', '551 호라이']), '붙여 넣은 글 → 장소 이름: ' + JSON.stringify(nm));
+  // 일차에 넣기 → 일정으로 옮겨 가고 후보에선 빠짐
+  const go = await page.evaluate(() => { const b = document.querySelector('.pw-wrap > .pw-row .pw-go'); const t = b.textContent; b.click(); return t; }); await sleep(500);
+  ok(go === '1일차에 넣기', '가장 가까운 일정이 있는 날: ' + go);
+  await page.evaluate(() => [...document.querySelectorAll('.sheet-bg button')].filter(b => /일차에 넣기$/.test(b.textContent)).pop().click()); await sleep(600);
+  const P = await page.evaluate(() => { const p = __T.planAll()[0]; return { it: p.it.filter(x => x.d === 0).map(x => x.n + (x.gid ? '#' + x.k : '')), W: __T.wishAll(p).length, gone: Object.keys(p.wishGone || {}) }; });
+  ok(P.it.includes('로바다야끼 카쿠레차야#food') && P.W === 0 && P.gone.length === 1, '넣으면 일정으로 · 후보에서 빠짐: ' + JSON.stringify(P));
+  // 일정에서 빼면 후보로 돌아옴
+  await page.evaluate(() => { const p = __T.planAll()[0], x = p.it.find(y => y.gid === 'G1'); const w = __T.wishBack(p, x); p.it = p.it.filter(y => y !== x); __T.planSave(p); return w; });
+  const B = await page.evaluate(() => __T.wishAll(__T.planAll()[0]).map(w => w.n + '/' + w.src));
+  ok(B.join() === '로바다야끼 카쿠레차야/back', '일정에서 빼면 가볼 곳으로(예전 묘비보다 새것): ' + B.join());
+  // 장소 찾기 창 ☆, 넣기 창의 '가볼 곳에만 담기'
+  await page.evaluate(() => { const p = __T.planAll()[0]; p.wish = []; p.wishGone = {}; __T.planSave(p); location.reload(); }); await sleep(1500);
+  for (let i = 0; i < 40 && await page.evaluate(() => __T.PG.ok == null); i++) await sleep(150);
+  await page.evaluate(() => [...document.querySelectorAll('.pn-days button')].find(b => /^1일/.test(b.textContent)).click()); await sleep(300);
+  await page.evaluate(() => [...document.querySelectorAll('button')].find(b => /\+ 장소 넣기/.test(b.textContent)).click()); await sleep(700);
+  await page.evaluate(() => [...document.querySelectorAll('.pw-rw')].find(r => /호텔 시험/.test(r.textContent)).querySelector('.pw-star').click()); await sleep(400);
+  await page.evaluate(() => [...document.querySelectorAll('.pw-rw .gf-row')].find(r => /카쿠레차야/.test(r.textContent)).click()); await sleep(400);
+  await page.evaluate(() => [...document.querySelectorAll('.sheet-bg button')].find(b => /가볼 곳에만 담기/.test(b.textContent)).click()); await sleep(400);
+  const W2 = await page.evaluate(() => __T.wishAll(__T.planAll()[0]).map(w => w.n + '/' + w.src).sort());
+  ok(W2.join() === '로바다야끼 카쿠레차야/pick,호텔 시험/find', '찾기 창 ☆ · 넣기 창 가볼 곳에만: ' + W2.join());
+  noErr(page, '가볼 곳');
+});
+await test('가볼 곳 · 네이버·카톡 공유 → 바로 담기·어디서 왔나·이미 일정에 있으면 알림 (판 -534)', async page => {
+  await G530(page, true);
+  const nm = await page.evaluate(() => [__T.wishShareNames('[네이버 지도]\n로바다야끼 카쿠레차야\n大阪府大阪市中央区難波1-2-3\nhttps://naver.me/abc'), __T.wishSrcOf('https://naver.me/abc'), __T.wishShareNames('https://www.instagram.com/p/xyz')]);
+  ok(JSON.stringify(nm) === JSON.stringify([['로바다야끼 카쿠레차야'], '네이버', []]), '공유 글 → 이름·출처: ' + JSON.stringify(nm));
+  await page.goto(BASE + '?plan=1&p=pg&wq=' + encodeURIComponent('[네이버 지도]\n로바다야끼 카쿠레차야\nhttps://naver.me/abc')); await sleep(2500);
+  const W = await page.evaluate(() => ({ W: __T.wishAll(__T.planAll()[0]).map(w => w.n + '/' + w.src + '/' + w.fr), tab: (document.querySelector('.pn-days button.on') || {}).textContent, url: location.search }));
+  ok(W.W.join() === '로바다야끼 카쿠레차야/share/네이버' && /가볼 곳/.test(W.tab) && !/wq=/.test(W.url), '공유 한 번에 가볼 곳으로·가볼 곳 칸·주소 정리: ' + JSON.stringify(W));
+  const r3 = await page.evaluate(() => __T.wishAdd(__T.planAll()[0], { n: '도톤보리 거리', lat: 34.6688, lng: 135.5015, ty: [] }, 'find'));
+  ok(r3 === 3, '이미 일정에 있는 곳은 안 담음: ' + r3);
+  await page.goto(BASE + '?plan=1&p=pg&wq=' + encodeURIComponent('https://www.instagram.com/p/xyz')); await sleep(1800);
+  ok(await page.evaluate(() => /인스타그램 링크/.test(document.body.innerText)), '인스타 링크만 오면 안 됐어요 창과 까닭');
+  noErr(page, '공유로 담기');
+});
+await test('가볼 곳 · 일행과 같이(나중에 고친 것이 이김·뺀 것은 다시 안 살아남) (판 -534)', async page => {
+  await page.goto(BASE + '?my=1'); await sleep(500);
+  const r = await page.evaluate(async () => {
+    const p = { id: 'pw1', name: '같이', nd: 1, it: [], wish: [{ id: 'w_A', n: 'A', lat: 1, lng: 1, u: 100 }], wishGone: { w_B: 300 } };
+    // 방 자료 흉내: B는 예전(200)에 담은 것 → 내 묘비(300)가 이김, C는 새로 담김, A는 일행이 뺌(150 > 100)
+    const S = [{ id: 'w_B', w: { n: 'B', lat: 1, lng: 1 }, u: 200 }, { id: 'w_C', w: { n: 'C', lat: 1, lng: 1 }, u: 250 }, { id: 'w_A', del: 1, u: 150 }];
+    const st = {}; p.wish = p.wish || []; p.wishGone = p.wishGone || {};
+    for (const r of S) { const rt = +(r.u || 0), i = p.wish.findIndex(w => w.id === r.id), lt = Math.max(i >= 0 ? +(p.wish[i].u || 0) : 0, +(p.wishGone[r.id] || 0)); if (!rt || rt <= lt) continue;
+      if (r.del) { if (i >= 0) p.wish.splice(i, 1); p.wishGone[r.id] = rt; } else { const w = Object.assign({}, r.w, { id: r.id, u: rt }); if (i >= 0) p.wish[i] = w; else p.wish.push(w); delete p.wishGone[r.id]; } }
+    return __T.wishAll(p).map(w => w.n).join();
+  });
+  ok(r === 'C', '맞추기 규칙: ' + r);
+  const src = await page.evaluate(async () => (await (await fetch('./')).text()).includes("trSync(R, S, ['pl', 'pm', 'px', 'pw'])"));
+  ok(src, '같이 고치기 맞추기가 pw(가볼 곳)도 주고받음');
 });
 
 // ─── 판 -532: 계획 화면 정리 · 예약 캡처 칸에서 열기·내 기기끼리 ───
@@ -4528,8 +4591,8 @@ await test('받은 링크·포토북에도 동영상 (판 -504)', async page => 
       b.scrollTo({ left: 0 }); await new Promise(z => setTimeout(z, 400)); const i0 = Math.round(b.scrollLeft / b.clientWidth), t = b.querySelector('.pbw-pg') || b;
       const tch = (type, y) => t.dispatchEvent(new TouchEvent(type, { bubbles: true, cancelable: true, touches: type === 'touchend' ? [] : [new Touch({ identifier: 1, target: t, clientX: 200, clientY: y })], changedTouches: [new Touch({ identifier: 1, target: t, clientX: 200, clientY: y })] }));
       tch('touchstart', 600); tch('touchend', 420); await new Promise(z => setTimeout(z, 900)); return { pl: !!pl, i0, i1: Math.round(b.scrollLeft / b.clientWidth) }; });
-    ok(pv.pl, '받은 포토북 동영상 칸에 가운데 큰 ▶ 단추(판 -534)');
-    ok(pv.i1 === pv.i0 + 1, '포토북은 위로 밀어도 다음 장(판 -534): ' + JSON.stringify(pv));
+    ok(pv.pl, '받은 포토북 동영상 칸에 가운데 큰 ▶ 단추(판 -535)');
+    ok(pv.i1 === pv.i0 + 1, '포토북은 위로 밀어도 다음 장(판 -535): ' + JSON.stringify(pv));
     noErr(rp, '동영상 링크');
   } finally { await rp.ctx.close(); }
   // 보낸 사람이 동영상을 지우면 창고에서도 지워요
