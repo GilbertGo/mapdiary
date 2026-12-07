@@ -391,6 +391,12 @@ public class MdAppPlugin extends Plugin {
 
     // 새 판(APK)을 앱 안에서 받아 바로 설치 (2026-10-19 사용자가 다른 앱의 '새 버전이 있어요 · 받는 중 100%' 창을 보여 줌)
     // 받는 동안 'updProgress' {p} 를 알려 주고, 다 받으면 안드로이드 설치 확인 창(MdUpdateReceiver)을 띄워요. 같은 열쇠라 덮어 설치(기록 그대로)
+    // 판 -530 (사용자 '맛집 찾아서 추가하기 편하려면' → 구글 지도 앱 '공유 → MPD'): 다른 앱이 보낸 글(가게 이름 + 구글 지도 링크)을 MainActivity가 받아 두면 화면이 가져가요
+    static volatile String shareText = null; static volatile long shareAt = 0;
+    @PluginMethod
+    public void shareTake(PluginCall call) {
+        JSObject r = new JSObject(); String t = shareText; r.put("t", t == null ? "" : t); r.put("at", shareAt); shareText = null; call.resolve(r);
+    }
     @PluginMethod
     public void canInstall(PluginCall call) {
         JSObject r = new JSObject(); r.put("ok", Build.VERSION.SDK_INT < 26 || getContext().getPackageManager().canRequestPackageInstalls()); call.resolve(r);
@@ -553,6 +559,7 @@ public class MdSyncProvider extends ContentProvider {
 `);
 writeFileSync(`${jdir}/MainActivity.java`, `package ${appId};
 
+import android.content.Intent;
 import android.os.Bundle;
 import com.getcapacitor.BridgeActivity;
 
@@ -562,6 +569,19 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(MdPinPlugin.class);
         registerPlugin(MdAppPlugin.class);
         super.onCreate(savedInstanceState);
+        takeShare(getIntent());
+    }
+    @Override
+    protected void onNewIntent(Intent it) { super.onNewIntent(it); takeShare(it); }
+    void takeShare(Intent it) {   // 판 -530: 구글 지도 앱 등에서 '공유 → MPD'로 보낸 글
+        try {
+            if (it == null || !Intent.ACTION_SEND.equals(it.getAction())) return;
+            String t = it.getStringExtra(Intent.EXTRA_TEXT); if (t == null || t.isEmpty()) return;
+            String sub = it.getStringExtra(Intent.EXTRA_SUBJECT);
+            MdAppPlugin.shareText = (sub != null && !sub.isEmpty() && !t.contains(sub) ? sub + "\n" : "") + (t.length() > 2000 ? t.substring(0, 2000) : t);
+            MdAppPlugin.shareAt = System.currentTimeMillis();
+            if (getBridge() != null) getBridge().triggerWindowJSEvent("mdShareIn");
+        } catch (Exception e) { }
     }
 }
 `);
@@ -571,6 +591,10 @@ let m = readFileSync(mf, 'utf8');
 if (!m.includes('</application>') || !m.includes('</manifest>')) throw new Error('AndroidManifest 모양이 달라요');
 m = m.replace('</application>', `    <receiver android:name="${appId}.MdUpdateReceiver" android:exported="false" />\n    <provider android:name="${appId}.MdSyncProvider" android:authorities="${appId}.mdsync" android:exported="true" android:readPermission="${PERM}" />\n    </application>`)
   .replace('</manifest>', `    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />\n    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />\n    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />\n    <uses-permission android:name="android.permission.ACCESS_MEDIA_LOCATION" />\n    <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />\n    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />\n    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />\n    <permission android:name="${PERM}" android:protectionLevel="signature" />\n    <uses-permission android:name="${PERM}" />\n    <queries>\n${Object.values(JSON.parse(readFileSync('apps.json', 'utf8'))).map(a => `        <package android:name="${a.appId}" />`).join('\n')}\n    </queries>\n</manifest>`);
+if (appId === 'io.github.gilbertgo.mapdiary') {   // 판 -530: 휴대폰 공유 목록에 MPD (글만 — 가게 이름·지도 링크)
+  const k = m.indexOf('</intent-filter>'); if (k < 0) throw new Error('MainActivity intent-filter를 못 찾았어요');
+  m = m.slice(0, k + 16) + '\n            <intent-filter>\n                <action android:name="android.intent.action.SEND" />\n                <category android:name="android.intent.category.DEFAULT" />\n                <data android:mimeType="text/plain" />\n            </intent-filter>' + m.slice(k + 16);
+}
 writeFileSync(mf, m);
 console.log('앱 고정·화면 바꾸기·기록 넘기기 플러그인 넣음 ·', jdir);
 // 시계 기록 받기 (2026-10-20 사용자 '와치에 러닝 데이터 폰으로 보내기 어렵다' → '저절로 연결'): 시계 MPD Run(같은 이름 io.github.gilbertgo.mdrun·같은 서명)이

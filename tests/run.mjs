@@ -10,7 +10,7 @@ import { chromium } from 'playwright';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const LEAF = path.join(ROOT, 'tests/node_modules/leaflet/dist');
-const EXPOSE = ['uiNewCheck', 'bigNear', 'areaName', 'phStayed', 'cityShort', 'regionOf', 'cityKey', 'tsOwnName', 'momentPick', 'aiPickFor', 'recUpdate', 'sdPairs', 'sdDo', 'sdUndo', 'koHzWrap', 'planWhoTxt', 'planMeMark', 'planBookApply', 'planStayDups', 'phMoving', 'vidAuto', 'gvVidUp', 'gvVidUrl', 'vidShrink', 'recapAi', 'revPick', 'askCfg', 'askOpen', 'askReady', 'planAgencyOf', 'planTextStart', 'planBasicParse', 'planImportSheet', 'recvSus', 'galTime', 'tsFixFind', 'tsFixUndo', 'carLike', 'bindFind', 'bindMake', 'bindUndo', 'recDaysSet', 'recapSel', 'recapPlan', 'recapOpen', 'photoBook', 'toast', 'phStarSet', 'phGoneTsOf', 'phBest', 'phPrep', 'phFeat', 'tsFixLine', 'phPickList', 'kanaKo', 'jaRead', 'stayKo', 'famKr', 'postRevName', 'backupSave', 'backupWrite', 'heroFit', 'phEdge', 'phEdgeMake', 'phPreUndo', 'satWire', 'jsAll', 'jsSugs', 'pastTrips', 'albumHeal', 'tsGet', 'tsLoad', 'albumJoin', 'albumJoinUndo', 'joinCands', 'filmAutoSec', 'pfOpen', 'albSugs', 'sugAll', 'tripScanRun', 'pfAlb', 'albumSplitUndo', 'tripFind', 'albumsMergeIn', 'tsLegKind', 'updNote', 'ptSimplify', 'lsRoom', 'trackModesCalc', 'ls', 'lsUse', 'tripGeoThin', 'pfRead', 'pfFind', 'tripHome', 'planNameNear', 'famPick', 'tsDayData', 'addPhotos', 'phDedupe', 'tsSame', 'tripPhotoPick', 'photoDayOf', 'photoAddFiles', 'cloudSync', 'recSig', 'recPack', 'planOwnNear', 'planOwnHero', 'planRealDay', 'planDayOfTs', 'planSeenT', 'planDone', 'tripLocEnd', 'photoReplace', 'photoPlace', 'modeGrid', 'crewGet', 'photoLive', 'icoSvg', 'mateAdd', 'mateList', 'mateDel', 'mateBig', 'origFind', 'origGet', 'origCfg', 'sealRaw', 'openRaw', 'albumDayN', 'dayNameFix', 'albumPlan', 'spotMarkers', 'nmDeclutter', 'gapFill', 'gapUndo', 'trackGaps', 'hzKind', 'planRealSegs', 'tripAutoEnsure', 'albumRoll', 'planPast', 'mapHzArgs', 'destFx', 'cardDistStats', 'trackStats', 'recApply', 'permSheet', 'koNameInfo', 'koPlaceCC', 'koHanjaLoad', 'expWho', 'planAskName', 'permOf', 'permIsV', 'trSet', 'planPhotos', 'filmTripRange', 'filmInset', 'filmAutoStyle', 'photoPut', 'photoDel', 'photoList', 'planSave', 'planDel', 'planAll', 'planMerge', 'errSheet', 'trackAdd', 'trackLoad', 'trackModes', 'flyFlags', 'planCopy', 'planPack', 'planUnpack', 'backupMake', 'backupLoad', 'goneMark', 'recMerge', 'trRoom', 'autoFix', 'autoSt', 'expCalc', 'expGuess', 'decoSync', 'planHeroAll', 'planHeroTake', 'tripMeSync', 'trLocOne', 'trLoginNeed', 'permIsV0', 'ptMake', 'ptOpen', 'ptWallTs', 'ptRoute', 'cRecordSheet', 'filmSplitSel', 'filmSplitAt', 'filmDirector', 'filmPhotoPlace', 'filmAt', 'FILM_STYLES', 'filmAiHero', 'vtGet', 'koHanjaWire', 'filmPath', 'filmCoverG', 'stepDayFeed', 'guestLink', 'guestDrop', 'shrinkImage', 'mapTiles', 'showPhoto', 'galleryOffer', 'stepSample', 'stepShake', 'gapAuto', 'photoPtsFill', 'ptFixDays', 'permAskW'];
+const EXPOSE = ['uiNewCheck', 'bigNear', 'areaName', 'phStayed', 'cityShort', 'regionOf', 'cityKey', 'tsOwnName', 'momentPick', 'aiPickFor', 'recUpdate', 'sdPairs', 'sdDo', 'sdUndo', 'koHzWrap', 'planWhoTxt', 'planMeMark', 'planBookApply', 'planStayDups', 'PG', 'gShareQuery', 'gKind', 'gPrice', 'phMoving', 'vidAuto', 'gvVidUp', 'gvVidUrl', 'vidShrink', 'recapAi', 'revPick', 'askCfg', 'askOpen', 'askReady', 'planAgencyOf', 'planTextStart', 'planBasicParse', 'planImportSheet', 'recvSus', 'galTime', 'tsFixFind', 'tsFixUndo', 'carLike', 'bindFind', 'bindMake', 'bindUndo', 'recDaysSet', 'recapSel', 'recapPlan', 'recapOpen', 'photoBook', 'toast', 'phStarSet', 'phGoneTsOf', 'phBest', 'phPrep', 'phFeat', 'tsFixLine', 'phPickList', 'kanaKo', 'jaRead', 'stayKo', 'famKr', 'postRevName', 'backupSave', 'backupWrite', 'heroFit', 'phEdge', 'phEdgeMake', 'phPreUndo', 'satWire', 'jsAll', 'jsSugs', 'pastTrips', 'albumHeal', 'tsGet', 'tsLoad', 'albumJoin', 'albumJoinUndo', 'joinCands', 'filmAutoSec', 'pfOpen', 'albSugs', 'sugAll', 'tripScanRun', 'pfAlb', 'albumSplitUndo', 'tripFind', 'albumsMergeIn', 'tsLegKind', 'updNote', 'ptSimplify', 'lsRoom', 'trackModesCalc', 'ls', 'lsUse', 'tripGeoThin', 'pfRead', 'pfFind', 'tripHome', 'planNameNear', 'famPick', 'tsDayData', 'addPhotos', 'phDedupe', 'tsSame', 'tripPhotoPick', 'photoDayOf', 'photoAddFiles', 'cloudSync', 'recSig', 'recPack', 'planOwnNear', 'planOwnHero', 'planRealDay', 'planDayOfTs', 'planSeenT', 'planDone', 'tripLocEnd', 'photoReplace', 'photoPlace', 'modeGrid', 'crewGet', 'photoLive', 'icoSvg', 'mateAdd', 'mateList', 'mateDel', 'mateBig', 'origFind', 'origGet', 'origCfg', 'sealRaw', 'openRaw', 'albumDayN', 'dayNameFix', 'albumPlan', 'spotMarkers', 'nmDeclutter', 'gapFill', 'gapUndo', 'trackGaps', 'hzKind', 'planRealSegs', 'tripAutoEnsure', 'albumRoll', 'planPast', 'mapHzArgs', 'destFx', 'cardDistStats', 'trackStats', 'recApply', 'permSheet', 'koNameInfo', 'koPlaceCC', 'koHanjaLoad', 'expWho', 'planAskName', 'permOf', 'permIsV', 'trSet', 'planPhotos', 'filmTripRange', 'filmInset', 'filmAutoStyle', 'photoPut', 'photoDel', 'photoList', 'planSave', 'planDel', 'planAll', 'planMerge', 'errSheet', 'trackAdd', 'trackLoad', 'trackModes', 'flyFlags', 'planCopy', 'planPack', 'planUnpack', 'backupMake', 'backupLoad', 'goneMark', 'recMerge', 'trRoom', 'autoFix', 'autoSt', 'expCalc', 'expGuess', 'decoSync', 'planHeroAll', 'planHeroTake', 'tripMeSync', 'trLocOne', 'trLoginNeed', 'permIsV0', 'ptMake', 'ptOpen', 'ptWallTs', 'ptRoute', 'cRecordSheet', 'filmSplitSel', 'filmSplitAt', 'filmDirector', 'filmPhotoPlace', 'filmAt', 'FILM_STYLES', 'filmAiHero', 'vtGet', 'koHanjaWire', 'filmPath', 'filmCoverG', 'stepDayFeed', 'guestLink', 'guestDrop', 'shrinkImage', 'mapTiles', 'showPhoto', 'galleryOffer', 'stepSample', 'stepShake', 'gapAuto', 'photoPtsFill', 'ptFixDays', 'permAskW'];
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.json': 'application/json', '.webmanifest': 'application/json', '.txt': 'text/plain; charset=utf-8' };
 
 // 저장소를 /mapdiary/ 주소로 띄움 (GitHub Pages와 같은 모양)
@@ -2935,6 +2935,56 @@ await test('대략 위치는 구글로 정확한 자리 · 표시·되돌리기 
   noErr(page, '구글 자리');
 });
 
+// ─── 판 -513: 계획 지도 = 구글 지도 · '+ 장소 넣기' = 구글 장소 찾기 → 고르면 가까운 일정 다음에 (사용자 '맛집 찾아서 추가하기 편하려면') ───
+const G530 = async (page, tilesOk) => {
+  const PL = { places: [{ id: 'G1', displayName: { text: '로바다야끼 카쿠레차야' }, location: { latitude: 34.6738, longitude: 135.5021 }, types: ['restaurant', 'food'], primaryTypeDisplayName: { text: '이자카야' }, rating: 4.2, userRatingCount: 961, priceRange: { startPrice: { currencyCode: 'JPY', units: '2000' }, endPrice: { currencyCode: 'JPY', units: '5000' } } },
+    { id: 'G2', displayName: { text: '호텔 시험' }, location: { latitude: 34.70, longitude: 135.49 }, types: ['lodging'], rating: 4 }] };
+  await page.route(/tile\.googleapis\.com\/v1\/createSession/, r => tilesOk ? r.fulfill({ contentType: 'application/json', body: JSON.stringify({ session: 'S1', expiry: String(Math.floor(Date.now() / 1000) + 864000) }) }) : r.fulfill({ status: 403, contentType: 'application/json', body: '{"error":{"message":"Permission denied on the service."}}' }));
+  await page.route(/tile\.googleapis\.com\/v1\/2dtiles/, r => r.fulfill({ contentType: 'image/png', body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64') }));
+  await page.route(/tile\.googleapis\.com\/tile\/v1\/viewport/, r => r.fulfill({ contentType: 'application/json', body: '{"copyright":"Map data ©2026 Google"}' }));
+  await page.route(/places\.googleapis\.com\/v1\/places:search/, r => { if (/searchNearby/.test(r.request().url())) page.__gq = (page.__gq || 0) + 1; return r.fulfill({ contentType: 'application/json', body: JSON.stringify(PL) }); });
+  await page.route(/places\.googleapis\.com\/v1\/places\/G9\?/, r => r.fulfill({ contentType: 'application/json', body: '{"location":{"latitude":34.7,"longitude":135.6}}' }));
+  await page.goto(BASE + '?my=1'); await sleep(500);
+  await page.evaluate(() => { const it = (i, t, n, k, lat, lng, x = {}) => Object.assign({ id: 'r' + i, d: 0, t, n, k, lat, lng, m: '' }, x);
+    localStorage.removeItem('gTileSess'); localStorage.removeItem('gFindN');
+    localStorage.setItem('tripPlans', JSON.stringify([{ id: 'pg', name: '오사카 시험', start: '2027-03-02', nd: 2, at: 1, u: 1, it: [
+      it(1, '09:00', '오사카성', 'spot', 34.6873, 135.5262), it(2, '15:00', '도톤보리', 'spot', 34.6687, 135.5013), it(3, '19:00', '난바 호텔', 'stay', 34.6659, 135.5011),
+      it(4, '', '예전에 구글로 넣은 곳', 'food', 34.1, 135.1, { d: 1, gid: 'G9', gat: Date.now() - 40 * 864e5 })] }])); });
+  await page.goto(BASE + '?plan=1&p=pg'); await sleep(1200);
+  for (let i = 0; i < 40 && await page.evaluate(() => __T.PG.ok == null); i++) await sleep(150);
+};
+await test('계획 지도 = 구글 지도 · 근처 맛집 찾아 고르면 가까운 일정 다음에 · 30일 지난 위치 다시 받기 (판 -530)', async page => {
+  await G530(page, true);
+  const g = await page.evaluate(() => ({ ok: __T.PG.ok, logo: !!document.querySelector('.g-logo') }));
+  ok(g.ok === true && g.logo, '구글 지도가 뜨고 Google 표시: ' + JSON.stringify(g));
+  await sleep(800);
+  const rf = await page.evaluate(() => JSON.parse(localStorage.getItem('tripPlans'))[0].it.find(x => x.gid === 'G9'));
+  ok(rf.lat === 34.7 && rf.lng === 135.6 && Date.now() - rf.gat < 60000, '30일 넘은 구글 장소 위치는 장소 번호로 다시: ' + JSON.stringify(rf));
+  const q = await page.evaluate(() => [__T.gShareQuery('로바다야끼 카쿠레차야\nhttps://maps.app.goo.gl/abc'), __T.gKind(['lodging']), __T.gKind(['ramen_restaurant', 'restaurant']), __T.gKind(['museum']), __T.gPrice({ startPrice: { currencyCode: 'JPY', units: '2000' }, endPrice: { currencyCode: 'JPY', units: '5000' } })]);
+  ok(JSON.stringify(q) === JSON.stringify(['로바다야끼 카쿠레차야', 'stay', 'food', 'spot', '¥2,000~5,000']), '공유 글·종류·가격: ' + JSON.stringify(q));
+  await page.evaluate(() => [...document.querySelectorAll('button')].find(b => /\+ 장소 넣기/.test(b.textContent)).click()); await sleep(700);
+  const f = await page.evaluate(() => ({ head: (document.querySelector('.gf-head') || {}).textContent, rows: [...document.querySelectorAll('.gf-row .gf-nm')].map(x => x.textContent) }));
+  ok(/난바 호텔 근처 맛집/.test(f.head) && f.rows.includes('로바다야끼 카쿠레차야'), '장소 넣기 = 근처 맛집부터: ' + JSON.stringify(f));
+  await page.evaluate(() => [...document.querySelectorAll('.gf-row')].find(b => /카쿠레차야/.test(b.textContent)).click()); await sleep(500);
+  const sel = await page.evaluate(() => { const s = [...document.querySelectorAll('.sheet-bg select')].pop(); return s.options[s.selectedIndex].text; });
+  ok(sel === '도톤보리 다음', '차례는 가장 가까운 일정 다음: ' + sel);
+  await page.evaluate(() => [...document.querySelectorAll('.sheet-bg button')].filter(b => /일차에 넣기$/.test(b.textContent)).pop().click()); await sleep(500);
+  const P = await page.evaluate(() => JSON.parse(localStorage.getItem('tripPlans'))[0].it.filter(x => x.d === 0).map(x => x.n + (x.gid ? '#' + x.gid + '/' + x.k : '')));
+  ok(P.join(',') === '오사카성,도톤보리,로바다야끼 카쿠레차야#G1/food,난바 호텔', '넣은 차례·장소 번호·종류: ' + P.join(','));
+  ok(!(await page.evaluate(() => document.querySelector('.gf-sheet'))), '넣으면 창이 닫혀요');
+  noErr(page, '구글 장소 넣기');
+});
+await test('구글 지도가 안 되면 예전 지도·예전 장소 넣기 창 (판 -530)', async page => {
+  await G530(page, false);
+  ok(await page.evaluate(() => __T.PG.ok === false && !document.querySelector('.g-logo')), '구글 지도 실패 → 예전 지도');
+  await page.evaluate(() => [...document.querySelectorAll('button')].find(b => /\+ 장소 넣기/.test(b.textContent)).click()); await sleep(500);
+  const h = await page.evaluate(() => ({ find: !!document.querySelector('.gf-sheet'), old: [...document.querySelectorAll('.sheet-bg h2')].some(x => /장소 넣기/.test(x.textContent)) }));
+  ok(!h.find && h.old, '구글 장소 찾기 대신 예전 창(구글 장소를 구글 지도 아닌 곳에 안 찍게): ' + JSON.stringify(h));
+  ok(!page.__gq, '구글 장소 찾기를 부르지 않음');
+  noErr(page, '구글 지도 없음');
+});
+
+
 // ─── 판 -529: 예약 캡처 숙소(일본어 이름·위치 없음)와 계획 숙소(한글) → 같은 곳이면 맨 위 '합치기'(누를 때만·되돌리기) · 장소 종류 글자 ───
 await test('같은 숙소 두 칸 · 합치기·되돌리기 · 위치 없는 칸도 구글 (판 -529)', async page => {
   await page.goto(BASE + '?my=1'); await sleep(500);
@@ -3416,7 +3466,7 @@ await test('사진 넣기 창 · 새 사진이 없으면 그렇다고 알리고 
   noErr(page, '새 사진 없음');
 });
 
-await test('사진 줄 · 가운데 사진 저절로 고르기 · 지도가 따라감 · 누르면 바로 크게+작은 지도 (판 -444·-456·-530)', async page => {
+await test('사진 줄 · 가운데 사진 저절로 고르기 · 지도가 따라감 · 누르면 바로 크게+작은 지도 (판 -444·-456·-531)', async page => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(BASE + '?my=1'); await sleep(500);
   await page.evaluate(async () => {
@@ -3449,7 +3499,7 @@ await test('사진 줄 · 가운데 사진 저절로 고르기 · 지도가 따�
   noErr(page, '사진 줄 가운데');
 });
 // ─── 판 -419: 고른 사진과 찍은 곳 빨간 테두리 ───
-await test('쓰는 사람 불편 줄이기 · 새 판 창은 큰 변화 때만 · 안내 줄 하나씩 · 새로 고쳐도 보던 자리 (판 -530)', async page => {
+await test('쓰는 사람 불편 줄이기 · 새 판 창은 큰 변화 때만 · 안내 줄 하나씩 · 새로 고쳐도 보던 자리 (판 -531)', async page => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(BASE + '?my=1'); await sleep(500);
   const a = await page.evaluate(async () => { localStorage.setItem('uiSeen', JSON.stringify('2020.01.01-1')); localStorage.setItem('lastMode', JSON.stringify('walk'));
@@ -3466,7 +3516,7 @@ await test('쓰는 사람 불편 줄이기 · 새 판 창은 큰 변화 때만 �
   ok(y0 > 300 && Math.abs(y1 - y0) < 40, '새로 고쳐도 보던 자리: ' + JSON.stringify({ y0, y1 }));
   noErr(page, '불편 줄이기');
 });
-await test('기록 보기 · 사진 한 번 누르면 바로 크게(작은 지도에 찍은 곳), 지도에도 찍은 곳 (판 -419·-530)', async page => {
+await test('기록 보기 · 사진 한 번 누르면 바로 크게(작은 지도에 찍은 곳), 지도에도 찍은 곳 (판 -419·-531)', async page => {
   await page.goto(BASE + '?my=1'); await sleep(500);
   await page.evaluate(async () => {
     const t0 = Date.now() - 864e5, tr = []; for (let k = 0; k < 40; k++) tr.push([37.58 + k * .0005, 126.96 + k * .0004, t0 + k * 60e3]);
@@ -3487,7 +3537,7 @@ await test('기록 보기 · 사진 한 번 누르면 바로 크게(작은 지�
     return { sel, pin, big, mm, wOpen, after, pos: getComputedStyle(document.querySelector('.vw-mapw')).position };
   });
   ok(r.sel === 1 && r.pin === 1, '누른 사진이 골라지고 지도에 찍은 곳: ' + JSON.stringify(r));
-  ok(r.big && r.mm, '사진을 한 번 누르면 바로 크게, 작은 지도도(판 -530): ' + JSON.stringify(r));
+  ok(r.big && r.mm, '사진을 한 번 누르면 바로 크게, 작은 지도도(판 -531): ' + JSON.stringify(r));
   ok(r.after.photo && !r.after.where, '작은 지도로 연 큰 지도는 휴대폰 뒤로에 먼저 닫혀요(사진 보기는 남음): ' + JSON.stringify(r));
   ok(r.pos === 'sticky', '기록 화면 지도도 고정이어야 해요(판 -426): ' + JSON.stringify(r));
   noErr(page, '고른 사진 빨간 테두리');
@@ -3523,7 +3573,7 @@ await test('내 MPD 달력 · 기록 칸이 주소 글자로 찍히지 않음 (�
 });
 
 // ─── 판 -425: 여행 결과 화면 사진 한 번 = 지도 표시, 두 번 = 크게 ───
-await test('여행 결과 화면 · 사진 한 번 누르면 바로 크게(작은 지도) · 지도에 찍은 곳 · 지도 고정 (판 -425·-530)', async page => {
+await test('여행 결과 화면 · 사진 한 번 누르면 바로 크게(작은 지도) · 지도에 찍은 곳 · 지도 고정 (판 -425·-531)', async page => {
   await page.goto(BASE + '?my=1'); await sleep(400);
   await page.evaluate(async () => {
     const D = 864e5, t0 = Date.now() - 5 * D, set = (k, v) => localStorage.setItem(k, JSON.stringify(v));
@@ -3889,7 +3939,7 @@ await test('여행 결과 화면 곳 이름 · 짐작한 이름 빼고 사용자
 });
 
 // ─── 판 -445: 폴라스텝스식 한 곳 카드 · 한 곳 크게 · 옆으로 넘기기 ───
-await test('여행 결과 화면 · 곳 카드, 이름 없는 들른 곳은 제목 비움, 카드 사진 누르면 그곳 사진 크게 · 넘기면 지도가 따라가요 (판 -445·-447·-530)', async page => {
+await test('여행 결과 화면 · 곳 카드, 이름 없는 들른 곳은 제목 비움, 카드 사진 누르면 그곳 사진 크게 · 넘기면 지도가 따라가요 (판 -445·-447·-531)', async page => {
   await page.goto(BASE + '?my=1'); await sleep(400);
   await page.evaluate(async () => { const set = (k, v) => localStorage.setItem(k, JSON.stringify(v)), t0 = Date.now() - 4 * 864e5, tr = [];
     for (let i = 0; i <= 200; i++) tr.push([29.10 + i * 0.001, 110.44 + i * 0.001, t0 + i * 60e3]);
