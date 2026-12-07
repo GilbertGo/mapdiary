@@ -2480,15 +2480,15 @@ await test('들른 곳 이름 · 지도 이름을 붙여 보이고 중국 한자
     const box = document.createElement('div'); box.style.cssText = 'width:390px;height:400px'; document.body.append(box);
     const m = L.map(box).setView([29.35, 110.46], 14), ly = L.layerGroup().addTo(m);
     const S = [{ n: '10:35 들른 곳', k: 'stay', lat: 29.35, lng: 110.46, ts: 1 }, { n: '11:22 들른 곳', k: 'stay', lat: 29.36, lng: 110.47, ts: 2 },
-      { n: '09:11 들른 곳', k: 'stay', lat: 37.5, lng: 127.0, ts: 3 }, { n: '내가 붙인 이름', k: 'stay', lat: 29.35, lng: 110.46, ts: 4 }];
+      { n: '09:11 들른 곳', k: 'stay', lat: 37.5, lng: 127.0, ts: 3 }, { n: '내가 붙인 이름', k: 'stay', un: 1, lat: 29.35, lng: 110.46, ts: 4 }];
     const keep = JSON.stringify(S);
     __T.spotMarkers(ly, S); await new Promise(z => setTimeout(z, 2500));
     return { tips: [...box.querySelectorAll('.leaflet-tooltip.nm')].map(e => e.textContent), same: JSON.stringify(S) === keep };
   });
-  ok(r.tips.includes('천하제일교'), '중국 들른 곳에 우리 한자 읽기 이름이 안 붙어요: ' + JSON.stringify(r.tips));
-  ok(r.tips.includes('호수공원'), '들른 곳에 찾아 둔 지도 이름이 안 붙어요: ' + JSON.stringify(r.tips));
+  // 판 -524 (사용자 '장소가 다 틀림. 못 맞출거면 지워!!!'): 짐작한 이름(천하제일교·호수공원)은 안 붙이고 직접 붙인 이름만
+  ok(JSON.stringify(r.tips) === JSON.stringify(['내가 붙인 이름']), '지도엔 직접 붙인 이름만: ' + JSON.stringify(r.tips));
   ok(!r.tips.some(t => /\d{1,2}:\d{2}/.test(t)), '지도 이름표에 시간이 있어요(판 -396 사용자 \'지도에는 시간 빼\'): ' + JSON.stringify(r.tips));
-  ok(r.tips.includes('내가 붙인 이름') && r.tips.length === 3, '이름 못 찾은 곳은 핀만, 사용자가 붙인 이름은 그대로여야 해요: ' + JSON.stringify(r.tips));
+  ok(r.tips.includes('내가 붙인 이름') && r.tips.length === 1, '이름 못 찾은 곳은 핀만, 사용자가 붙인 이름은 그대로여야 해요: ' + JSON.stringify(r.tips));
   ok(r.same, '보여 주기만 해야 하는데 들른 곳 자료가 바뀌었어요');
   noErr(page, '들른 곳 이름');
 });
@@ -2655,7 +2655,7 @@ await test('받은 링크 · 이름 붙은 곳만 짧게 · 같은 이름은 한
   await page.goto(BASE + '?brag=' + b); await sleep(2500);
   const r = await page.evaluate(() => ({ rows: [...document.querySelectorAll('.bl-stop')].filter(e => e.style.display !== 'none').map(e => e.textContent),
     go: !!document.querySelector('details.bl-go'), open: document.querySelector('details.bl-go') && document.querySelector('details.bl-go').open, list: (document.querySelector('.bl-stops') || {}).innerText.includes('11:00') }));
-  ok(JSON.stringify(r.rows) === JSON.stringify(['08:51천자산가도', '12:19원가계']), '들른 곳 시간표가 틀려요(같은 이름은 한 번, 이름 없는 곳은 빼야): ' + JSON.stringify(r.rows));
+  ok(JSON.stringify(r.rows) === JSON.stringify([]), '짐작한 들른 곳 이름은 안 보여야(판 -524): ' + JSON.stringify(r.rows));
   ok(r.go && !r.open, '길찾기·따라가기·GPX는 접힌 칸 안에 있어야 해요');
   ok(!r.list, '이름 없는 들른 곳이 그대로 보여요');
   const src = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
@@ -2700,7 +2700,7 @@ await test('끝난 여행 · 날마다 맨 위에 실제로 다닌 곳(들른 �
     __T.planSave({ id: 'pl_day1', name: '여행 날 시험', start: ymd, nd: 3, it: [{ id: 'z', d: 2, t: '10:00', n: '셋째 날 계획', k: 'spot', lat: 29.35, lng: 110.43 }] });
     localStorage.setItem('track:walk_day1', JSON.stringify([[29.349, 110.429, t0], [29.3501, 110.4301, t0 + 600e3], [29.36, 110.44, t0 + 3600e3]]));
     localStorage.setItem('walkAlbum:walk_day1', JSON.stringify('album_day1')); localStorage.setItem('planAlbum:pl_day1', JSON.stringify('album_day1'));
-    localStorage.setItem('walkSpots:walk_day1', JSON.stringify([{ k: 'stay', n: '천자산 케이블카', lat: 29.35, lng: 110.43, ts: t0 + 300e3, te: t0 + 1500e3 }]));
+    localStorage.setItem('walkSpots:walk_day1', JSON.stringify([{ k: 'stay', un: 1, n: '천자산 케이블카', lat: 29.35, lng: 110.43, ts: t0 + 300e3, te: t0 + 1500e3 }]));
     localStorage.setItem('albums', JSON.stringify([{ id: 'album_day1', name: '여행 날 시험', days: ['walk_day1'], last: t0 }]));
     localStorage.setItem('planDay:pl_day1', '0');
   });
@@ -2820,8 +2820,8 @@ await test('지도 이름표 겹침 · 겹치면 뒤엣것 숨김 · 확대하�
   const r = await page.evaluate(async () => {
     const d = document.createElement('div'); d.style.cssText = 'position:fixed;left:0;top:0;width:360px;height:360px;z-index:99999'; document.body.append(d);
     const m = L.map(d).setView([29.35, 110.5], 11), ly = L.layerGroup().addTo(m);
-    __T.spotMarkers(ly, [{ n: '천자산 전망대', lat: 29.351, lng: 110.5 }, { k: 'stay', n: '오룡채', lat: 29.35, lng: 110.5 }, { k: 'stay', n: '십리화랑', lat: 29.352, lng: 110.5 },
-      { k: 'stay', n: '원가계', lat: 29.33, lng: 110.45 }, { k: 'stay', n: '원가계', lat: 29.37, lng: 110.55 }, { k: 'stay', n: '09:11 들른 곳', lat: 29.36, lng: 110.47 }]);
+    __T.spotMarkers(ly, [{ n: '천자산 전망대', lat: 29.351, lng: 110.5 }, { k: 'stay', un: 1, n: '오룡채', lat: 29.35, lng: 110.5 }, { k: 'stay', un: 1, n: '십리화랑', lat: 29.352, lng: 110.5 },
+      { k: 'stay', un: 1, n: '원가계', lat: 29.33, lng: 110.45 }, { k: 'stay', un: 1, n: '원가계', lat: 29.37, lng: 110.55 }, { k: 'stay', n: '09:11 들른 곳', lat: 29.36, lng: 110.47 }]);
     await new Promise(r => setTimeout(r, 300));
     const vis = () => [...d.querySelectorAll('.leaflet-tooltip.nm')].filter(e => e.style.visibility !== 'hidden').map(e => e.textContent);
     const far = vis(); m.setZoom(18, { animate: false }); await new Promise(r => setTimeout(r, 300)); const near = vis(); d.remove(); return { far, near };
@@ -3808,8 +3808,8 @@ await test('지난 날 기록하기: 멈춘 사진은 건너뛰고 끝까지 만
 // ─── 판 -523: 여행 결과 화면엔 앱이 짐작한 곳 이름을 안 써요 (사용자 '이런 글씨 모두 제거하자. 맞출수가 없다') ───
 await test('여행 결과 화면 곳 이름 · 짐작한 이름 빼고 사용자가 남긴 이름만 (판 -523)', async page => {
   await page.goto(BASE + '?my=1'); await sleep(300);
-  const r = await page.evaluate(() => [{ k: 'stay', n: '천제연폭포' }, { k: 'stay', n: '14:05 들른 곳' }, { k: 'star', n: '우리 자리' }, { k: 'star', n: '좋았던 곳' }, { k: 'star' }].map(__T.tsOwnName));
-  ok(JSON.stringify(r) === JSON.stringify(['', '', '우리 자리', '', '']), '곳 이름: ' + JSON.stringify(r));
+  const r = await page.evaluate(() => [{ k: 'stay', n: '천제연폭포' }, { k: 'stay', n: '14:05 들른 곳' }, { k: 'star', n: '우리 자리' }, { k: 'star', n: '좋았던 곳' }, { k: 'star' }, { k: 'stay', un: 1, n: '고친 이름' }].map(__T.tsOwnName));
+  ok(JSON.stringify(r) === JSON.stringify(['', '', '우리 자리', '', '', '고친 이름']), '곳 이름: ' + JSON.stringify(r));
   noErr(page, '곳 이름');
 });
 
@@ -3924,7 +3924,7 @@ await test('포토북 · 곳 이름·곳 번호·걸은 거리 (판 -478)', asyn
     for (let i = 0; i < 10; i++) tr.push([37.46 + i * 1e-4, 126.44, t0 + i * 60e3, 10]);                              // 인천공항(출발)
     for (let i = 0; i < 120; i++) tr.push([33.59 + i * 4e-4, 130.40 + i * 6e-4, t0 + 4 * 36e5 + i * 60e3, 20]);       // 후쿠오카 → 버스로 멀리(시속 15km 넘음)
     set('track:' + id, tr); set('walkMode:' + id, 'travel'); set('trackName:' + id, '큐슈 시험');
-    set('walkSpots:' + id, [{ k: 'stay', n: '다자이후 텐만구', lat: 33.59, lng: 130.40, ts: t0 + 4 * 36e5, te: t0 + 4.5 * 36e5 }]);
+    set('walkSpots:' + id, [{ k: 'stay', un: 1, n: '다자이후 텐만구', lat: 33.59, lng: 130.40, ts: t0 + 4 * 36e5, te: t0 + 4.5 * 36e5 }]);
     const cv = document.createElement('canvas'); cv.width = 64; cv.height = 48; const x = cv.getContext('2d');
     const P = [[37.46, 126.44, 5], [33.5901, 130.4001, 245], [33.5902, 130.4002, 250], [33.62, 130.45, 300], [33.63, 130.46, 305], [33.6302, 130.4602, 310]];
     for (let i = 0; i < P.length; i++) { x.fillStyle = `hsl(${i * 50},70%,50%)`; x.fillRect(0, 0, 64, 48); const b = await new Promise(z => cv.toBlob(z, 'image/jpeg', .9));
@@ -3938,7 +3938,7 @@ await test('포토북 · 곳 이름·곳 번호·걸은 거리 (판 -478)', asyn
   ok(r.foot === false, '여행 기록은 걸은 거리를 쓰지 않아요: ' + JSON.stringify(r));
   ok(r.win, '비행기로 간 날은 도착한 곳에 지도를 맞춰요: ' + JSON.stringify(r));
   ok(!r.caps.some(c => /오전|오후|\d{1,2}:\d{2}/.test(c)), '사진 밑에 시각이 없어야 해요: ' + JSON.stringify(r.caps));
-  ok(r.caps.includes('다자이후 텐만구'), '들른 곳 이름이 사진 밑에: ' + JSON.stringify(r.caps));
+  ok(r.caps.includes('다자이후 텐만구'), '직접 붙인 곳 이름이 사진 밑에(판 -524 짐작한 이름은 안 씀): ' + JSON.stringify(r.caps));
   ok(r.nos.filter(Boolean).length >= 1 && new Set(r.nos.filter(Boolean)).size < r.nos.filter(Boolean).length + 1, '곳 번호: ' + JSON.stringify(r.nos));
   noErr(page, '포토북');
 });
