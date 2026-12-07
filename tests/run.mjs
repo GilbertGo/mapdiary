@@ -4429,6 +4429,31 @@ await test('포토북 새 디자인 · 도시 이름·작은 지도·고치기 �
   noErr(page, '포토북 새 디자인');
 });
 
+// ─── 판 -526 (사용자 제주 포토북 '제주여행인데. 나라이름 붙에야되나?'): 국내 여행엔 '대한민국'을 안 붙이고 지역 이름만 ───
+await test("국내 여행 포토북엔 '대한민국' 없이 지역 이름 (판 -526)", async page => {
+  await page.goto(BASE); await page.waitForFunction(() => window.__T && window.__T.photoBook, null, { timeout: 30000 });
+  const r = await page.evaluate(async () => {
+    const t0 = new Date('2026-03-10T09:00:00+09:00').getTime(), tr = [];
+    for (let i = 0; i <= 120; i++) tr.push([33.25 + i * 0.0021, 126.56 - i * 0.00025, t0 + i * 18e4, 20, 0]);
+    const set = (k, v) => localStorage.setItem(k, JSON.stringify(v)), A = 'walk_pbdom';
+    set('track:' + A, tr); set('walkMode:' + A, 'travel'); set('trackName:' + A, '제주 여행');
+    const C = {}; [[33.25, 126.56, '대한민국', '제주특별자치도', '서귀포'], [33.5, 126.53, '대한민국', '제주특별자치도', '제주']].forEach(([la, ln, c, s0, n]) => { for (const dl of [0, 0.01]) C[__T.cityKey(la, ln + dl)] = [c, s0, n]; });
+    set('cityAt', C);
+    const cv = document.createElement('canvas'), x = cv.getContext('2d'); let k = 0;
+    for (const [la, ln, hr] of [[33.25, 126.56, 0.5], [33.5, 126.53, 5.5]]) for (let j = 0; j < 4; j++) { cv.width = 48; cv.height = 64; x.fillStyle = `hsl(${k * 40},60%,45%)`; x.fillRect(0, 0, 48, 64);
+      const b = await new Promise(z => cv.toBlob(z, 'image/jpeg', .9)); await __T.photoPut({ id: 'pbdom_' + k, t: A, ts: t0 + hr * 36e5 + j * 24e4, lat: la, lng: ln + j * 1e-5, blob: b, thumb: cv.toDataURL('image/jpeg', .7) }); k++; }
+    __T.photoBook._last = null; await __T.photoBook(A);
+    for (let q = 0; q < 60 && !(__T.photoBook._last && __T.photoBook._last.book.children.length); q++) await new Promise(z => setTimeout(z, 500));
+    const bk = __T.photoBook._last.book; let all = '';
+    for (let i = 0; i < Math.min(6, bk.children.length); i++) { bk.scrollLeft = bk.clientWidth * i; await new Promise(z => setTimeout(z, 900)); all += ' | ' + bk.textContent; }
+    const hd = [...bk.querySelectorAll('.pbw-hdt b')].map(e => e.textContent), k3 = [...bk.querySelectorAll('.pbw-k3')].map(e => e.textContent), area = [...bk.querySelectorAll('.pbw-area')].map(e => e.textContent);
+    __T.photoBook._last.close && __T.photoBook._last.close(); return { kr: /대한민국/.test(all), hd, k3, area };
+  });
+  ok(!r.kr, "국내 여행 포토북 어디에도 '대한민국'이 없어요: " + JSON.stringify(r));
+  ok(r.hd.some(h => h === '제주 · 서귀포') && r.hd.some(h => h === '제주'), "사진 쪽 머리 '제주 · 서귀포': " + JSON.stringify(r.hd));
+  noErr(page, '국내 여행 포토북');
+});
+
 await test('말로 묻기 · 중계가 없으면 마이크 없음 · 답하고 화면 열기 · 한도는 안 됐어요 창 (판 -490)', async page => {
   let calls = [], mode = 'tool';
   await page.route(u => u.href.startsWith('https://ai.test/'), async route => { const b = JSON.parse(route.request().postData() || '{}'); calls.push(b);
