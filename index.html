@@ -4646,9 +4646,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.12.07-522-planback';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.12.07-523-nonames';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "여행 계획에서 여행 정보나 일행 채팅을 보고 돌아오면 보던 날과 자리 그대로예요 · 길찾기나 다른 앱에 다녀와도 보던 곳이 그대로 남아요 · 열어 둔 장소 창도 다시 열려요";
+const UI_NOTES = "여행 결과 화면에서 앱이 짐작해 붙이던 곳 이름을 뺐어요(사진과 날짜만 보여요)";
 window.MPD_VER = UI_VER;
 // 판 -296 (사용자 'MPD는 좀 불안해, 가끔씩 딴 화면으로 바뀌고 사진도 바뀌고'): 화면을 한 번이라도 만졌으면 앱이 저절로 다시 불러오지 않아요
 var MD_TOUCHED = false;
@@ -19813,6 +19813,9 @@ function tsLegKind(tr, a, b, modes) {   // 두 곳 사이 이동: ✈ 비행 · 
 function tsTz(id, z0, lat, lng) {
   try { const k = Number.isFinite(lat) ? hzKind(lat, lng) : ''; const z = k === 'cn' ? 'Asia/Shanghai' : k === 'jp' ? 'Asia/Tokyo' : k === 'vn' ? 'Asia/Ho_Chi_Minh' : null; if (z) return z !== devTz() ? z : null; } catch {}
   return ls.get('walkTz:' + id, null) ? recTz(id) : z0; }
+// 판 -523 여행 결과 화면 곳 이름: 사용자가 직접 남긴 곳(별표·메모로 이름을 적은 곳, k가 stay 아님)만. 들른 곳(stay)은 앱이 지도·관광지로 짐작한 이름이라
+//   틀리기 쉬워서(사용자 '이런 글씨 모두 제거하자. 맞출수가 없다') 안 보여요. '좋았던 곳' 같은 앱 기본 글도 안 씀
+function tsOwnName(s) { if (!s || s.k === 'stay') return ''; const n = String(s.n || '').trim(); return n && n !== '좋았던 곳' && !STAY_DEF.test(n) ? n : ''; }
 function tsDayData(id, z0, phs, trX, win) {
   // 판 -453 win = [시작, 끝): 여러 날을 한 기록에 담은 여행을 날마다 나눠 보일 때 그날 사진·들른 곳만
   const inW = ts => !win || (ts >= win[0] && ts < win[1]);
@@ -20028,7 +20031,7 @@ async function viewTripStory(x) {
       svEl.addEventListener('keydown', e => { if (e.key === 'ArrowRight') go(1); if (e.key === 'ArrowLeft') go(-1); }); svEl.tabIndex = -1; }
     const go = dk => { const n = k + dk; if (n < 0 || n >= L0.length) return; k = n; paint(null); };
     const paint = pp => { const { d, di: dI, s } = L0[k], im = s.ph, h = pp && im.includes(pp) ? pp : spBig(s), rest = im.filter(p => p !== h);   // 판 -505 동영상도
-      const def = s.k === 'stay' && STAY_DEF.test(String(s.n || '').trim()), nm = el('h2', { text: def ? '' : (s.n || '') }); if (def) stayNameLater(s, t => { nm.textContent = t.replace(/^\d{1,2}:\d{2} /, ''); });
+      const nm = el('h2', { text: tsOwnName(s) });   // 판 -523 (사용자 '이런 글씨 모두 제거하자. 맞출수가 없다'): 앱이 짐작한 곳 이름은 안 씀, 사용자가 직접 남긴 곳 이름만
       const dd = tzAt(s.ts, tsTz(d.id, d.tz, s.lat, s.lng)), mm = el('div', { class: 'sv-map' });
       const mos = el('div', { class: 'sv-mos' }, ...rest.map((p, j) => { const w = j === 0 || (rest.length - j === 1 && j % 2 === 1) ? 'w' : '', open = () => showPhoto(p, im, GV ? undefined : aid);
         return isVid(p) ? vidLive(el('span', { class: 'sv-v ' + w, onclick: open }, el('img', { src: tsSrc(p), alt: '동영상', loading: 'lazy' }), el('i', { text: '▶ ' + fmtVidDur(p.dur) })), p) : el('img', { class: w, src: phSrc(p), alt: '사진', loading: 'lazy', decoding: 'async', onclick: open }); }));
@@ -20068,16 +20071,16 @@ async function viewTripStory(x) {
       d.sp.forEach((s, i) => {
         // 판 -445 폴라스텝스식 한 곳 카드(사용자 설계안 '오 좀더 볼만하네' → '바로올려'): 큰 사진 한 장 위에 이름, 아래 작은 두 장(+n), 시각은 작게.
         //   이름 없는 '들른 곳'은 제목을 비우고(찾으면 채움), 사진 없는 곳은 얇은 한 줄. 사진 한 번 = 고르기(지도), 한 번 더 = 그곳 크게(stepOpen)
-        const def = s.k === 'stay' && STAY_DEF.test(String(s.n || '').trim()), nm0 = def ? '' : (s.n || (s.k === 'stay' ? '' : '좋았던 곳'));
+        const nm0 = tsOwnName(s);   // 판 -523 짐작한 이름은 빼요(아래 카드·한 줄 모두)
         const when = `${d.dn}일차 · ${hm(s.ts, tsTz(d.id, d.tz, s.lat, s.lng))}`;
         if (s.ph.length) { const p0 = spBig(s), rest = s.ph.filter(p => p !== p0);   // 판 -505 큰 사진은 사진 먼저, 작은 칸엔 동영상도
-          const nm = el('b', { class: 'sc-nm', text: nm0 }); if (def) stayNameLater(s, t => { nm.textContent = t.replace(/^\d{1,2}:\d{2} /, ''); });
+          const nm = nm0 ? el('b', { class: 'sc-nm', text: nm0 }) : null;
           const pic = (p, cls, n, fit) => { const bx = el('div', { class: cls }), ig = el('img', { src: tsSrc(p), alt: isVid(p) ? '동영상' : '사진', loading: 'lazy', decoding: 'async', onclick: stepTap(p, di, i) }); bx.append(fit ? heroFit(ig, bx) : ig); if (isVid(p) && !n) { vidLive(bx, p); bx.append(el('i', { class: 'sc-play', text: '▶ ' + fmtVidDur(p.dur) })); } if (n) bx.append(el('span', { class: 'sc-n', text: `+${n}` })); return bx; };
           rows.push(el('div', { class: 'ts-sc', 'data-k': `${di}-${i}` }, el('div', { class: 'sc-big' }, pic(p0, 'sc-im', 0, true), nm),
             rest.length ? el('div', { class: 'sc-two', style: `grid-template-columns:repeat(${Math.min(3, rest.length)},1fr)` }, ...rest.map(p => pic(p, 'sc-im', 0))) : null,   /* 판 -508 (사용자 '+1로 숨기지 말고. 다보여주자'): 그곳 사진을 다 셋씩 줄로 */
             el('small', { class: 'sc-when', text: when }), s.m ? el('p', { class: 'sc-m', text: s.m }) : null)); }
-        else { const nm = el('b', { text: nm0 }); if (def) stayNameLater(s, t => { nm.textContent = t.replace(/^\d{1,2}:\d{2} /, ''); });
-          rows.push(el('div', { class: 'ts-st ts-nd sm', 'data-k': `${di}-${i}` }, el('i', { class: 'o dot' }), el('div', { class: 'tx' }, nm, el('span', { text: (nm0 || def ? ' · ' : '') + when.split(' · ')[1] })), s.m ? el('p', { text: s.m }) : null)); }
+        else { const nm = el('b', { text: nm0 });
+          rows.push(el('div', { class: 'ts-st ts-nd sm', 'data-k': `${di}-${i}` }, el('i', { class: 'o dot' }), el('div', { class: 'tx' }, nm, el('span', { text: (nm0 ? ' · ' : '') + when.split(' · ')[1] })), s.m ? el('p', { text: s.m }) : null)); }
         const l = d.legs[i];
         if (l) rows.push(el('div', { class: 'ts-lg k-' + l.k }, el('i', {}, legIco(l.k)), el('span', { text: `${l.k === 'f' ? '비행' : l.k === 'c' ? '차로' : '걸어서'} ${fmtDur(l.ms)}` }), strip(l.ph, d.ps, true)));
       });
