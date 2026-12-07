@@ -4764,7 +4764,7 @@ const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
 const UI_VER = '2026.12.08-534-wish';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "여행 계획 날 탭 끝에 ☆ 가볼 곳이 생겼어요(날짜를 아직 안 정한 후보 목록) · 근처 추천이나 장소 찾기에서 ☆을 누르면 담겨요 · 카톡이나 블로그의 장소 이름 여러 줄을 붙여 넣으면 한꺼번에 담겨요 · 구글 지도 앱에서 공유 → MPD로 받은 곳은 가볼 곳에 담기가 먼저예요 · 가볼 곳에서 n일차에 넣기를 누르면 일정으로 옮겨 가고, 일정에서 빼면 가볼 곳으로 돌아와요 · 같이 쓰는 계획은 일행 누구나 담을 수 있어요";
+const UI_NOTES = "여행 계획 날 탭 끝에 ☆ 가볼 곳이 생겼어요(날짜를 아직 안 정한 후보 목록) · 근처 추천이나 장소 찾기에서 ☆을 누르면 담겨요 · 카톡이나 블로그의 장소 이름 여러 줄을 붙여 넣으면 한꺼번에 담겨요 · 네이버 지도나 구글 지도나 카톡에서 공유 → MPD를 고르면 가볼 곳에 바로 담겨요(어디서 왔는지도 보여요) · 이미 일정에 있는 곳은 담지 않고 알려 줘요 · 가볼 곳에서 n일차에 넣기를 누르면 일정으로 옮겨 가고, 일정에서 빼면 가볼 곳으로 돌아와요 · 같이 쓰는 계획은 일행 누구나 담을 수 있어요";
 // 판 -531: 쓰는 사람에게 띄울 큰 변화 한 줄(새 기능·화면이 크게 바뀜일 때만). 비우면 새 판 창을 안 띄움 — 작은 고침·개발 이야기는 여기 쓰지 말 것
 const UI_BIG = '';
 window.MPD_VER = UI_VER;
@@ -16024,7 +16024,8 @@ function planPickSheet(p, d, g, done) {
     if (mine) x.mine = 1;
     const its = planItems(p, day), v = sel.value, after = its.find(y => y.id === v);
     const at = v === '^' ? (its.length ? p.it.indexOf(its[0]) : p.it.length) : after ? p.it.indexOf(after) + 1 : (its.length ? p.it.indexOf(its[its.length - 1]) + 1 : p.it.length);
-    const b4 = JSON.stringify(p.it), bw = JSON.stringify([p.wish || [], p.wishGone || {}]), wf = wishOf(p, g); if (wf) wishTake(p, wf); p.it.splice(at, 0, x); planMeMark(p, [x]);   // 판 -534: 가볼 곳에 있던 곳이면 후보에서 빠짐
+    const b4 = JSON.stringify(p.it), bw = JSON.stringify([p.wish || [], p.wishGone || {}]), wf = mine ? null : wishOf(p, g); if (wf) wishTake(p, wf);   // 점검자 1: '나만' 일정으로 넣으면 모두의 후보는 그대로
+    p.it.splice(at, 0, x); planMeMark(p, [x]);   // 판 -534: 가볼 곳에 있던 곳이면 후보에서 빠짐
     if (planShared(p)) plLog(p, { nm: String(trName() || '').trim() || '나' }, `넣음 · ${day + 1}일차 ${x.n}`, { k: 'me', me: 1 }); planSave(p);   // 판 -530: 같이 쓰는 계획이면 누가 넣었나
     if (!(planGet(p.id) || { it: [] }).it.some(y => y.id === x.id)) { p.it = JSON.parse(b4); [p.wish, p.wishGone] = JSON.parse(bw); return; }   // 저장이 안 되면 아무것도 안 바꿈(창은 saveFail이)
     bg.remove(); done && done(x); toast(`✅ ${day + 1}일차에 넣었어요 · ${x.n}`); } });
@@ -16046,10 +16047,9 @@ function planPickSheet(p, d, g, done) {
 async function planShareIn() {
   if (GV || !window.mdNativeShare) return; let r = null; try { r = await window.mdNativeShare.take(); } catch { return; }
   const t = r && r.t; if (!t || !String(t).trim()) return;
-  const qy = gShareQuery(t); if (!qy) return failSheet('여행 계획에 넣기', '받은 글에 가게 이름이 없어요', ['구글 지도에서 가게를 연 뒤 \'공유\'를 눌러 MPD를 골라 주세요']);
-  const plans = planUpcoming();
+  const plans = planUpcoming();   // 판 -534: 받은 글은 그대로 가볼 곳으로(네이버·카톡·인스타 글도) — 이름 뽑기·찾기는 계획 화면에서 wishQuick
   if (!plans.length) return failSheet('여행 계획에 넣기', '앞으로 갈 여행 계획이 없어요', ['여행 계획을 먼저 만들어 주세요 (첫 화면 › 여행 계획)']);
-  location.href = `./?plan=1&p=${encodeURIComponent(plans[0].id)}&gq=${encodeURIComponent(qy)}`;
+  location.href = `./?plan=1&p=${encodeURIComponent(plans[0].id)}&wq=${encodeURIComponent(String(t).slice(0, 1500))}`;
 }
 function planUpcoming() { const today = new Date(); today.setHours(0, 0, 0, 0);
   return planAll().filter(p => !planGoneNow(p.id) && (!p.start || (planDate(p, (p.nd || 1) - 1) || today) >= today)).sort((a, b) => (a.start || '9') < (b.start || '9') ? -1 : (a.start || '9') > (b.start || '9') ? 1 : 0); }
@@ -16061,7 +16061,7 @@ function planOtherPick(L, g) { const bg = labSheet('어느 계획에 넣을까�
 function wishAll(p) { const G = (p && p.wishGone) || {}; return ((p && p.wish) || []).filter(w => w && w.id && !(G[w.id] >= (w.u || 0))); }
 function wishOf(p, g) { if (!g) return null; return wishAll(p).find(w => (g.wid && w.id === g.wid) || (g.gid && w.gid === g.gid)) || null; }
 function wishMk(g, src) { const now = Date.now(), w = { id: g.gid ? 'w_' + String(g.gid).replace(/[^\w-]/g, '').slice(0, 80) : 'w' + now.toString(36) + Math.random().toString(36).slice(2, 5), n: String(g.n || '').slice(0, 80),
-    lat: +(+g.lat).toFixed(6), lng: +(+g.lng).toFixed(6), k: g.k || gKind(g.ty), src, by: String(trName() || '').trim() || '나', u: now };
+    lat: +(+g.lat).toFixed(6), lng: +(+g.lng).toFixed(6), k: g.k || gKind(g.ty), src, ...(g.fr ? { fr: g.fr } : {}), by: String(trName() || '').trim() || '나', u: now };
   if (g.gid) { w.gid = g.gid; w.gat = g.gat || now; } if (g.tn) w.tn = g.tn; if (g.r) { w.r = g.r; w.rc = g.rc || 0; } if (g.pr) w.pr = g.pr;
   if (g.ph && g.ph.name) w.ph = { name: g.ph.name, authorAttributions: (g.ph.authorAttributions || []).slice(0, 1).map(a => ({ displayName: a.displayName || '' })) };
   return w; }
@@ -16069,15 +16069,26 @@ function wishPut(p, w) {   // → 저장됐으면 true (저장이 안 되면 아
   const b4 = JSON.stringify([p.wish || [], p.wishGone || {}]); p.wish = (p.wish || []).filter(z => z.id !== w.id); p.wish.push(w); if (p.wishGone) delete p.wishGone[w.id]; planSave(p);
   const q = planGet(p.id); if (q && wishAll(q).some(z => z.id === w.id)) return true; [p.wish, p.wishGone] = JSON.parse(b4); return false; }
 function wishAdd(p, g, src) { if (!g || !Number.isFinite(+g.lat) || !Number.isFinite(+g.lng) || !g.n) return 0; if (wishOf(p, g)) return 2;
+  { const x = wishInPlan(p, g); if (x) { toast(`이미 ${x.d + 1}일차 일정에 있어요 · ${x.n}`); return 3; } }   // 이미 일정에 있으면 담지 않고 알림
   if (!wishPut(p, wishMk(g, src))) { failSheet('가볼 곳에 담지 못했어요', '휴대폰 저장 칸이 가득 찼거나 저장이 막혔어요', ['계획을 다시 열어 한 번 더 눌러 보세요', '그래도 안 되면 알려 주세요 (오류 기록은 저절로 보내요)']); return 0; }
   if (planShared(p)) plLog(p, { nm: String(trName() || '').trim() || '나' }, `가볼 곳에 담음 · ${g.n}`, { k: 'me', me: 1 }); return 1; }
 function wishTake(p, w) { if (!w) return; p.wish = (p.wish || []).filter(z => z.id !== w.id); p.wishGone = p.wishGone || {}; p.wishGone[w.id] = Date.now(); }   // 저장은 부르는 쪽이
 function wishDel(p, w) { const b4 = JSON.stringify([p.wish || [], p.wishGone || {}]); wishTake(p, w); planSave(p); const q = planGet(p.id);
   if (q && !wishAll(q).some(z => z.id === w.id)) return true; [p.wish, p.wishGone] = JSON.parse(b4); failSheet('가볼 곳에서 빼지 못했어요', '휴대폰 저장 칸이 가득 찼거나 저장이 막혔어요', ['계획을 다시 열어 한 번 더 눌러 보세요', '그래도 안 되면 알려 주세요 (오류 기록은 저절로 보내요)']); return false; }
 function wishBack(p, x) {   // 일정에서 뺀 곳 → 가볼 곳으로 (위치 있는 구경·식사·공연·정상만, 저장은 부르는 쪽이)
-  if (!x || !['spot', 'food', 'show', 'peak'].includes(x.k) || !Number.isFinite(x.lat) || !Number.isFinite(x.lng) || !x.n || x.ap || x.near) return 0;
+  if (!x || x.mine || !['spot', 'food', 'show', 'peak'].includes(x.k) || !Number.isFinite(x.lat) || !Number.isFinite(x.lng) || !x.n || x.ap || x.near) return 0;
   const w = wishMk({ gid: x.gid, gat: x.gat, n: x.n, lat: x.lat, lng: x.lng, k: x.k }, 'back'); if (wishOf(p, { gid: x.gid, wid: w.id })) return 0;
   p.wish = (p.wish || []).filter(z => z.id !== w.id); p.wish.push(w); if (p.wishGone) delete p.wishGone[w.id]; return 1; }
+function wishCenter(p) {   // 여행지 가운데(공항·비행 빼고, 가운데 값에서 300km 넘는 곳 빼고) → 붙여 넣기·공유 찾기 기준(점검자 4)
+  const ok = x => x && Number.isFinite(x.lat) && Number.isFinite(x.lng) && !x.ap && x.k !== 'fly' && !/공항|airport/i.test(x.n || ''), A = (p.it || []).filter(ok);
+  if (!A.length) return p.dest && ok(p.dest) ? p.dest : null; const md = a => a.slice().sort((u, v) => u - v)[a.length >> 1], c = { lat: md(A.map(x => x.lat)), lng: md(A.map(x => x.lng)) };
+  const B = A.filter(x => dist(c.lat, c.lng, x.lat, x.lng) < 300000); return { n: '', lat: B.reduce((s, x) => s + x.lat, 0) / B.length, lng: B.reduce((s, x) => s + x.lng, 0) / B.length }; }
+function wishInPlan(p, g) {   // 이미 일정에 있는 곳(같은 장소 번호, 또는 300m 안에 이름 앞부분이 같은 곳)
+  const a = gNm(g.n); return (p.it || []).find(x => (g.gid && x.gid === g.gid) || (Number.isFinite(x.lat) && Number.isFinite(+g.lat) && x.n && (b => (gNameOk(x.n, g.n) && dist(x.lat, x.lng, +g.lat, +g.lng) < 1000) || (a.slice(0, 3) === b.slice(0, 3) && a.length >= 3 && dist(x.lat, x.lng, +g.lat, +g.lng) < 300))(gNm(x.n)))) || null; }
+function wishSrcOf(t) { t = String(t || ''); return /naver|네이버/i.test(t) ? '네이버' : /instagram|인스타/i.test(t) ? '인스타' : /tabelog|食べログ|타베로그/i.test(t) ? '타베로그' : /catchtable|캐치테이블/i.test(t) ? '캐치테이블' : /google|goo\.gl|구글/i.test(t) ? '구글 지도' : /kakao|카카오/i.test(t) ? '카카오' : ''; }
+function wishShareNames(t) {   // 공유로 받은 글 → 가게 이름 줄들 (링크·[네이버 지도] 같은 머리·주소·전화·영업시간 줄 빼고)
+  return wishPasteNames(String(t || '').replace(/\[[^\]\n]{1,20}\]/g, '\n').split('\n').filter(l => !/^\s*(네이버\s*지도|naver\s*map|구글\s*지도|google\s*maps|카카오맵|kakaomap|instagram|인스타그램)\s*$/i.test(l)
+    && !/(〒|丁目|[0-9]+-[0-9]+|\b(japan|osaka-shi|chome)\b|일본\s*오사카|大阪府|大阪市|도로명|지번|전화|tel|영업|open|\+81|0\d{1,3}-\d)/i.test(l)).join('\n')); }
 function wishG(w) { return { wid: w.id, gid: w.gid, gat: w.gat, n: w.n, lat: w.lat, lng: w.lng, k: w.k, ty: [], tn: w.tn || '', r: w.r || 0, rc: w.rc || 0, pr: w.pr || '', ph: w.ph || null }; }
 function wishNear(p, w) {   // 가장 가까운 일정(정확한 위치)이 있는 날 → { d, x, m }
   let best = null; for (const x of p.it || []) { if (!Number.isFinite(x.lat) || x.ap || x.near || x.k === 'fly') continue; const m = dist(x.lat, x.lng, w.lat, w.lng); if (!best || m < best.m) best = { d: x.d || 0, x, m }; }
@@ -16096,24 +16107,44 @@ async function wishRefresh(p) {   // 구글 위치·별점은 30일까지만 둘
 function wishPasteNames(t) { const S = new Set();
   return String(t || '').replace(/https?:\/\/\S+/g, '\n').split(/\n|,|·|\/|;|\t/).map(s => s.replace(/^\s*(?:\d{1,2}[.)]\s*|[-•*▶■◆●☆★✔✓·]\s*)+/, '').replace(/\s*[\(\[].*?[\)\]]\s*/g, ' ').replace(/\s+/g, ' ').trim())
     .filter(s => s.length >= 2 && s.length <= 40 && !/^(구글\s*지도|google\s*maps|추천|맛집|리스트|목록)$/i.test(s) && !S.has(s) && S.add(s)).slice(0, 20); }
+async function wishAddNames(p, N, src, fr, prog, line) {   // 이름 여러 개 → 하나씩 여행지 근처에서 찾아 담기 → 끝에 결과 알림(못 한 것은 까닭별로, 점검자 5)
+  const c = wishCenter(p); let ok = 0, have = 0, inP = 0; const miss = []; let why = '';
+  for (let i = 0; i < N.length; i++) { prog && prog(i + 1, N.length); let L = [];
+    try { const b = { textQuery: N[i] + (c ? '' : ' ' + (planDestName(p) || '')), languageCode: 'ko', maxResultCount: 3 }; if (c) b.locationBias = { circle: { center: { latitude: c.lat, longitude: c.lng }, radius: 50000 } }; L = await gFind(b, false); }
+    catch (e) { if (e && e.message === 'cap') { why = 'cap'; miss.push(...N.slice(i)); break; } if (!navigator.onLine) { why = 'net'; miss.push(...N.slice(i)); break; } miss.push(N[i]); continue; }
+    const g = (c ? L.filter(x => dist(c.lat, c.lng, x.lat, x.lng) < 150000) : L)[0]; if (!g) { miss.push(N[i]); continue; }
+    if (fr) g.fr = fr; const r = wishAdd(p, g, src); if (r === 1) ok++; else if (r === 2) have++; else if (r === 3) inP++; else { why = 'save'; break; }
+    line && line(`${r === 2 ? '이미 가볼 곳에 있음' : r === 3 ? '이미 일정에 있음' : '☆ 담음'} · ${N[i]}${g.n !== N[i] ? ` → ${g.n}` : ''}`); }
+  if (why === 'save') return { ok, have, inP, miss };   // 저장 실패 창은 wishAdd가 이미 띄움(덮지 않음)
+  if (miss.length) failSheet(`${miss.length}곳은 못 담았어요${ok ? ` (${ok}곳은 담았어요)` : ''}`, why === 'cap' ? `오늘 이 휴대폰에서 찾을 수 있는 수(${GF_DAY}번)를 다 썼어요` : why === 'net' ? '인터넷이 끊겨 있어요' : `구글에서 여행지 근처로 찾지 못했어요: ${miss.slice(0, 6).join(', ')}${miss.length > 6 ? ' …' : ''}`,
+    why === 'cap' ? ['내일 다시 해 주세요'] : why === 'net' ? ['인터넷을 확인하고 다시 해 주세요'] : ['이름을 조금 더 정확히(지점 이름까지) 적어 다시 해 보세요', '구글 지도·네이버 지도에서 그 장소를 열고 공유 → MPD로 넣을 수도 있어요']);
+  else toast(`☆ ${ok}곳 담았어요${have ? ` · ${have}곳은 이미 가볼 곳에` : ''}${inP ? ` · ${inP}곳은 이미 일정에` : ''}`);
+  return { ok, have, inP, miss };
+}
+// 공유 → MPD로 받은 글(네이버 지도·구글 지도·카톡·인스타·블로그…) → 가볼 곳에 바로 (한 곳이 뚜렷하면 묻지 않고 담고, 애매하면 찾은 곳에서 고르기)
+async function wishQuick(p, t, redraw) {
+  const fr = wishSrcOf(t), N = wishShareNames(t);
+  if (!N.length) return failSheet('가볼 곳에 담지 못했어요', /instagram|instagr\.am/i.test(t) ? '인스타그램 링크만으로는 가게 이름을 읽을 수 없어요' : '받은 글에 가게 이름이 없어요', ['가게 이름을 글로 적어 공유하거나, 가볼 곳 › 📋 여러 곳 붙여 넣기에 이름을 붙여 넣어 주세요', '네이버 지도·구글 지도에서 가게를 열고 공유 → MPD를 누르면 이름이 같이 와요']);
+  if (N.length >= 3) { toast(`가볼 곳에 ${N.length}곳 찾아 담는 중…`); await wishAddNames(p, N, 'share', fr); redraw && redraw(); return; }
+  const q = N.join(' ').slice(0, 120), c = wishCenter(p); let L = [];
+  try { const b = { textQuery: q, languageCode: 'ko', maxResultCount: 5 }; if (c) b.locationBias = { circle: { center: { latitude: c.lat, longitude: c.lng }, radius: 50000 } }; L = await gFind(b, false); }
+  catch (e) { return failSheet('가볼 곳에 담지 못했어요', e && e.message === 'cap' ? `오늘 이 휴대폰에서 찾을 수 있는 수(${GF_DAY}번)를 다 썼어요` : navigator.onLine ? '구글 장소 찾기가 답하지 않았어요' : '인터넷이 끊겨 있어요', ['잠시 뒤 다시 공유해 주세요', '그래도 안 되면 알려 주세요 (오류 기록은 저절로 보내요)']); }
+  if (c) L = L.filter(x => dist(c.lat, c.lng, x.lat, x.lng) < 150000);
+  const g = L.length === 1 ? L[0] : L.find(x => gNameOk(N[0], x.n));
+  if (g) { g.fr = fr; const r = wishAdd(p, g, 'share'); if (r === 1) toast(`☆ 가볼 곳에 담았어요 · ${g.n}${fr ? ` (${fr}에서)` : ''}`); else if (r === 2) toast(`이미 가볼 곳에 있어요 · ${g.n}`); redraw && redraw(); return; }
+  planFindSheet(p, -1, redraw, null, q);   // 애매하면 찾은 곳을 보여 주고 ☆로 고르기
+}
 function wishPasteSheet(p, done) {
   const ta = el('textarea', { rows: 6, placeholder: '예)\n이치란 도톤보리점\n구로몬 시장\n551 호라이', style: 'width:100%;box-sizing:border-box;font:inherit;font-size:16px;border:1px solid #D1D6DB;border-radius:12px;padding:10px' });
   const out = el('div', { class: 'gf-list' }), go = el('button', { class: 'btn primary full', style: 'height:50px', text: '찾아서 담기' });
   go.onclick = async () => { const N = wishPasteNames(ta.value); if (!N.length) return toast('장소 이름을 한 줄에 하나씩 적어 주세요');
-    if (go.disabled) return; go.disabled = true; const c = planGfCenter(p, 0); let ok = 0, have = 0; const miss = []; out.replaceChildren();
-    for (let i = 0; i < N.length; i++) { go.textContent = `찾는 중 ${i + 1}/${N.length}…`; let L = [];
-      try { const b = { textQuery: N[i] + (c ? '' : ' ' + (planDestName(p) || '')), languageCode: 'ko', maxResultCount: 3 }; if (c) b.locationBias = { circle: { center: { latitude: c.lat, longitude: c.lng }, radius: 50000 } }; L = await gFind(b, false); }
-      catch (e) { if (e && e.message === 'cap') { miss.push(...N.slice(i)); break; } miss.push(N[i]); continue; }
-      const g = (c ? L.filter(x => dist(c.lat, c.lng, x.lat, x.lng) < 150000) : L)[0]; if (!g) { miss.push(N[i]); continue; }
-      const r = wishAdd(p, g, 'paste'); if (r === 1) ok++; else if (r === 2) have++; else { miss.push(...N.slice(i)); break; }
-      out.append(el('div', { class: 'gf-s', text: `${r === 2 ? '이미 있음' : '☆ 담음'} · ${N[i]}${g.n !== N[i] ? ` → ${g.n}` : ''}` })); }
-    go.disabled = false; go.textContent = '찾아서 담기'; done && done();
-    if (miss.length) failSheet(`${miss.length}곳은 못 담았어요`, `구글에서 여행지 근처로 찾지 못했어요: ${miss.slice(0, 6).join(', ')}${miss.length > 6 ? ' …' : ''}`, ['이름을 조금 더 정확히(지점 이름까지) 적어 다시 해 보세요', '구글 지도 앱에서 그 장소를 열고 공유 → MPD로 넣을 수도 있어요']);
-    else toast(`☆ ${ok}곳 담았어요${have ? ` · ${have}곳은 이미 있어요` : ''}`); };
+    if (go.disabled) return; go.disabled = true; out.replaceChildren();
+    await wishAddNames(p, N, 'paste', wishSrcOf(ta.value), (i, n) => { go.textContent = `찾는 중 ${i}/${n}…`; }, t => out.append(el('div', { class: 'gf-s', text: t })));
+    go.disabled = false; go.textContent = '찾아서 담기'; done && done(); };
   return labSheet('이름 여러 개 붙여 넣기', el('div', { class: 'sub', style: 'font-size:13px', text: '카톡·블로그·메모에 있는 장소 이름을 복사해 붙여 넣으세요. 한 줄에 하나씩, 20곳까지 여행지 근처에서 찾아 가볼 곳에 담아요.' }), ta, go, out,
     el('div', { class: 'row', style: 'justify-content:flex-end' }, el('span', { class: 'g-txt', text: 'Google Maps' })));
 }
-var WISH_REC = new Map();   // 근처 추천: 이 화면 동안만 기억(날|칸)
+var WISH_REC = new Map(), WISH_UI = {};   // WISH_UI[계획] = { rd, ch } 다시 그려도 고른 날·칸 그대로(점검자 3)   // 근처 추천: 이 화면 동안만 기억(날|칸)
 function wishIcon(w, small) { const s = small ? 22 : 28; return L.divIcon({ className: '', iconSize: [s, s], iconAnchor: [s / 2, s / 2], html: `<div class="pw-pin${small ? ' sm' : ''}">★</div>` }); }
 function planWishView(p, o) {   // o: { redraw(), focus(w), canEdit }
   const L0 = wishAll(p), wrap = el('div', { class: 'pw-wrap' }), redraw = () => o.redraw && o.redraw();
@@ -16125,7 +16156,7 @@ function planWishView(p, o) {   // o: { redraw(), focus(w), canEdit }
       el('button', { class: 'pw-main', onclick: () => o.focus && o.focus(w) }, th,
         el('div', { style: 'flex:1;min-width:0;text-align:left' }, el('div', { class: 'gf-nm', text: w.n }),
           el('div', { class: 'gf-m', text: [w.r ? `★ ${(+w.r).toFixed(1)}` : '', w.tn || (PLAN_KINDS[w.k] || PLAN_KINDS.spot)[1], w.pr].filter(Boolean).join(' · ') }),
-          el('div', { class: 'gf-s', text: [nb && nb.x.n ? `${nb.x.n}에서 ${gWalk(nb.x, w)}` : '', planShared(p) && w.by ? `${w.by} 담음` : ''].filter(Boolean).join(' · ') }))),
+          el('div', { class: 'gf-s', text: [nb && nb.x.n ? `${nb.x.n}에서 ${gWalk(nb.x, w)}` : '', (planShared(p) && w.by ? `${w.by} 담음` : '') + (w.fr ? ` (${w.fr}에서)` : '')].filter(Boolean).join(' · ') }))),
       el('div', { class: 'pw-act' },
         o.canEdit ? el('button', { class: 'pw-go', text: nb ? `${nb.d + 1}일차에 넣기` : '일정에 넣기', onclick: () => pick(w, nb ? nb.d : -1) }) : null,
         el('button', { class: 'pw-x', 'aria-label': '가볼 곳에서 빼기', text: '✕', onclick: () => { if (wishDel(p, w)) { redraw(); toast(`가볼 곳에서 뺐어요 · ${w.n}`); } } }))); };
@@ -16133,8 +16164,8 @@ function planWishView(p, o) {   // o: { redraw(), focus(w), canEdit }
   if (!L0.length) wrap.append(el('div', { class: 'pw-empty', text: '갈지도 모르는 곳을 모아 두는 곳이에요. 아래 추천·장소 찾기에서 ☆을 누르거나, 카톡·블로그의 장소 이름을 붙여 넣거나, 구글 지도 앱에서 장소를 연 뒤 공유 → MPD를 고르면 여기에 담겨요. 정해지면 \'n일차에 넣기\'로 일정에 옮겨요.' }));
   else { const G = new Map(); L0.forEach(w => { const nb = wishNear(p, w), k = nb ? nb.d : 99; if (!G.has(k)) G.set(k, []); G.get(k).push(w); });
     [...G.keys()].sort((a, b) => a - b).forEach(k => { wrap.append(el('div', { class: 'pw-gh', text: k === 99 ? '일정과 먼 곳' : `${k + 1}일차 근처 · ${G.get(k).length}곳` }), ...G.get(k).sort((a, b) => (b.u || 0) - (a.u || 0)).map(row)); }); }
-  // 근처 추천 (구글 지도로 열렸을 때만 — 구글 장소는 구글 지도 위에만)
-  if (GPL_KEY && navigator.onLine) { let rd = Math.max(0, Math.min((p.nd || 1) - 1, (o.recDay != null ? o.recDay : (planToday(p) >= 0 && planToday(p) < p.nd ? planToday(p) : 0)))), ch = 0;
+  // 근처 추천 (목록으로만 보여 줌 — Google Maps 표시를 붙여서. 지도 ☆ 핀은 구글 지도일 때만)
+  if (GPL_KEY && navigator.onLine) { const UI = WISH_UI[p.id] = WISH_UI[p.id] || {}; let rd = Math.max(0, Math.min((p.nd || 1) - 1, (UI.rd != null ? UI.rd : (planToday(p) >= 0 && planToday(p) < p.nd ? planToday(p) : 0)))), ch = UI.ch || 0;
     const box = el('div', { class: 'gf-list' }), dchips = el('div', { class: 'tv-chips pw-dch' }), cchips = el('div', { class: 'gf-chips' }), head = el('div', { class: 'pw-gh' });
     const recRow = g => { const has = () => !!wishOf(p, g), th = el('div', { class: 'gf-th pw-th' }), st = el('button', { class: 'pw-star' + (has() ? ' on' : ''), 'aria-label': '가볼 곳에 담기', text: has() ? '★' : '☆' });
       gfPhUri(g.ph, 200).then(r => { if (r) { th.style.backgroundImage = `url("${r.u}")`; th.classList.add('on'); } });
@@ -16142,8 +16173,8 @@ function planWishView(p, o) {   // o: { redraw(), focus(w), canEdit }
       return el('div', { class: 'pw-row' }, el('button', { class: 'pw-main', onclick: () => planPickSheet(p, rd, g, () => redraw()) }, th,
         el('div', { style: 'flex:1;min-width:0;text-align:left' }, el('div', { class: 'gf-nm', text: g.n }),
           el('div', { class: 'gf-m', text: [g.r ? `★ ${g.r.toFixed(1)}${g.rc ? ` (${g.rc >= 10000 ? Math.round(g.rc / 1000) / 10 + '만' : g.rc.toLocaleString()})` : ''}` : '', g.tn, g.pr].filter(Boolean).join(' · ') }))), st); };
-    const load = async () => { const c = planGfCenter(p, rd); dchips.replaceChildren(...Array.from({ length: p.nd || 1 }, (_, i) => el('button', { class: i === rd ? 'on' : '', text: `${i + 1}일차 근처`, onclick: () => { rd = i; o.recDay = i; load(); } })));
-      cchips.replaceChildren(...GF_CH.map(([n], i) => el('button', { class: 'gf-chip' + (i === ch ? ' on' : ''), text: n, onclick: () => { ch = i; load(); } })));
+    const load = async () => { const c = planGfCenter(p, rd); dchips.replaceChildren(...Array.from({ length: p.nd || 1 }, (_, i) => el('button', { class: i === rd ? 'on' : '', text: `${i + 1}일차 근처`, onclick: () => { rd = UI.rd = i; load(); } })));
+      cchips.replaceChildren(...GF_CH.map(([n], i) => el('button', { class: 'gf-chip' + (i === ch ? ' on' : ''), text: n, onclick: () => { ch = UI.ch = i; load(); } })));
       if (!c) { head.textContent = ''; return box.replaceChildren(el('div', { class: 'sub', text: '이날 위치 있는 일정이 없어 추천할 곳을 못 찾아요' })); }
       head.textContent = `${c.n ? c.n + ' 근처' : '근처'} ${GF_CH[ch][0]} 추천`; const key = `${p.id}|${c.lat.toFixed(4)},${c.lng.toFixed(4)}|${ch}`;
       let L = WISH_REC.get(key); if (!L) { box.replaceChildren(el('div', { class: 'sub', text: '찾는 중…' }));
@@ -17087,7 +17118,8 @@ function viewPlanOne(id) {
   if (td != null && td >= 0 && td < p.nd) day = td;   // 여행 중이면 오늘
   const back = planPosBack(id); if (back && back.d != null) day = back.d;   // 판 -522: 돌아오면 보던 날 그대로(여행 중 '오늘'보다 먼저)
   let openIt = null, openBg = null;
-  if (day == null || (day < 0 && day !== -2) || day >= p.nd) day = 0;   // 판 -534: -2 = 가볼 곳   // 판 -127 (사용자 '이게 아직 보이네'): '전체' 칸을 빼서 늘 하루씩, 처음엔 1일차
+  const WQ = new URLSearchParams(location.search).get('wq'); if (WQ && !GV) day = -2;   // 판 -534: 공유로 받으면 가볼 곳 칸으로
+  if (day == null || (day < 0 && day !== -2) || day >= p.nd || (day === -2 && (GV || planEN(p)))) day = 0;   // 점검자 8: 영어 보기엔 가볼 곳 칸이 없음   // 판 -534: -2 = 가볼 곳   // 판 -127 (사용자 '이게 아직 보이네'): '전체' 칸을 빼서 늘 하루씩, 처음엔 1일차
   const mapEl = el('div', { class: 'mapbox', style: 'height:42vh;min-height:260px' })   /* 판 -129: 그날 일정이 더 빨리 보이게 */, sumEl = el('div');
   document.documentElement.classList.add('tv-page');   // ✈ B안 '여행 매거진'
   const tabs = el('div', { class: 'tv-chips pn-days' }), list = el('div', { class: 'stack', style: 'gap:2px' });
@@ -17527,7 +17559,7 @@ function viewPlanOne(id) {
   }
   permSync(p).then(S => { if (S) drawHead(); }).catch(() => {});   // 판 -201: 권한 받기 → 맨 위 줄   // 판 -139: 계획 도우미가 일정을 넣은 뒤
   // 판 -140: 같이 고치기 — 열 때 한 번, 화면을 보는 동안 15초마다 방과 맞춤
-  if (p.room && p.room.code) { const tick = () => { if (document.hidden || !document.body.contains(list)) return; const n0 = (planGet(p.id) || p).chLog ? (planGet(p.id) || p).chLog.length : 0; planShareSync(p).then(ch => { if (ch) { Object.assign(p, planGet(p.id) || {}); drawAll(); const L = (p.chLog || []), nn = L.length - n0; const nw = L.slice(0, Math.max(0, nn)).filter(z => !z.me); if (nw.length) { const who = [...new Set(nw.map(z => z.k === 'ai' ? `AI(${z.nm} 요청)` : z.k === 'app' ? `앱(${z.nm} 휴대폰)` : z.nm + ' 님'))].join('·'); toast(`✎ ${who}이 일정을 바꿨어요 · 준비·정보 > 바뀐 기록`, false, 6000); } } }).catch(() => {}); };
+  if (p.room && p.room.code) { const tick = () => { if (document.hidden || !document.body.contains(list)) return; const n0 = (planGet(p.id) || p).chLog ? (planGet(p.id) || p).chLog.length : 0; planShareSync(p).then(ch => { if (ch) { Object.assign(p, planGet(p.id) || {}); drawAll(); const L = (p.chLog || []), nn = L.length - n0; const nw = L.slice(0, Math.max(0, nn)).filter(z => !z.me); if (nw.length) { const who = [...new Set(nw.map(z => z.k === 'ai' ? `AI(${z.nm} 요청)` : z.k === 'app' ? `앱(${z.nm} 휴대폰)` : z.nm + ' 님'))].join('·'); if (nw.every(z => /^☆/.test(z.w || ''))) toast(`☆ ${who}이 가볼 곳에 ${nw.length}곳 담았어요`, false, 6000); else toast(`✎ ${who}이 일정을 바꿨어요 · 준비·정보 > 바뀐 기록`, false, 6000); /* 판 -534 */ } } }).catch(() => {}); };
     setTimeout(tick, 800); const iv = setInterval(() => { if (!document.body.contains(list)) return clearInterval(iv); tick(); }, 15000); }
   const noLoc = () => p.it.filter(x => !Number.isFinite(x.lat) && x.k !== 'fly').length;
   roleBar('member', '여행 계획');   // 제목만 (띠는 안 보임)
@@ -17543,6 +17575,7 @@ function viewPlanOne(id) {
   // 판 -216: 하나투어 일정 저절로 다시 받아 합치기 끔(⋯ 더보기 '하나투어 일정 다시 받기'로만)
   // 판 -129: 오늘 화면에서 하던 일(날씨 받기·여행 사진 저절로 올리기)을 여기서
   planWeather(p).then(w => { if (w) { wx = w; drawList(); } }).catch(() => {});
+  if (WQ && !GV) { try { history.replaceState(history.state, '', location.href.replace(/([?&])wq=[^&#]*&?/, '$1').replace(/[?&]$/, '')); } catch {} setTimeout(() => wishQuick(p, WQ, () => { Object.assign(p, planGet(p.id) || {}); drawTabs(); drawList(); drawMap(); }), 400); }
   wishRefresh(p).then(n => { if (n) { Object.assign(p, planGet(p.id) || {}); drawAll(); } }).catch(() => {});   // 판 -534
   planGFix(p, () => { Object.assign(p, planGet(p.id) || {}); drawAll(); }).then(() => planGRefresh(p)).then(n => { if (n) { Object.assign(p, planGet(p.id) || {}); drawAll(); } }).catch(() => {});   // 판 -520: 대략 위치 → 구글 자리
   { const k0 = planToday(p); if (k0 != null && k0 >= 0) trAuto(p, () => {}).then(r => { if (r && r.n) toast(`📷 여행 사진 ${r.n}장을 일행 채팅에 올렸어요`); }).catch(() => {}); }
