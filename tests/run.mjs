@@ -2965,6 +2965,8 @@ await test('계획 지도 = 구글 지도 · 근처 맛집 찾아 고르면 가�
   await page.evaluate(() => [...document.querySelectorAll('button')].find(b => /\+ 장소 넣기/.test(b.textContent)).click()); await sleep(700);
   const f = await page.evaluate(() => ({ head: (document.querySelector('.gf-head') || {}).textContent, rows: [...document.querySelectorAll('.gf-row .gf-nm')].map(x => x.textContent) }));
   ok(/난바 호텔 근처 맛집/.test(f.head) && f.rows.includes('로바다야끼 카쿠레차야'), '장소 넣기 = 근처 맛집부터: ' + JSON.stringify(f));
+  const gm = await page.evaluate(() => { window.__op = []; window.open = u => { window.__op.push(u); }; const b = document.querySelector('.gf-more'); if (!b) return null; b.click(); return window.__op[0] || ''; });   // 판 -533
+  ok(gm && /google\.com\/maps\/search\/.+@\d/.test(gm), '찾는 곳이 없으면 구글 지도에서 더 찾아보기(그 둘레): ' + gm);
   await page.evaluate(() => [...document.querySelectorAll('.gf-row')].find(b => /카쿠레차야/.test(b.textContent)).click()); await sleep(500);
   const sel = await page.evaluate(() => { const s = [...document.querySelectorAll('.sheet-bg select')].pop(); return s.options[s.selectedIndex].text; });
   ok(sel === '도톤보리 다음', '차례는 가장 가까운 일정 다음: ' + sel);
@@ -2984,6 +2986,36 @@ await test('구글 지도가 안 되면 예전 지도·예전 장소 넣기 창 
   noErr(page, '구글 지도 없음');
 });
 
+
+// ─── 판 -533: 하루 요약 줄 · 꾹 눌러 끌어 순서 바꾸기 ───
+await test('계획 하루 요약 줄 · 꾹 눌러 끌어 순서 바꾸기 (판 -533)', async page => {
+  await page.goto(BASE + '?my=1'); await sleep(500);
+  await page.evaluate(() => localStorage.setItem('tripPlans', JSON.stringify([{ id: 'pdg', name: '끌기', start: '2027-03-02', nd: 1, at: 1, u: 1, it: [
+    { id: 'a', d: 0, t: '09:00', n: '오사카성', k: 'spot', lat: 34.6873, lng: 135.5262 },
+    { id: 'b', d: 0, t: '11:00', n: '도톤보리', k: 'spot', lat: 34.6687, lng: 135.503 },
+    { id: 'c', d: 0, t: '13:00', n: '이치란 라멘', k: 'food', lat: 34.6690, lng: 135.5020 }] }])));
+  await page.goto(BASE + '?plan=1&p=pdg'); await sleep(1800);
+  const sm = await page.evaluate(() => (document.querySelector('.tv-dsum') || document.querySelector('.tv-day small') || {}).textContent || '');
+  ok(/3곳/.test(sm) && /이동 약/.test(sm), '하루 요약: ' + sm);
+  await page.setViewportSize({ width: 390, height: 1400 }); await page.evaluate(() => { const c = document.querySelector('.tv-tl .tv-it[data-iid]'); window.scrollBy(0, c.getBoundingClientRect().top - 120); }); await sleep(300);
+  const box = await page.evaluate(() => [...document.querySelectorAll('.tv-tl .tv-it[data-iid]')].map(e => { const r = e.getBoundingClientRect(); let pt = null;
+    for (let yy = r.top + 10; yy < r.bottom - 5 && !pt; yy += 8) for (let xx = r.left + 50; xx < r.right - 10 && !pt; xx += 20) { const z = document.elementFromPoint(xx, yy); if (z && e.contains(z) && !z.closest('.tv-b,.tv-warn,.tv-gfx,a,input,textarea')) pt = { x: xx, y: yy }; }
+    return Object.assign({ id: e.dataset.iid }, pt || { x: -1, y: -1 }); }));
+  ok(box.length === 3, '칸 셋에 번호: ' + JSON.stringify(box.map(b => b.id)));
+  const C = box.find(b => b.id === 'c'), A = box.find(b => b.id === 'a');
+  await page.mouse.move(C.x, C.y); await page.mouse.down(); await sleep(650);
+  for (let k = 1; k <= 8; k++) { await page.mouse.move(C.x, C.y + (A.y - 12 - C.y) * k / 8); await sleep(30); }
+  await page.mouse.up(); await sleep(700);
+  const P = await page.evaluate(() => __T.planAll()[0].it.map(x => x.id + '@' + (x.t || '')));
+  ok(P.join() === 'c@09:00,a@11:00,b@13:00', '라멘을 맨 위로 · 시각은 칸 자리에: ' + P.join());
+  ok(await page.evaluate(() => !document.querySelector('.sheet-bg')), '끌어 놓은 뒤 장소 창이 안 열림');
+  // 짧게 누르면 예전처럼 열기
+  await page.evaluate(() => { const e = document.querySelector('.tv-tl .tv-it[data-iid="a"] .tv-c > *'); e.scrollIntoView({ block: 'center' }); }); await sleep(200);
+  const b2 = await page.evaluate(() => { const e = document.querySelector('.tv-tl .tv-it[data-iid="a"] .tv-c > *'); const r = e.getBoundingClientRect(); return { x: r.left + 30, y: r.top + 12 }; });
+  await page.mouse.click(b2.x, b2.y); await sleep(500);
+  ok(await page.evaluate(() => !!document.querySelector('.sheet-bg')), '짧게 누르면 그대로 장소 창');
+  noErr(page, '끌어 순서');
+});
 
 // ─── 판 -532: 계획 화면 정리 · 예약 캡처 칸에서 열기·내 기기끼리 ───
 await test('계획 화면 정리 · 비행 시각 한 번 · 숫자 한 줄 · 범례·점검 줄 · 메뉴 묶음 · 예약 보기 (판 -532)', async page => {
