@@ -4728,7 +4728,7 @@ const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
 const UI_VER = '2026.12.07-526-dom';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "포토북 지도에 나라 이름과 큰 도시 이름을 넣었어요 · 사진 쪽 위에 나라와 큰 지역도 같이 보여요(예: 일본 후쿠오카 · 다자이후, 대한민국 경남 · 통영) · 비행기·기차·버스 창밖으로 찍은 사진은 다녀온 곳으로 치지 않아요(머문 것이 확인된 곳만 도시 이름·지도 사진에) · 다닌 길 제목은 떠난 도시부터(서울 → 서귀포 → 제주) · 국내 여행엔 '대한민국'을 안 붙이고 제주·경기처럼 지역 이름만 써요";
+const UI_NOTES = "포토북 지도에 나라 이름과 큰 도시 이름을 넣었어요 · 사진 쪽 위에 나라와 큰 지역도 같이 보여요(예: 일본 후쿠오카 · 다자이후, 경남 · 통영) · 비행기·기차·버스 창밖으로 찍은 사진은 다녀온 곳으로 치지 않아요(머문 것이 확인된 곳만 도시 이름·지도 사진에) · 다닌 길 제목은 떠난 도시부터(서울 → 서귀포 → 제주) · 국내 여행엔 '대한민국'을 안 붙이고 제주·경기처럼 지역 이름만 써요";
 window.MPD_VER = UI_VER;
 // 판 -296 (사용자 'MPD는 좀 불안해, 가끔씩 딴 화면으로 바뀌고 사진도 바뀌고'): 화면을 한 번이라도 만졌으면 앱이 저절로 다시 불러오지 않아요
 var MD_TOUCHED = false;
@@ -12456,8 +12456,13 @@ async function photoBook(t, plan) {
   const bigOf = (c, la, ln) => { if (/일본/.test(c.c) && c.s) { const p = String(c.s).replace(/\s/g, '').replace(/^(도쿄|교토|오사카)(도|부)$/, '$1').replace(/^(.{2,}?)(현|부)$/, '$1'); if (p && p !== '홋카이도' && !/[一-龥ぁ-ゟ゠-ヿ]/.test(p)) return p; } const b = bigNear(la, ln, 100); return b ? b[0] : ''; };   // 일본은 현 이름 = 큰 도시, 나머지는 100km 안 큰 도시
   const cityPts = () => { const M = new Map(); days.forEach(d => d.groups.forEach(g => { if (g.la == null || g.mv) return; const c = gCity(g); if (!c || !c.n) return; const n = cName(c.n), o = M.get(n); if (!o || g.ph.length > o[3]) M.set(n, [g.la, g.ln, n, g.ph.length]); })); return [...M.values()]; };
   // 판 -526 국내 여행엔 '대한민국'을 안 씀(누구나 아는 정보) → 도(제주·경기 등) 이름으로. 해외는 나라 이름
-  const domTrip = () => { const L = days.flatMap(d => d.groups.filter(g => !g.mv).map(gCity)).filter(Boolean); return !!L.length && L.every(x => homeC.test(x.c)); };
-  const krRg = L => [...new Set(L.map(x => regionOf(x.c, x.s)).filter(Boolean))].slice(0, 2).join('·');
+  //   도시 이름을 아직 모르면(처음 열 때·인터넷 없음·받은 링크에 cty 없음) 사진·길 자리가 모두 우리나라 상자 안인지로. webBuild마다 한 번 셈(DOMC)
+  let DOMC = null; const inKr = (la, ln) => famKr(la, ln);
+  const domTrip = () => { if (DOMC != null) return DOMC; const L = days.flatMap(d => d.groups.filter(g => !g.mv).map(gCity)).filter(Boolean);
+    if (L.length) return (DOMC = L.every(x => homeC.test(x.c)));
+    const P = days.flatMap(d => d.groups.filter(g => g.la != null).map(g => [g.la, g.ln]).concat(d.segs.flatMap(tr => tr.filter((q, i) => i % 20 === 0).map(q => [q[0], q[1]]))));
+    return (DOMC = !!P.length && P.every(q => inKr(q[0], q[1]))); };
+  const krRg = L => { const R = [...new Set(L.map(x => regionOf(x.c, x.s)).filter(Boolean))]; return R.length <= 2 ? R.join('·') : ''; };   // 세 도 넘게 다니면 안 씀(잘린 목록보다 나음)
   const tripCountry = () => { const T = tripC(); if (domTrip()) return krRg(T); const C = [...new Set(T.map(x => x.c))]; return C.slice(0, 2).join('·'); };
   const dayCountry = d => { const L = d.groups.filter(g => g.la != null && !g.mv && (!d.win || d.win.some(w => g.ts >= w[0] - 18e5 && g.ts <= w[1] + 18e5))).map(gCity).filter(Boolean); if (domTrip()) return krRg(L); const C = [...new Set(L.map(x => x.c))]; return C.slice(0, 2).join('·'); };   // 판 -526 지도 장 위 작은 글 'DAY 1 · 일본'
   // 판 -526 떠난 자리 = 첫 실제 GPS 점(고도 있음) → 없으면 머문 것이 확인된 첫 사진(사진으로 만든 길의 첫 점은 창밖 사진일 수 있음)
@@ -12889,7 +12894,7 @@ async function photoBook(t, plan) {
     const addLbl = () => { try {   // 지명: 우리말 이름 → 현지 이름(흰 글씨·그림자), 못 받으면 영어 지명 그림
       const tf = ['coalesce', ['get', 'name:ko'], ['get', 'name']], halo = { 'text-color': '#fff', 'text-halo-color': 'rgba(0,0,0,.75)', 'text-halo-width': 1.6 };
       if (lbl) { m.addSource('vt', lbl.src);
-        m.addLayer({ id: 'pl-big', type: 'symbol', source: 'vt', 'source-layer': 'place', filter: ['in', ['get', 'class'], ['literal', ['country', 'state', 'city']]], layout: { 'text-field': tf, 'text-font': ['Noto Sans Bold'], 'text-size': ['interpolate', ['linear'], ['zoom'], 4, 13, 10, 20], 'text-max-width': 8 }, paint: halo });
+        m.addLayer({ id: 'pl-big', type: 'symbol', source: 'vt', 'source-layer': 'place', filter: ['in', ['get', 'class'], ['literal', domTrip() ? ['state', 'city'] : ['country', 'state', 'city']]], layout: { 'text-field': tf, 'text-font': ['Noto Sans Bold'], 'text-size': ['interpolate', ['linear'], ['zoom'], 4, 13, 10, 20], 'text-max-width': 8 }, paint: halo });
         m.addLayer({ id: 'pl-sm', type: 'symbol', source: 'vt', 'source-layer': 'place', minzoom: 9, filter: ['in', ['get', 'class'], ['literal', ['town', 'village', 'suburb']]], layout: { 'text-field': tf, 'text-font': ['Noto Sans Regular'], 'text-size': 14 }, paint: halo });
         m.addLayer({ id: 'pk', type: 'symbol', source: 'vt', 'source-layer': 'mountain_peak', minzoom: 10, filter: ['has', 'name:ko'], layout: { 'text-field': tf, 'text-font': ['Noto Sans Regular'], 'text-size': 13, 'text-offset': [0, 0.6] }, paint: halo });
         m.addLayer({ id: 'wt', type: 'symbol', source: 'vt', 'source-layer': 'water_name', layout: { 'text-field': tf, 'text-font': ['Noto Sans Italic'], 'text-size': 14 }, paint: { ...halo, 'text-color': '#cfe8ff' } }); }
@@ -13014,6 +13019,7 @@ async function photoBook(t, plan) {
   const tipK = 'mpdPbTip:' + (new URLSearchParams(location.search).get('v') || '');
   const tipOn = () => { if (!GV) return false; try { return !localStorage.getItem(tipK); } catch { return true; } }, tipSeen = () => { try { localStorage.setItem(tipK, '1'); } catch {} };
   function webBuild() {
+    DOMC = null;   // 판 -526 도시 이름을 새로 찾았으면 국내 여부도 다시
     maps.forEach(o => { const m = o.m; o.m = null; try { if (m) { m.stop(); m.off(); m.remove(); } } catch {} }); maps.length = 0; book.querySelectorAll('video').forEach(v => { try { v.pause(); } catch {} });
     const P = [], sec = (...k) => el('section', { class: 'pbw-pg' }, ...k), nV = days.reduce((s, d) => s + d.vids.length, 0);
     // 표지 — 판 -525 (사용자 '딴 페이지 디자인도 좀 현대적으로 해' · '잘 못하면 다른 유명 앱 참고해서 해' → 시안 → '넣어'): 사진 가득, 큰 제목은 사진이 고른 쪽(위·아래)에, 날짜·n박 m일·사진 수, 여행 지역 알약
@@ -13021,7 +13027,7 @@ async function photoBook(t, plan) {
     const kmT = v => `${Math.round(v / 1000).toLocaleString()}km`;
     { const rg = `${d0.getFullYear()} · ${d0.getMonth() + 1}월 ${d0.getDate()}일` + (many ? ` – ${dL.getMonth() === d0.getMonth() ? '' : dL.getMonth() + 1 + '월 '}${dL.getDate()}일` : '');
       const sub = [nn || (many ? `${days.length}일` : ''), allPh.length ? `사진 ${allPh.length}장` : '', nV ? `동영상 ${nV}` : ''].filter(Boolean).join(' · ');
-      const ar = areaNow(), tt = edOn(el('div', { class: 'pbw-t', text: S.title }), titleEdit), chip = ar ? edOn(el('span', { class: 'pbw-area' }, el('i'), S.fx.area || domTrip() ? ar : ar.replace(/^(\S+) (?=\S)/, (m0, c) => c + ' · ')), () => nameEdit('area', ar, '여행 지역')) : null;
+      const ar = areaNow(), tt = edOn(el('div', { class: 'pbw-t', text: S.title }), titleEdit), chip = ar ? edOn(el('span', { class: 'pbw-area' }, el('i'), S.fx.area ? ar : ar.replace(/^(\S+) (?=\S)/, (m0, c) => c + ' · ')), () => nameEdit('area', ar, '여행 지역')) : null;
       const cv = sec(cover ? imgOf(cover, 'pbw-bg') : null, el('div', { class: 'pbw-shade' + (S.side === 'b' ? '' : ' top') }),
         el('div', { class: 'pbw-ct pbw-ct2' + (S.side === 'b' ? ' bot' : '') }, el('div', { class: 'pbw-k2', text: rg }), tt, sub ? el('div', { class: 'pbw-s2', text: sub }) : null, chip,
           tipOn() ? el('div', { class: 'pbw-tip' }, ...['👉 옆으로 넘겨 보세요 · 사진·지도는 톡 누르면 크게', '🖼 흐린 사진은 잠깐 기다리면 선명해져요', ...(nV ? ['▶ 동영상은 누르면 소리와 함께 크게'] : []), ...(nV && IN_KAKAO ? ['동영상이 안 나오면 오른쪽 위 ⋮ → 다른 브라우저로 열기'] : []), ...(pbHas3() ? ['🎁 끝까지 가면 깜짝 선물 · 소리 켜고'] : [])].map(x => el('div', { text: x }))) : null),
