@@ -679,7 +679,7 @@ await test('여행 결과 화면: 날마다 다닌 곳과 사진 차례', async 
   ok(!r.more, "여행 결과 화면엔 예전 화면으로 가는 줄이 없어요(판 -528 '이 화면이 필요한가?')");
   { const u0 = await page.evaluate(() => location.search); await page.click('.vb-r button[aria-label="더보기"]'); await sleep(800);
     const m = await page.evaluate(() => ({ vis: getComputedStyle(document.getElementById('app')).visibility, ts: !!document.querySelector('.ts-head'), rows: [...document.querySelectorAll('.sheet-bg .n-row')].map(b => b.textContent), url: location.search }));
-    ok(m.vis === 'visible' && m.ts && m.url === u0 && m.rows.some(t => /^사진 넣기/.test(t)) && m.rows.some(t => /^수정하기/.test(t)) && m.rows.some(t => /이 여행 지우기/.test(t)) && !m.rows.some(t => /메모/.test(t)), '⋯ 는 여행 결과 화면 위에 메뉴만(예전 화면으로 안 넘어감, 판 -528): ' + JSON.stringify(m));
+    ok(m.vis === 'visible' && m.ts && m.url === u0 && m.rows.some(t => /^사진 넣기/.test(t)) && m.rows.some(t => /^수정하기/.test(t)) && m.rows.some(t => /이 여행 지우기/.test(t)) && m.rows.some(t => /메모/.test(t)), '⋯ 는 여행 결과 화면 위에 메뉴만(예전 화면으로 안 넘어감, 판 -528): ' + JSON.stringify(m));
     await page.evaluate(() => { const b = document.querySelector('.sheet-bg'); b.dispatchEvent(new MouseEvent('click', { bubbles: true })); }); await sleep(500);
     ok(await page.evaluate(() => !document.querySelector('.sheet-bg') && !!document.querySelector('.ts-head')), '메뉴를 닫으면 여행 결과 화면 그대로'); }
   ok(r.ph && r.film.includes('film=1') && r.nd.join(',') === '여행 시작,여행 끝', '큰 사진 위 제목 · 영상 단추 · 여행 시작/끝: ' + JSON.stringify([r.ph, r.film, r.nd]));
