@@ -3747,7 +3747,7 @@ await test('지난 사진에서 여행 찾기 · 테이크아웃 폴더 사진�
   });
   ok(r.n === 9 && r.loc === 9 && r.vid === 1, '테이크아웃 사진·짝 .json 읽기: ' + JSON.stringify(r));
   ok(r.L.length === 1 && r.L[0][0] === 3 && r.L[0][1] === 9, '오사카 3일 한 묶음이어야 해요: ' + JSON.stringify(r.L));
-  await page.waitForSelector('.sheet .n-rc', { timeout: 8000 }); await sleep(1500);
+  await page.waitForSelector('.sheet .n-rc', { timeout: 8000 }); await page.waitForFunction(() => /오사카/.test((document.querySelector('.sheet .n-rc') || {}).textContent || ''), null, { timeout: 15000 }).catch(() => {});   // 판 -525 이름은 사진 자리 여러 곳으로(조금 늦게 채워짐)
   const card = await page.$eval('.sheet .n-rc', e => e.textContent);
   ok(/오사카/.test(card) && /2박 3일/.test(card) && /사진 9장/.test(card), '찾은 여행 카드: ' + card);
   await Promise.all([page.waitForNavigation({ timeout: 60000 }).catch(() => {}), page.click('.sheet .n-rc')]);
@@ -4399,7 +4399,7 @@ await test('포토북 새 디자인 · 도시 이름·작은 지도·고치기 �
     document.querySelectorAll('.pb-bg').forEach(e => e.remove());
     return { hd, area, big, minis, st, zi, hd2, fx: B.fx, sug, tn, bt: B2.title, t2 };
   });
-  ok(r.area.some(a => /일본 큐슈/.test(a)), "표지 알약은 '일본 큐슈': " + JSON.stringify(r));
+  ok(r.area.some(a => /일본 · 큐슈/.test(a)), "표지 알약은 '일본 · 큐슈': " + JSON.stringify(r));
   ok(r.big.some(b => /다자이후 → 벳푸/.test(b)), "지도 장 제목은 도시 차례: " + JSON.stringify(r.big));
   ok(r.hd.some(h => h === '일본 · 다자이후') && r.minis >= 2, "사진 쪽 머리 = 작은 지도 + '일본 · 다자이후': " + JSON.stringify(r.hd) + ' mini ' + r.minis);
   ok(r.st.some(v => /개 도시|벳푸|다자이후/.test(v)) || r.st.length >= 2, '마지막 장 큰 숫자: ' + JSON.stringify(r.st));
