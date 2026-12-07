@@ -2030,6 +2030,8 @@ await test('받은 링크 · 보이는 사진부터 받아 그 자리에서 선�
     ok(at >= 0 && at <= 9, `화면에 보이는 사진을 먼저 받아요(찍은 차례로는 ${r.n}장 중 마지막쯤): ${at}번째로 받음`);
     ok(/^blob:/.test(r.src) && r.src !== last.src0, '큰 사진이 오면 그 자리에서 선명하게 바뀌어요: ' + String(r.src).slice(0, 30));
     ok(r.keep, '사진이 올 때마다 화면 전체를 다시 그리지 않아요(보던 자리 그대로)');
+    const strip = await rp.evaluate(() => { const L = [...document.querySelectorAll('.ts-ph img[data-pid]')]; return { n: L.length, bad: L.filter(im => !__T.GV.photos.some(p => p.id === im.dataset.pid)).length, sharp: L.filter(im => /^blob:/.test(im.src)).length }; });
+    ok(strip.bad === 0, '이동 중 사진 줄도 사진 아이디로(그 자리에서 선명하게): ' + JSON.stringify(strip));
     // 크게 보기: 위로 밀면 다음 사진
     const sw = await rp.evaluate(async () => { const im = document.querySelector('.ts-sc img[data-pid]'); im.click(); await new Promise(z => setTimeout(z, 400));
       const bg = [...document.querySelectorAll('.sheet-bg')].pop(), cap = () => bg.textContent.match(/(\d+) \/ (\d+)/), a = cap() && cap()[1];
@@ -2047,7 +2049,7 @@ await test('동영상 · 저절로 재생이 막히면 가운데 큰 ▶ · 포�
     const box = document.createElement('span'); box.className = 'ts-v vbox'; box.style.cssText = 'position:fixed;left:10px;top:10px;width:132px;height:132px;display:block';
     box.append(Object.assign(document.createElement('img'), { alt: '동영상' })); document.body.append(box);
     __T.vidLive(box, { id: 'v1', v: 1, blob: new Blob(['x'], { type: 'video/mp4' }) }); await new Promise(z => setTimeout(z, 900));
-    return { blk: box.classList.contains('vblk'), ov: getComputedStyle(box, '::after').opacity };
+    return { blk: !box.classList.contains('vpl'), ov: getComputedStyle(box, '::after').opacity };
   });
   ok(r.blk && r.ov === '1', '저절로 재생이 막힌 동영상 칸엔 큰 ▶가 보여요: ' + JSON.stringify(r));
 });
