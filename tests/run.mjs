@@ -4372,6 +4372,42 @@ await test('말로 묻기 · 중계가 없으면 마이크 없음 · 답하고 �
   ok(/my=1&t=/.test(page.url()), '도구로 기록 화면을 열어야 해요: ' + page.url());
 });
 
+// ─── 판 -521: 같은 사람 묶기(유진·jin) · 묶음 풀기 ───
+await test('일행 권한 · 같은 사람 묶기와 풀기', async page => {
+  await page.goto(BASE + '?my=1'); await sleep(800);
+  await page.evaluate(() => { const t = Date.now();
+    localStorage.setItem('tripMe', '"ownr"'); localStorage.setItem('nick', '"민석"');
+    __T.planSave({ id: 'pmrg1', name: '부산', start: '2026-12-20', nd: 2, room: { code: 'tpermmerge00001', mk: 'x' }, shOn: 1,
+      mem: [{ id: 'm1', n: '민석' }, { id: 'm2', n: '민준', fl: 'KE1' }, { id: 'm3', n: 'jun', from: '서울' }], it: [], at: t, u: t });
+    localStorage.setItem('tripPermC:tpermmerge00001', JSON.stringify({ own: { by: 'ownr', nm: '민석' }, perm: { by: 'ownr', m: { u1: { r: 1, w: 1, ai: 0 }, u2: { r: 1, w: 0, ai: 0 } }, def: { r: 1, w: 1, ai: 0 } },
+      tk: [{ by: 'u1', nm: '민준', t: t - 3600e3 }, { by: 'u2', nm: 'jun', t: t - 60e3 }, { by: 'u3', nm: '아빠폰', t: t - 30e3 }] })); });
+  page.errs = [];
+  await page.evaluate(() => __T.permSheet(__T.planAll().find(x => x.id === 'pmrg1'), () => {})); await sleep(700);
+  const n0 = await page.$$eval('.pm-tb tbody tr', trs => trs.length);
+  await page.click('.pm-tb tr:has-text("jun") .pm-tnb'); await sleep(400);
+  await page.click('button:has-text("jun = 민준")'); await sleep(600);
+  await page.evaluate(() => document.querySelectorAll('.sheet-bg').forEach(b => { if (/안 됐어요/.test(b.innerText)) b.remove(); }));
+  const rows = await page.$$eval('.pm-tb tbody tr', trs => trs.map(tr => tr.innerText.replace(/\s+/g, ' ')));
+  ok(rows.length === n0 - 1, '묶으면 한 줄이 줄어야 해요 ' + JSON.stringify(rows));
+  ok(rows.some(r => /민준/.test(r) && /기기 2대/.test(r) && /묶음/.test(r)), "'민준 · 기기 2대 · 묶음' 줄이 없어요 " + JSON.stringify(rows));
+  let mem = await page.evaluate(() => __T.planAll().find(x => x.id === 'pmrg1').mem);
+  ok(!mem.some(m => m.n === 'jun') && mem.find(m => m.n === '민준').from === '서울', "함께 가는 사람에서 jun이 민준으로 합쳐져야 해요(빈칸 채움) " + JSON.stringify(mem));
+  // 주인 다른 기기도 주인과 묶기
+  await page.click('.pm-tb tr:has-text("아빠폰") .pm-tnb'); await sleep(400);
+  await page.click('button:has-text("(주인)")'); await sleep(600);
+  await page.evaluate(() => document.querySelectorAll('.sheet-bg').forEach(b => { if (/안 됐어요/.test(b.innerText)) b.remove(); }));
+  ok(/주인 · 기기 2대/.test(await page.innerText('.pm-tb tr.own')), '주인 줄이 기기 2대가 돼야 해요');
+  ok(!(await page.$('.pm-tb tr:has-text("아빠폰")')), '아빠폰 줄은 주인 줄로 들어가야 해요');
+  // 묶음 풀기
+  await page.click('.pm-tb tr:has-text("민준") .pm-tnb'); await sleep(400);
+  await page.click('button:has-text("묶음 풀기")'); await sleep(600);
+  await page.evaluate(() => document.querySelectorAll('.sheet-bg').forEach(b => { if (/안 됐어요/.test(b.innerText)) b.remove(); }));
+  ok(await page.$('.pm-tb tr:has-text("jun")'), '묶음을 풀면 jun 줄이 다시 나와야 해요');
+  mem = await page.evaluate(() => __T.planAll().find(x => x.id === 'pmrg1').mem);
+  ok(mem.some(m => m.n === 'jun'), '묶음을 풀면 함께 가는 사람에 jun이 돌아와야 해요');
+  noErr(page, '같은 사람 묶기');
+});
+
 await browser.close();
 server.close();
 console.log(`\n결과: 통과 ${pass} · 실패 ${fail}` + (fails.length ? '\n실패: ' + fails.join(', ') : ''));
