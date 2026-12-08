@@ -4920,8 +4920,8 @@ await test('AI 묻기 창 단순 · 비짓재팬웹', async page => {
     __T.ls.set('planMake:pl_ai1', []); __T.planMakeSheet(p); await new Promise(r => setTimeout(r, 300));
     o.chips0 = [...document.querySelectorAll('.sheet-bg:last-child button')].filter(b => /맛집 추천/.test(b.textContent)).some(b => b.offsetParent);
     document.querySelectorAll('.sheet-bg').forEach(x => x.remove());
-    __T.planGuideSheet(p); await new Promise(r => setTimeout(r, 300));
-    const g = document.querySelector('.sheet-bg:last-child .sheet'); o.g = { lim: !!g.querySelector('.ai-lim'), more: !!g.querySelector('[aria-label="더보기"]'), sw: /일정 짜기로/.test(g.innerText) };
+    __T.ls.set('planGuide:pl_ai1', [{ r: 'u', x: '어디야?', t: 1 }, { r: 'a', x: '오사카성 앞', t: 2 }]); __T.planGuideSheet(p); await new Promise(r => setTimeout(r, 300));
+    const g = document.querySelector('.sheet-bg:last-child .sheet'); o.g = { lim: !!g.querySelector('.ai-lim'), more: !!g.querySelector('[aria-label="더보기"]'), sw: /일정 짜기로/.test(g.innerText), chips: [...g.querySelectorAll('button')].some(b => /근처 화장실/.test(b.textContent) && b.offsetParent) };
     document.querySelectorAll('.sheet-bg').forEach(x => x.remove());
     const ids = q => __T.planPrepList(q, null).S.flatMap(S => S.it || []).map(x => x.id);
     o.jp = ids(p).includes('vjw');
@@ -4934,7 +4934,7 @@ await test('AI 묻기 창 단순 · 비짓재팬웹', async page => {
   ok(r.ratio > 0.55, '대화 칸이 창의 절반이 안 돼요 ' + r.ratio);
   ok(r.ai === 0, '고를 곳 없는 답에도 AI 추천 글이 붙어요');
   ok(r.menu, '⋯ 안에 바꾸기·대화 지우기·한계·보내는 정보가 없어요');
-  ok(!r.g.lim && r.g.more && !r.g.sw, '길 안내 창이 예전 모양이에요 ' + JSON.stringify(r.g));
+  ok(!r.g.lim && r.g.more && !r.g.sw && r.g.chips, '길 안내 창: 예전 모양이거나 걸으며 누를 단추가 숨었어요 ' + JSON.stringify(r.g));
   ok(r.jp && !r.cn, '비짓재팬웹: 일본 ' + r.jp + ' · 중국 ' + r.cn);
   noErr(page, 'AI 묻기 창');
 });
