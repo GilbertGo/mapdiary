@@ -3094,7 +3094,7 @@ await test('가볼 곳 · ☆ 담기·추천·붙여 넣기·일차에 넣으면
   ok(/가볼 곳/.test(tab || ''), '날 탭 끝에 가볼 곳 칸: ' + tab);
   const v = await page.evaluate(() => ({ empty: !!document.querySelector('.pw-empty'), rec: [...document.querySelectorAll('.pw-rec .pw-row .gf-nm')].map(x => x.textContent), add: !!document.querySelector('.tv-tl') }));
   ok(v.empty && v.rec.includes('로바다야끼 카쿠레차야') && !v.add, '처음엔 안내 + 근처 추천: ' + JSON.stringify(v));
-  await page.evaluate(() => [...document.querySelectorAll('.pw-rec .pw-row')].find(r => /카쿠레차야/.test(r.textContent)).querySelector('.pw-star').click()); await sleep(500);
+  await page.evaluate(() => [...document.querySelectorAll('.pw-rec .pw-row')].find(r => /카쿠레차야/.test(r.textContent)).querySelector('.pw-st2').click()); await sleep(500);
   const w1 = await page.evaluate(() => ({ W: (__T.planAll()[0].wish || []).map(w => w.n + '#' + w.gid + '/' + w.k), tab: [...document.querySelectorAll('.pn-days button')].pop().textContent, rows: document.querySelectorAll('.pw-wrap > .pw-row').length, pin: document.querySelectorAll('.pw-pin').length }));
   ok(w1.W.join() === '로바다야끼 카쿠레차야#G1/food' && /가볼 곳 1/.test(w1.tab) && w1.rows === 1 && w1.pin >= 1, '☆ 누르면 담기·칸 수·지도 ☆ 핀: ' + JSON.stringify(w1));
   const nm = await page.evaluate(() => __T.wishPasteNames('1. 이치란 도톤보리점\n- 구로몬 시장 (아침)\nhttps://naver.me/x\n구로몬 시장, 551 호라이'));
@@ -3114,7 +3114,9 @@ await test('가볼 곳 · ☆ 담기·추천·붙여 넣기·일차에 넣으면
   for (let i = 0; i < 40 && await page.evaluate(() => __T.PG.ok == null); i++) await sleep(150);
   await page.evaluate(() => [...document.querySelectorAll('.pn-days button')].find(b => /^1일/.test(b.textContent)).click()); await sleep(300);
   await page.evaluate(() => [...document.querySelectorAll('button')].find(b => /\+ 장소 넣기/.test(b.textContent)).click()); await sleep(700);
-  await page.evaluate(() => [...document.querySelectorAll('.pw-rw')].find(r => /호텔 시험/.test(r.textContent)).querySelector('.pw-star').click()); await sleep(400);
+  const one = await page.evaluate(() => ({ plus: document.querySelectorAll('.gf-plus').length, st: [...document.querySelectorAll('.pw-rw')].map(r => r.querySelectorAll('button').length + ':' + r.querySelector('.pw-st2').textContent), how: (document.querySelector('.gf-how') || {}).textContent }));
+  ok(one.plus === 0 && one.st.every(x => x === '2:☆담기') && /누르면/.test(one.how || ''), '판 -536 찾기 창 줄 = 카드 + 글자 있는 ☆ 담기 하나 · 안내 한 줄: ' + JSON.stringify(one));
+  await page.evaluate(() => [...document.querySelectorAll('.pw-rw')].find(r => /호텔 시험/.test(r.textContent)).querySelector('.pw-st2').click()); await sleep(400);
   await page.evaluate(() => [...document.querySelectorAll('.pw-rw .gf-row')].find(r => /카쿠레차야/.test(r.textContent)).click()); await sleep(400);
   await page.evaluate(() => [...document.querySelectorAll('.sheet-bg button')].find(b => /가볼 곳에만 담기/.test(b.textContent)).click()); await sleep(400);
   const W2 = await page.evaluate(() => __T.wishAll(__T.planAll()[0]).map(w => w.n + '/' + w.src).sort());
