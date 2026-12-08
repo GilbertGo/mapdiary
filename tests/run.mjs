@@ -10,7 +10,7 @@ import { chromium } from 'playwright';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const LEAF = path.join(ROOT, 'tests/node_modules/leaflet/dist');
-const EXPOSE = ['GV', 'vidLive', 'uiNewCheck', 'bigNear', 'areaName', 'phStayed', 'cityShort', 'regionOf', 'cityKey', 'tsOwnName', 'momentPick', 'aiPickFor', 'recUpdate', 'sdPairs', 'sdDo', 'sdUndo', 'koHzWrap', 'planWhoTxt', 'planMeMark', 'planBookApply', 'planStayDups', 'PG', 'gShareQuery', 'gKind', 'gPrice', 'pdocSync', 'planMoveUnit', 'planDaySum', 'wishAll', 'wishBack', 'wishPasteNames', 'wishAdd', 'wishShareNames', 'wishSrcOf', 'phMoving', 'vidAuto', 'gvVidUp', 'gvVidUrl', 'vidShrink', 'recapAi', 'revPick', 'askCfg', 'askOpen', 'askReady', 'planAgencyOf', 'planTextStart', 'planBasicParse', 'planImportSheet', 'recvSus', 'galTime', 'tsFixFind', 'tsFixUndo', 'carLike', 'bindFind', 'bindMake', 'bindUndo', 'recDaysSet', 'recapSel', 'recapPlan', 'recapOpen', 'photoBook', 'toast', 'phStarSet', 'phGoneTsOf', 'phBest', 'phPrep', 'phFeat', 'tsFixLine', 'phPickList', 'kanaKo', 'jaRead', 'stayKo', 'famKr', 'postRevName', 'backupSave', 'backupWrite', 'heroFit', 'phEdge', 'phEdgeMake', 'phPreUndo', 'satWire', 'jsAll', 'jsSugs', 'pastTrips', 'albumHeal', 'tsGet', 'tsLoad', 'albumJoin', 'albumJoinUndo', 'joinCands', 'filmAutoSec', 'pfOpen', 'albSugs', 'sugAll', 'tripScanRun', 'pfAlb', 'albumSplitUndo', 'tripFind', 'albumsMergeIn', 'tsLegKind', 'updNote', 'ptSimplify', 'lsRoom', 'trackModesCalc', 'ls', 'lsUse', 'tripGeoThin', 'pfRead', 'pfFind', 'tripHome', 'planNameNear', 'famPick', 'tsDayData', 'addPhotos', 'phDedupe', 'tsSame', 'tripPhotoPick', 'photoDayOf', 'photoAddFiles', 'cloudSync', 'recSig', 'recPack', 'planOwnNear', 'planOwnHero', 'planRealDay', 'planDayOfTs', 'planSeenT', 'planDone', 'tripLocEnd', 'photoReplace', 'photoPlace', 'modeGrid', 'crewGet', 'photoLive', 'icoSvg', 'mateAdd', 'mateList', 'mateDel', 'mateBig', 'origFind', 'origGet', 'origCfg', 'sealRaw', 'openRaw', 'albumDayN', 'dayNameFix', 'albumPlan', 'spotMarkers', 'nmDeclutter', 'gapFill', 'gapUndo', 'trackGaps', 'hzKind', 'planRealSegs', 'tripAutoEnsure', 'albumRoll', 'planPast', 'mapHzArgs', 'destFx', 'cardDistStats', 'trackStats', 'recApply', 'permSheet', 'koNameInfo', 'koPlaceCC', 'koHanjaLoad', 'expWho', 'planAskName', 'permOf', 'permIsV', 'trSet', 'planPhotos', 'filmTripRange', 'filmInset', 'filmAutoStyle', 'photoPut', 'photoDel', 'photoList', 'planSave', 'planDel', 'planAll', 'planMerge', 'errSheet', 'trackAdd', 'trackLoad', 'trackModes', 'flyFlags', 'planCopy', 'planPack', 'planUnpack', 'backupMake', 'backupLoad', 'goneMark', 'recMerge', 'trRoom', 'autoFix', 'autoSt', 'expCalc', 'expGuess', 'decoSync', 'planHeroAll', 'planHeroTake', 'tripMeSync', 'trLocOne', 'trLoginNeed', 'permIsV0', 'ptMake', 'ptOpen', 'ptWallTs', 'ptRoute', 'cRecordSheet', 'filmSplitSel', 'filmSplitAt', 'filmDirector', 'filmPhotoPlace', 'filmAt', 'FILM_STYLES', 'filmAiHero', 'vtGet', 'koHanjaWire', 'filmPath', 'filmCoverG', 'stepDayFeed', 'guestLink', 'guestDrop', 'shrinkImage', 'mapTiles', 'showPhoto', 'galleryOffer', 'stepSample', 'stepShake', 'gapAuto', 'photoPtsFill', 'ptFixDays', 'permAskW'];
+const EXPOSE = ['planMakeSheet', 'planGuideSheet', 'planPrepList', 'GV', 'vidLive', 'uiNewCheck', 'bigNear', 'areaName', 'phStayed', 'cityShort', 'regionOf', 'cityKey', 'tsOwnName', 'momentPick', 'aiPickFor', 'recUpdate', 'sdPairs', 'sdDo', 'sdUndo', 'koHzWrap', 'planWhoTxt', 'planMeMark', 'planBookApply', 'planStayDups', 'PG', 'gShareQuery', 'gKind', 'gPrice', 'pdocSync', 'planMoveUnit', 'planDaySum', 'wishAll', 'wishBack', 'wishPasteNames', 'wishAdd', 'wishShareNames', 'wishSrcOf', 'phMoving', 'vidAuto', 'gvVidUp', 'gvVidUrl', 'vidShrink', 'recapAi', 'revPick', 'askCfg', 'askOpen', 'askReady', 'planAgencyOf', 'planTextStart', 'planBasicParse', 'planImportSheet', 'recvSus', 'galTime', 'tsFixFind', 'tsFixUndo', 'carLike', 'bindFind', 'bindMake', 'bindUndo', 'recDaysSet', 'recapSel', 'recapPlan', 'recapOpen', 'photoBook', 'toast', 'phStarSet', 'phGoneTsOf', 'phBest', 'phPrep', 'phFeat', 'tsFixLine', 'phPickList', 'kanaKo', 'jaRead', 'stayKo', 'famKr', 'postRevName', 'backupSave', 'backupWrite', 'heroFit', 'phEdge', 'phEdgeMake', 'phPreUndo', 'satWire', 'jsAll', 'jsSugs', 'pastTrips', 'albumHeal', 'tsGet', 'tsLoad', 'albumJoin', 'albumJoinUndo', 'joinCands', 'filmAutoSec', 'pfOpen', 'albSugs', 'sugAll', 'tripScanRun', 'pfAlb', 'albumSplitUndo', 'tripFind', 'albumsMergeIn', 'tsLegKind', 'updNote', 'ptSimplify', 'lsRoom', 'trackModesCalc', 'ls', 'lsUse', 'tripGeoThin', 'pfRead', 'pfFind', 'tripHome', 'planNameNear', 'famPick', 'tsDayData', 'addPhotos', 'phDedupe', 'tsSame', 'tripPhotoPick', 'photoDayOf', 'photoAddFiles', 'cloudSync', 'recSig', 'recPack', 'planOwnNear', 'planOwnHero', 'planRealDay', 'planDayOfTs', 'planSeenT', 'planDone', 'tripLocEnd', 'photoReplace', 'photoPlace', 'modeGrid', 'crewGet', 'photoLive', 'icoSvg', 'mateAdd', 'mateList', 'mateDel', 'mateBig', 'origFind', 'origGet', 'origCfg', 'sealRaw', 'openRaw', 'albumDayN', 'dayNameFix', 'albumPlan', 'spotMarkers', 'nmDeclutter', 'gapFill', 'gapUndo', 'trackGaps', 'hzKind', 'planRealSegs', 'tripAutoEnsure', 'albumRoll', 'planPast', 'mapHzArgs', 'destFx', 'cardDistStats', 'trackStats', 'recApply', 'permSheet', 'koNameInfo', 'koPlaceCC', 'koHanjaLoad', 'expWho', 'planAskName', 'permOf', 'permIsV', 'trSet', 'planPhotos', 'filmTripRange', 'filmInset', 'filmAutoStyle', 'photoPut', 'photoDel', 'photoList', 'planSave', 'planDel', 'planAll', 'planMerge', 'errSheet', 'trackAdd', 'trackLoad', 'trackModes', 'flyFlags', 'planCopy', 'planPack', 'planUnpack', 'backupMake', 'backupLoad', 'goneMark', 'recMerge', 'trRoom', 'autoFix', 'autoSt', 'expCalc', 'expGuess', 'decoSync', 'planHeroAll', 'planHeroTake', 'tripMeSync', 'trLocOne', 'trLoginNeed', 'permIsV0', 'ptMake', 'ptOpen', 'ptWallTs', 'ptRoute', 'cRecordSheet', 'filmSplitSel', 'filmSplitAt', 'filmDirector', 'filmPhotoPlace', 'filmAt', 'FILM_STYLES', 'filmAiHero', 'vtGet', 'koHanjaWire', 'filmPath', 'filmCoverG', 'stepDayFeed', 'guestLink', 'guestDrop', 'shrinkImage', 'mapTiles', 'showPhoto', 'galleryOffer', 'stepSample', 'stepShake', 'gapAuto', 'photoPtsFill', 'ptFixDays', 'permAskW'];
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.json': 'application/json', '.webmanifest': 'application/json', '.txt': 'text/plain; charset=utf-8' };
 
 // 저장소를 /mapdiary/ 주소로 띄움 (GitHub Pages와 같은 모양)
@@ -4898,6 +4898,45 @@ await test('여행 계획 · 여행 정보·장소 창에 갔다 돌아오면 �
   r = await page.evaluate(() => ({ y: scrollY, sh: !!document.querySelector('.sheet-bg') }));
   if (r.y > 5 || r.sh) throw new Error('처음 열기인데 ' + JSON.stringify(r));
   noErr(page, '계획 돌아오기');
+});
+
+// ─── 판 -537: AI에게 묻기 창은 대화가 주인 (사용자 'MPD 챗봇기능 불편하다. 화면이 복잡해서') · 일본 계획엔 비짓재팬웹 ───
+await test('AI 묻기 창 단순 · 비짓재팬웹', async page => {
+  await page.goto(BASE + '?my=1'); await sleep(1500);
+  const r = await page.evaluate(async () => {
+    document.querySelectorAll('.sheet-bg').forEach(x => x.remove());
+    __T.ls.set('claudeKey', 'sk-test');
+    const p = { id: 'pl_ai1', name: '오사카 3일', start: '2026-12-11', nd: 3, it: [{ id: 'i1', d: 0, t: '10:00', n: '오사카성', k: 'spot', lat: 34.687, lng: 135.526 }] };
+    __T.planSave(p);
+    __T.ls.set('planMake:pl_ai1', [{ r: 'u', x: '3일차 짜 줘', t: 1 }, { r: 'a', x: '이렇게 해 보세요', items: [], ch: [], t: 2 }, { r: 'u', x: '공항 얼마나 걸려?', t: 3 }, { r: 'a', x: '40분쯤이에요', t: 4 }]);
+    __T.planMakeSheet(p); await new Promise(r => setTimeout(r, 400));
+    const sh = document.querySelector('.sheet-bg:last-child .sheet'), txt = sh.innerText;
+    const list = [...sh.children].find(c => c.scrollHeight && /40분쯤/.test(c.textContent) && c.children.length >= 4);
+    const chips = [...sh.querySelectorAll('button')].filter(b => /맛집 추천/.test(b.textContent)).some(b => b.offsetParent);
+    const o = { lim: !!sh.querySelector('.ai-lim'), shl: !!sh.querySelector('.ai-sh'), sw: /길 안내로/.test(txt), sends: /예약번호는 안 보내요/.test(txt), chips, ratio: list ? list.getBoundingClientRect().height / sh.getBoundingClientRect().height : 0, ai: (txt.match(/AI 추천 · 일반 지식/g) || []).length };
+    sh.querySelector('[aria-label="더보기"]').click(); await new Promise(r => setTimeout(r, 300));
+    const m = document.querySelector('.sheet-bg:last-child').innerText; o.menu = ['길 안내로 바꾸기', '대화 지우기', 'AI가 못 하는 것', '예약번호는 안 보내요'].every(w => m.includes(w));
+    document.querySelectorAll('.sheet-bg').forEach(x => x.remove());
+    __T.ls.set('planMake:pl_ai1', []); __T.planMakeSheet(p); await new Promise(r => setTimeout(r, 300));
+    o.chips0 = [...document.querySelectorAll('.sheet-bg:last-child button')].filter(b => /맛집 추천/.test(b.textContent)).some(b => b.offsetParent);
+    document.querySelectorAll('.sheet-bg').forEach(x => x.remove());
+    __T.planGuideSheet(p); await new Promise(r => setTimeout(r, 300));
+    const g = document.querySelector('.sheet-bg:last-child .sheet'); o.g = { lim: !!g.querySelector('.ai-lim'), more: !!g.querySelector('[aria-label="더보기"]'), sw: /일정 짜기로/.test(g.innerText) };
+    document.querySelectorAll('.sheet-bg').forEach(x => x.remove());
+    const ids = q => __T.planPrepList(q, null).S.flatMap(S => S.it || []).map(x => x.id);
+    o.jp = ids(p).includes('vjw');
+    o.cn = ids({ id: 'pl_ai2', name: '장가계', start: '2026-12-11', nd: 3, it: [{ id: 'c1', d: 0, n: '천문산', k: 'spot', lat: 29.05, lng: 110.48 }] }).includes('vjw');
+    return o;
+  });
+  ok(!r.lim && !r.shl && !r.sw && !r.sends, '창 위·아래에 고정 안내가 남아 있어요 ' + JSON.stringify(r));
+  ok(!r.chips, '대화가 있는데 추천 단추 줄이 보여요');
+  ok(r.chips0, '빈 대화에 추천 단추 줄이 안 보여요');
+  ok(r.ratio > 0.55, '대화 칸이 창의 절반이 안 돼요 ' + r.ratio);
+  ok(r.ai === 0, '고를 곳 없는 답에도 AI 추천 글이 붙어요');
+  ok(r.menu, '⋯ 안에 바꾸기·대화 지우기·한계·보내는 정보가 없어요');
+  ok(!r.g.lim && r.g.more && !r.g.sw, '길 안내 창이 예전 모양이에요 ' + JSON.stringify(r.g));
+  ok(r.jp && !r.cn, '비짓재팬웹: 일본 ' + r.jp + ' · 중국 ' + r.cn);
+  noErr(page, 'AI 묻기 창');
 });
 
 await browser.close();
