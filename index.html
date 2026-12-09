@@ -3103,7 +3103,7 @@ function showPhoto(p, list, cover) {
     try { vid.pause(); } catch {}
     if (url) URL.revokeObjectURL(url); url = r.blob ? URL.createObjectURL(r.blob) : null; sc = 1; tx = ty = 0;
     if (isVid(r)) { img.style.display = 'none'; img.removeAttribute('src'); vid.style.display = ''; vid.poster = r.thumb || ''; vid.onerror = null;
-      if (url) vid.src = url; else if (r._vs) { vid.src = gvVidUrl(r); vid.onerror = () => { if (all[i] === r) failSheet('동영상을 열지 못했어요', '인터넷이 끊겼거나, 보낸 사람이 이 동영상을 지웠어요.', ['인터넷 연결을 확인하고 다시 눌러 주세요']); }; vid.play().catch(() => {}); } else vid.removeAttribute('src'); }   // 판 -504 받은 링크 동영상은 바로 스트리밍
+      if (url) vid.src = url; else if (r._vs) { vid.src = gvVidUrl(r); vid.onerror = () => { if (all[i] === r) failSheet('동영상을 열지 못했어요', GV ? '인터넷이 끊겼거나, 보낸 사람이 이 동영상을 지웠어요.' : '이 동영상은 클라우드에 있어서 인터넷이 있어야 볼 수 있어요.', ['인터넷 연결을 확인하고 다시 눌러 주세요']); }; vid.play().catch(() => {}); } else vid.removeAttribute('src'); }   // 판 -504 받은 링크 동영상은 바로 스트리밍
     else { vid.style.display = 'none'; vid.removeAttribute('src'); img.style.display = ''; img.src = url; apply(false);
       if (GV && r._o && !r._big) origGet(r).then(b => { if (b && all[i] === r) { if (url) URL.revokeObjectURL(url); url = URL.createObjectURL(b); img.src = url; } }).catch(() => {}); }   // 판 -399 받은 사람은 원본으로
     cap.textContent = `${all.length > 1 ? `${i + 1} / ${all.length} · ` : ''}${isVid(r) ? `동영상 ${fmtVidDur(r.dur)} · ` : ''}${fmtClock(r.ts)}`;
@@ -4802,7 +4802,7 @@ function locAsk(cb, force) {
   LOC_CBS = [cb];
   let mo = null;
   const done = yes => { if (!LOC_CBS) return; try { mo && mo.disconnect(); } catch {} const cs = LOC_CBS || []; LOC_CBS = null; sb.remove();
-    if (yes) { ls.set('locOk', Date.now()); if (!ls.get('stepAsked', false)) setTimeout(() => { try { stepDaySample(true); } catch {} }, 4000); }
+    if (yes) { ls.set('locOk', Date.now()); setTimeout(() => dispatchEvent(new Event('md-loc-ok')), 0); if (!ls.get('stepAsked', false)) setTimeout(() => { try { stepDaySample(true); } catch {} }, 4000); }
     else { try { sessionStorage.setItem('locLater', '1'); } catch {} }
     cs.forEach(f => { try { f(yes); } catch {} }); };
   const sb = el('div', { class: 'sheet-bg loc-intro', style: 'z-index:4900' });
@@ -4811,7 +4811,7 @@ function locAsk(cb, force) {
     el('ul', { style: 'margin:0;padding-left:20px;font-size:15px;line-height:1.6' },
       el('li', { text: '기록하는 동안, 그리고 자동 기록이 켜져 있으면 MPD를 켜 둔 동안 다닌 길을 저절로 기록해요.' }),
       el('li', { text: '화면을 꺼도 알림 줄에 “기록 중”을 띄워 두고 계속 기록해요.' }),
-      el('li', { text: '위치는 이 휴대폰에만 남아요. 링크를 보내거나 로그인해 맞출 때만 올라가요.' }),
+      el('li', { text: '다닌 길은 이 휴대폰에만 남아요. 링크를 보내거나 로그인해 맞출 때만 올라가요. 장소 이름·날씨·길찾기·지도를 위해 대략 위치를 지도 서비스에 물어봐요.' }),
       el('li', { text: '걸음 수를 세려고 “신체 활동” 권한도 물어요.' })),
     el('div', { class: 'sub', style: 'font-size:13px' }, '자동 기록은 나 → 자동 기록에서 끌 수 있어요 · ',
       el('a', { href: APP_BASE + 'privacy.html', target: '_blank', rel: 'noopener', text: '개인정보 처리방침' })),
@@ -5091,8 +5091,8 @@ async function guestPut(g, prog) {
   for (const [id, q] of Object.entries(st.ph)) if (!keep.has(id)) { for (let i = 0; i < (q.n || 1); i++) try { await fsDel(`rooms/${st.r}/p/${q.h}_${i}`); } catch {}
     if (os.og && os.og[id] === 1) { await origDel(st.r, q.h); delete os.og[id]; origSave(st.r, os); } delete st.ph[id]; }   // 판 -399: 지운 사진은 원본 창구에서도
   // 판 -504 동영상: 지운 것은 창고에서도 지우고, 올린 것만 본문에(올리기는 뒤에서 gvVidUp)
-  const vds = st.phOn ? (await photoList(t)).filter(p => p.v && p.blob) : [], vkeep = new Set(vds.map(p => String(p.id)));
-  for (const [id, q] of Object.entries(st.vd || {})) if (!vkeep.has(id)) { if (q && q.vs) try { await vidStore('DELETE', q.vs); } catch {} delete st.vd[id]; }
+  const vds = st.phOn ? (await photoList(t)).filter(p => p.v && (p.blob || /^u\//.test(p._vs || ''))) : [], vkeep = new Set(vds.map(p => String(p.id)));   // 판 -539: 클라우드에서 받은 동영상(창고 주소)도
+  for (const [id, q] of Object.entries(st.vd || {})) if (!vkeep.has(id)) { if (q && q.vs && /^gv\//.test(q.vs)) try { await vidStore('DELETE', q.vs); } catch {} delete st.vd[id]; }   // 내 클라우드 동영상(u/)은 링크에서만 빼고 파일은 그대로
   const todo = phs.filter(p => !st.ph[String(p.id)]); let n = 0;
   for (const p of todo) {
     if (prog) prog(++n, todo.length);
@@ -5345,7 +5345,7 @@ function mateSection(t) {
 // 내가 그 기록을 열 때: 보낸 링크가 있고 바뀐 게 있으면 조용히 같은 링크에 다시 올려요
 async function guestAuto(t) {
   const st = (ls.get('guestLinks', {}) || {})[t]; if (!st || !navigator.onLine) return;
-  setTimeout(async () => { try { const phs = st.phOn ? (await photoList(t)).filter(p => p.blob) : []; if (guestSig(t, phs) === st.sig) { if (phs.some(p => p.v && !(st.vd && st.vd[String(p.id)]))) gvVidUp(t).catch(() => {}); return; } await guestLink({ t, hide: st.hide, ph: st.phOn }); } catch {} }, 4000);
+  setTimeout(async () => { try { const phs = st.phOn ? (await photoList(t)).filter(p => p.blob || (p.v && /^u\//.test(p._vs || ''))) : []; if (guestSig(t, phs) === st.sig) { if (phs.some(p => p.v && !(st.vd && st.vd[String(p.id)]))) gvVidUp(t).catch(() => {}); return; } await guestLink({ t, hide: st.hide, ph: st.phOn }); } catch {} }, 4000);
 }
 // 기록을 지우면 보낸 링크도 서버에서 지워요(본문·사진 모두)
 async function guestDrop(t) {
@@ -6817,53 +6817,58 @@ function cloudDiag(o) { try { if (LAB_QUIET || !navigator.onLine) return; cloudD
 // 목록: users/{uid}/vid/{사진id} = {t,ts,lat,lng,dur,z,vt,p(창고 주소),th(첫 장면),m,star,ots,gs,mv} · 목차 x/vidx = {사진id: 기록id}
 // 올리기: 와이파이·컴퓨터에서만(gvVidNet), 250MB까지, 기록 중인 기록은 끝난 뒤. 이 기기 cloudVid = {사진id: 창고 주소}
 // 받기: 이 기기에 없는 동영상은 파일을 통째로 받지 않고 창고 주소(_vs)로 바로 재생해요(받은 링크와 같은 길 — 창고에 CORS가 없어 fetch로는 못 받음)
-const CV_MAX = 250 * 1048576;
+const CV_MAX = 249 * 1048576;   // 창고 규칙 250MB 미만
 var vidUpN = 0, vidDownN = 0;
 async function cvStore(method, path, body, ct) {
   const tok = await cloudUser.getIdToken();
   const u = method === 'POST' ? `${VID_ST}?uploadType=media&name=${encodeURIComponent(path)}` : `${VID_ST}/${encodeURIComponent(path)}`;
-  const r = await fetch(u, { method, headers: Object.assign({ Authorization: 'Firebase ' + tok }, body ? { 'content-type': ct || 'application/octet-stream' } : {}), body });
-  if (!r.ok && !(method === 'DELETE' && r.status === 404)) throw new Error('창고 ' + r.status);
+  const ac = new AbortController(), to = setTimeout(() => ac.abort(), 60000 + (body && body.size ? body.size / 150 : 0));   // 판 -539 점검자: 멈춘 올리기가 맞추기를 붙잡지 않게(150KB/초 기준 + 1분)
+  try { const r = await fetch(u, { method, signal: ac.signal, headers: Object.assign({ Authorization: 'Firebase ' + tok }, body ? { 'content-type': ct || 'application/octet-stream' } : {}), body });
+    if (!r.ok && !(method === 'DELETE' && r.status === 404)) throw new Error('창고 ' + r.status); } finally { clearTimeout(to); }
 }
 const cvMeta = (r, t, p) => JSON.stringify({ t, ts: r.ts, lat: r.lat, lng: r.lng, dur: r.dur || 0, z: r.blob ? r.blob.size : (r.z || 0), vt: String((r.blob && r.blob.type) || r.vt || 'video/mp4').split(';')[0], p,
   th: String(r.thumb || '').length < 400000 ? r.thumb || '' : '', m: r.m, ...(r.gs ? { gs: 1 } : {}), ...(r.mv ? { mv: 1 } : {}), ...(r.star ? { star: 1 } : {}), ...(+r.ots ? { ots: +r.ots } : {}) });
 async function cloudVids(local, live) {
   const R = { up: 0, down: 0, wait: 0, big: 0 }, uid = cloudUser.uid;
-  let idx = {}; try { idx = JSON.parse(await cGet('x/vidx') || '{}') || {}; } catch {}
-  if (!idx || typeof idx !== 'object' || Array.isArray(idx)) idx = {};
-  const sent = ls.get('cloudVid', {}) || {}; let ch = false;
-  // 지운 동영상·지운 기록의 동영상은 창고와 목록에서도 지워요(되살아나지 않게)
-  for (const [pid, t] of Object.entries(idx)) {
-    if (!(phIsGone(pid) || isGone(t))) continue;
+  const readIdx = async () => { try { const o = JSON.parse(await cGet('x/vidx') || '{}'); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch { return {}; } };
+  const idx = await readIdx(), add = {}, del = new Set();
+  const sent = ls.get('cloudVid', {}) || {};
+  const saveIdx = async () => { if (!Object.keys(add).length && !del.size) return;   // 다른 기기가 그새 쓴 목차와 합쳐서 써요(서로 덮어 빠지지 않게)
+    const cur = await readIdx(); Object.assign(cur, add); del.forEach(k => delete cur[k]); await cPut('x/vidx', JSON.stringify(cur)); Object.keys(add).forEach(k => delete add[k]); del.clear(); };
+  // 지운 동영상(묘비)만 창고와 목록에서도 지워요. 기록이 지워졌다는 것만으로는 안 지움(합치기로 다른 기록에 옮겨 갔을 수 있어서 — 판 -539 점검자 1번)
+  for (const pid of Object.keys(idx)) {
+    if (!phIsGone(pid)) continue;
     let p = sent[pid]; if (!p) { try { const m = JSON.parse(await cGet(`vid/${pid}`) || 'null'); p = m && m.p; } catch {} }
-    try { if (p) await cvStore('DELETE', p); await cfetch(`vid/${pid}`, { method: 'DELETE' }); delete idx[pid]; delete sent[pid]; ch = true; } catch {}
+    try { if (p && String(p).startsWith(`u/${uid}/`)) await cvStore('DELETE', p); await cfetch(`vid/${pid}`, { method: 'DELETE' }); del.add(pid); delete idx[pid]; delete sent[pid]; } catch {}
   }
   const mineV = new Map(); for (const t of local) { if (t === live) continue; for (const r of await photoList(t)) if (r.v) mineV.set(String(r.id), r); }
-  // 받기: 다른 기기에서 올린 동영상(이 기기에 그 기록은 있는데 동영상이 없을 때)
+  // 받기: 다른 기기에서 올린 동영상(이 기기에 그 기록은 있는데 동영상이 없을 때). 파일 없는 동영상은 목록이 가리키는 기록을 따라가요(옮긴 쪽은 파일 가진 기기)
   for (const [pid, t] of Object.entries(idx)) {
-    if (mineV.has(pid) || !local.has(t) || t === live || phIsGone(pid) || isGone(t)) continue;
+    if (!local.has(t) || t === live || phIsGone(pid) || isGone(t)) continue;
+    const have = mineV.get(pid);
+    if (have && (have.blob || have.t === t)) continue;
     try { const m = JSON.parse(await cGet(`vid/${pid}`) || 'null'); if (!m || !/^u\//.test(String(m.p || ''))) continue;
       await photoPut({ id: pid, t, ts: +m.ts || 0, lat: num(m.lat), lng: num(m.lng), v: 1, dur: +m.dur || 0, z: +m.z || 0, vt: String(m.vt || 'video/mp4'), _vs: String(m.p),
         thumb: /^data:image\//.test(m.th || '') ? m.th : '', ...(m.gs ? { gs: 1 } : {}), ...(m.mv ? { mv: 1 } : {}), ...(m.star ? { star: 1 } : {}), ...(+m.ots ? { ots: +m.ots } : {}), m: typeof m.m === 'string' ? m.m.slice(0, 80) : undefined });
-      sent[pid] = String(m.p); R.down++; } catch {}
+      sent[pid] = String(m.p); if (!have) R.down++; mineV.delete(pid); } catch {}
   }
-  // 올리기: 이 기기에만 있는 동영상(와이파이일 때). 다른 날로 옮긴 동영상은 목록의 기록만 고쳐요
+  // 올리기: 파일을 가진 기기만. 이미 올린 것(sent)은 다시 올리지 않고 목록만 맞춰요(다른 날로 옮김·목록에서 빠짐·문서 쓰기 실패)
   const net = gvVidNet() && navigator.onLine;
   for (const [pid, r] of mineV) {
-    const t = r.t;
-    if (idx[pid]) { if (idx[pid] !== t && sent[pid]) { try { await cPut(`vid/${pid}`, cvMeta(r, t, sent[pid])); idx[pid] = t; ch = true; } catch {} } continue; }
     if (!r.blob) continue;
+    const t = r.t;
+    if (sent[pid]) { if (idx[pid] !== t) { try { await cPut(`vid/${pid}`, cvMeta(r, t, sent[pid])); add[pid] = t; idx[pid] = t; } catch {} } continue; }
+    if (idx[pid]) continue;   // 다른 기기(같은 파일)가 이미 올림
     if (r.blob.size > CV_MAX) { R.big++; continue; }
     if (!net) { R.wait++; continue; }
     cloudProgSet(`맞추는 중… 동영상 ${R.up + 1}개째 올리는 중`);
-    try { const p = `u/${uid}/v/${rid(18)}`;
-      await cvStore('POST', p, r.blob, String(r.blob.type || 'video/mp4').split(';')[0]);
-      await cPut(`vid/${pid}`, cvMeta(r, t, p));
-      sent[pid] = p; idx[pid] = t; ch = true; R.up++; ls.set('cloudVid', sent);
-      if (R.up % 5 === 0) await cPut('x/vidx', JSON.stringify(idx));   // 중간에 끊겨도 받은 쪽이 알게
-    } catch (e) { R.wait++; try { window.mpdErr && window.mpdErr('☁ 동영상 올리기 못 함: ' + String(e && e.message || e).slice(0, 60)); } catch {} if (/창고 40[13]/.test(String(e && e.message))) break; }
+    const p = `u/${uid}/v/${rid(18)}`;
+    try { await cvStore('POST', p, r.blob, String(r.blob.type || 'video/mp4').split(';')[0]); }
+    catch (e) { R.wait++; try { window.mpdErr && window.mpdErr('☁ 동영상 올리기 못 함: ' + String(e && e.message || e).slice(0, 60)); } catch {} if (/창고 40[13]/.test(String(e && e.message))) break; continue; }
+    sent[pid] = p; ls.set('cloudVid', sent);   // 파일이 올라가자마자 적어요(문서 쓰기가 실패해도 다음엔 다시 올리지 않고 목록만)
+    try { await cPut(`vid/${pid}`, cvMeta(r, t, p)); add[pid] = t; idx[pid] = t; R.up++; if (R.up % 5 === 0) await saveIdx(); } catch {}
   }
-  if (ch) await cPut('x/vidx', JSON.stringify(idx));
+  await saveIdx();
   ls.set('cloudVid', sent);
   return R;
 }
@@ -6896,7 +6901,7 @@ async function cloudSync(quiet) {
     { const RG = goneAll(), rgCl = ls.get('recGoneCl', {}) || {};
       for (const id of Object.keys(RG)) {
         if (id === live) continue;
-        if (localStorage.getItem('track:' + id) != null) await recWipe(id);
+        if (localStorage.getItem('track:' + id) != null) await recWipe(id, true);
         if (!rgCl[id]) { try { await cfetch(`recs/${id}`, { method: 'DELETE' }); rgCl[id] = 1; delete sig[id]; } catch {} }
       }
       ls.set('recGoneCl', rgCl); }
@@ -6973,11 +6978,13 @@ async function cloudSync(quiet) {
     const mine1 = JSON.stringify({ albums: albumsLoad(), rooms: ls.get('rooms', []), myPosts: ls.get('myPosts', []), nick: ls.get('nick', ''), plans: planAll(), planGone: ls.get('planGone', {}), planInto: ls.get('planInto', {}), planAlive: ls.get('planAlive', {}), planHero: planHeroAll(), phGone: phGoneAll(), phGoneTs: phGoneTsAll(), recGone: goneAll(), tripMe: TM.up, me: { nick: ls.get('nick', ''), bio: ls.get('myBio', ''), ph: ls.get('myPhoto', ''), at: ls.get('myAt', 0) } });
     oneLen = mine1.length; stage = '모음 올리기'; if (mine1 !== oneR) await cPut('x/one', mine1);
     try { dcGot = await decoSync(cGet, cPut); } catch {}
-    stage = '동영상'; let VR = { up: 0, down: 0, wait: 0, big: 0 }; try { VR = await cloudVids(local, live); } catch (e) { try { window.mpdErr && window.mpdErr('☁ 동영상 맞추기: ' + String(e && e.message || e).slice(0, 80)); } catch {} }   // 판 -539
     try { await pdocSync(cGet, cPut); } catch (e) { try { window.mpdErr && window.mpdErr('예약 캡처 맞추기: ' + String(e && e.message || e).slice(0, 80)); } catch {} }   // 판 -532: 예약 캡처도 내 기기끼리   // 판 -323: 첫 화면 꾸미기·바탕 사진도 같은 계정이면 다른 기기(PC)에 (사진이 커서 x/one과 따로)
     ls.set('cloudSig', sig); ls.set('cloudPh', phSent); ls.set('cloudAt', Date.now());
     const mine = [...local].filter(id => id !== live), inCloud = mine.filter(id => sig[id]).length;
-    ls.set('cloudLast', { at: Date.now(), ok: 1, n: mine.length, c: inCloud, bad, why: why.slice(0, 40), ph: Object.keys(phSent).length, vd: Object.keys(ls.get('cloudVid', {}) || {}).length, vw: VR.wait, vb: VR.big });
+    const last0 = { at: Date.now(), ok: 1, n: mine.length, c: inCloud, bad, why: why.slice(0, 40), ph: Object.keys(phSent).length, vd: Object.keys(ls.get('cloudVid', {}) || {}).length };
+    ls.set('cloudLast', last0); document.dispatchEvent(new Event('md-cloud'));   // 기록·사진은 여기서 ✅ — 동영상은 그다음(판 -539)
+    stage = '동영상'; let VR = { up: 0, down: 0, wait: 0, big: 0 }; try { VR = await cloudVids(local, live); } catch (e) { try { window.mpdErr && window.mpdErr('☁ 동영상 맞추기: ' + String(e && e.message || e).slice(0, 80)); } catch {} }   // 판 -539
+    ls.set('cloudLast', Object.assign(last0, { vd: Object.keys(ls.get('cloudVid', {}) || {}).length, vw: VR.wait, vb: VR.big }));
     vidUpN = VR.up; vidDownN = VR.down;
     cloudDiag({ ok: 1, oneKB: Math.round(oneLen / 1024), oneSame: mine1 === oneR ? 1 : 0, remotePlans: Array.isArray(one.plans) ? one.plans.length : -1, remoteMeAt: one.me && +one.me.at || 0, cMe: one.tripMe && String(one.tripMe.id || '').slice(-4) || '', cOwn: one.tripMe && +one.tripMe.own || 0, tmTook, up, down, bad });
   } catch (e) { ls.set('cloudSig', sig); ls.set('cloudPh', phSent); cloudBusy = false;
@@ -7161,51 +7168,74 @@ function cloudCard() {
 // ---------- 🗑 계정과 클라우드 자료 지우기 (판 -539, 공개 전 점검 · 플레이 '앱 안에서 계정 지우기' 규칙) ----------
 // 클라우드에 올린 것(기록·사진·동영상 파일·여행 계획·꾸미기·예약 캡처 = users/{uid}의 recs·ph·vid·x)과 로그인 계정을 지워요.
 // 이 휴대폰에 있는 기록은 그대로 두고, 로그아웃만 해요. 하나라도 못 지우면 계정은 그대로 두고 '안 됐어요' 창(다시 누르면 남은 것만)
-function acctDelSheet() {
+const jwtAuthAt = tok => { try { const b = tok.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'); return (+JSON.parse(atob(b + '==='.slice((b.length + 3) % 4))).auth_time || 0) * 1000; } catch { return 0; } };
+async function acctDelSheet() {
   if (!cloudUser) { toast('먼저 로그인해 주세요 · 로그인한 계정만 지울 수 있어요'); return; }
   const via = (cloudUser.providerData || []).some(x => /kakao/.test(x.providerId || '')) || cloudUser.via === 'kakao' ? '카카오' : '구글';
-  const msg = el('div', { class: 'sub', style: 'min-height:1.2em' });
   const sb = el('div', { class: 'sheet-bg', style: 'z-index:4900', onclick: ev => { if (ev.target === sb && !go.disabled) sb.remove(); } });
+  // 계정 지우기는 '방금 로그인'이어야 돼요(Firebase 보안). 오래된 로그인이면 먼저 다시 로그인 → 돌아오면 이 창이 다시 떠요(판 -539 점검자 3번)
+  let fresh = false; try { fresh = Date.now() - jwtAuthAt(await cloudUser.getIdToken()) < 4 * 60000; } catch {}
+  if (!fresh) {
+    const go = el('button', { class: 'btn primary full', type: 'button', text: `${via}로 다시 로그인하기`, onclick: () => { sb.remove(); ls.set('acctDelWant', Date.now()); Promise.resolve(cloudLogin(via === '카카오' ? 'kakao' : 'google')).then(() => document.dispatchEvent(new Event('md-cloud'))); } });   // 로그아웃하지 않고 같은 계정으로 다시(새 로그인 시각) — 로그아웃하면 맞춘 표시가 지워져 다 다시 올라가서
+    sb.append(el('div', { class: 'sheet', role: 'dialog', 'aria-label': '계정과 클라우드 자료 지우기' },
+      el('h2', { text: '계정과 클라우드 자료 지우기' }),
+      el('p', { style: 'margin:0', text: '본인인지 확인하려고 한 번 더 로그인해 주세요. 로그인하고 돌아오면 지우기 창이 바로 떠요.' }),
+      go, el('button', { class: 'btn line full', type: 'button', text: '그만두기', onclick: () => sb.remove() })));
+    document.body.append(sb); return;
+  }
+  const msg = el('div', { class: 'sub', style: 'min-height:1.2em' });
   const go = el('button', { class: 'btn full', type: 'button', style: 'background:var(--alert-ink,#C0392B);color:#fff', text: '지우기', onclick: async () => {
+    if (cloudBusy) { msg.textContent = '지금 맞추는 중이에요 · 끝난 뒤 다시 눌러 주세요'; return; }
     go.disabled = true; no.disabled = true; go.textContent = '지우는 중…';
     try { await acctDel(t => { msg.textContent = t; }); sb.remove(); toast('계정과 클라우드 자료를 지웠어요 · 이 휴대폰 기록은 그대로예요', 0, 6000); document.dispatchEvent(new Event('md-cloud')); }
-    catch (e) { sb.remove(); failSheet('계정을 다 지우지 못했어요', String(e && e.message || e).slice(0, 80), ['인터넷을 확인하고 다시 눌러 주세요(지운 것은 빼고 남은 것만 지워요)', `안 되면 ${DEV_MAIL}로 지워 달라고 보내 주세요`]); }
+    catch (e) { sb.remove(); const old = /CREDENTIAL_TOO_OLD|TOKEN_EXPIRED|40[01]/.test(String(e && e.message));
+      failSheet('계정을 다 지우지 못했어요', old ? '로그인한 지 오래돼서 계정 지우기가 막혔어요(올린 자료는 지웠고, 다시 올라가지 않게 이 휴대폰은 로그아웃했어요)' : String(e && e.message || e).slice(0, 80),
+        old ? ['나 → 로그인으로 다시 로그인한 뒤 바로 “계정과 클라우드 자료 지우기”를 눌러 주세요', `안 되면 ${DEV_MAIL}로 지워 달라고 보내 주세요`] : ['인터넷을 확인하고 다시 눌러 주세요(지운 것은 빼고 남은 것만 지워요)', `안 되면 ${DEV_MAIL}로 지워 달라고 보내 주세요`]); }
   } });
   const no = el('button', { class: 'btn line full', type: 'button', text: '그만두기', onclick: () => sb.remove() });
   sb.append(el('div', { class: 'sheet', role: 'alertdialog', 'aria-label': '계정과 클라우드 자료 지우기' },
     el('h2', { text: '계정과 클라우드 자료 지우기' }),
     el('p', { style: 'margin:0', text: `${via} 로그인(${cloudWho(cloudUser)})으로 클라우드에 올린 기록·사진·동영상·여행 계획이 모두 지워지고, 로그인 계정도 없어져요. 되돌릴 수 없어요.` }),
-    el('p', { class: 'sub', style: 'margin:0', text: '이 휴대폰에 있는 기록·사진은 그대로 남아요. 보낸 링크는 그 기록을 지우면 같이 지워져요.' }),
+    el('p', { class: 'sub', style: 'margin:0', text: '이 휴대폰에 있는 기록·사진은 그대로 남아요. 보낸 링크·여행 방·가족 앨범에 올린 것은 따로 남아요(링크는 그 기록을 지우면 같이 지워져요, 나머지는 메일로 지워 드려요).' }),
     msg, go, no));
   document.body.append(sb);
 }
+document.addEventListener('md-cloud', () => { const w = +ls.get('acctDelWant', 0); if (w && cloudUser && Date.now() - w < 10 * 60000) { ls.set('acctDelWant', 0); setTimeout(() => acctDelSheet(), 300); } });
 const DEV_MAIL = 'seongsikgo69@gmail.com';   // 개인정보 처리방침의 개발자 연락처와 같음(공개 저장소 예외)
 async function acctDel(prog) {
   const uid = cloudUser.uid, say = t => { try { prog && prog(t); } catch {} };
-  // 1) 동영상 파일(창고)
-  say('동영상 파일 지우는 중…');
-  let idx = {}; try { idx = JSON.parse(await cGet('x/vidx') || '{}') || {}; } catch {}
-  const sent = ls.get('cloudVid', {}) || {};
-  for (const pid of Object.keys(idx)) { let p = sent[pid]; if (!p) { try { const m = JSON.parse(await cGet(`vid/${pid}`) || 'null'); p = m && m.p; } catch {} }
-    if (p && String(p).startsWith(`u/${uid}/`)) await cvStore('DELETE', p); }
-  // 2) 클라우드 문서(기록·사진·동영상 목록·모음)
-  for (const col of ['recs', 'ph', 'vid', 'x']) {
+  const busy0 = cloudBusy; cloudBusy = true;   // 지우는 동안 맞추기가 다시 올리지 않게
+  try {
+    const listAll = async col => { const out = []; let tok = '';
+      for (let k = 0; k < 400; k++) { const j = await cfetch(`${col}?pageSize=300${tok ? '&pageToken=' + encodeURIComponent(tok) : ''}`); if (!j) break; (j.documents || []).forEach(d => out.push(d)); tok = j.nextPageToken; if (!tok) break; }
+      return out; };
+    const many = async (arr, f) => { for (let i = 0; i < arr.length; i += 8) await Promise.all(arr.slice(i, i + 8).map(f)); };
+    // 1) 동영상 파일(창고): 목차·이 기기 기억·동영상 목록 문서 모두에서 주소를 모아요(목차에서 빠진 파일도)
+    say('동영상 파일 지우는 중…');
+    const paths = new Set(Object.values(ls.get('cloudVid', {}) || {}).map(String));
+    for (const d of await listAll('vid')) { try { const m = JSON.parse(d.fields?.d?.stringValue || 'null'); if (m && m.p) paths.add(String(m.p)); } catch {} }
+    await many([...paths].filter(p => p.startsWith(`u/${uid}/`)), p => cvStore('DELETE', p));
+    // 2) 클라우드 문서(기록·사진·동영상 목록·모음)
     let n = 0;
-    for (let round = 0; round < 50; round++) {
-      const j = await cfetch(`${col}?pageSize=300&mask.fieldPaths=t`); const docs = (j && j.documents) || []; if (!docs.length) break;
-      for (const d of docs) { await cfetch(`${col}/${d.name.split('/').pop()}`, { method: 'DELETE' }); n++; if (n % 20 === 0) say(`클라우드 자료 지우는 중… ${n}개`); }
+    for (const col of ['recs', 'ph', 'vid', 'x']) {
+      for (let round = 0; round < 1000; round++) {
+        const j = await cfetch(`${col}?pageSize=300&mask.fieldPaths=t`); const docs = (j && j.documents) || []; if (!docs.length) break;
+        await many(docs, async d => { await cfetch(`${col}/${d.name.split('/').pop()}`, { method: 'DELETE' }); n++; if (n % 20 === 0) say(`클라우드 자료 지우는 중… ${n}개`); });
+      }
     }
+    // 3) 로그인 계정
+    say('로그인 계정 지우는 중…');
+    const tok = await cloudUser.getIdToken();
+    const r = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:delete?key=${FS_KEY}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ idToken: tok }) });
+    if (!r.ok) { let why = ''; try { why = (await r.json()).error.message; } catch {} throw new Error(`계정 지우기 ${r.status} ${why}`); }
+    try { window.mpdErr && window.mpdErr('계정 지움(본인이 누름)'); } catch {}
+  } finally {
+    // 4) 이 기기: 로그아웃(기록은 그대로) — 다 못 지웠어도 로그아웃해서 지운 자료가 다시 올라가지 않게
+    cloudBusy = busy0;
+    try { if (!IN_NATIVE) { const F = fbReady || await fbAuth(); await F.signOut(); } } catch {}
+    for (const k of ['cloudSig', 'cloudLast', 'cloudUid', 'cloudAt', 'cloudFullAt', 'cloudName', 'cloudRt']) ls.set(k, null);
+    ls.set('cloudPh', {}); ls.set('cloudVid', {}); ls.set('cloudOn', false); cloudUser = null;
   }
-  // 3) 로그인 계정
-  say('로그인 계정 지우는 중…');
-  const tok = await cloudUser.getIdToken();
-  const r = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:delete?key=${FS_KEY}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ idToken: tok }) });
-  if (!r.ok) throw new Error('계정 지우기 ' + r.status);
-  // 4) 이 기기: 로그아웃(기록은 그대로)
-  try { if (!IN_NATIVE) { const F = fbReady || await fbAuth(); await F.signOut(); } } catch {}
-  for (const k of ['cloudSig', 'cloudLast', 'cloudUid', 'cloudAt', 'cloudFullAt', 'cloudName', 'cloudRt']) ls.set(k, null);
-  ls.set('cloudPh', {}); ls.set('cloudVid', {}); ls.set('cloudOn', false); cloudUser = null;
-  try { window.mpdErr && window.mpdErr('계정 지움(본인이 누름)'); } catch {}
 }
 // ---------- 시계(MPD Run 워치) 기록 받기 + 자세히 보기 (2026-10-19, 사용자 '와치로는 간단하게, 폰으로는 상세하게') ----------
 // 시계가 끝낸 기록을 '휴대폰 연결 코드'(단어 4글자, 예: 빠른나무)로 잠가 rooms/{방번호}/w/{기록ID}에 올려요({enc, z:1}: 압축 뒤 잠금).
@@ -7229,8 +7259,8 @@ function goneAdd(ids) { if (!ids.length) return; const g = goneAll(), day = Math
 // 지운 기록은 모두 묘비를 남겨요(2026-11-15 사용자 경고: 로그인한 다른 기기가 다시 올려 되살아날 수 있어서). 클라우드 맞추기 때 x/one으로 다른 기기에도 퍼져요
 function goneMark(ids) { goneAdd(ids); }
 // 다른 기기에서 지운 기록을 이 휴대폰에서도 지워요(사진·별표 포함, 여행 묶음에서도 빼요)
-async function recWipe(id) {
-  for (const p of await photoList(id)) await photoDel(p.id);
+async function recWipe(id, quiet) {   // quiet(판 -539): 다른 기기에서 지운 기록을 따라 지울 땐 사진 묘비를 새로 만들지 않아요(그 기기가 이미 남김 — 합치기로 옮긴 사진까지 지우지 않게)
+  for (const p of await photoList(id)) await photoDel(p.id, quiet);
   MD_KEYS.forEach(k => { try { localStorage.removeItem(k + id); } catch {} });
   const aid = ls.get('walkAlbum:' + id, null), al = aid && albumGet(aid);
   if (al) { al.days = al.days.filter(z => z !== id); if (al.days.length) albumSave(al); else ls.set('albums', albumsLoad().filter(a => a.id !== aid)); }
@@ -15154,7 +15184,7 @@ function pgDir(b) { return PG_DIR[Math.round(((b % 360) + 360) % 360 / 45) % 8] 
 function pgM(m) { return m >= 1000 ? (m / 1000).toFixed(1) + 'km' : Math.round(m) + 'm'; }
 function pgPos() { return new Promise(res => { if (!navigator.geolocation) return res(null); let done = 0; const t = setTimeout(() => { if (!done) { done = 1; res(null); } }, 9000);
   navigator.geolocation.getCurrentPosition(q => { if (done) return; done = 1; clearTimeout(t); res({ lat: q.coords.latitude, lng: q.coords.longitude, acc: q.coords.accuracy, alt: q.coords.altitude, at: Date.now() }); },
-    () => { if (!done) { done = 1; clearTimeout(t); res(null); } }, { enableHighAccuracy: true, timeout: 8500, maximumAge: 15000 }); }); }
+    () => { if (!done) { done = 1; clearTimeout(t); res(null); } }, { enableHighAccuracy: true, timeout: 8500, maximumAge: 15000, mdAsk: true }); }); }
 function pgHeading() { return new Promise(res => { let done = 0; const fin = v => { if (done) return; done = 1; removeEventListener('deviceorientationabsolute', h); removeEventListener('deviceorientation', h); res(v); };
   const h = e => { const v = e.webkitCompassHeading != null ? e.webkitCompassHeading : (e.absolute && e.alpha != null ? (360 - e.alpha) % 360 : null); if (v != null) fin(Math.round(v)); };
   addEventListener('deviceorientationabsolute', h); addEventListener('deviceorientation', h); setTimeout(() => fin(null), 1200); }); }
@@ -17842,7 +17872,7 @@ function viewPlanOne(id) {
       if (Date.now() - last < 60000 || document.hidden || !document.body.contains(list)) return; last = Date.now();
       const o = { by: me, nm: trName(), lat: +pos.coords.latitude.toFixed(5), lng: +pos.coords.longitude.toFixed(5), acc: Math.round(pos.coords.accuracy), at: Date.now(), t: Date.now(), vw: trVw(memR) };
       trPut(memR, 'tl', me, o).then(() => { const i = memS.tl.findIndex(x => x.by === me); if (i >= 0) memS.tl[i] = Object.assign(memS.tl[i], o); else memS.tl.push(Object.assign({ id: me }, o)); trSet('room:' + memR.rid, memS); memDraw(); }).catch(() => {});
-    }, () => {}, { enableHighAccuracy: true, maximumAge: 30000 });
+    }, () => {}, { enableHighAccuracy: true, maximumAge: 30000, mdAsk: true });
   }
   let memSwEl = null;
   function memSw() {   // 판 -256: 지도 왼쪽 아래 늘 보이는 내 위치 공유 스위치(켜짐 청록 / 꺼짐 흰색)
@@ -18201,7 +18231,7 @@ function autoStart() {
   if (S.seg && S.last && Date.now() - S.last[2] > AUTO_STAY_MS) { autoSave(S.seg, S.seg.length - 1); autoPut({ c: S.last, ci: 0, last: S.last, seg: null, rb: [S.last] }, true); }
   if (!ls.get('autoIntro', 0)) { ls.set('autoIntro', Date.now()); setTimeout(() => toast('🛰 이제 MPD가 다닌 길을 저절로 기록해요 · 10분 넘게 머물면 한 기록으로 남아요 · 끄기: 나 → 자동 기록'), 2500); }
   try { window.mdNativeTalkNoti && window.mdNativeTalkNoti(false); } catch {}   // 판 -336: 예전 APK가 띄운 알림 창 🎙 단추도 지움
-  autoWatch = navigator.geolocation.watchPosition(g => autoFix(g.coords.latitude, g.coords.longitude, g.coords.accuracy, g.coords.altitude, g.timestamp || Date.now()), () => {},
+  autoWatch = navigator.geolocation.watchPosition(g => autoFix(g.coords.latitude, g.coords.longitude, g.coords.accuracy, g.coords.altitude, g.timestamp || Date.now()), e => { if (e && e.code === 1 && typeof autoWatch === 'string') autoWatch = null; },   // 판 -539: 위치 안내에서 '나중에'면 비워 두고, 나중에 '위치 켜기'를 누르면 다시(md-loc-ok)
     { enableHighAccuracy: true, mdBg: { title: 'MPD 자동 기록 중', message: '다닌 길을 저절로 기록해요 · 끄기: MPD → 나 → 자동 기록', distanceFilter: 20 } });
 }
 function autoStop() {
@@ -18336,6 +18366,7 @@ function autoStatus() {
   return `자동 기록 중 · 오늘 ${n}개`;
 }
 if (AUTO_OK && !LAB_QUIET) setTimeout(autoStart, 1500);
+addEventListener('md-loc-ok', () => { if (AUTO_OK && !LAB_QUIET && autoWatch == null) setTimeout(autoStart, 500); });   // 판 -539
 // 판 -388 (사용자 여행 계획 화면 캡처 '이 모드에서 기록이 멈추는 것 같네. 확인해봐'): 기록 중에 다른 화면(여행 계획·첫 화면·내 기록 …)으로 가면
 //   위치를 받던 기록 화면이 닫혀 길이 끊겼음 — 자동 기록이 켜진 여행 기록만 autoFix가 이어 넣었고, 자동 기록이 꺼졌거나 여행이 아닌 기록,
 //   기록 지도 '🗓 n일차 일정' 단추처럼 묻지 않고 넘어가는 길에선 멈춤. → 기록 화면이 아닌 모든 화면에서 기록 중이면 위치를 받아 그 기록에 넣어요(recKeep)
@@ -18391,7 +18422,7 @@ async function tripLocBg() {
     if (Date.now() - tripBgLast < 60000 || !(g.coords.accuracy < 200)) return; tripBgLast = Date.now();
     const me = trMe(), o = { by: me, nm: trName(), lat: +g.coords.latitude.toFixed(5), lng: +g.coords.longitude.toFixed(5), acc: Math.round(g.coords.accuracy), at: Date.now(), t: Date.now(), bg: 1 };
     for (const R of tripBgRooms) trPut(R, 'tl', me, Object.assign({}, o, { vw: trVw(R) })).then(async () => { const S = await trLoad(R), i = S.tl.findIndex(x => x.by === me); if (i >= 0) S.tl[i] = Object.assign(S.tl[i], o); else S.tl.push(Object.assign({ id: me }, o, { vw: trVw(R) })); await trSet('room:' + R.rid, S); document.dispatchEvent(new CustomEvent('trip-loc-sent')); }).catch(() => {});
-  }, () => {}, { enableHighAccuracy: true, mdBg: { title: 'MPD 일행과 위치 공유 중', message: '끄기: MPD → 일행 채팅 → 위치 → 내 위치 같이 보기 끄기', distanceFilter: 0 } });
+  }, () => {}, { enableHighAccuracy: true, mdAsk: true, mdBg: { title: 'MPD 일행과 위치 공유 중', message: '끄기: MPD → 일행 채팅 → 위치 → 내 위치 같이 보기 끄기', distanceFilter: 0 } });
 }
 if (!LAB_QUIET) setTimeout(() => tripLocBg().catch(() => {}), 2500);
 // 판 -415 (사용자 '사진 등록 절차 개선' → A·B·C 고름): 사진 넣는 길을 하나로
@@ -22846,7 +22877,7 @@ async function viewStoryMap() {
     navigator.geolocation.getCurrentPosition(pos => { const ll = [pos.coords.latitude, pos.coords.longitude]; if (me) me.remove();
       me = L.layerGroup([L.circle(ll, { radius: Math.min(pos.coords.accuracy, 300), color: '#2F80ED', weight: 1, fillOpacity: .12, interactive: false }), L.marker(ll, { icon: L.divIcon({ className: '', iconSize: [18, 18], html: '<div class="c-me"></div>' }), interactive: false })]).addTo(m);
       m.setView(ll, Math.max(m.getZoom(), 15)); },
-      e => toast(e.code === 1 ? '위치 권한이 꺼져 있어요 · 브라우저 설정에서 켜 주세요' : '지금 위치를 찾지 못했어요'), { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 }); };
+      e => toast(e.code === 1 ? '위치 권한이 꺼져 있어요 · 브라우저 설정에서 켜 주세요' : '지금 위치를 찾지 못했어요'), { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000, mdAsk: true }); };
   m.on('click', () => { if (sel) pick(null); });
   m.on('zoomend', draw);
   drawChips(); draw();
