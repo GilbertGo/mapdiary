@@ -3278,6 +3278,13 @@ await test('예약 창 · 예약마다 한 줄 · 누르면 크게 · 지우기�
   ok(r.none, '예약 사진이 없는 예약 보기는 안 됐어요 창');
   noErr(page, '예약 창');
 });
+await test('준비 목록 · 오사카 자유여행에 중국·패키지 글 없음 (판 -539)', async page => {
+  await page.goto(BASE + '?my=1'); await sleep(500);
+  const r = await page.evaluate(() => { const p = { id: 'pjp', name: '오사카 3일', start: '2027-03-05', nd: 3, it: [{ id: 'a', d: 0, t: '12:00', k: 'spot', n: '오사카성', lat: 34.6873, lng: 135.5262 }] };
+    const L = __T.planPrepList(p, { days: [{ lo: 3, hi: 12, pp: 60 }] }); return JSON.stringify(L.S); });
+  ok(!/중국|버스 안은|잔도|패키지/.test(r), '오사카 자유여행 준비 목록: ' + r.slice(0, 300));
+  noErr(page, '준비 목록');
+});
 await test('장소 넣기 · 종류는 일상 말 · 이름 쓰면 종류 저절로 (판 -529)', async page => {
   await page.goto(BASE + '?my=1'); await sleep(500);
   await page.evaluate(() => localStorage.setItem('tripPlans', JSON.stringify([{ id: 'pkd', name: '종류', start: '2027-03-02', nd: 1, at: 1, u: 1, it: [{ id: 'k1', d: 0, t: '09:00', n: '오사카성', k: 'spot', lat: 34.6873, lng: 135.5262, m: '' }] }])));
