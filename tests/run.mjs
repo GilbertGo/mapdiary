@@ -5016,9 +5016,9 @@ await test('계획 장소 KML', async page => {
   noErr(page, '계획 KML');
 });
 
-// ─── 판 -539 공개 전 점검 ───
+// ─── 판 -540 공개 전 점검 ───
 // ① 앱(안드로이드)은 처음 위치를 쓰기 전에 무엇에 쓰는지 먼저 보이고, '위치 켜기'를 눌러야 위치를 받음 · '나중에'면 안 받음 · 예전부터 쓰던 휴대폰은 묻지 않음
-await test('앱 첫 실행: 위치 안내를 먼저 · 누른 뒤에만 위치 (판 -539)', async page => {
+await test('앱 첫 실행: 위치 안내를 먼저 · 누른 뒤에만 위치 (판 -540)', async page => {
   await page.addInitScript(() => { window.MD_NATIVE = true; window.MD_APP = { mode: '', name: 'MPD', noti: '다닌 길' }; window.__geo = 0;
     navigator.geolocation.watchPosition = () => { window.__geo++; return 77; }; navigator.geolocation.getCurrentPosition = () => { window.__geo++; }; navigator.geolocation.clearWatch = () => {}; });
   await page.goto(BASE); await sleep(3500);
@@ -5032,7 +5032,7 @@ await test('앱 첫 실행: 위치 안내를 먼저 · 누른 뒤에만 위치 (
     [...s.querySelectorAll('button')].find(x => x.textContent === '위치 켜기').click(); await new Promise(z => setTimeout(z, 300)); return { sheet: true, geo: window.__geo, ok: __T.locOk() }; });
   ok(c.sheet && c.geo > 0 && c.ok, "기록 화면에선 다시 묻고, '위치 켜기'를 누르면 위치를 받아야 해요: " + JSON.stringify(c));
 });
-await test('앱: 위치 안내를 ✕로 닫아도 기다리던 요청이 멈춰 있지 않음 (판 -539)', async page => {
+await test('앱: 위치 안내를 ✕로 닫아도 기다리던 요청이 멈춰 있지 않음 (판 -540)', async page => {
   await page.addInitScript(() => { window.MD_NATIVE = true; window.MD_APP = { mode: '', name: 'MPD', noti: '다닌 길' }; window.__geo = 0;
     navigator.geolocation.watchPosition = () => { window.__geo++; return 77; }; navigator.geolocation.getCurrentPosition = () => { window.__geo++; }; navigator.geolocation.clearWatch = () => {}; });
   await page.goto(BASE); await sleep(3500);
@@ -5041,7 +5041,7 @@ await test('앱: 위치 안내를 ✕로 닫아도 기다리던 요청이 멈춰
     return { x: true, sheet: !!document.querySelector('.loc-intro'), err, geo: window.__geo }; });
   ok(r.x && !r.sheet && r.err === 1 && r.geo === 0, '✕로 닫으면 나중에와 같아야 해요(다시 띄우지 않고 위치 안 받음): ' + JSON.stringify(r));
 });
-await test('앱: 예전부터 쓰던 휴대폰은 위치 안내 없이 그대로 (판 -539)', async page => {
+await test('앱: 예전부터 쓰던 휴대폰은 위치 안내 없이 그대로 (판 -540)', async page => {
   await page.addInitScript(() => { window.MD_NATIVE = true; window.MD_APP = { mode: '', name: 'MPD', noti: '다닌 길' }; window.__geo = 0;
     if (!localStorage.getItem('locMig')) localStorage.setItem('lastMode', JSON.stringify('trek'));
     navigator.geolocation.watchPosition = () => { window.__geo++; return 77; }; navigator.geolocation.getCurrentPosition = () => { window.__geo++; }; navigator.geolocation.clearWatch = () => {}; });
@@ -5050,7 +5050,7 @@ await test('앱: 예전부터 쓰던 휴대폰은 위치 안내 없이 그대로
   ok(!a.sheet && a.ok && a.geo > 0, '예전부터 쓰던 휴대폰엔 안내 없이 위치를 받아야 해요: ' + JSON.stringify(a));
 });
 // ② 로그인 모음에 동영상도: 올리기(창고+목록) → 다른 휴대폰은 주소로 받음 → 지우면 창고·목록에서도 → 계정 지우기는 클라우드를 다 비우고 계정도
-await test('맞추기: 동영상도 클라우드에 · 다른 휴대폰은 주소로 · 지우면 창고에서도 · 계정 지우기 (판 -539)', async page => {
+await test('맞추기: 동영상도 클라우드에 · 다른 휴대폰은 주소로 · 지우면 창고에서도 · 계정 지우기 (판 -540)', async page => {
   const store = new Map(), vst = new Map(), cnt = { up: 0, del: 0, acct: 0 }, FS = 'https://firestore.googleapis.com/v1/projects/map-photo-diary/databases/(default)/documents/', ST = 'https://firebasestorage.googleapis.com/v0/b/map-photo-diary.firebasestorage.app/o';
   await page.route(u => u.href.startsWith(FS), async route => { const req = route.request(), u = req.url(), path = decodeURIComponent(u.slice(FS.length).split('?')[0]);
     const J = (o, st) => route.fulfill({ status: st || 200, body: JSON.stringify(o), contentType: 'application/json' });
@@ -5095,7 +5095,7 @@ await test('맞추기: 동영상도 클라우드에 · 다른 휴대폰은 주�
   ok(cnt.acct === 1 && ![...store.keys()].some(k => k.startsWith('users/u1/')), '계정 지우기는 클라우드를 다 비우고 계정도 지워야 해요: ' + JSON.stringify({ cnt, keys: [...store.keys()], d }));
   noErr(page, '동영상 맞추기');
 });
-await test('계정 지우기: 계정 단계가 막혀도 로그아웃해서 지운 자료가 다시 올라가지 않음 (판 -539)', async page => {
+await test('계정 지우기: 계정 단계가 막혀도 로그아웃해서 지운 자료가 다시 올라가지 않음 (판 -540)', async page => {
   const FS = 'https://firestore.googleapis.com/v1/projects/map-photo-diary/databases/(default)/documents/'; let puts = 0;
   await page.route(u => u.href.startsWith(FS), route => { if (route.request().method() === 'PATCH') puts++; return route.fulfill({ status: route.request().method() === 'GET' && !/\/(recs|ph|vid|x)(\?|$)/.test(route.request().url()) ? 404 : 200, body: '{}', contentType: 'application/json' }); });
   await page.route(u => u.href.includes('accounts:delete'), route => route.fulfill({ status: 400, body: JSON.stringify({ error: { message: 'CREDENTIAL_TOO_OLD_LOGIN_AGAIN' } }), contentType: 'application/json' }));
@@ -5107,7 +5107,7 @@ await test('계정 지우기: 계정 단계가 막혀도 로그아웃해서 지�
   ok(/CREDENTIAL_TOO_OLD/.test(r.err) && r.on === 'false' && puts === p1, '계정 지우기가 막히면 오류를 알리고 로그아웃해야 해요: ' + JSON.stringify({ r, puts }));
 });
 // ③ 처리방침: 앱이 실제로 쓰는 바깥 곳이 다 적혀 있고, 계정 지우기 웹 주소가 있음
-await test('개인정보 처리방침이 실제와 맞음 (판 -539)', async page => {
+await test('개인정보 처리방침이 실제와 맞음 (판 -540)', async page => {
   await page.goto(BASE + 'privacy.html');
   const t = await page.evaluate(() => document.body.innerText);
   for (const w of ['Google 지도', '카카오톡 공유', '가족 앨범', 'Claude 열쇠', '사진첩 훑기', '파일 창고', '계정과 클라우드 자료 지우기', 'acct=del', 'Google Maps Platform', 'Delete your account']) ok(t.includes(w), '처리방침에 빠짐: ' + w);

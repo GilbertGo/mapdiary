@@ -17,7 +17,7 @@ const n = Number(process.env.RUN_NUMBER || 1);
 // '앱이 설치되지 않음'이 났어요, 2026-10-01) 늘 같은 열쇠라야 새 판을 덮어 설치할 수 있어요
 const SIGN = `\n    signingConfigs {\n        debug {\n            storeFile file('../../debug.keystore')\n            storePassword 'android'\n            keyAlias 'androiddebugkey'\n            keyPassword 'android'\n        }\n    }\n    buildTypes {\n        debug {\n            signingConfig signingConfigs.debug\n        }\n    }\n`;
 const g = 'android/app/build.gradle';
-// 판 -539 플레이 스토어 판(MD_STORE=play): 사용자가 정한 A안 — 새 업로드 열쇠(GitHub 비밀 칸 MD_UPLOAD_*)로 서명한 AAB.
+// 판 -540 플레이 스토어 판(MD_STORE=play): 사용자가 정한 A안 — 새 업로드 열쇠(GitHub 비밀 칸 MD_UPLOAD_*)로 서명한 AAB.
 //   판 번호는 1000+실행 번호(플레이는 늘 커져야 함), 스스로 설치 권한(REQUEST_INSTALL_PACKAGES)·APK 새 판 창은 빼요(플레이 규칙: 앱은 플레이로만 업데이트)
 const PLAY = process.env.MD_STORE === 'play';
 const SIGN_PLAY = `\n    signingConfigs {\n        release {\n            storeFile file(System.getenv('MD_UPLOAD_KS'))\n            storePassword System.getenv('MD_UPLOAD_PW')\n            keyAlias System.getenv('MD_UPLOAD_ALIAS')\n            keyPassword System.getenv('MD_UPLOAD_KPW') ?: System.getenv('MD_UPLOAD_PW')\n        }\n    }\n    buildTypes {\n        release {\n            signingConfig signingConfigs.release\n            minifyEnabled false\n        }\n    }\n`;
