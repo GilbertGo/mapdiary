@@ -1,0 +1,58 @@
+# 플레이 스토어에 올릴 MPD 앱 파일(AAB)을 만들어요 (판 -540, 사용자 A안: 새 서명).
+# 서명 열쇠는 저장소에 두지 않아요. GitHub → Settings → Secrets and variables → Actions 에 넣어요:
+#   MD_UPLOAD_KEYSTORE_B64 (업로드 열쇠 파일을 base64로) · MD_UPLOAD_PW (열쇠 파일 비밀번호) · MD_UPLOAD_ALIAS (열쇠 이름) · MD_UPLOAD_KPW (열쇠 비밀번호, 같으면 비워 둠)
+# 열쇠가 없으면 만들지 않고 건너뛰어요(빨간 X 없음). 만든 AAB는 이 실행의 'Artifacts'에서 받아 플레이 콘솔에 올려요.
+# 예전 APK(디버그 서명)와는 서명이 달라 덮어 설치되지 않아요 → 앱 안 '플레이 스토어 판으로 옮기기'(PLAY_LIVE)가 로그인·맞추기 뒤 새로 받게 안내
+name: 플레이 스토어 AAB (MPD)
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['runapp/**', 'icon-512.png', '.github/workflows/play-aab.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      KS_B64: ${{ secrets.MD_UPLOAD_KEYSTORE_B64 }}
+    steps:
+      - name: 열쇠가 없으면 건너뛰기
+        id: k
+        run: |
+          if [ -z "$KS_B64" ]; then echo "::notice::업로드 열쇠(MD_UPLOAD_KEYSTORE_B64)가 아직 없어 AAB를 만들지 않았어요"; echo "go=0" >> $GITHUB_OUTPUT; else echo "go=1" >> $GITHUB_OUTPUT; fi
+      - if: steps.k.outputs.go == '1'
+        uses: actions/checkout@v4
+      - if: steps.k.outputs.go == '1'
+        uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - if: steps.k.outputs.go == '1'
+        uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - if: steps.k.outputs.go == '1'
+        name: MPD 플레이 판 만들기
+        working-directory: runapp
+        env:
+          RUN_NUMBER: '${{ github.run_number }}'
+          MD_APP: md
+          MD_STORE: play
+          MD_UPLOAD_PW: ${{ secrets.MD_UPLOAD_PW }}
+          MD_UPLOAD_ALIAS: ${{ secrets.MD_UPLOAD_ALIAS }}
+          MD_UPLOAD_KPW: ${{ secrets.MD_UPLOAD_KPW }}
+        run: |
+          set -o pipefail
+          echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+          export MD_UPLOAD_KS="$RUNNER_TEMP/upload.jks"
+          npm ci
+          rm -rf android www
+          node build.mjs
+          npx cap add android
+          node patch-android.mjs
+          npx cap sync android
+          if grep -q REQUEST_INSTALL_PACKAGES android/app/src/main/AndroidManifest.xml; then echo "::error::플레이 판에 스스로 설치 권한이 들어 있어요"; exit 1; fi
+          (cd android && chmod +x gradlew && ./gradlew bundleRelease --no-daemon 2>&1 | tee ../build.log) || { grep -E "error:|What went wrong" -A2 build.log | head -30 | while IFS= read -r l; do echo "::error::$l"; done; exit 1; }
+          cp android/app/build/outputs/bundle/release/app-release.aab ../MPD-play.aab
+          rm -f "$RUNNER_TEMP/upload.jks"
+      - if: steps.k.outputs.go == '1'
+        uses: actions/upload-artifact@v4
+        with: { name: MPD-play-aab, path: MPD-play.aab }

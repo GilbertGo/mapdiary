@@ -10,7 +10,7 @@ import { chromium } from 'playwright';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const LEAF = path.join(ROOT, 'tests/node_modules/leaflet/dist');
-const EXPOSE = ['planPrepSheet', 'planDocSheet', 'planDocRows', 'planKml', 'planKmlSheet', 'planMakeSheet', 'planGuideSheet', 'planPrepList', 'GV', 'vidLive', 'uiNewCheck', 'bigNear', 'areaName', 'phStayed', 'cityShort', 'regionOf', 'cityKey', 'tsOwnName', 'momentPick', 'aiPickFor', 'recUpdate', 'sdPairs', 'sdDo', 'sdUndo', 'koHzWrap', 'planWhoTxt', 'planMeMark', 'planBookApply', 'planStayDups', 'PG', 'gShareQuery', 'gKind', 'gPrice', 'pdocSync', 'planMoveUnit', 'planDaySum', 'wishAll', 'wishBack', 'wishPasteNames', 'wishAdd', 'wishShareNames', 'wishSrcOf', 'phMoving', 'vidAuto', 'gvVidUp', 'gvVidUrl', 'vidShrink', 'recapAi', 'revPick', 'askCfg', 'askOpen', 'askReady', 'planAgencyOf', 'planTextStart', 'planBasicParse', 'planImportSheet', 'recvSus', 'galTime', 'tsFixFind', 'tsFixUndo', 'carLike', 'bindFind', 'bindMake', 'bindUndo', 'recDaysSet', 'recapSel', 'recapPlan', 'recapOpen', 'photoBook', 'toast', 'phStarSet', 'phGoneTsOf', 'phBest', 'phPrep', 'phFeat', 'tsFixLine', 'phPickList', 'kanaKo', 'jaRead', 'stayKo', 'famKr', 'postRevName', 'backupSave', 'backupWrite', 'heroFit', 'phEdge', 'phEdgeMake', 'phPreUndo', 'satWire', 'jsAll', 'jsSugs', 'pastTrips', 'albumHeal', 'tsGet', 'tsLoad', 'albumJoin', 'albumJoinUndo', 'joinCands', 'filmAutoSec', 'pfOpen', 'albSugs', 'sugAll', 'tripScanRun', 'pfAlb', 'albumSplitUndo', 'tripFind', 'albumsMergeIn', 'tsLegKind', 'updNote', 'ptSimplify', 'lsRoom', 'trackModesCalc', 'ls', 'lsUse', 'tripGeoThin', 'pfRead', 'pfFind', 'tripHome', 'planNameNear', 'famPick', 'tsDayData', 'addPhotos', 'phDedupe', 'tsSame', 'tripPhotoPick', 'photoDayOf', 'photoAddFiles', 'cloudSync', 'recSig', 'recPack', 'planOwnNear', 'planOwnHero', 'planRealDay', 'planDayOfTs', 'planSeenT', 'planDone', 'tripLocEnd', 'photoReplace', 'photoPlace', 'modeGrid', 'crewGet', 'photoLive', 'icoSvg', 'mateAdd', 'mateList', 'mateDel', 'mateBig', 'origFind', 'origGet', 'origCfg', 'sealRaw', 'openRaw', 'albumDayN', 'dayNameFix', 'albumPlan', 'spotMarkers', 'nmDeclutter', 'gapFill', 'gapUndo', 'trackGaps', 'hzKind', 'planRealSegs', 'tripAutoEnsure', 'albumRoll', 'planPast', 'mapHzArgs', 'destFx', 'cardDistStats', 'trackStats', 'recApply', 'permSheet', 'koNameInfo', 'koPlaceCC', 'koHanjaLoad', 'expWho', 'planAskName', 'permOf', 'permIsV', 'trSet', 'planPhotos', 'filmTripRange', 'filmInset', 'filmAutoStyle', 'photoPut', 'photoDel', 'photoList', 'planSave', 'planDel', 'planAll', 'planMerge', 'errSheet', 'trackAdd', 'trackLoad', 'trackModes', 'flyFlags', 'planCopy', 'planPack', 'planUnpack', 'backupMake', 'backupLoad', 'goneMark', 'recMerge', 'trRoom', 'autoFix', 'autoSt', 'expCalc', 'expGuess', 'decoSync', 'planHeroAll', 'planHeroTake', 'tripMeSync', 'trLocOne', 'trLoginNeed', 'permIsV0', 'ptMake', 'ptOpen', 'ptWallTs', 'ptRoute', 'cRecordSheet', 'filmSplitSel', 'filmSplitAt', 'filmDirector', 'filmPhotoPlace', 'filmAt', 'FILM_STYLES', 'filmAiHero', 'vtGet', 'koHanjaWire', 'filmPath', 'filmCoverG', 'stepDayFeed', 'guestLink', 'guestDrop', 'shrinkImage', 'mapTiles', 'showPhoto', 'galleryOffer', 'stepSample', 'stepShake', 'gapAuto', 'photoPtsFill', 'ptFixDays', 'permAskW'];
+const EXPOSE = ['acctDel', 'cloudVids', 'locOk', 'acctDelSheet', 'playMoveSheet', 'backupWrite', 'planPrepSheet', 'planDocSheet', 'planDocRows', 'planKml', 'planKmlSheet', 'planMakeSheet', 'planGuideSheet', 'planPrepList', 'GV', 'vidLive', 'uiNewCheck', 'bigNear', 'areaName', 'phStayed', 'cityShort', 'regionOf', 'cityKey', 'tsOwnName', 'momentPick', 'aiPickFor', 'recUpdate', 'sdPairs', 'sdDo', 'sdUndo', 'koHzWrap', 'planWhoTxt', 'planMeMark', 'planBookApply', 'planStayDups', 'PG', 'gShareQuery', 'gKind', 'gPrice', 'pdocSync', 'planMoveUnit', 'planDaySum', 'wishAll', 'wishBack', 'wishPasteNames', 'wishAdd', 'wishShareNames', 'wishSrcOf', 'phMoving', 'vidAuto', 'gvVidUp', 'gvVidUrl', 'vidShrink', 'recapAi', 'revPick', 'askCfg', 'askOpen', 'askReady', 'planAgencyOf', 'planTextStart', 'planBasicParse', 'planImportSheet', 'recvSus', 'galTime', 'tsFixFind', 'tsFixUndo', 'carLike', 'bindFind', 'bindMake', 'bindUndo', 'recDaysSet', 'recapSel', 'recapPlan', 'recapOpen', 'photoBook', 'toast', 'phStarSet', 'phGoneTsOf', 'phBest', 'phPrep', 'phFeat', 'tsFixLine', 'phPickList', 'kanaKo', 'jaRead', 'stayKo', 'famKr', 'postRevName', 'backupSave', 'backupWrite', 'heroFit', 'phEdge', 'phEdgeMake', 'phPreUndo', 'satWire', 'jsAll', 'jsSugs', 'pastTrips', 'albumHeal', 'tsGet', 'tsLoad', 'albumJoin', 'albumJoinUndo', 'joinCands', 'filmAutoSec', 'pfOpen', 'albSugs', 'sugAll', 'tripScanRun', 'pfAlb', 'albumSplitUndo', 'tripFind', 'albumsMergeIn', 'tsLegKind', 'updNote', 'ptSimplify', 'lsRoom', 'trackModesCalc', 'ls', 'lsUse', 'tripGeoThin', 'pfRead', 'pfFind', 'tripHome', 'planNameNear', 'famPick', 'tsDayData', 'addPhotos', 'phDedupe', 'tsSame', 'tripPhotoPick', 'photoDayOf', 'photoAddFiles', 'cloudSync', 'recSig', 'recPack', 'planOwnNear', 'planOwnHero', 'planRealDay', 'planDayOfTs', 'planSeenT', 'planDone', 'tripLocEnd', 'photoReplace', 'photoPlace', 'modeGrid', 'crewGet', 'photoLive', 'icoSvg', 'mateAdd', 'mateList', 'mateDel', 'mateBig', 'origFind', 'origGet', 'origCfg', 'sealRaw', 'openRaw', 'albumDayN', 'dayNameFix', 'albumPlan', 'spotMarkers', 'nmDeclutter', 'gapFill', 'gapUndo', 'trackGaps', 'hzKind', 'planRealSegs', 'tripAutoEnsure', 'albumRoll', 'planPast', 'mapHzArgs', 'destFx', 'cardDistStats', 'trackStats', 'recApply', 'permSheet', 'koNameInfo', 'koPlaceCC', 'koHanjaLoad', 'expWho', 'planAskName', 'permOf', 'permIsV', 'trSet', 'planPhotos', 'filmTripRange', 'filmInset', 'filmAutoStyle', 'photoPut', 'photoDel', 'photoList', 'planSave', 'planDel', 'planAll', 'planMerge', 'errSheet', 'trackAdd', 'trackLoad', 'trackModes', 'flyFlags', 'planCopy', 'planPack', 'planUnpack', 'backupMake', 'backupLoad', 'goneMark', 'recMerge', 'trRoom', 'autoFix', 'autoSt', 'expCalc', 'expGuess', 'decoSync', 'planHeroAll', 'planHeroTake', 'tripMeSync', 'trLocOne', 'trLoginNeed', 'permIsV0', 'ptMake', 'ptOpen', 'ptWallTs', 'ptRoute', 'cRecordSheet', 'filmSplitSel', 'filmSplitAt', 'filmDirector', 'filmPhotoPlace', 'filmAt', 'FILM_STYLES', 'filmAiHero', 'vtGet', 'koHanjaWire', 'filmPath', 'filmCoverG', 'stepDayFeed', 'guestLink', 'guestDrop', 'shrinkImage', 'mapTiles', 'showPhoto', 'galleryOffer', 'stepSample', 'stepShake', 'gapAuto', 'photoPtsFill', 'ptFixDays', 'permAskW'];
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.json': 'application/json', '.webmanifest': 'application/json', '.txt': 'text/plain; charset=utf-8' };
 
 // 저장소를 /mapdiary/ 주소로 띄움 (GitHub Pages와 같은 모양)
@@ -5014,6 +5014,104 @@ await test('계획 장소 KML', async page => {
   ok(r.names[0] === '1일차 1. 오사카성' && r.names[1] === '2일차 2. <도톤보리>', '핀 이름: ' + r.names.join(' / '));
   ok(r.approx && r.sheet && r.fail, '안내·대략 위치·빈 계획 창 ' + JSON.stringify(r));
   noErr(page, '계획 KML');
+});
+
+// ─── 판 -540 공개 전 점검 ───
+// ① 앱(안드로이드)은 처음 위치를 쓰기 전에 무엇에 쓰는지 먼저 보이고, '위치 켜기'를 눌러야 위치를 받음 · '나중에'면 안 받음 · 예전부터 쓰던 휴대폰은 묻지 않음
+await test('앱 첫 실행: 위치 안내를 먼저 · 누른 뒤에만 위치 (판 -540)', async page => {
+  await page.addInitScript(() => { window.MD_NATIVE = true; window.MD_APP = { mode: '', name: 'MPD', noti: '다닌 길' }; window.__geo = 0;
+    navigator.geolocation.watchPosition = () => { window.__geo++; return 77; }; navigator.geolocation.getCurrentPosition = () => { window.__geo++; }; navigator.geolocation.clearWatch = () => {}; });
+  await page.goto(BASE); await sleep(3500);
+  const a = await page.evaluate(() => ({ sheet: !!document.querySelector('.loc-intro'), geo: window.__geo, txt: (document.querySelector('.loc-intro') || {}).innerText || '' }));
+  ok(a.sheet && a.geo === 0 && /위치 켜기/.test(a.txt) && /개인정보 처리방침/.test(a.txt), '권한 전에 안내가 먼저 떠야 하고 위치는 아직 안 받아야 해요: ' + JSON.stringify(a));
+  const b = await page.evaluate(async () => { [...document.querySelectorAll('.loc-intro button')].find(x => x.textContent === '나중에').click(); await new Promise(z => setTimeout(z, 300));
+    return { geo: window.__geo, ok: __T.locOk(), sheet: !!document.querySelector('.loc-intro') }; });
+  ok(b.geo === 0 && !b.ok && !b.sheet, "'나중에'면 위치를 받지 않아야 해요: " + JSON.stringify(b));
+  await page.goto(BASE + '?walk=1&mode=trek'); await sleep(2500);   // 기록 화면은 사람이 골라 왔으니 다시 물어요
+  const c = await page.evaluate(async () => { const s = document.querySelector('.loc-intro'); if (!s) return { sheet: false };
+    [...s.querySelectorAll('button')].find(x => x.textContent === '위치 켜기').click(); await new Promise(z => setTimeout(z, 300)); return { sheet: true, geo: window.__geo, ok: __T.locOk() }; });
+  ok(c.sheet && c.geo > 0 && c.ok, "기록 화면에선 다시 묻고, '위치 켜기'를 누르면 위치를 받아야 해요: " + JSON.stringify(c));
+});
+await test('앱: 위치 안내를 ✕로 닫아도 기다리던 요청이 멈춰 있지 않음 (판 -540)', async page => {
+  await page.addInitScript(() => { window.MD_NATIVE = true; window.MD_APP = { mode: '', name: 'MPD', noti: '다닌 길' }; window.__geo = 0;
+    navigator.geolocation.watchPosition = () => { window.__geo++; return 77; }; navigator.geolocation.getCurrentPosition = () => { window.__geo++; }; navigator.geolocation.clearWatch = () => {}; });
+  await page.goto(BASE); await sleep(3500);
+  const r = await page.evaluate(async () => { const x = document.querySelector('.loc-intro .sh-x, .loc-intro [aria-label="닫기"]'); if (!x) return { x: false }; x.click(); await new Promise(z => setTimeout(z, 300));
+    let err = 0; navigator.geolocation.getCurrentPosition(() => {}, () => { err = 1; }); await new Promise(z => setTimeout(z, 100));
+    return { x: true, sheet: !!document.querySelector('.loc-intro'), err, geo: window.__geo }; });
+  ok(r.x && !r.sheet && r.err === 1 && r.geo === 0, '✕로 닫으면 나중에와 같아야 해요(다시 띄우지 않고 위치 안 받음): ' + JSON.stringify(r));
+});
+await test('앱: 예전부터 쓰던 휴대폰은 위치 안내 없이 그대로 (판 -540)', async page => {
+  await page.addInitScript(() => { window.MD_NATIVE = true; window.MD_APP = { mode: '', name: 'MPD', noti: '다닌 길' }; window.__geo = 0;
+    if (!localStorage.getItem('locMig')) localStorage.setItem('lastMode', JSON.stringify('trek'));
+    navigator.geolocation.watchPosition = () => { window.__geo++; return 77; }; navigator.geolocation.getCurrentPosition = () => { window.__geo++; }; navigator.geolocation.clearWatch = () => {}; });
+  await page.goto(BASE); await sleep(3500);
+  const a = await page.evaluate(() => ({ sheet: !!document.querySelector('.loc-intro'), geo: window.__geo, ok: __T.locOk() }));
+  ok(!a.sheet && a.ok && a.geo > 0, '예전부터 쓰던 휴대폰엔 안내 없이 위치를 받아야 해요: ' + JSON.stringify(a));
+});
+// ② 로그인 모음에 동영상도: 올리기(창고+목록) → 다른 휴대폰은 주소로 받음 → 지우면 창고·목록에서도 → 계정 지우기는 클라우드를 다 비우고 계정도
+await test('맞추기: 동영상도 클라우드에 · 다른 휴대폰은 주소로 · 지우면 창고에서도 · 계정 지우기 (판 -540)', async page => {
+  const store = new Map(), vst = new Map(), cnt = { up: 0, del: 0, acct: 0 }, FS = 'https://firestore.googleapis.com/v1/projects/map-photo-diary/databases/(default)/documents/', ST = 'https://firebasestorage.googleapis.com/v0/b/map-photo-diary.firebasestorage.app/o';
+  await page.route(u => u.href.startsWith(FS), async route => { const req = route.request(), u = req.url(), path = decodeURIComponent(u.slice(FS.length).split('?')[0]);
+    const J = (o, st) => route.fulfill({ status: st || 200, body: JSON.stringify(o), contentType: 'application/json' });
+    if (req.method() === 'PATCH') { const f = JSON.parse(req.postData() || '{}').fields || {}; store.set(path, f.d ? f.d.stringValue : ''); return J({}); }
+    if (req.method() === 'DELETE') { store.delete(path); return J({}); }
+    if (/^users\/[^/]+\/[^/]+$/.test(path)) return J({ documents: [...store.keys()].filter(k => k.startsWith(path + '/') && k.split('/').length === path.split('/').length + 1).map(k => ({ name: FS + k, fields: { d: { stringValue: store.get(k) }, t: { integerValue: '1' } } })) });
+    if (!store.has(path)) return J({}, 404);
+    return J({ fields: { d: { stringValue: store.get(path) } } }); });
+  await page.route(u => u.href.startsWith(ST), async route => { const req = route.request(), u = new URL(req.url());
+    if (req.method() === 'POST') { cnt.up++; vst.set(u.searchParams.get('name'), 1); return route.fulfill({ status: 200, body: '{}', contentType: 'application/json' }); }
+    if (req.method() === 'DELETE') { cnt.del++; vst.delete(decodeURIComponent(u.pathname.split('/o/')[1])); return route.fulfill({ status: 204, body: '' }); }
+    return route.fulfill({ status: 404, body: '' }); });
+  await page.route(u => u.href.includes('identitytoolkit.googleapis.com/v1/accounts:delete'), route => { cnt.acct++; return route.fulfill({ status: 200, body: '{}', contentType: 'application/json' }); });
+  await page.addInitScript(() => { window.__mdAuthStub = { onChange: f => setTimeout(() => f({ uid: 'u1', getIdToken: async () => 'tok', providerData: [], displayName: '시험' }), 0), signIn: async () => {}, signOut: async () => {} }; });
+  const t = await seed(page); await sleep(4000); await page.mouse.click(5, 5); await sleep(300);
+  const r = await page.evaluate(async t => {
+    const vb = new Blob([new Uint8Array(3000)], { type: 'video/mp4' });
+    await __T.photoPut({ id: 'vd_cl1', t, ts: Date.now(), lat: 37.4, lng: 127.29, v: 1, dur: 4, blob: vb, thumb: 'data:image/jpeg;base64,AA' });
+    await __T.cloudSync(true); await new Promise(z => setTimeout(z, 300));
+    const up = JSON.parse(localStorage.getItem('cloudVid') || '{}');
+    // 다른 휴대폰: 이 기기에서 동영상 파일이 없어짐(지운 표시 없이) + 이 기기 올린 표시도 없음
+    const db = await new Promise(res => { const q = indexedDB.open('baldojang', 1); q.onsuccess = () => res(q.result); });
+    await new Promise(res => { const tx = db.transaction('photos', 'readwrite'); tx.objectStore('photos').delete('vd_cl1'); tx.oncomplete = res; });
+    localStorage.setItem('cloudVid', '{}'); localStorage.setItem('cloudAt', '0');
+    await __T.cloudSync(true); await new Promise(z => setTimeout(z, 300));
+    const got = (await __T.photoList(t)).find(p => p.id === 'vd_cl1');
+    const bk = await __T.backupWrite();   // 파일 없는 동영상은 백업에서 오류 없이 빠짐
+    return { up, got: got ? { vs: got._vs, blob: !!got.blob, v: got.v, th: got.thumb } : null, last: JSON.parse(localStorage.getItem('cloudLast')), bk: bk && bk.put };
+  }, t);
+  ok(cnt.up === 1 && /^u\/u1\/v\//.test(r.up.vd_cl1 || '') && [...store.keys()].some(k => k.endsWith('/vid/vd_cl1')) && [...store.keys()].some(k => k.endsWith('/x/vidx')), '동영상이 창고·목록에 올라가야 해요: ' + JSON.stringify({ cnt, r, keys: [...store.keys()] }));
+  ok(r.got && /^u\/u1\/v\//.test(r.got.vs) && !r.got.blob && r.got.v === 1 && r.got.th, '다른 휴대폰은 파일 없이 창고 주소로 받아야 해요: ' + JSON.stringify(r));
+  ok(r.last && r.last.vd === 1, '맞추기 결과에 동영상 수: ' + JSON.stringify(r.last));
+  // 점검자 1번: 기록이 지워졌다(합치기로 옮김 등)는 것만으로 창고 파일을 지우지 않음 — 지운 동영상(묘비)일 때만
+  const g = await page.evaluate(async t => { const G = JSON.parse(localStorage.getItem('recGone') || '{}'); G[t] = Date.now(); localStorage.setItem('recGone', JSON.stringify(G));
+    localStorage.setItem('cloudAt', '0'); await __T.cloudSync(true); await new Promise(z => setTimeout(z, 300));
+    const out = { gone: JSON.parse(localStorage.getItem('phGone') || '{}').vd_cl1 ? 1 : 0 };
+    delete G[t]; localStorage.setItem('recGone', JSON.stringify(G)); return out; }, t);
+  ok(cnt.del === 0 && [...store.keys()].some(k => k.endsWith('/vid/vd_cl1')) && !g.gone, '기록만 지워졌을 땐 클라우드 동영상을 지우면 안 돼요: ' + JSON.stringify({ cnt, g }));
+  await page.evaluate(async t => { await __T.photoPut({ id: 'vd_cl1', t, ts: Date.now(), v: 1, _vs: 'u/u1/v/x', thumb: '' }); await __T.photoDel('vd_cl1'); localStorage.setItem('cloudAt', '0'); await __T.cloudSync(true); await new Promise(z => setTimeout(z, 300)); }, t);
+  ok(cnt.del === 1 && !vst.size && ![...store.keys()].some(k => k.endsWith('/vid/vd_cl1')), '지운 동영상은 창고·목록에서도 지워져야 해요: ' + JSON.stringify({ cnt, vst: [...vst.keys()] }));
+  const d = await page.evaluate(async () => { await __T.acctDel(); return { last: localStorage.getItem('cloudLast'), on: localStorage.getItem('cloudOn') }; });
+  ok(cnt.acct === 1 && ![...store.keys()].some(k => k.startsWith('users/u1/')), '계정 지우기는 클라우드를 다 비우고 계정도 지워야 해요: ' + JSON.stringify({ cnt, keys: [...store.keys()], d }));
+  noErr(page, '동영상 맞추기');
+});
+await test('계정 지우기: 계정 단계가 막혀도 로그아웃해서 지운 자료가 다시 올라가지 않음 (판 -540)', async page => {
+  const FS = 'https://firestore.googleapis.com/v1/projects/map-photo-diary/databases/(default)/documents/'; let puts = 0;
+  await page.route(u => u.href.startsWith(FS), route => { if (route.request().method() === 'PATCH') puts++; return route.fulfill({ status: route.request().method() === 'GET' && !/\/(recs|ph|vid|x)(\?|$)/.test(route.request().url()) ? 404 : 200, body: '{}', contentType: 'application/json' }); });
+  await page.route(u => u.href.includes('accounts:delete'), route => route.fulfill({ status: 400, body: JSON.stringify({ error: { message: 'CREDENTIAL_TOO_OLD_LOGIN_AGAIN' } }), contentType: 'application/json' }));
+  await page.addInitScript(() => { window.__mdAuthStub = { onChange: f => setTimeout(() => f({ uid: 'u1', getIdToken: async () => 'tok', providerData: [], displayName: '시험' }), 0), signIn: async () => {}, signOut: async () => {} }; });
+  await seed(page); await sleep(4000); await page.mouse.click(5, 5);
+  const r = await page.evaluate(async () => { let err = ''; try { await __T.acctDel(); } catch (e) { err = String(e.message); }
+    const p0 = 0; await __T.cloudSync(true); return { err, on: localStorage.getItem('cloudOn') }; });
+  const p1 = puts; await sleep(500);
+  ok(/CREDENTIAL_TOO_OLD/.test(r.err) && r.on === 'false' && puts === p1, '계정 지우기가 막히면 오류를 알리고 로그아웃해야 해요: ' + JSON.stringify({ r, puts }));
+});
+// ③ 처리방침: 앱이 실제로 쓰는 바깥 곳이 다 적혀 있고, 계정 지우기 웹 주소가 있음
+await test('개인정보 처리방침이 실제와 맞음 (판 -540)', async page => {
+  await page.goto(BASE + 'privacy.html');
+  const t = await page.evaluate(() => document.body.innerText);
+  for (const w of ['Google 지도', '카카오톡 공유', '가족 앨범', 'Claude 열쇠', '사진첩 훑기', '파일 창고', '계정과 클라우드 자료 지우기', 'acct=del', 'Google Maps Platform', 'Delete your account']) ok(t.includes(w), '처리방침에 빠짐: ' + w);
+  ok(!/파크골프|Park Golf/.test(t), '없어진 파크골프 앱이 아직 적혀 있어요');
 });
 
 await browser.close();

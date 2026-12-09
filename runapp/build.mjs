@@ -15,7 +15,8 @@ const at = html.indexOf('<script');
 if (at < 0) throw new Error('index.html에 <script>가 없어요');
 // h = 이 화면(index.html)의 지문. 앱이 웹의 index.html과 견줘서 다르면 새 화면을 받아요 (native.js liveUpdate)
 const h = createHash('sha256').update(html, 'utf8').digest('hex');
-html = html.slice(0, at) + `<script>window.MD_APP=${JSON.stringify({ mode: A.mode, name: A.appName, noti: A.noti, h })}</script>\n<script src="native.js"></script>\n` + html.slice(at);
+const store = process.env.MD_STORE === 'play' ? 'play' : undefined;   // 판 -540: 플레이 스토어 판이면 화면이 APK 받기 대신 플레이로 안내
+html = html.slice(0, at) + `<script>window.MD_APP=${JSON.stringify({ mode: A.mode, name: A.appName, noti: A.noti, h, store })}</script>\n<script src="native.js"></script>\n` + html.slice(at);
 writeFileSync('www/index.html', html);
 for (const f of ['icon-192.png', 'icon-512.png', 'apple-touch-icon.png']) copyFileSync('../' + f, 'www/' + f);
 console.log('www 준비됨 ·', A.appName);

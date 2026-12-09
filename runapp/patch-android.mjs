@@ -17,8 +17,14 @@ const n = Number(process.env.RUN_NUMBER || 1);
 // '앱이 설치되지 않음'이 났어요, 2026-10-01) 늘 같은 열쇠라야 새 판을 덮어 설치할 수 있어요
 const SIGN = `\n    signingConfigs {\n        debug {\n            storeFile file('../../debug.keystore')\n            storePassword 'android'\n            keyAlias 'androiddebugkey'\n            keyPassword 'android'\n        }\n    }\n    buildTypes {\n        debug {\n            signingConfig signingConfigs.debug\n        }\n    }\n`;
 const g = 'android/app/build.gradle';
-writeFileSync(g, readFileSync(g, 'utf8').replace(/versionCode \d+/, `versionCode ${n}`).replace(/versionName "[^"]*"/, `versionName "0.1.${n}"`).replace(/\nandroid \{\n/, m => m + SIGN));
-if (!readFileSync(g, 'utf8').includes("storeFile file('../../debug.keystore')")) throw new Error('서명 설정을 못 넣었어요');
+// 판 -540 플레이 스토어 판(MD_STORE=play): 사용자가 정한 A안 — 새 업로드 열쇠(GitHub 비밀 칸 MD_UPLOAD_*)로 서명한 AAB.
+//   판 번호는 1000+실행 번호(플레이는 늘 커져야 함), 스스로 설치 권한(REQUEST_INSTALL_PACKAGES)·APK 새 판 창은 빼요(플레이 규칙: 앱은 플레이로만 업데이트)
+const PLAY = process.env.MD_STORE === 'play';
+const SIGN_PLAY = `\n    signingConfigs {\n        release {\n            storeFile file(System.getenv('MD_UPLOAD_KS'))\n            storePassword System.getenv('MD_UPLOAD_PW')\n            keyAlias System.getenv('MD_UPLOAD_ALIAS')\n            keyPassword System.getenv('MD_UPLOAD_KPW') ?: System.getenv('MD_UPLOAD_PW')\n        }\n    }\n    buildTypes {\n        release {\n            signingConfig signingConfigs.release\n            minifyEnabled false\n        }\n    }\n`;
+const vc = PLAY ? 1000 + n : n;
+writeFileSync(g, readFileSync(g, 'utf8').replace(/versionCode \d+/, `versionCode ${vc}`).replace(/versionName "[^"]*"/, `versionName "${PLAY ? '1.0.' : '0.1.'}${n}"`).replace(/\nandroid \{\n/, m => m + (PLAY ? SIGN_PLAY : SIGN)));
+if (!PLAY && !readFileSync(g, 'utf8').includes("storeFile file('../../debug.keystore')")) throw new Error('서명 설정을 못 넣었어요');
+if (PLAY && !readFileSync(g, 'utf8').includes("System.getenv('MD_UPLOAD_KS')")) throw new Error('플레이 서명 설정을 못 넣었어요');
 const s = `${res}/values/strings.xml`;
 let x = readFileSync(s, 'utf8');
 if (!x.includes('capacitor_background_geolocation_notification_channel_name'))
@@ -590,7 +596,7 @@ const mf = 'android/app/src/main/AndroidManifest.xml', PERM = 'io.github.gilbert
 let m = readFileSync(mf, 'utf8');
 if (!m.includes('</application>') || !m.includes('</manifest>')) throw new Error('AndroidManifest 모양이 달라요');
 m = m.replace('</application>', `    <receiver android:name="${appId}.MdUpdateReceiver" android:exported="false" />\n    <provider android:name="${appId}.MdSyncProvider" android:authorities="${appId}.mdsync" android:exported="true" android:readPermission="${PERM}" />\n    </application>`)
-  .replace('</manifest>', `    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />\n    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />\n    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />\n    <uses-permission android:name="android.permission.ACCESS_MEDIA_LOCATION" />\n    <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />\n    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />\n    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />\n    <permission android:name="${PERM}" android:protectionLevel="signature" />\n    <uses-permission android:name="${PERM}" />\n    <queries>\n${Object.values(JSON.parse(readFileSync('apps.json', 'utf8'))).map(a => `        <package android:name="${a.appId}" />`).join('\n')}\n    </queries>\n</manifest>`);
+  .replace('</manifest>', `${PLAY ? '' : '    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />\n'}    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />\n    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />\n    <uses-permission android:name="android.permission.ACCESS_MEDIA_LOCATION" />\n    <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />\n    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />\n    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />\n    <permission android:name="${PERM}" android:protectionLevel="signature" />\n    <uses-permission android:name="${PERM}" />\n    <queries>\n${Object.values(JSON.parse(readFileSync('apps.json', 'utf8'))).map(a => `        <package android:name="${a.appId}" />`).join('\n')}\n    </queries>\n</manifest>`);
 if (appId === 'io.github.gilbertgo.mapdiary') {   // 판 -530: 휴대폰 공유 목록에 MPD (글만 — 가게 이름·지도 링크)
   const k = m.indexOf('</intent-filter>'); if (k < 0) throw new Error('MainActivity intent-filter를 못 찾았어요');
   m = m.slice(0, k + 16) + '\n            <intent-filter>\n                <action android:name="android.intent.action.SEND" />\n                <category android:name="android.intent.category.DEFAULT" />\n                <data android:mimeType="text/plain" />\n            </intent-filter>' + m.slice(k + 16);
