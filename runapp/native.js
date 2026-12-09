@@ -42,9 +42,9 @@ if (Capacitor.isNativePlatform()) {
         requestPermissions: true, stale: false, distanceFilter: mb.distanceFilter || 0,
       }, (loc, e) => {
         if (e) {
-          // 묻지 않고 바로 설정을 열어요(2026-11-07 '귀찮게 하지 마'). 한 번 켜는 동안 한 번만
+          // 판 -539(플레이 공개 전): 설정을 바로 열지 않고 화면에 알려요 — 화면이 까닭과 '설정 열기' 단추를 보여 줘요(사람이 고른 뒤에만 설정으로). 한 번 켜는 동안 한 번만
           if (e.code === 'NOT_AUTHORIZED' && !window.__mdPermOpened) { window.__mdPermOpened = 1;
-            dispatchEvent(new CustomEvent('md-native-toast', { detail: '위치 권한을 켜 주세요 · 위치 → "앱 사용 중에만 허용" 또는 "항상 허용"' })); BG.openSettings(); }
+            dispatchEvent(new CustomEvent('md-native-perm')); }
           if (err) err({ code: e.code === 'NOT_AUTHORIZED' ? 1 : 2, message: e.message || String(e) });
           return;
         }
@@ -56,6 +56,7 @@ if (Capacitor.isNativePlatform()) {
     })().catch(e => err && err({ code: 2, message: String(e) }));
     return key;
   };
+  window.mdNativeOpenSettings = () => BG.openSettings();   // 판 -539: 화면의 '설정 열기' 단추가 불러요
   navigator.geolocation.clearWatch = key => {
     const id = watchers.get(key);
     if (id && id !== 'gone') { BG.removeWatcher({ id }); watchers.delete(key); } else watchers.set(key, 'gone');   // 아직 시작 중이면 시작하자마자 끄기
@@ -199,6 +200,7 @@ if (Capacitor.isNativePlatform()) {
   // 새 판(APK) 알림: 휴대폰 기능이 바뀌어 다시 설치해야 할 때만 GitHub에 새 판이 올라와요(mdrun-번호 = 판 번호)
   const PAGE = { run: 'run.html', pgolf: 'golf.html' }[APP.mode] || 'md.html';
   async function checkBinary() {
+    if (APP.store === 'play') return;   // 판 -539: 플레이 스토어 판은 플레이가 업데이트해요(앱 안에서 APK를 받아 설치하지 않음 — 플레이 규칙)
     if (recording()) return;
     const cur = Number((await App.getInfo()).build) || 0;
     const j = await (await fetch('https://api.github.com/repos/GilbertGo/mapdiary/releases/latest', { cache: 'no-store' })).json();
