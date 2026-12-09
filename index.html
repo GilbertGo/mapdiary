@@ -16111,14 +16111,14 @@ function planOtherPick(L, g) { const bg = labSheet('어느 계획에 넣을까�
 // 판 -538 (사용자 '오사카 여행 계획에 있는 장소들을, 구글맵에서 표시해두는 기능' → 구글이 저장 목록·내 지도에 앱이 넣는 길(API)을 안 열어 둠 → '1번 해봐'):
 //   계획 장소를 KML 파일로 만들어 받고, 구글 '내 지도'를 열어 '가져오기'로 넣게 안내(날마다 폴더 · 가볼 곳 따로). 자동으로 넣지는 못함(구글 통로 없음)
 function planKml(p) {
-  const X = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  const pm = (n, ds, lat, lng) => `<Placemark><name>${X(n)}</name>${ds ? `<description>${X(ds)}</description>` : ''}<Point><coordinates>${(+lng).toFixed(6)},${(+lat).toFixed(6)},0</coordinates></Point></Placemark>`;
+  const X = s => String(s == null ? '' : s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');   // 점검자: XML이 못 받는 글자는 빼요(하나라도 있으면 가져오기가 통째로 실패)
+  const pm = (n, ds, lat, lng) => `<Placemark><name>${X(n)}</name>${ds ? `<description>${X(ds).replace(/\n/g, '&lt;br&gt;')}</description>` : ''}<Point><coordinates>${(+lng).toFixed(6)},${(+lat).toFixed(6)},0</coordinates></Point></Placemark>`;
   let n = 0; const F = [];
   for (let d = 0; d < (p.nd || 1); d++) {
-    const its = planItems(p, d), P = [];
-    its.forEach((x, i) => { if (x.k === 'move' || !Number.isFinite(x.lat) || !Number.isFinite(x.lng)) return;
+    const its = planUniq(planItems(p, d)), no = planNoMap(its), P = [];   // 번호는 계획 화면과 같게(planNoMap)
+    its.forEach(x => { if (x.k === 'move' || !Number.isFinite(x.lat) || !Number.isFinite(x.lng)) return;
       const ds = [`${d + 1}일차${p.start ? ' · ' + planDayLabel(p, d) : ''}${x.t ? ' · ' + x.t : ''}`, x.ap || x.near ? '위치는 대략이에요' : '', planMShow(x)].filter(Boolean).join('\n');
-      P.push(pm(`${p.nd > 1 ? d + 1 + '일차 ' : ''}${i + 1}. ${x.n}`, ds, x.lat, x.lng)); n++; });
+      P.push(pm(`${p.nd > 1 ? d + 1 + '일차 ' : ''}${no.get(x)}. ${x.n}`, ds, x.lat, x.lng)); n++; });
     if (P.length) F.push(`<Folder><name>${X(`${d + 1}일차${p.start ? ' ' + planDayLabel(p, d) : ''}`)}</name>${P.join('')}</Folder>`);
   }
   const W = wishAll(p).filter(w => Number.isFinite(w.lat) && Number.isFinite(w.lng));
@@ -16129,7 +16129,7 @@ function planKml(p) {
 function planKmlSheet(p) {
   const K = planKml(p);
   if (!K.n && !K.w) { failSheet('구글 지도에 넣을 장소가 없어요', '이 계획에 지도 위치가 있는 장소가 아직 없어요', ['일정에 장소를 넣거나 위치를 고친 뒤 다시 해 주세요']); return; }
-  const fname = 'MPD_' + String(p.name || '여행').replace(/[^\p{L}\p{N} ._-]/gu, '').trim().replace(/\s+/g, '_').slice(0, 40) + '.kml';
+  const fname = 'MPD_' + (String(p.name || '').replace(/[^\p{L}\p{N} _-]/gu, '').trim().replace(/\s+/g, '_').slice(0, 40) || '여행') + '.kml';
   const save = async () => { const m = await fileSaveAny(new Blob([K.kml], { type: 'application/vnd.google-earth.kml+xml' }), fname, 'application/vnd.google-earth.kml+xml'); if (m) toast(m); };
   const step = (no, t, b) => el('div', { style: 'display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid #F0F2F5' },
     el('b', { style: 'flex:none;width:22px;height:22px;border-radius:11px;background:#191F28;color:#fff;font-size:12px;display:flex;align-items:center;justify-content:center', text: no }),

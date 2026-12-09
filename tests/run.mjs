@@ -4944,7 +4944,8 @@ await test('계획 장소 KML', async page => {
   await page.goto(BASE + '?my=1'); await sleep(1500);
   const r = await page.evaluate(async () => {
     const p = { id: 'pl_kml', name: '오사카 & 교토', start: '2026-12-11', nd: 2, it: [
-      { id: 'a', d: 0, t: '10:00', n: '오사카성', k: 'spot', lat: 34.687, lng: 135.526 },
+      { id: 'm0', d: 0, n: '공항에서 이동', k: 'move' },
+      { id: 'a', d: 0, t: '10:00', n: '오사카성', m: '메모\f줄', k: 'spot', lat: 34.687, lng: 135.526 },
       { id: 'b', d: 0, n: '이동', k: 'move' },
       { id: 'c', d: 1, n: '위치 없음 카페', k: 'cafe' },
       { id: 'e', d: 1, t: '12:00', n: '<도톤보리>', k: 'food', lat: 34.6687, lng: 135.5013, ap: 1 }],
