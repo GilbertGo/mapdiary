@@ -4777,9 +4777,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.12.11-543-wishundo';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.12.11-544-sights';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "가볼 곳에서 뺀 곳을 바로 되돌릴 수 있어요 · 빼면 아래에 되돌리기가 잠깐 떠요";
+const UI_NOTES = "여행지 정보 볼거리에 한국 섬이나 엉뚱한 동네가 섞이지 않아요 · 실제 일정 장소가 모인 곳 둘레만 찾아요";
 // 판 -531: 쓰는 사람에게 띄울 큰 변화 한 줄(새 기능·화면이 크게 바뀜일 때만). 비우면 새 판 창을 안 띄움 — 작은 고침·개발 이야기는 여기 쓰지 말 것
 const UI_BIG = '';
 window.MPD_VER = UI_VER;
@@ -9122,9 +9122,20 @@ async function destFx(cur) {   // 1 단위가 몇 원인지 · 12시간 기억
 }
 // 판 -150 (사용자 '장가계 둘레볼거리가 하나밖에 없어?'): 위키백과 위치 검색은 한 번에 10km까지라 여행지 한 점 둘레만 보면 넓게 흩어진 볼거리를 놓침
 //   → 여행지 가운데 + 일정 속 구경·공연·정상 자리(정확한 위치, 5km 안 겹치면 하나, 8곳까지)마다 한국어·영어로 찾아 합침 · 역·호텔·학교·행정구역 뺌 · 같은 제목·같은 글(언어 연결) 한 번만
+// 판 -544 (사용자 오사카 여행지 정보 캡처 '신도.시도.무의도? 왜 한국이 나오지?'): 인천공항 근처 일정 장소(출발·돌아오는 날) 둘레도 찾고, 계획 이름으로 찾은 여행지 가운데가 효고현 내륙에 잡혀 오노역·니시와키가 나왔음
+//   → 해외 여행이면 한국 안 일정 장소는 빼고, 여행지 가운데(D)는 일정 장소 40km 안일 때만 씀(아니면 장소들만)
+const KR_PT = (a, b) => a > 33 && a < 38.7 && b > 124.5 && b < 131.9;
+function destSightPts(D, p) {
+  let S = (p && p.it || []).filter(x => (x.k === 'spot' || x.k === 'show' || x.k === 'peak') && Number.isFinite(+x.lat) && Number.isFinite(+x.lng) && !x.ap && !x.near);
+  if (S.some(x => !KR_PT(+x.lat, +x.lng))) S = S.filter(x => !KR_PT(+x.lat, +x.lng));
+  const C = [], okD = D && Number.isFinite(+D.lat) && Number.isFinite(+D.lng) && (!S.length || S.some(x => dist(+D.lat, +D.lng, +x.lat, +x.lng) < 40000));
+  if (okD) C.push([+D.lat, +D.lng]);
+  S.forEach(x => { if (C.length < 9 && !C.some(c => dist(c[0], c[1], +x.lat, +x.lng) < 5000)) C.push([+x.lat, +x.lng]); });
+  if (!C.length && D && Number.isFinite(+D.lat)) C.push([+D.lat, +D.lng]);
+  return C;
+}
 async function destSights(D, nm, p) {
-  const C = [[D.lat, D.lng]];
-  (p && p.it || []).filter(x => (x.k === 'spot' || x.k === 'show' || x.k === 'peak') && Number.isFinite(+x.lat) && !x.ap && !x.near).forEach(x => { if (C.length < 9 && !C.some(c => dist(c[0], c[1], +x.lat, +x.lng) < 5000)) C.push([+x.lat, +x.lng]); });
+  const C = destSightPts(D, p);
   const bad = /역$|Station|Railway|Hotel|호텔|School|University|College|Hospital|병원|학교|대학|District|County|Subdistrict|Township|Village|Province|Prefecture|^.{1,6}[구시현]$|Expressway|Highway|Airport|공항/i;
   const one = async (lang, c) => { const r = await fetchT(`https://${lang}.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=geosearch&ggscoord=${c[0]}%7C${c[1]}&ggsradius=10000&ggslimit=30&prop=extracts%7Cpageimages%7Cinfo%7Clanglinks&lllang=${lang === 'ko' ? 'en' : 'ko'}&exintro=1&explaintext=1&exsentences=1&exlimit=20&piprop=thumbnail&pithumbsize=500&inprop=url`, {}, 15000);
     if (!r.ok) return []; return Object.values(((await r.json()).query || {}).pages || {}).filter(pg => pg.thumbnail && pg.extract && !bad.test(pg.title) && pg.title !== nm)
@@ -9336,7 +9347,7 @@ async function viewPlanDest(id) {
   // 볼거리
   // 볼거리: 이 휴대폰에 저장한 것(IndexedDB 'rds:{계획}', 사진 'rdsi:{계획}:{n}') 먼저 · 인터넷 되고 7일 지났으면 다시 받아 저장 → 비행기에서도 보임
   (async () => {
-    const key = 'rds:' + p.id, urls = [];
+    const key = 'rds2:' + p.id, urls = [];   // 판 -544: 예전 목록(한국 섬·효고 내륙)은 버리고 새로
     const paint = async (L, at) => { const rows = [];
       for (const z of L) { let u = ''; if (z.k) { const b = await trGet(z.k); if (b) { u = URL.createObjectURL(b); urls.push(u); } } if (!u && navigator.onLine) u = z.img;
         rows.push(el('a', { href: z.url, target: '_blank', rel: 'noopener', style: 'display:flex;gap:10px;text-decoration:none;color:inherit;align-items:center' },
