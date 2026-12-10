@@ -3173,6 +3173,20 @@ await test('가볼 곳 · ✕로 빼면 되돌리기 알림 · 되돌리면 그�
   await page.evaluate(() => [...document.querySelectorAll('.pw-rec .pw-row')].find(r => /카쿠레차야/.test(r.textContent)).querySelector('.pw-st2').click()); await sleep(400);
   const c = await page.evaluate(() => ({ W: __T.wishAll(__T.planAll()[0]).length, bar: !!document.querySelector('.toast.pw-undo') }));
   ok(c.W === 0 && c.bar, '☆로 빼도 되돌리기 알림: ' + JSON.stringify(c));
+  // 점검자 1: 장소 찾기 창 위에서 빼도 되돌리기가 창 위에(누를 수 있게) · 점검자 3: 그 사이 일정에 넣었으면 되돌려도 두 곳에 안 들어감
+  await page.evaluate(() => { const p = __T.planAll()[0]; p.wish = []; p.wishGone = {}; __T.planSave(p); location.reload(); }); await sleep(1500);
+  for (let i = 0; i < 40 && await page.evaluate(() => __T.PG.ok == null); i++) await sleep(150);
+  await page.evaluate(() => [...document.querySelectorAll('.pn-days button')].find(b => /^1일/.test(b.textContent)).click()); await sleep(300);
+  await page.evaluate(() => [...document.querySelectorAll('button')].find(b => /\+ 장소 넣기/.test(b.textContent)).click()); await sleep(700);
+  const st = () => page.evaluate(() => [...document.querySelectorAll('.pw-rw')].find(r => /호텔 시험/.test(r.textContent)).querySelector('.pw-st2').click());
+  await st(); await sleep(400); await st(); await sleep(400);
+  const d = await page.evaluate(() => { const b = [...document.querySelectorAll('.toast.pw-undo button')].pop(); if (!b) return { b: 0 }; const r = b.getBoundingClientRect(), top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return { b: 1, top: !!top && b.contains(top) }; });
+  ok(d.b && d.top, '찾기 창 위에서도 되돌리기를 누를 수 있음: ' + JSON.stringify(d));
+  await page.evaluate(() => { const p = __T.planAll()[0]; p.it.push({ id: 'zz1', d: 1, n: '호텔 시험', k: 'stay', lat: 34.67, lng: 135.5, gid: 'G2' }); __T.planSave(p); });
+  const g2 = await page.evaluate(() => (__T.planAll()[0].wishGone ? Object.keys(__T.planAll()[0].wishGone) : []));
+  await page.evaluate(() => [...document.querySelectorAll('.toast.pw-undo button')].pop().click()); await sleep(400);
+  const e = await page.evaluate(() => ({ W: __T.wishAll(__T.planAll()[0]).length, msg: (document.querySelector('.toast') || {}).textContent || '' }));
+  ok(e.W === 0 && /이미 2일차 일정에 있어요/.test(e.msg), '그 사이 일정에 넣은 곳은 되돌려도 안 담음: ' + JSON.stringify({ e, g2 }));
   noErr(page, '가볼 곳 되돌리기');
 });
 
