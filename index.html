@@ -9124,14 +9124,19 @@ async function destFx(cur) {   // 1 단위가 몇 원인지 · 12시간 기억
 //   → 여행지 가운데 + 일정 속 구경·공연·정상 자리(정확한 위치, 5km 안 겹치면 하나, 8곳까지)마다 한국어·영어로 찾아 합침 · 역·호텔·학교·행정구역 뺌 · 같은 제목·같은 글(언어 연결) 한 번만
 // 판 -544 (사용자 오사카 여행지 정보 캡처 '신도.시도.무의도? 왜 한국이 나오지?'): 인천공항 근처 일정 장소(출발·돌아오는 날) 둘레도 찾고, 계획 이름으로 찾은 여행지 가운데가 효고현 내륙에 잡혀 오노역·니시와키가 나왔음
 //   → 해외 여행이면 한국 안 일정 장소는 빼고, 여행지 가운데(D)는 일정 장소 40km 안일 때만 씀(아니면 장소들만)
-const KR_PT = (a, b) => a > 33 && a < 38.7 && b > 124.5 && b < 131.9;
-function destSightPts(D, p) {
+//   판 -544 점검: 한국 판별은 famKr(규슈 북쪽·쓰시마는 일본), 국내 여행도 가장 많이 모인 곳에서 300km 넘는 장소(제주 여행의 서울 칸)는 뺌 · 읽을거리(rdTopics)·여행지 가운데도 같은 기준
+function planSightSet(D, p) {
   let S = (p && p.it || []).filter(x => (x.k === 'spot' || x.k === 'show' || x.k === 'peak') && Number.isFinite(+x.lat) && Number.isFinite(+x.lng) && !x.ap && !x.near);
-  if (S.some(x => !KR_PT(+x.lat, +x.lng))) S = S.filter(x => !KR_PT(+x.lat, +x.lng));
-  const C = [], okD = D && Number.isFinite(+D.lat) && Number.isFinite(+D.lng) && (!S.length || S.some(x => dist(+D.lat, +D.lng, +x.lat, +x.lng) < 40000));
-  if (okD) C.push([+D.lat, +D.lng]);
+  if (S.some(x => !famKr(+x.lat, +x.lng))) S = S.filter(x => !famKr(+x.lat, +x.lng));
+  if (S.length > 2) { let m = S[0], mc = -1; S.forEach(x => { const c = S.filter(y => dist(+x.lat, +x.lng, +y.lat, +y.lng) < 300000).length; if (c > mc) { mc = c; m = x; } }); S = S.filter(x => dist(+m.lat, +m.lng, +x.lat, +x.lng) < 300000); }
+  const okD = !!D && Number.isFinite(+D.lat) && Number.isFinite(+D.lng) && (!S.length || S.some(x => dist(+D.lat, +D.lng, +x.lat, +x.lng) < 40000));
+  const c0 = okD ? [+D.lat, +D.lng] : S.length ? [S.reduce((a, x) => a + +x.lat, 0) / S.length, S.reduce((a, x) => a + +x.lng, 0) / S.length] : D && Number.isFinite(+D.lat) && Number.isFinite(+D.lng) ? [+D.lat, +D.lng] : null;
+  return { S, okD, c0 };
+}
+function destSightPts(D, p) {
+  const { S, okD, c0 } = planSightSet(D, p), C = okD ? [c0] : [];
   S.forEach(x => { if (C.length < 9 && !C.some(c => dist(c[0], c[1], +x.lat, +x.lng) < 5000)) C.push([+x.lat, +x.lng]); });
-  if (!C.length && D && Number.isFinite(+D.lat)) C.push([+D.lat, +D.lng]);
+  if (!C.length && c0) C.push(c0);
   return C;
 }
 async function destSights(D, nm, p) {
@@ -9196,10 +9201,11 @@ async function rdImgs(files, lat, lng) {
   const seen = new Set(); return L.filter(z => !seen.has(z.u) && seen.add(z.u)).slice(0, 10);
 }
 function rdTopics(p, D, nm) {   // 여행지 + 구경·공연 장소 (이름 나누기·같은 이름 빼기)
-  const T = [{ nm, lat: D && D.lat, lng: D && D.lng, rad: 60000, main: 1 }], seen = new Set([rdNorm(nm)]);
-  (p.it || []).filter(x => (x.k === 'spot' || x.k === 'show' || x.k === 'peak') && !x.mine).forEach(x => {
+  const PS = planSightSet(D, p), K = new Set(PS.S), c = PS.c0 || [D && D.lat, D && D.lng];   // 판 -544: 한국 쪽·멀리 떨어진 칸은 주제에서 빼고, 대략 위치 칸은 실제 장소 가운데 둘레에서
+  const T = [{ nm, lat: c[0], lng: c[1], rad: 60000, main: 1 }], seen = new Set([rdNorm(nm)]);
+  (p.it || []).filter(x => (x.k === 'spot' || x.k === 'show' || x.k === 'peak') && !x.mine && (!(Number.isFinite(+x.lat) && !x.ap && !x.near) || K.has(x))).forEach(x => {
     const parts = String(planTerm(x.n || '')).replace(/\[.*?\]|\(.*?\)/g, ' ').split(/\s*\+\s*|,\s*|·/).map(s => s.replace(/(VIP.*|투어|관광|야경투어)$/, '').trim()).filter(s => s.length >= 2 && !/공항|호텔|식당|마사지|쇼핑|면세|휴게|이동|미팅|센터$/.test(s));
-    parts.forEach(s => { const k = rdNorm(s); if (!k || seen.has(k)) return; seen.add(k); const ex = Number.isFinite(x.lat) && !x.ap && !x.near; T.push({ nm: s, lat: ex ? x.lat : D && D.lat, lng: ex ? x.lng : D && D.lng, rad: ex ? 25000 : 60000, d: x.d }); }); });
+    parts.forEach(s => { const k = rdNorm(s); if (!k || seen.has(k)) return; seen.add(k); const ex = Number.isFinite(x.lat) && !x.ap && !x.near; T.push({ nm: s, lat: ex ? x.lat : c[0], lng: ex ? x.lng : c[1], rad: ex ? 25000 : 60000, d: x.d }); }); });
   return T.slice(0, 16);
 }
 async function rdBuild(p, D, nm, say) {
@@ -9217,7 +9223,7 @@ async function rdBuild(p, D, nm, say) {
   const all = out.filter(x => x.ph).flatMap(x => x.ph); let i = 0, ok = 0;
   for (const z of all) { i++; say && say(`💾 사진 저장 중 ${i}/${all.length}`);
     try { const r = await fetchT(z.u, {}, 30000); if (r.ok) { const b = await r.blob(); if (b.size > 2000) { z.k = 'rdi:' + p.id + ':' + i; await trSet(z.k, b); ok++; } } } catch {} }
-  const R = { at: Date.now(), v: 2, nm, T: out, phN: all.length, phOk: ok }; await trSet('rd:' + p.id, R); return R;
+  const R = { at: Date.now(), v: 3, nm, T: out, phN: all.length, phOk: ok }; await trSet('rd:' + p.id, R); return R;
 }
 // 읽는 화면 (화면 가득): 사진 넘겨 보기(설명·작가·라이선스) · 본문(소제목) · 영어면 AI로 옮기기 · 원문 링크
 async function rdReader(p, R, ti, bg0) {
@@ -9291,9 +9297,9 @@ function rdSection(p, D, nm) {
   let busy = false;
   const run = async force => { if (busy) return; busy = true;
     try { const R0 = force ? null : await trGet('rd:' + p.id);
-      if (R0 && R0.T && (!navigator.onLine || (R0.v >= 2 && Date.now() - R0.at < 7 * 864e5))) { await paint(R0); return; }   // v 1(판 -148)은 잘못 붙은 글이 있을 수 있어 다시 받음
+      if (R0 && R0.T && (!navigator.onLine || (R0.v >= 3 && Date.now() - R0.at < 7 * 864e5))) { await paint(R0); return; }   /* 판 -544 v 3 */   // v 1(판 -148)은 잘못 붙은 글이 있을 수 있어 다시 받음
       if (!navigator.onLine) { st.textContent = '⚠ 아직 저장된 읽을거리가 없어요 · 인터넷이 될 때 이 화면을 한 번 열어 두면 저절로 저장돼요'; return; }
-      if (R0 && R0.T) await paint(R0);
+      if (R0 && R0.T && R0.v >= 3) await paint(R0);
       st.replaceChildren(el('b', { text: '⏳ 비행기에서 읽게 저장하는 중이에요' }), el('br'), el('span', { text: '' }));
       const R = await rdBuild(p, D, nm, t => { if (st.lastChild) st.lastChild.textContent = t + ' · 화면을 켜 두세요'; });
       if (R0 && R0.T) R.T.forEach(x => { const o = R0.T.find(y => y.nm === x.nm && y.koAi && y.en && x.en && y.en.t === x.en.t); if (o) x.koAi = o.koAi; });
@@ -9307,7 +9313,7 @@ async function viewPlanDest(id) {
   document.documentElement.classList.add('tv-page'); roleBar('member', '여행지 정보');
   const nm = (p.dest && p.dest.n) || planDestName(p) || p.name;
   let D = p.dest || null;
-  if (!D) { const L = (p.it || []).filter(x => Number.isFinite(x.lat) && x.k !== 'fly'); if (L.length) D = { n: nm, lat: L.reduce((a, x) => a + x.lat, 0) / L.length, lng: L.reduce((a, x) => a + x.lng, 0) / L.length }; else D = await planDest(p); }
+  if (!D) { const c0 = planSightSet(null, p).c0; if (c0) D = { n: nm, lat: c0[0], lng: c0[1] }; else { const L = (p.it || []).filter(x => Number.isFinite(x.lat) && x.k !== 'fly' && !famKr(x.lat, x.lng)); if (L.length) D = { n: nm, lat: L.reduce((a, x) => a + x.lat, 0) / L.length, lng: L.reduce((a, x) => a + x.lng, 0) / L.length }; else D = await planDest(p); } }   // 판 -544: 인천 쪽 칸을 섞어 바다 위가 되지 않게
   const hero = tvHero(p, { d: 'DESTINATION GUIDE', title: nm, line: '읽을거리·사진은 이 휴대폰에 저장돼 비행기에서도 보여요' });
   const sec = (t, src, ...kids) => el('div', { class: 'card', style: 'padding:14px 16px;border-radius:18px;display:flex;flex-direction:column;gap:8px' }, el('div', { style: 'display:flex;align-items:baseline;gap:8px' }, el('b', { style: 'font-size:17px', text: t }), src ? el('span', { style: 'margin-left:auto;font-size:11px;color:#8A94A0', text: src }) : null), ...kids.filter(Boolean));
   const wait = t => el('div', { class: 'sub', style: 'font-size:13px', text: t || '⏳ 찾는 중…' });
@@ -9347,7 +9353,7 @@ async function viewPlanDest(id) {
   // 볼거리
   // 볼거리: 이 휴대폰에 저장한 것(IndexedDB 'rds:{계획}', 사진 'rdsi:{계획}:{n}') 먼저 · 인터넷 되고 7일 지났으면 다시 받아 저장 → 비행기에서도 보임
   (async () => {
-    const key = 'rds2:' + p.id, urls = [];   // 판 -544: 예전 목록(한국 섬·효고 내륙)은 버리고 새로
+    const key = 'rds:' + p.id, urls = [];   // 판 -544: v 2 전 목록(한국 섬·효고 내륙)은 인터넷이 되면 새로 받음(인터넷 없으면 예전 것이라도)
     const paint = async (L, at) => { const rows = [];
       for (const z of L) { let u = ''; if (z.k) { const b = await trGet(z.k); if (b) { u = URL.createObjectURL(b); urls.push(u); } } if (!u && navigator.onLine) u = z.img;
         rows.push(el('a', { href: z.url, target: '_blank', rel: 'noopener', style: 'display:flex;gap:10px;text-decoration:none;color:inherit;align-items:center' },
@@ -9356,12 +9362,12 @@ async function viewPlanDest(id) {
       put(sSee, rows.length ? el('div', { class: 'stack', style: 'gap:8px' }, ...rows) : wait('둘레 위키백과 글을 못 찾았어요'),
         el('div', { style: 'font-size:11.5px;color:#8A94A0', text: `일정 속 장소들 둘레 10km 안 위키백과 글 중 사진 있는 것 ${rows.length}곳 · 추천 순위가 아니에요${at ? ' · ' + new Date(at).toLocaleDateString('ko-KR') + ' 받음 · 사진은 이 휴대폰에 저장' : ''}` })); };
     try { const R0 = await trGet(key);
-      if (R0 && R0.L && (!navigator.onLine || Date.now() - R0.at < 7 * 864e5)) return paint(R0.L, R0.at);
+      if (R0 && R0.L && (!navigator.onLine || (R0.v >= 2 && Date.now() - R0.at < 7 * 864e5))) return paint(R0.L, R0.at);
       if (!navigator.onLine) return put(sSee, wait('인터넷이 될 때 한 번 열어 두면 볼거리도 저장돼요'));
-      if (R0 && R0.L) await paint(R0.L, R0.at);
+      if (R0 && R0.L && R0.v >= 2) await paint(R0.L, R0.at);
       const L = await destSights(D, nm, p); let n = 0;
-      for (const z of L) { n++; try { const r = await fetchT(z.img, {}, 20000); if (r.ok) { const b = await r.blob(); if (b.size > 1000) { z.k = 'rdsi:' + p.id + ':' + n; await trSet(z.k, b); } } } catch {} }
-      const R = { at: Date.now(), L }; await trSet(key, R); await paint(L, R.at);
+      for (const z of L) { n++; try { const r = await fetchT(z.img, {}, 20000); if (r.ok) { const b = await r.blob(); if (b.size > 1000) { z.k = 'rdsi2:' + p.id + ':' + n; await trSet(z.k, b); } } } catch {} }
+      const R = { at: Date.now(), v: 2, L }; await trSet(key, R); await paint(L, R.at);
     } catch { put(sSee, wait('⚠ 볼거리를 못 받았어요')); }
   })();
   // AI 정리 (누를 때만, 받은 건 p.destAi에 남김)

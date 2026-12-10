@@ -3161,7 +3161,11 @@ await test('여행지 볼거리 · 해외 여행에 인천 쪽 장소·먼 여�
   const r = await page.evaluate(() => { const f = __T.destSightPts;
     const p = { it: [{ k: 'spot', n: '인스파이어', lat: 37.46, lng: 126.39 }, { k: 'spot', n: '도톤보리', lat: 34.6687, lng: 135.5013 }, { k: 'spot', n: '오사카성', lat: 34.6873, lng: 135.5262 }, { k: 'fly', n: '간사이공항', lat: 34.43, lng: 135.23 }] };
     const a = f({ lat: 34.95, lng: 134.95 }, p), b = f({ lat: 34.69, lng: 135.50 }, p), c = f({ lat: 37.5, lng: 127 }, { it: [{ k: 'spot', lat: 37.57, lng: 126.98 }] });
-    return { a, b, c }; });
+    const k = f(null, { it: [{ k: 'spot', lat: 37.46, lng: 126.39 }, { k: 'spot', lat: 33.52, lng: 130.53 }, { k: 'spot', lat: 33.28, lng: 131.49 }] });   // 인천 + 다자이후 + 벳푸
+    const j = f(null, { it: [{ k: 'spot', lat: 37.57, lng: 126.98 }, { k: 'spot', lat: 33.25, lng: 126.56 }, { k: 'spot', lat: 33.46, lng: 126.94 }, { k: 'spot', lat: 33.39, lng: 126.24 }] });   // 서울 + 제주 셋
+    return { a, b, c, k, j }; });
+  ok(r.k.length === 2 && r.k.every(c => c[1] > 130), '판 -544 큐슈 여행: 후쿠오카·벳푸는 일본, 인천만 뺌: ' + JSON.stringify(r.k));
+  ok(r.j.length === 3 && r.j.every(c => c[0] < 34), '판 -544 제주 여행: 서울 칸 뺌: ' + JSON.stringify(r.j));
   ok(r.a.every(c => c[0] < 35 && c[1] > 135.3) && r.a.length === 1, '판 -544 효고 내륙 가운데·인천 장소 빼고 오사카 장소만: ' + JSON.stringify(r.a));
   ok(r.b.length >= 1 && r.b[0][0] === 34.69 && !r.b.some(c => c[1] < 130), '판 -544 가까운 여행지 가운데는 씀: ' + JSON.stringify(r.b));
   ok(r.c.length === 2, '판 -544 국내 여행은 그대로: ' + JSON.stringify(r.c));
