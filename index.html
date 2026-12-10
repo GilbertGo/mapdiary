@@ -939,7 +939,7 @@ html.c-tabbed body{padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
 .c-ph-logo{display:flex;align-items:center;gap:10px;user-select:none;-webkit-user-select:none;touch-action:manipulation;cursor:pointer;filter:drop-shadow(0 2px 6px rgba(0,0,0,.25))}
 .c-ph-logo b{display:block;font-size:34px;font-weight:900;letter-spacing:-.02em;line-height:1;color:#fff}.c-ph-logo small{display:block;font-size:13.5px;font-weight:600;color:#fff;margin-top:3px}
 .c-ph-ib{width:46px;height:46px;border-radius:50%;border:none;background:none;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;filter:drop-shadow(0 1px 4px rgba(0,0,0,.35))}
-.c-av-w{display:inline-flex;flex-direction:column;align-items:center;gap:1px;cursor:pointer}.c-av-w small{font:800 10.5px Pretendard,sans-serif;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.45);margin-left:4px;line-height:1}.c-av-w.dk small{color:#191F28;text-shadow:none}
+.c-av-w{display:inline-flex;position:relative;cursor:pointer}.c-av-w small{position:absolute;left:calc(50% + 2px);bottom:-14px;transform:translateX(-50%);font:800 10.5px Pretendard,sans-serif;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.45);line-height:1}.c-av-w.dk small{color:#191F28;text-shadow:none}
 .c-ph-av{width:46px;height:46px;border-radius:50%;border:2.5px solid #fff;background:rgba(255,255,255,.18);color:#fff;font-size:19px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;margin-left:4px;cursor:pointer;font-family:inherit;box-shadow:0 1px 6px rgba(0,0,0,.25)}
 .c-ph-sl{position:absolute;left:24px;right:24px;top:calc(122px + env(safe-area-inset-top,0px));z-index:4}
 .c-ph-sl h1{margin:0;font-size:clamp(26px,7.4vw,31px);line-height:1.42;font-weight:700;letter-spacing:-.03em;color:#fff!important;text-shadow:0 2px 10px rgba(0,0,0,.35)}
@@ -17592,20 +17592,21 @@ function viewPlanOne(id) {
       go('📝 여행 후기 만들기 (블로그·인스타)', () => planPostSheet(p)),
       go('🗺 구글 지도에 핀 넣기 (내 지도)', () => planKmlSheet(p)),
       sec('그 밖'),
-      go(planEN(p) ? '❓ Quick tour' : '❓ 사용법 둘러보기', () => setTimeout(() => planTour(p), 300)),
-      go(planEN(p) ? '🇰🇷 한국어로 보기 (Korean)' : '🇬🇧 English view', () => { const e = !planEN(p); ls.set('planLang:' + p.id, e ? 'en' : ''); ls.set('planLangMe:' + p.id, e ? 1 : 0); location.reload(); })].filter(Boolean);
+      planEN(p) ? null : go('❓ 사용법 둘러보기', () => setTimeout(() => planTour(p), 300)),
+      planEN(p) ? null : go('🇬🇧 English view', () => { ls.set('planLang:' + p.id, 'en'); ls.set('planLangMe:' + p.id, 1); location.reload(); })].filter(Boolean);
+    const enRows = planEN(p) ? [go('🇰🇷 한국어로 보기 (Korean)', () => { ls.set('planLang:' + p.id, ''); ls.set('planLangMe:' + p.id, 0); location.reload(); }), go('❓ Quick tour', () => setTimeout(() => planTour(p), 300))] : [];   // 점검자 2: 영어 보기에선 언어 되돌리기를 접힌 칸 밖에
     const restBox = el('div', { class: 'pm-rest', style: 'display:none;flex-direction:column;gap:10px' }, ...rest);
     const nRest = rest.filter(x => x.tagName === 'BUTTON').length;
     const moreBtn = el('button', { class: 'n-row pm-more', style: 'width:100%;border:none;font:inherit;font-weight:700;text-align:left;cursor:pointer;color:#4E5968', onclick: () => { restBox.style.display = 'flex'; moreBtn.remove(); } },
-      el('span', { style: 'flex:1', text: `더 보기 · 고치기·만들기 ${nRest}가지` }), el('span', { class: 'chv', text: '⌄' }));
+      el('span', { style: 'flex:1', text: planEN(p) ? `More · ${nRest}` : `더 보기 · 고치기·만들기 ${nRest}가지` }), el('span', { class: 'chv', text: '⌄' }));
     const bg = labSheet(p.name,
       permIsV(p) ? null : go('👥 일행 초대 · 일정 보내기', () => planShare(p)),
       permIsV(p) || !(p.room && p.room.code) ? null : go('🔐 일행 권한 · 누가 보고 고치나', () => permSheet(p, () => drawAll())),
       go(`🎫 예약 · 항공권 · 숙소 링크${(p.docs || []).length ? ' · ' + p.docs.length + '장' : ''}`, () => planDocSheet(p, () => { Object.assign(p, planGet(p.id) || {}); drawAll(); })),
-      go('✎ 이름 · 날짜 고치기', editMeta),
+      go('✎ 이름 · 날짜 고치기', editMeta), ...enRows,
       moreBtn, restBox,
       el('div', { style: 'height:14px' }),
-      danger('🔄 일행 채팅 새로 만들기 · 지금 내 일정으로', () => planRoomReset(p)),
+      permIsV(p) || !(p.room && p.room.code) ? null : danger('🔄 일행 채팅 새로 만들기 · 지금 내 일정으로', () => planRoomReset(p)),   // 점검자 3: 방 없는 계획·보기만 하는 일행에겐 안 보임
       danger('🗑 이 계획 지우기', () => { if (confirm(`'${p.name}' 계획을 지울까요?`)) { planDel(p.id); location.replace('./?plan=1'); } }));
   }
   function editMeta() {
