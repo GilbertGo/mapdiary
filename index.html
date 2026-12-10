@@ -16229,19 +16229,19 @@ async function gfPhUri(ph, w) {   // 구글 사진 주소 — 앱을 켜 둔 동
   if (!ph || !ph.name) return null; const k = ph.name + '|' + w; if (GF_PH.has(k)) return GF_PH.get(k);
   let S = {}; try { S = JSON.parse(sessionStorage.getItem('gfPh') || '{}') || {}; } catch {}
   const hit = S[k]; if (hit && Date.now() - hit.t < 6 * 3600e3) { const v = Promise.resolve({ u: hit.u, by: hit.by || '' }); GF_PH.set(k, v); return v; }
-  const pr = (async () => { if (!gCapOk('gPhotoN', GPL_DAY)) { GF_PH_CAP = 1; GF_PH.delete(k); return null; }
-    try { const r = await fetchT(`https://places.googleapis.com/v1/${ph.name}/media?maxWidthPx=${w}&skipHttpRedirect=true&key=${GPL_KEY}`, {}, 12000); if (!r.ok) { GF_PH.delete(k); return null; } const j = await r.json();
+  const pr = (async () => { if (!gCapOk('gPhotoN', GPL_DAY)) { GF_CAPK.add(k); GF_PH.delete(k); return null; }   // 한도에 걸린 것만 다시 받을 수 있게 지움(점검자 3)
+    try { const r = await fetchT(`https://places.googleapis.com/v1/${ph.name}/media?maxWidthPx=${w}&skipHttpRedirect=true&key=${GPL_KEY}`, {}, 12000); if (!r.ok) return null; const j = await r.json();
       const o = j.photoUri ? { u: j.photoUri, by: ((ph.authorAttributions || [])[0] || {}).displayName || '' } : null;
       if (o) try { let T = JSON.parse(sessionStorage.getItem('gfPh') || '{}') || {}; T[k] = { u: o.u, by: o.by, t: Date.now() }; const ks = Object.keys(T); if (ks.length > 400) ks.sort((a, b) => T[a].t - T[b].t).slice(0, ks.length - 400).forEach(z => delete T[z]); sessionStorage.setItem('gfPh', JSON.stringify(T)); } catch {}
-      return o; } catch { GF_PH.delete(k); return null; } })();
+      GF_CAPK.delete(k); return o; } catch { return null; } })();
   GF_PH.set(k, pr); return pr;
 }
-var GF_PH_CAP = 0;
+var GF_CAPK = new Set();   // 한도에 걸려 못 받은 사진(이 사진만 '다 봤어요' 줄, 점검자 1)
 // 판 -544: 작은 사진 칸 채우기 — 사진이 없거나 한도를 다 쓰면 회색 빈칸 대신 종류 그림, 한도면 그 목록 위에 한 줄 '오늘 사진은 다 봤어요'
 function gfThumb(th, ph, k, by) { const kind = () => { if (!th.classList.contains('on')) { th.textContent = (PLAN_KINDS[k] || PLAN_KINDS.spot)[0]; th.classList.add('ic'); } };
   if (!ph) return kind();
   gfPhUri(ph, 200).then(o => { if (o) { th.style.backgroundImage = `url("${o.u}")`; th.classList.add('on'); th.textContent = ''; if (by) by.textContent = o.by ? '사진 ' + o.by : ''; return; }
-    kind(); if (!GF_PH_CAP) return; const box = th.closest('.gf-list') || th.closest('.pw-wrap'); if (!box || box.querySelector(':scope > .gf-cap')) return;
+    kind(); if (!GF_CAPK.has(ph.name + '|200')) return; const box = th.closest('.gf-list') || th.closest('.pw-wrap'); if (!box || (th.closest('.pw-wrap') || box).querySelector('.gf-cap')) return;   // 한 화면에 한 줄(점검자 2)
     box.prepend(el('div', { class: 'gf-cap', text: '오늘 가게 사진은 다 봤어요 · 내일 다시 보여요' })); }); }
 function gKind(ty) { const t = (ty || []).join(' ');
   return /lodging|hotel|hostel|guest_house|resort|inn\b|motel|bed_and_breakfast/.test(t) ? 'stay' : /restaurant|food|cafe|coffee|\bbar\b|bakery|meal_|dessert|ice_cream|tea_house|pub|confectionery|deli/.test(t) ? 'food'
