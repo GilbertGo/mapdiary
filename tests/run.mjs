@@ -3155,6 +3155,27 @@ await test('가볼 곳 · 일행과 같이(나중에 고친 것이 이김·뺀 �
   ok(src, '같이 고치기 맞추기가 pw(가볼 곳)도 주고받음');
 });
 
+// ─── 판 -543: 가볼 곳 ✕ → '뺐어요 · 되돌리기' ───
+await test('가볼 곳 · ✕로 빼면 되돌리기 알림 · 되돌리면 그대로 돌아옴·일행에도 새것 (판 -543)', async page => {
+  await G530(page, true);
+  await page.evaluate(() => [...document.querySelectorAll('.pn-days button')].find(x => /가볼 곳/.test(x.textContent)).click()); await sleep(900);
+  await page.evaluate(() => [...document.querySelectorAll('.pw-rec .pw-row')].find(r => /카쿠레차야/.test(r.textContent)).querySelector('.pw-st2').click()); await sleep(500);
+  const u0 = await page.evaluate(() => __T.wishAll(__T.planAll()[0])[0].u);
+  if (process.env.SHOT) { await page.setViewportSize({ width: 390, height: 844 }); await sleep(500); }
+  await page.evaluate(() => document.querySelector('.pw-wrap > .pw-row .pw-x').click()); await sleep(400);
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
+  const a = await page.evaluate(() => ({ W: __T.wishAll(__T.planAll()[0]).length, bar: (document.querySelector('.toast.pw-undo') || {}).textContent || '', tab: [...document.querySelectorAll('.pn-days button')].pop().textContent }));
+  ok(a.W === 0 && /뺐어요/.test(a.bar) && /되돌리기/.test(a.bar) && !/가볼 곳 1/.test(a.tab), '✕ = 바로 빠지고 되돌리기 알림: ' + JSON.stringify(a));
+  await page.evaluate(() => [...document.querySelectorAll('.toast.pw-undo button')].find(b => /되돌리기/.test(b.textContent)).click()); await sleep(500);
+  const b = await page.evaluate(() => { const p = __T.planAll()[0], W = __T.wishAll(p); return { W: W.map(w => w.n + '/' + w.gid), u: W[0] && W[0].u, gone: Object.keys(p.wishGone || {}).length, rows: document.querySelectorAll('.pw-wrap > .pw-row').length, tab: [...document.querySelectorAll('.pn-days button')].pop().textContent }; });
+  ok(b.W.join() === '로바다야끼 카쿠레차야/G1' && b.u > u0 && b.gone === 0 && b.rows === 1 && /가볼 곳 1/.test(b.tab), '되돌리면 같은 곳이 다시·묘비 없음·새 시각(일행도 다시 받음): ' + JSON.stringify(b));
+  // ☆ 담기를 다시 눌러 빼도 같은 알림
+  await page.evaluate(() => [...document.querySelectorAll('.pw-rec .pw-row')].find(r => /카쿠레차야/.test(r.textContent)).querySelector('.pw-st2').click()); await sleep(400);
+  const c = await page.evaluate(() => ({ W: __T.wishAll(__T.planAll()[0]).length, bar: !!document.querySelector('.toast.pw-undo') }));
+  ok(c.W === 0 && c.bar, '☆로 빼도 되돌리기 알림: ' + JSON.stringify(c));
+  noErr(page, '가볼 곳 되돌리기');
+});
+
 // ─── 판 -532: 계획 화면 정리 · 예약 캡처 칸에서 열기·내 기기끼리 ───
 await test('계획 화면 정리 · 비행 시각 한 번 · 숫자 한 줄 · 범례·점검 줄 · 메뉴 묶음 · 예약 보기 (판 -532)', async page => {
   await page.goto(BASE + '?my=1'); await sleep(500);
