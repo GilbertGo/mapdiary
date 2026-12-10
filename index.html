@@ -795,7 +795,7 @@ html.tv-page .tv-hin h1{color:#fff}
 .gf-list{display:flex;flex-direction:column;gap:6px}
 .gf-row{display:flex;gap:12px;align-items:center;width:100%;border:none;background:#fff;padding:6px 2px;cursor:pointer;font:inherit;color:inherit;text-align:left}
 .gf-thw{flex:none;width:76px;display:flex;flex-direction:column;gap:2px}
-.gf-th{width:76px;height:76px;border-radius:12px;background:#EEF1F4 center/cover no-repeat}
+.gf-th{width:76px;height:76px;border-radius:12px;background:#EEF1F4 center/cover no-repeat}.gf-th.ic{display:flex;align-items:center;justify-content:center;font-size:28px}.gf-cap{font:500 13px Pretendard,sans-serif;color:#8B95A1;background:#F2F4F6;border-radius:10px;padding:8px 12px;margin:0 0 8px}
 .gf-by{font-size:10px;color:#8B95A1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .gf-nm{font:700 15.5px Pretendard,sans-serif;word-break:keep-all}
 .gf-m{font-size:13px;color:#4E5968;margin-top:2px;word-break:keep-all}
@@ -4777,9 +4777,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.12.11-543-wishundo';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.12.11-544-gphoto';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "가볼 곳에서 뺀 곳을 바로 되돌릴 수 있어요 · 빼면 아래에 되돌리기가 잠깐 떠요";
+const UI_NOTES = "근처 추천 가게 사진을 다시 열어도 새로 받지 않아 빈칸이 덜 생겨요 · 사진을 못 받은 칸엔 가게 종류 그림이 나와요";
 // 판 -531: 쓰는 사람에게 띄울 큰 변화 한 줄(새 기능·화면이 크게 바뀜일 때만). 비우면 새 판 창을 안 띄움 — 작은 고침·개발 이야기는 여기 쓰지 말 것
 const UI_BIG = '';
 window.MPD_VER = UI_VER;
@@ -16212,7 +16212,8 @@ function gBaseLayer(map, fallback) {   // 구글 지도 바탕 · 첫 조각이 
   }).catch(e => fail(e.message || String(e)));
   return grp;
 }
-function gCapOk(key, max) { const t = new Date().toISOString().slice(0, 10), n = ls.get(key, {}) || {}; if (n.d === t && n.n >= max) return false; ls.set(key, { d: t, n: (n.d === t ? n.n : 0) + 1 }); return true; }
+function gDay() { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }   // 판 -544: 구글 하루 한도는 우리 시간 자정에 풀림(예전 세계 표준시 = 아침 9시)
+function gCapOk(key, max) { const t = gDay(), n = ls.get(key, {}) || {}; if (n.d === t && n.n >= max) return false; ls.set(key, { d: t, n: (n.d === t ? n.n : 0) + 1 }); return true; }
 function gPrice(pr) { if (!pr || !pr.startPrice) return ''; const S = { JPY: '¥', KRW: '₩', USD: '$', EUR: '€', CNY: '¥', TWD: 'NT$', HKD: 'HK$', THB: '฿', VND: '₫' }, c = S[pr.startPrice.currencyCode] || '', f = v => Number(v || 0).toLocaleString('en-US');
   return c + f(pr.startPrice.units) + (pr.endPrice ? '~' + f(pr.endPrice.units) : '~'); }
 var GF_MASK = 'places.id,places.displayName,places.location,places.types,places.primaryTypeDisplayName,places.rating,places.userRatingCount,places.priceRange,places.photos';
@@ -16224,13 +16225,24 @@ async function gFind(body, near) {
   return (j.places || []).map(g => ({ gid: g.id, n: (g.displayName && g.displayName.text) || '', lat: g.location && g.location.latitude, lng: g.location && g.location.longitude, ty: g.types || [],
     tn: (g.primaryTypeDisplayName && g.primaryTypeDisplayName.text) || '', r: g.rating || 0, rc: g.userRatingCount || 0, pr: gPrice(g.priceRange), ph: (g.photos || [])[0] || null })).filter(x => x.n && Number.isFinite(x.lat));
 }
-async function gfPhUri(ph, w) {   // 구글 사진 주소 — 이 화면 동안만 기억(휴대폰에 안 쌓음) · 하루 한도는 계획 사진과 같이(GPL_DAY)
+async function gfPhUri(ph, w) {   // 구글 사진 주소 — 앱을 켜 둔 동안(sessionStorage, 6시간) 기억해 다시 열어도 한도를 새로 세지 않음(판 -544, 사용자 근처 추천 사진 빈칸 캡처 → '네') · 휴대폰에 오래 안 쌓음 · 하루 한도는 계획 사진과 같이(GPL_DAY)
   if (!ph || !ph.name) return null; const k = ph.name + '|' + w; if (GF_PH.has(k)) return GF_PH.get(k);
-  const pr = (async () => { if (!gCapOk('gPhotoN', GPL_DAY)) return null;
+  let S = {}; try { S = JSON.parse(sessionStorage.getItem('gfPh') || '{}') || {}; } catch {}
+  const hit = S[k]; if (hit && Date.now() - hit.t < 6 * 3600e3) { const v = Promise.resolve({ u: hit.u, by: hit.by || '' }); GF_PH.set(k, v); return v; }
+  const pr = (async () => { if (!gCapOk('gPhotoN', GPL_DAY)) { GF_CAPK.add(k); GF_PH.delete(k); return null; }   // 한도에 걸린 것만 다시 받을 수 있게 지움(점검자 3)
     try { const r = await fetchT(`https://places.googleapis.com/v1/${ph.name}/media?maxWidthPx=${w}&skipHttpRedirect=true&key=${GPL_KEY}`, {}, 12000); if (!r.ok) return null; const j = await r.json();
-      return j.photoUri ? { u: j.photoUri, by: ((ph.authorAttributions || [])[0] || {}).displayName || '' } : null; } catch { return null; } })();
+      const o = j.photoUri ? { u: j.photoUri, by: ((ph.authorAttributions || [])[0] || {}).displayName || '' } : null;
+      if (o) try { let T = JSON.parse(sessionStorage.getItem('gfPh') || '{}') || {}; T[k] = { u: o.u, by: o.by, t: Date.now() }; const ks = Object.keys(T); if (ks.length > 400) ks.sort((a, b) => T[a].t - T[b].t).slice(0, ks.length - 400).forEach(z => delete T[z]); sessionStorage.setItem('gfPh', JSON.stringify(T)); } catch {}
+      GF_CAPK.delete(k); return o; } catch { return null; } })();
   GF_PH.set(k, pr); return pr;
 }
+var GF_CAPK = new Set();   // 한도에 걸려 못 받은 사진(이 사진만 '다 봤어요' 줄, 점검자 1)
+// 판 -544: 작은 사진 칸 채우기 — 사진이 없거나 한도를 다 쓰면 회색 빈칸 대신 종류 그림, 한도면 그 목록 위에 한 줄 '오늘 사진은 다 봤어요'
+function gfThumb(th, ph, k, by) { const kind = () => { if (!th.classList.contains('on')) { th.textContent = (PLAN_KINDS[k] || PLAN_KINDS.spot)[0]; th.classList.add('ic'); } };
+  if (!ph) return kind();
+  gfPhUri(ph, 200).then(o => { if (o) { th.style.backgroundImage = `url("${o.u}")`; th.classList.add('on'); th.textContent = ''; if (by) by.textContent = o.by ? '사진 ' + o.by : ''; return; }
+    kind(); if (!GF_CAPK.has(ph.name + '|200')) return; const box = th.closest('.gf-list') || th.closest('.pw-wrap'); if (!box || (th.closest('.pw-wrap') || box).querySelector('.gf-cap')) return;   // 한 화면에 한 줄(점검자 2)
+    box.prepend(el('div', { class: 'gf-cap', text: '오늘 가게 사진은 다 봤어요 · 내일 다시 보여요' })); }); }
 function gKind(ty) { const t = (ty || []).join(' ');
   return /lodging|hotel|hostel|guest_house|resort|inn\b|motel|bed_and_breakfast/.test(t) ? 'stay' : /restaurant|food|cafe|coffee|\bbar\b|bakery|meal_|dessert|ice_cream|tea_house|pub|confectionery|deli/.test(t) ? 'food'
     : /performing_arts|amusement|aquarium|zoo|theater|stadium|concert|spa|bowling|karaoke/.test(t) ? 'show' : 'spot'; }
@@ -16252,7 +16264,7 @@ function planFindSheet(p, d, done, manual, preQ) {
   const fail = (e, what) => { box.replaceChildren(); if (e && e.message === 'cap') return failSheet(what, `오늘 이 휴대폰에서 찾을 수 있는 수(${GF_DAY}번)를 다 썼어요`, ['내일 다시 찾아 주세요', '지금은 아래 \'지도에서 직접 찍기\'로 넣을 수 있어요']);
     failSheet(what, navigator.onLine ? '구글 장소 찾기가 답하지 않았어요 · ' + String(e && e.message || e).slice(0, 80) : '인터넷이 끊겨 있어요', ['인터넷을 확인하고 다시 찾아 주세요', '지금은 아래 \'지도에서 직접 찍기\'로 넣을 수 있어요', '그래도 안 되면 알려 주세요 (오류 기록은 저절로 보내요)']); };
   const row = g => { const th = el('div', { class: 'gf-th' }), by = el('div', { class: 'gf-by' });
-    gfPhUri(g.ph, 200).then(o => { if (o) { th.style.backgroundImage = `url("${o.u}")`; th.classList.add('on'); by.textContent = o.by ? '사진 ' + o.by : ''; } });
+    gfThumb(th, g.ph, g.k || gKind(g.ty), by);
     const st = wishStarBtn(p, g, 'find', () => done && done());   // 판 -536: 단추는 '☆ 담기' 하나(글자 있음), 카드를 누르면 일정에 넣기
     return el('div', { class: 'pw-rw' }, el('button', { class: 'gf-row', onclick: () => planPickSheet(p, d, g, () => { bg.remove(); done && done(); }) },
       el('div', { class: 'gf-thw' }, th, by),
@@ -16479,8 +16491,7 @@ function planWishView(p, o) {   // o: { redraw(), focus(w), canEdit }
   const L0 = wishAll(p), wrap = el('div', { class: 'pw-wrap' }), redraw = () => o.redraw && o.redraw();
   const pick = (w, d) => planPickSheet(p, d, wishG(w), () => redraw());
   const row = w => { const nb = wishNear(p, w), th = el('div', { class: 'gf-th pw-th' });
-    if (w.ph) gfPhUri(w.ph, 200).then(r => { if (r) { th.style.backgroundImage = `url("${r.u}")`; th.classList.add('on'); } });
-    else th.textContent = (PLAN_KINDS[w.k] || PLAN_KINDS.spot)[0];
+    gfThumb(th, w.ph, w.k);
     return el('div', { class: 'pw-row' },
       el('button', { class: 'pw-main', onclick: () => o.focus && o.focus(w) }, th,
         el('div', { style: 'flex:1;min-width:0;text-align:left' }, el('div', { class: 'gf-nm', text: w.n }),
@@ -16497,7 +16508,7 @@ function planWishView(p, o) {   // o: { redraw(), focus(w), canEdit }
   if (GPL_KEY && navigator.onLine) { const UI = WISH_UI[p.id] = WISH_UI[p.id] || {}; let rd = Math.max(0, Math.min((p.nd || 1) - 1, (UI.rd != null ? UI.rd : (planToday(p) >= 0 && planToday(p) < p.nd ? planToday(p) : 0)))), ch = UI.ch || 0;
     const box = el('div', { class: 'gf-list' }), dchips = el('div', { class: 'tv-chips pw-dch' }), cchips = el('div', { class: 'gf-chips' }), head = el('div', { class: 'pw-gh' });
     const recRow = g => { const th = el('div', { class: 'gf-th pw-th' }), st = wishStarBtn(p, g, 'rec', () => redraw());
-      gfPhUri(g.ph, 200).then(r => { if (r) { th.style.backgroundImage = `url("${r.u}")`; th.classList.add('on'); } });
+      gfThumb(th, g.ph, g.k || gKind(g.ty));
       return el('div', { class: 'pw-row' }, el('button', { class: 'pw-main', onclick: () => planPickSheet(p, rd, g, () => redraw()) }, th,
         el('div', { style: 'flex:1;min-width:0;text-align:left' }, el('div', { class: 'gf-nm', text: g.n }),
           el('div', { class: 'gf-m', text: [g.r ? `★ ${g.r.toFixed(1)}${g.rc ? ` (${g.rc >= 10000 ? Math.round(g.rc / 1000) / 10 + '만' : g.rc.toLocaleString()})` : ''}` : '', g.tn, g.pr].filter(Boolean).join(' · ') }))), st); };
@@ -17000,7 +17011,7 @@ function gPhotoInfo(x, p) {
 }
 async function gPhoto(x, p) {
   const k = gPhotoKey(x), c0 = gPhotoCached(x); if (c0) return c0;
-  const today = new Date().toISOString().slice(0, 10), n = ls.get('gPhotoN', {}) || {}; if (n.d === today && n.n >= GPL_DAY) { if (!gPhoto.said) { gPhoto.said = 1; toast(`오늘 구글 사진 새로 찾기를 ${GPL_DAY}곳 다 했어요 · 나머지는 내일 저절로 찾아요`); } gPhotoSt(k, 'cap', `하루 ${GPL_DAY}곳`); return null; }
+  const today = gDay(), n = ls.get('gPhotoN', {}) || {}; if (n.d === today && n.n >= GPL_DAY) { if (!gPhoto.said) { gPhoto.said = 1; toast(`오늘 구글 사진 새로 찾기를 ${GPL_DAY}곳 다 했어요 · 나머지는 내일 저절로 찾아요`); } gPhotoSt(k, 'cap', `하루 ${GPL_DAY}곳`); return null; }
   ls.set('gPhotoN', { d: today, n: (n.d === today ? n.n : 0) + 1 });   // 판 -225: 한 곳에 1(예전엔 2로 세어 실제 75곳에서 멈췄음)
   const city = (p && ((p.dest && p.dest.n) || planDestName(p))) || '', q = x.q || ((x.n || '') + (city && !String(x.n).includes(city) ? ' ' + city : ''));
   const body = { textQuery: q, languageCode: 'ko', maxResultCount: 5 };
@@ -17032,7 +17043,7 @@ function planGCenter(p, d) {   // 위치 없는 칸의 구글 찾기 중심: 그
   const pick = (ex.filter(y => y.d === d).length ? ex.filter(y => y.d === d) : ex.length ? ex : its);
   if (pick.length) { const a = pick.filter(y => y.k !== 'fly'); const L = a.length ? a : pick; return { lat: L.reduce((s, y) => s + y.lat, 0) / L.length, lng: L.reduce((s, y) => s + y.lng, 0) / L.length }; }
   return p.dest && Number.isFinite(p.dest.lat) ? { lat: p.dest.lat, lng: p.dest.lng } : null; }
-function gQuota() { const today = new Date().toISOString().slice(0, 10), n = ls.get('gPhotoN', {}) || {}; if (n.d === today && n.n >= GPL_DAY) return false; ls.set('gPhotoN', { d: today, n: (n.d === today ? n.n : 0) + 1 }); return true; }
+function gQuota() { const today = gDay(), n = ls.get('gPhotoN', {}) || {}; if (n.d === today && n.n >= GPL_DAY) return false; ls.set('gPhotoN', { d: today, n: (n.d === today ? n.n : 0) + 1 }); return true; }
 async function gFixFind(x, p) {   // → { s:'one'|'many'|'none'|'err'|'cap', c:[{id,n,a,lat,lng,ph}], why }
   if (!gQuota()) return { s: 'cap' };
   const city = (p && ((p.dest && p.dest.n) || planDestName(p))) || '', q = x.q || ((x.n || '') + (city && !String(x.n).includes(city) ? ' ' + city : ''));
