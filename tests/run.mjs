@@ -3166,7 +3166,7 @@ await test('가볼 곳 근처 추천 사진 · 다시 열어도 한도 안 셈·
   const openWish = async () => { await page.evaluate(() => [...document.querySelectorAll('.pn-days button')].find(x => /가볼 곳/.test(x.textContent)).click()); await sleep(1200); };
   await page.evaluate(() => { localStorage.removeItem('gPhotoN'); sessionStorage.removeItem('gfPh'); }); await openWish();
   const a = await page.evaluate(() => ({ on: document.querySelectorAll('.pw-rec .gf-th.on').length, day: __T.gDay(), n: JSON.parse(localStorage.getItem('gPhotoN') || '{}') }));
-  const d = new Date(), loc = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  const loc = await page.evaluate(() => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); });   // 브라우저(휴대폰) 시간대 날짜 — 시험 브라우저는 서울 시간
   ok(a.on === 2 && media === 2 && a.day === loc && a.n.d === loc && a.n.n === 2, '처음엔 두 장 받고 우리 시간 날짜로 셈: ' + JSON.stringify({ a, media, loc }));
   await page.reload(); await sleep(1200); for (let i = 0; i < 40 && await page.evaluate(() => !window.__T || __T.PG.ok == null); i++) await sleep(150);
   await openWish();
