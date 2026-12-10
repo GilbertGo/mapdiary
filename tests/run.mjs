@@ -3250,6 +3250,7 @@ await test('예약 창 · 예약마다 한 줄 · 누르면 크게 · 지우기�
     await __T.trSet('pdoc:pdk:d1', b);
     const bg = __T.planDocSheet(__T.planAll().find(x => x.id === 'pdk')); await new Promise(r => setTimeout(r, 600));
     const rows = [...bg.querySelectorAll('.bdk-row')].map(x => x.querySelector('.bdk-t').innerText.replace(/\n/g, ' | '));
+    const svgIc = bg.querySelectorAll('.bdk-ic svg').length;
     const txt = bg.textContent, prim = bg.querySelectorAll('.btn.primary').length, ta = bg.querySelector('textarea'), taHid = ta && ta.closest('.stack').style.display === 'none';
     bg.querySelector('.bdk-row').click(); await new Promise(r => setTimeout(r, 300));
     const vw = [...document.querySelectorAll('.sheet-bg')].pop(), hasImg = !!vw.querySelector('img'), hasDel = !!vw.querySelector('.bdk-del');
@@ -3265,7 +3266,7 @@ await test('예약 창 · 예약마다 한 줄 · 누르면 크게 · 지우기�
     [...document.querySelectorAll('.sheet-bg')].forEach(x => x.remove());
     __T.planDocSheet(__T.planAll().find(x => x.id === 'pdq'), null, 'zz'); await new Promise(r => setTimeout(r, 900));
     const none = !!document.querySelector('.save-fail');
-    return { rows, old: /예약 화면을 캡처해서|인터넷이 없어도/.test(txt), prim, taHid, hasImg, hasDel, x: bg.querySelectorAll('[aria-label="지우기"]').length, noImg, cp, none };
+    return { rows, old: /예약 화면을 캡처해서|인터넷이 없어도/.test(txt), prim, taHid, hasImg, hasDel, x: bg.querySelectorAll('[aria-label="지우기"]').length, svgIc, noImg, cp, none };
   });
   ok(r.rows.length === 4, '한 줄씩 4개(비행 둘·숙소 하나·사진만 하나): ' + JSON.stringify(r.rows));
   ok(/^인천 → 오사카 \| 3\/5 \(금\) · 10:35 · Peach MM 714$/.test(r.rows[0]), '비행 줄: ' + r.rows[0]);
@@ -3273,6 +3274,7 @@ await test('예약 창 · 예약마다 한 줄 · 누르면 크게 · 지우기�
   ok(/^예약 사진 \|/.test(r.rows[3]), '읽은 게 없으면 예약 사진: ' + r.rows[3]);
   ok(!r.old && r.prim === 1 && r.taHid && r.x === 0, '설명 글 없음·검은 단추 하나·링크 칸 접힘·사진 위 ✕ 없음: ' + JSON.stringify(r));
   ok(r.hasImg && r.hasDel, '줄을 누르면 캡처 크게 + 그 안에 지우기');
+  ok(r.svgIc === 4 && !/🏨/.test(r.rows.join('')), '줄 그림은 선 그림(숙소 = 침대, 판 -541)');
   ok(r.noImg, '이 기기에 사진이 없어도 창이 열려 까닭과 지우기가 보임');
   ok(r.cp === '오사카 → 인천|true', '복사한 계획(x@계획)도 예약 보기로 그 캡처: ' + r.cp);
   ok(r.none, '예약 사진이 없는 예약 보기는 안 됐어요 창');
