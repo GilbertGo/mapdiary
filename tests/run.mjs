@@ -3055,6 +3055,9 @@ await test('계획 하루 요약 줄 · 꾹 눌러 끌어 순서 바꾸기 (판 
   await page.goto(BASE + '?plan=1&p=pdg'); await sleep(1800);
   const sm = await page.evaluate(() => (document.querySelector('.tv-dsum') || document.querySelector('.tv-day small') || {}).textContent || '');
   ok(/3곳/.test(sm) && /이동 약/.test(sm), '하루 요약: ' + sm);
+  ok(await page.evaluate(() => /꾹 누른 채 끌면/.test((document.querySelector('.tv-tip') || {}).textContent || '')), '판 -542 꾹 눌러 끌기를 한 번 알려 줌');
+  await page.evaluate(() => document.querySelector('.tv-tip button').click()); await sleep(200);
+  ok(await page.evaluate(() => !document.querySelector('.tv-tip') && JSON.parse(localStorage.getItem('dragTip')) === 1), '✕를 누르면 사라지고 다시 안 보임');
   await page.setViewportSize({ width: 390, height: 1400 }); await page.evaluate(() => { const c = document.querySelector('.tv-tl .tv-it[data-iid]'); window.scrollBy(0, c.getBoundingClientRect().top - 120); }); await sleep(300);
   const box = await page.evaluate(() => [...document.querySelectorAll('.tv-tl .tv-it[data-iid]')].map(e => { const r = e.getBoundingClientRect(); let pt = null;
     for (let yy = r.top + 10; yy < r.bottom - 5 && !pt; yy += 8) for (let xx = r.left + 50; xx < r.right - 10 && !pt; xx += 20) { const z = document.elementFromPoint(xx, yy); if (z && e.contains(z) && !z.closest('.tv-b,.tv-warn,.tv-gfx,a,input,textarea')) pt = { x: xx, y: yy }; }
@@ -3179,6 +3182,11 @@ await test('계획 화면 정리 · 비행 시각 한 번 · 숫자 한 줄 · �
   await page.evaluate(() => [...document.querySelectorAll('button')].find(b => /⋯|더보기/.test(b.textContent) || b.getAttribute('aria-label') === '더보기').click()); await sleep(400);
   const mn = await page.evaluate(() => [...document.querySelectorAll('.sheet-bg .n-row')].map(b => b.textContent));
   ok(mn.filter(t => /예약/.test(t)).length === 1 && mn.some(t => /이 계획 지우기/.test(t)) && mn.some(t => /포토북/.test(t)), '메뉴: 예약 한 줄·다른 것 그대로: ' + mn.length);
+  // 판 -542: 처음엔 자주 쓰는 것·더 보기·위험한 둘만 보이고, 더 보기를 누르면 나머지가 펼쳐짐
+  const vis = await page.evaluate(() => [...document.querySelectorAll('.sheet-bg .n-row')].filter(b => b.offsetParent).map(b => b.textContent));
+  ok(vis.length <= 7 && vis.some(t => /더 보기/.test(t)) && !vis.some(t => /포토북/.test(t)) && /이 계획 지우기/.test(vis[vis.length - 1]), '판 -542 ⋯ 처음 보이는 줄: ' + JSON.stringify(vis));
+  await page.evaluate(() => document.querySelector('.sheet-bg .pm-more').click()); await sleep(200);
+  ok(await page.evaluate(() => [...document.querySelectorAll('.sheet-bg .n-row')].some(b => b.offsetParent && /포토북/.test(b.textContent))), '더 보기를 누르면 포토북 등이 보임');
   noErr(page, '계획 정리');
 });
 await test('예약 캡처 · 로그인 클라우드로 내 기기끼리 (판 -532)', async page => {
@@ -3861,14 +3869,12 @@ await test('여행 결과 화면 · 사진 한 번 누르면 바로 크게(작�
 });
 
 // ─── 판 -429: 첫 화면 카드 한 번 고르기·한 번 더 열기 ───
-await test('첫 화면 최근 이야기 카드 · 한 번 누르면 고르기, 한 번 더 누르면 열기 (판 -429)', async page => {
+await test('첫 화면 최근 이야기 카드 · 한 번 누르면 바로 열기 (판 -542, 예전 판 -429 두 번 누르기를 대신함)', async page => {
   await page.goto(BASE + '?my=1'); await sleep(400);
   await page.evaluate(() => { const t0 = Date.now() - 864e5; localStorage.setItem('track:walk_st1', JSON.stringify([[37.5, 127, t0], [37.51, 127.01, t0 + 1800e3]])); localStorage.setItem('trackName:walk_st1', JSON.stringify('카드 시험')); });
   await page.goto(BASE); await sleep(2500);
-  const r = await page.evaluate(async () => { const c = document.querySelector('.c-st'); if (!c) return { none: true }; const u0 = location.href; c.click(); await new Promise(z => setTimeout(z, 300)); return { on: c.classList.contains('on'), stay: location.href === u0 }; });
-  ok(r.on && r.stay, '카드를 한 번 누르면 고르기만(화면 그대로): ' + JSON.stringify(r));
-  await Promise.all([page.waitForNavigation({ timeout: 5000 }).catch(() => {}), page.evaluate(() => document.querySelector('.c-st.on').click())]);
-  ok(/[?&]t=walk_st1/.test(page.url()), '고른 카드를 한 번 더 누르면 열려야 해요: ' + page.url());
+  await Promise.all([page.waitForNavigation({ timeout: 5000 }).catch(() => {}), page.evaluate(() => document.querySelector('.c-st').click())]);
+  ok(/[?&]t=walk_st1/.test(page.url()), '카드를 한 번 누르면 바로 열려야 해요: ' + page.url());
   noErr(page, '첫 화면 카드 누르기');
 });
 
@@ -3899,7 +3905,7 @@ await test('같은 사진 겹침 · 한 시간 어긋난 같은 사진은 다시
 });
 
 // ─── 판 -431: 첫 화면 지도 핀 → 최근 이야기 카드 ───
-await test('첫 화면 지도 사진 핀 한 번 = 최근 이야기 카드가 그 이야기로, 한 번 더 = 열기 (판 -431)', async page => {
+await test('첫 화면 지도 사진 핀 한 번 = 바로 열기 (판 -542, 예전 판 -431을 대신함)', async page => {
   await page.goto(BASE + '?my=1'); await sleep(400);
   await page.evaluate(async () => { const t0 = Date.now() - 864e5;
     for (const [id, la] of [['walk_pa', 37.5], ['walk_pb', 37.6], ['walk_pc', 37.7]]) { localStorage.setItem('track:' + id, JSON.stringify([[la, 127, t0], [la + .01, 127.01, t0 + 1800e3]])); localStorage.setItem('trackName:' + id, JSON.stringify(id)); }
@@ -3907,9 +3913,9 @@ await test('첫 화면 지도 사진 핀 한 번 = 최근 이야기 카드가 �
     for (const [id, la] of [['walk_pa', 37.5], ['walk_pb', 37.6], ['walk_pc', 37.7]]) { const f = new File([jpg], 'p.jpg', { type: 'image/jpeg', lastModified: t0 + 600e3 }); f.mdLL = [la + .005, 127.005]; await __T.photoAddFiles([id], [f]); } });
   await page.goto(BASE); await sleep(3000);
   const r = await page.evaluate(async () => { const pins = [...document.querySelectorAll('.c-pin')].map(p => p.closest('.leaflet-marker-icon')).filter(Boolean); const tt = pins.map(p => p.title);
-    const pin = pins.find(p => p.title === 'walk_pa'); if (!pin) return { none: tt }; const u0 = location.href; pin.click(); await new Promise(z => setTimeout(z, 600));
-    const on = document.querySelector('.c-st.on'); return { card: on && on.dataset.t, stay: location.href === u0 }; });
-  ok(r.card === 'walk_pa' && r.stay, '핀을 한 번 누르면 최근 이야기 카드가 그 이야기로 골라지고 화면은 그대로: ' + JSON.stringify(r));
+    const pin = pins.find(p => p.title === 'walk_pa'); if (!pin) return { none: tt }; setTimeout(() => pin.click(), 50); return { ok: 1 }; });
+  await page.waitForNavigation({ timeout: 5000 }).catch(() => {});
+  ok(r.ok && /[?&]t=walk_pa/.test(page.url()), '핀을 한 번 누르면 그 이야기가 바로 열려요: ' + JSON.stringify(r) + ' ' + page.url());
   noErr(page, '첫 화면 지도 핀 누르기');
 });
 
