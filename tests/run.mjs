@@ -3183,7 +3183,7 @@ await test('가볼 곳 · 일행과 같이(나중에 고친 것이 이김·뺀 �
 await test('같은 곳 또 가기 · 다녀옴은 그날 기록으로만 · 다녀온 곳도 가볼 곳에 · 다른 날에도 넣기 (판 -554)', async page => {
   await page.goto(BASE + '?my=1'); await sleep(400);
   const r = await page.evaluate(() => { const d = new Date(); d.setDate(d.getDate() - 2); const t = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-    const p = { id: 'rv', name: '오사카 또', start: t, nd: 3, at: 1, u: 1, it: [{ id: 'a0', d: 0, n: '도톤보리', k: 'spot', lat: 34.6687, lng: 135.5013, gid: 'G9' }, { id: 'h0', d: 0, n: '호텔', k: 'stay', lat: 34.67, lng: 135.49 }, { id: 'a2', d: 2, n: '도톤보리', k: 'spot', lat: 34.6687, lng: 135.5013, gid: 'G9' }] };
+    const p = { id: 'rv', name: '오사카 또', start: t, nd: 3, at: 1, u: 1, it: [{ id: 'a0', d: 0, n: '도톤보리', k: 'spot', lat: 34.6687, lng: 135.5013, gid: 'G9', gat: 1765000000000 }, { id: 'h0', d: 0, n: '호텔', k: 'stay', lat: 34.67, lng: 135.49 }, { id: 'a2', d: 2, n: '도톤보리', k: 'spot', lat: 34.6687, lng: 135.5013, gid: 'G9' }] };
     localStorage.setItem('tripPlans', JSON.stringify([p]));
     const s0 = __T.planDayWin(p, p.it[0])[0] + 3 * 36e5, T = s0 + 13 * 36e5;   // 1일차 낮에 도톤보리를 지남
     localStorage.setItem('track:rv1', JSON.stringify([[34.66, 135.52, T - 6e5, 0], [34.6688, 135.5012, T, 0], [34.66, 135.52, T + 6e5, 0]]));
@@ -3196,11 +3196,13 @@ await test('같은 곳 또 가기 · 다녀옴은 그날 기록으로만 · 다�
   ok(r2 === false, '다녀온 곳만 있으면 가볼 곳에 담을 수 있음');
   await page.goto(BASE + '?plan=1&p=rv'); await sleep(1500);
   await page.evaluate(() => [...document.querySelectorAll('.pn-days button')].find(b => /^1일|^2일|12\//.test(b.textContent)) && [...document.querySelectorAll('.pn-days button')][0].click()); await sleep(500);
-  const op = await page.locator('button.tv-n', { hasText: '도톤보리' }).first().click().then(() => 1, e => String(e).slice(0, 120)); await sleep(700);
+  const op = await page.locator('button.tv-n', { hasText: '도톤보리' }).first().click().then(() => 1, () => 0); await sleep(700);
   const bt = await page.evaluate(() => { const b = [...document.querySelectorAll('button')].find(x => /다른 날에도 넣기/.test(x.textContent)); if (!b) return ((document.querySelector('.sheet-bg .sheet') || {}).textContent || 'nosheet').slice(0, 400); b.click(); return 1; }); await sleep(700);
+  const wb = await page.evaluate(() => [...document.querySelectorAll('.gf-sheet button')].some(x => /가볼 곳/.test(x.textContent)));
   const go = await page.evaluate(() => { const b = [...document.querySelectorAll('.gf-sheet button.primary')].find(x => /일차에 넣기/.test(x.textContent)); if (!b) return ''; const t = b.textContent; b.click(); return t; }); await sleep(600);
-  const af = await page.evaluate(() => JSON.parse(localStorage.getItem('tripPlans'))[0].it.filter(x => x.n === '도톤보리').map(x => x.d + ':' + !!x.ok));
-  ok(op && bt && /2일차에 넣기/.test(go) && af.length === 3 && af.includes('1:false'), '장소 창 → 다른 날에도 넣기 → 다음 날에 하나 더(다녀옴 없이): ' + JSON.stringify({ op, bt, go, af }));
+  const af = await page.evaluate(() => JSON.parse(localStorage.getItem('tripPlans'))[0].it.filter(x => x.n === '도톤보리').map(x => x.d + ':' + !!x.ok + ':' + (x.gat || 0)));
+  ok(!wb && af.includes('1:false:1765000000000'), '복사 창엔 가볼 곳 단추 없고 구글 위치 받은 때는 원래 칸 그대로: ' + JSON.stringify({ wb, af }));
+  ok(op && bt && /2일차에 넣기/.test(go) && af.length === 3 && af.some(a => a.startsWith('1:false')), '장소 창 → 다른 날에도 넣기 → 다음 날에 하나 더(다녀옴 없이): ' + JSON.stringify({ op, bt, go, af }));
   noErr(page, '같은 곳 또 가기');
 });
 

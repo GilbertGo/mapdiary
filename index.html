@@ -4780,7 +4780,7 @@ const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
 const UI_VER = '2026.12.11-554-revisit';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "장소 창에서 다른 날에도 넣기로 같은 곳을 또 일정에 넣을 수 있어요 · 다녀옴 표시는 그날 기록으로만 붙어요 · 다녀온 곳도 가볼 곳에 담을 수 있어요";
+const UI_NOTES = "장소 창에서 다른 날에도 넣기로 같은 곳을 또 일정에 넣을 수 있어요 · 같은 곳을 두 날에 넣으면 지난 여행의 다녀옴은 그날 기록으로만 · 다녀온 곳도 가볼 곳에 담을 수 있어요";
 // 판 -531: 쓰는 사람에게 띄울 큰 변화 한 줄(새 기능·화면이 크게 바뀜일 때만). 비우면 새 판 창을 안 띄움 — 작은 고침·개발 이야기는 여기 쓰지 말 것
 const UI_BIG = '';
 window.MPD_VER = UI_VER;
@@ -16518,7 +16518,7 @@ function planFindSheet(p, d, done, manual, preQ) {
   if (preQ) { q.value = preQ; find(); } else near();
   return bg;
 }
-function planPickSheet(p, d, g, done) {
+function planPickSheet(p, d, g, done, cp) {   // cp: '다른 날에도 넣기'로 복사하는 원래 칸(판 -554)
   const shared = !!(p.shOn || (p.room && p.room.code)), canW = permCanW(p), S0 = permCached(p), isOwn = !S0 || !S0.own || S0.own.by === trMe();
   let mine = shared && (!isOwn || !canW), day = Math.max(0, Math.min((p.nd || 1) - 1, d < 0 ? 0 : d));
   if (d < 0) { let bd = 1e12; p.it.forEach(x => { if (!Number.isFinite(x.lat) || x.ap) return; const m = dist(x.lat, x.lng, g.lat, g.lng); if (m < bd) { bd = m; day = x.d || 0; } }); }   // 공유로 받은 곳: 가장 가까운 일정이 있는 날
@@ -16536,6 +16536,7 @@ function planPickSheet(p, d, g, done) {
     onclick: () => { if (mine && !canW) return permAskW(p); mine = !mine; paintFr(); } })]));
   const go = el('button', { class: 'btn primary full', style: 'height:52px;font-size:17px', text: `${day + 1}일차에 넣기`, onclick: () => {
     const x = { id: planNewId(), d: day, t: tm.value || '', n: g.n.slice(0, 80), k: g.k || gKind(g.ty), m: '', lat: +(+g.lat).toFixed(6), lng: +(+g.lng).toFixed(6), gid: g.gid, gat: Date.now() };
+    if (!g.gid) { delete x.gid; delete x.gat; } if (cp) { ['ap', 'near', 'man', 'gat', 'gu', 'srcL'].forEach(k => { if (cp[k] != null) x[k] = cp[k]; else if (k === 'gat') delete x.gat; }); }   // 판 -554 점검자 2·3: 대략 위치 표시·구글 위치 받은 때 이어 감
     if (mine) x.mine = 1;
     const its = planItems(p, day), v = sel.value, after = its.find(y => y.id === v);
     const at = v === '^' ? (its.length ? p.it.indexOf(its[0]) : p.it.length) : after ? p.it.indexOf(after) + 1 : (its.length ? p.it.indexOf(its[its.length - 1]) + 1 : p.it.length);
@@ -16552,10 +16553,10 @@ function planPickSheet(p, d, g, done) {
     c0 && c0.n ? el('div', { class: 'gf-s', text: `${c0.n}에서 ${gWalk(c0, g)}` }) : null,
     days, el('div', { class: 'row', style: 'gap:8px' }, el('label', { class: 'sub', style: 'flex:none;width:44px', text: '차례' }), sel),
     el('div', { class: 'row', style: 'gap:8px' }, el('label', { class: 'sub', style: 'flex:none;width:44px', text: '시각' }), tm, el('span', { class: 'sub', style: 'flex:none', text: '비워 둬도 돼요' })),
-    ...(wb => !wb ? [frL, go] : wFirst ? [wb, el('div', { class: 'sub', style: 'text-align:center;margin-top:-2px', text: '날짜·차례는 나중에 정해도 돼요' }), frL, go] : [frL, go, wb])(wishOf(p, g) ? null : el('button', { class: 'btn ' + (wFirst ? 'primary' : 'line') + ' full', style: wFirst ? 'height:52px;font-size:17px' : 'height:46px', text: wFirst ? '☆ 가볼 곳에 담기' : '☆ 가볼 곳에만 담기 (날짜는 나중에)',
+    ...(wb => !wb ? [frL, go] : wFirst ? [wb, el('div', { class: 'sub', style: 'text-align:center;margin-top:-2px', text: '날짜·차례는 나중에 정해도 돼요' }), frL, go] : [frL, go, wb])(cp || wishOf(p, g) ? null : el('button', { class: 'btn ' + (wFirst ? 'primary' : 'line') + ' full', style: wFirst ? 'height:52px;font-size:17px' : 'height:46px', text: wFirst ? '☆ 가볼 곳에 담기' : '☆ 가볼 곳에만 담기 (날짜는 나중에)',
       onclick: () => { if (wishAdd(p, g, d < 0 ? 'share' : 'pick') === 1) { bg.remove(); done && done(); toast(`☆ 가볼 곳에 담았어요 · ${g.n}`); } } })),   // 판 -534: 공유로 받았거나 보기만 하는 일행이면 '가볼 곳에 담기'가 먼저
     others.length ? el('button', { class: 'link', style: 'font-size:13.5px', text: `다른 계획에 넣기 · ${others.slice(0, 2).map(q => q.name).join(' · ')}${others.length > 2 ? '…' : ''}`, onclick: () => planOtherPick(others, g) }) : null,
-    el('div', { class: 'row', style: 'justify-content:space-between' }, el('a', { class: 'link', href: gMapsUrl(g), target: '_blank', rel: 'noopener', text: '구글 지도에서 보기' }), el('span', { class: 'g-txt', text: 'Google Maps' })));
+    !g.gid ? null : el('div', { class: 'row', style: 'justify-content:space-between' }, el('a', { class: 'link', href: gMapsUrl(g), target: '_blank', rel: 'noopener', text: '구글 지도에서 보기' }), el('span', { class: 'g-txt', text: 'Google Maps' })));
   bg.classList.add('gf-sheet'); return bg;
 }
 // 구글 지도 앱 등에서 '공유 → MPD'로 받은 글 → 어느 계획·며칠째에 넣을지 (새 APK)
@@ -17467,7 +17468,7 @@ function planSeenT(p, x) {
   return c.m.get(planSeenK(x)) || 0;
 }
 function planSeenK(x) { return x.id || `${x.d}|${x.t || ''}|${x.n || ''}`; }
-// 판 -554 (사용자 '여행 계획 중 갔던 곳 또 가려면?' → '고쳐 빨리'): 여행 중 저절로 '✓ 다녀옴'(planAutoVisit)은 그 칸이 있는 날의 기록으로만 — 1일차에 간 곳을 3일차에 또 넣으면 가기 전에 ✓가 붙었음. 끝난 여행 보기(planVisitScan)는 '다른 날 간 곳'을 찾으려고 여행 전체 그대로
+// 판 -554 (사용자 '여행 계획 중 갔던 곳 또 가려면?' → '고쳐 빨리'): 끝난 여행 보기(planVisitScan)의 기록으로 본 ✓는 같은 곳을 다른 날에도 넣었으면 그날 기록으로만(다른 날 간 곳 찾기는 그대로). planAutoVisit(지금 안 불림)도 같게. 여행 중 ✓는 손으로만
 function planDayWin(p, x) { const s = planDate(p, x.d || 0); return s ? [s.getTime() - 3 * 36e5, s.getTime() + 27 * 36e5] : null; }
 function planVisitScan(p) {
   const out = new Map(), s0 = planDate(p, 0); if (!s0) return out;
@@ -17922,7 +17923,7 @@ function viewPlanOne(id) {
       x.bk ? el('button', { style: 'text-align:left;border:none;font:inherit;cursor:pointer;padding:10px 12px;border-radius:12px;background:#EEF6FB', onclick: () => { bg.remove(); planDocSheet(p, () => { Object.assign(p, planGet(p.id) || {}); drawAll(); }); } },
         el('div', { style: 'font-weight:800;font-size:13px;color:#4E5968', text: '🎫 예약 (예약 캡처에서 AI가 읽음)' }), el('div', { style: 'font-size:15px', text: x.bk.ref ? `예약번호 ${x.bk.ref}` : '예약번호 없음' }), el('div', { style: 'font-size:12.5px;color:#6B7684', text: '예약 캡처 보기 ›' })) : null,
       el('div', { style: 'font-size:13.5px;color:#4E5968', text: locTxt + (x.ok ? ` · ✓ 다녀옴${x.okT ? ' ' + trHm(x.okT) : ''}` : '') }),
-      has && !GV && !planEN(p) && (p.nd || 1) > 1 ? el('button', { class: 'link', style: 'font-size:14px;text-align:left;padding:2px 0', text: '📅 다른 날에도 넣기', onclick: () => { bg.remove(); planPickSheet(p, Math.min((p.nd || 1) - 1, (x.d || 0) + 1), { n: x.n || '장소', lat: x.lat, lng: x.lng, gid: x.gid, k: x.k }, () => drawAll()); } }) : null,   // 판 -554: 같은 곳 또 가기
+      has && !GV && !planEN(p) && (p.nd || 1) > 1 && ['spot', 'food', 'show', 'peak'].includes(x.k || 'spot') ? el('button', { class: 'link', style: 'font-size:14px;text-align:left;padding:2px 0', text: '📅 다른 날에도 넣기', onclick: () => { bg.remove(); planPickSheet(p, Math.min((p.nd || 1) - 1, (x.d || 0) + 1), { n: x.n || '장소', lat: x.lat, lng: x.lng, gid: x.gid, k: x.k || 'spot' }, () => drawAll(), x); } }) : null,   // 판 -554: 같은 곳 또 가기
       el('div', { style: 'display:flex;gap:8px' },
         x.k === 'stay' ? el('button', { class: 'btn line', style: 'flex:1', text: x.url ? `🏨 ${x.bkSite || bookSite(x.url)}에서 보기` : '🏨 예약 앱에서 찾기', onclick: () => x.url ? bookOpen(x) : bookSearch(x, p) }) : null,
         has ? el('button', { class: 'btn primary', style: 'flex:1', text: '🧭 길찾기', onclick: () => planGo(x) }) : el('button', { class: 'btn line', style: 'flex:1', text: '📍 위치 정하기', onclick: () => { bg.remove(); fixLoc(x); } }),
