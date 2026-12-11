@@ -16586,7 +16586,7 @@ function wishCenter(p) {   // 여행지 가운데(공항·비행 빼고, 가운�
 function gSameName(a, b) { const x = gNm(a), y = gNm(b); if (!x || !y) return false; if (x === y) return true; const s = x.length < y.length ? x : y, l = s === x ? y : x;
   if (s.length / l.length < 0.6) return false; if (l.includes(s)) return true; const A = new Set(x), B = new Set(y); let c = 0; A.forEach(ch => { if (B.has(ch)) c++; }); return c / Math.max(A.size, B.size) >= 0.75; }
 function wishInPlan(p, g) {   // 이미 일정에 있는 곳(같은 장소 번호, 또는 300m 안에 거의 같은 이름)
-  return (p.it || []).find(x => g.gid && x.gid ? x.gid === g.gid : Number.isFinite(x.lat) && Number.isFinite(+g.lat) && x.n && gSameName(x.n, g.n) && dist(x.lat, x.lng, +g.lat, +g.lng) < 300) || null; }
+  return (p.it || []).find(x => g.gid && x.gid ? x.gid === g.gid : Number.isFinite(x.lat) && Number.isFinite(+g.lat) && x.n && gSameName(x.n, g.n) && dist(x.lat, x.lng, +g.lat, +g.lng) < (/^(spot|peak|show)$/.test(x.k) || x.ap || x.near ? 1000 : 300)) || null; }   // 점검자 1: 넓은 구경거리·짐작 자리는 1km
 function wishSrcOf(t) { t = String(t || ''); return /naver|네이버/i.test(t) ? '네이버' : /instagram|인스타/i.test(t) ? '인스타' : /tabelog|食べログ|타베로그/i.test(t) ? '타베로그' : /catchtable|캐치테이블/i.test(t) ? '캐치테이블' : /google|goo\.gl|구글/i.test(t) ? '구글 지도' : /kakao|카카오/i.test(t) ? '카카오' : ''; }
 function wishShareNames(t) {   // 공유로 받은 글 → 가게 이름 줄들 (링크·[네이버 지도] 같은 머리·주소·전화·영업시간 줄 빼고)
   // 판 -547: '가게 이름 · 주소' 처럼 한 줄에 같이 오면 주소 때문에 줄째 빠졌음 → '·'로 먼저 나눠서 거름 · 별점·종류 줄도 뺌
@@ -16653,7 +16653,7 @@ async function wishQuick(p, t, redraw) {
   const gl = gLinkOf(t); let gI = null; if (gl) { if (planHttp()) toast('구글 지도 링크를 여는 중…'); gI = await gLinkInfo(gl); if (gI) { if (Number.isFinite(gI.lat)) at = { lat: gI.lat, lng: gI.lng }; if (gI.n) N = [gI.n]; } }
   if (!N.length && at) {   // 이름은 못 읽고 자리만 읽음 → 그 자리 60m 안 가장 가까운 가게
     let L = []; try { L = await gFind({ maxResultCount: 5, rankPreference: 'DISTANCE', languageCode: 'ko', locationRestriction: { circle: { center: { latitude: at.lat, longitude: at.lng }, radius: 60 } } }, true); } catch {}
-    const g = L[0]; if (g) { g.fr = fr; const r = wishAdd(p, g, 'share'); toast(r === 2 ? `이미 가볼 곳에 있어요 · ${g.n}` : `☆ 가볼 곳에 담았어요 · ${g.n}`); redraw && redraw(); return; } }
+    const g = L[0]; if (g) { g.fr = fr; const r = wishAdd(p, g, 'share'); if (r === 1) toast(`☆ 가볼 곳에 담았어요 · ${g.n}`); else if (r === 2) toast(`이미 가볼 곳에 있어요 · ${g.n}`); redraw && redraw(); return; } }
   if (!N.length) return failSheet('가볼 곳에 담지 못했어요', /instagram|instagr\.am/i.test(t) ? '인스타그램 링크만으로는 가게 이름을 읽을 수 없어요' : gl && !planHttp() ? '구글 지도 링크만 왔어요. 링크 속 가게는 MPD 앱에서만 읽을 수 있어요' : gl && !gI ? (navigator.onLine ? '구글 지도 링크를 열지 못했어요' : '인터넷이 끊겨 구글 지도 링크를 못 열었어요') : gl ? '구글 지도 링크를 열었는데 가게 이름을 못 읽었어요' : '받은 글에 가게 이름이 없어요', ['가게 이름을 글로 적어 공유하거나, 가볼 곳 › 📋 여러 곳 붙여 넣기에 이름을 붙여 넣어 주세요', '네이버 지도·구글 지도에서 가게를 열고 공유 → MPD를 누르면 이름이 같이 와요']);
   if (N.length >= 3) { toast(`가볼 곳에 ${N.length}곳 찾아 담는 중…`); await wishAddNames(p, N, 'share', fr); redraw && redraw(); return; }
   const q = N.join(' ').slice(0, 120), c = at || wishCenter(p); let L = [];
