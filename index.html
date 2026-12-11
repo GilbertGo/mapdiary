@@ -1859,7 +1859,7 @@ function failSheet(what, why, fix, act) {   // act = { text, fn }: 판 -540 할 
       el('p', { style: 'margin:0;font-weight:700', text: `안 된 것: ${String(what).replace(/^⚠\s*/, '')}` }),
       el('p', { class: 'sub', style: 'margin:0', text: `까닭: ${why}` }),
       el('div', { style: 'font-size:14px;line-height:1.55' }, el('b', { text: '이렇게 해 주세요' }),
-        el('ol', { style: 'margin:6px 0 0;padding-left:20px' }, ...[...fix, '그래도 안 되면 알려 주세요. 오류 기록은 개발 쪽에 저절로 보냈어요.'].map(t => el('li', { text: t })))),
+        el('ol', { style: 'margin:6px 0 0;padding-left:20px' }, ...[...(fix || []).filter(t => !/^그래도 안 되면 알려/.test(String(t))), '그래도 안 되면 알려 주세요. 오류 기록은 개발 쪽에 저절로 보냈어요.'].map(t => el('li', { text: t })))),
       act ? el('button', { class: 'btn primary full', type: 'button', text: act.text, onclick: () => { sb.remove(); try { act.fn(); } catch {} } }) : null,
       el('button', { class: 'btn ' + (act ? 'line' : 'primary') + ' full', type: 'button', text: act ? '닫기' : '알겠어요', onclick: () => sb.remove() })));
     document.body.append(sb); };
@@ -4778,9 +4778,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.12.11-554-revisit';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.12.11-555-gcap';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "장소 창에서 다른 날에도 넣기로 같은 곳을 또 일정에 넣을 수 있어요 · 같은 곳을 두 날에 넣으면 지난 여행의 다녀옴은 그날 기록으로만 · 다녀온 곳도 가볼 곳에 담을 수 있어요";
+const UI_NOTES = "여행 동안 구글 장소 찾기를 하루 300번까지 할 수 있어요 · 안 됐어요 창에 같은 안내가 두 번 나오던 것을 고쳤어요 · 하루 한도에 걸리면 자정 뒤 다시 하라고 바르게 알려요";
 // 판 -531: 쓰는 사람에게 띄울 큰 변화 한 줄(새 기능·화면이 크게 바뀜일 때만). 비우면 새 판 창을 안 띄움 — 작은 고침·개발 이야기는 여기 쓰지 말 것
 const UI_BIG = '';
 window.MPD_VER = UI_VER;
@@ -16367,7 +16367,11 @@ async function viewPlanToday(p) {
 //   계획 화면 지도만 구글 지도(Map Tiles API 2D 조각, 지도 코드는 Leaflet 그대로) + '+ 장소 넣기' = 구글 장소 찾기(아무것도 안 치면 그날 일정 근처 맛집)
 //   + 구글 지도 앱 '공유 → MPD'(새 APK, MdApp.shareTake). 구글 규칙: 구글 장소는 구글 지도 위에만 · 'Google' 표시 · 장소 번호(gid)는 저장,
 //   위치는 30일 안에 다시 받음(planGRefresh) · 사진은 휴대폰에 쌓지 않음(이 화면 동안만). 구글 지도가 안 뜨면(열쇠·인터넷) 예전 지도·예전 장소 넣기 그대로
-var PG = { ok: null }, GF_DAY = 60, GF_PH = new Map();
+var PG = { ok: null }, GF_PH = new Map();
+// 판 -555 (사용자 여행 중 '오늘 이 휴대폰에서 찾을 수 있는 수(60번)를 다 썼어요' 캡처 → '이번 여행에서는 문제 해결하고 나중에 한도 낮춰'): 구글 찾기·가게 정보 하루 한도를 잠깐 올림 — G_CAP_TILL(휴대폰 시간 그날 0시)부터 저절로 원래 60번
+var G_CAP_TILL = new Date(2026, 11, 14).getTime(), G_CAP_HI = 300;
+function gCapDay(n) { return Date.now() < G_CAP_TILL ? G_CAP_HI : n; }
+function gfDay() { return gCapDay(60); }
 async function gTileSess() {
   const c = ls.get('gTileSess', null); if (c && c.s && c.exp > Date.now() + 864e5) return c.s;
   const r = await fetchT(`https://tile.googleapis.com/v1/createSession?key=${GPL_KEY}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mapType: 'roadmap', language: 'ko-KR', region: 'KR', scale: 'scaleFactor2x', highDpi: true }) }, 10000);
@@ -16399,7 +16403,7 @@ function gPrice(pr) { if (!pr || !pr.startPrice) return ''; const S = { JPY: '¥
   return c + f(pr.startPrice.units) + (pr.endPrice ? '~' + f(pr.endPrice.units) : '~'); }
 var GF_MASK = 'places.id,places.displayName,places.location,places.types,places.primaryTypeDisplayName,places.rating,places.userRatingCount,places.priceRange,places.photos';
 async function gFind(body, near) {
-  if (!gCapOk('gFindN', GF_DAY)) throw new Error('cap');
+  if (!gCapOk('gFindN', gfDay())) throw new Error('cap');
   const r = await fetchT(`https://places.googleapis.com/v1/places:${near ? 'searchNearby' : 'searchText'}`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Goog-Api-Key': GPL_KEY, 'X-Goog-FieldMask': GF_MASK }, body: JSON.stringify(body) }, 12000);
   if (!r.ok) throw new Error(await gErrWhy(r));
   const j = await r.json();
@@ -16431,11 +16435,12 @@ function gWalk(a, g) { const m = dist(a.lat, a.lng, g.lat, g.lng) * 1.3; return 
 // 판 -547 (사용자 마루만 장소 창 캡처 'MPD에서 마루만을 누르면 구글에서 본 그 자료로 가는게 좋지않아?' → '제대로 해 좀'):
 //   구글에서 넣은 곳(gid)을 열면 창 맨 위에 구글 정보(별점·가격대·지금 영업·오늘 영업시간·전화) + '구글 지도에서 보기'(구글 지도의 그 가게 화면)
 //   구글 규칙상 별점·영업시간은 저장하지 않음 → 열 때마다 받음(앱 켜 둔 동안 30분은 기억) · 이 휴대폰 하루 60번(gDetN) · Place Details Enterprise(한 달 1천 번 무료)
-var GDET = new Map(), GDET_DAY = 60;
+var GDET = new Map();
+function gDetDay() { return gCapDay(60); }
 async function gPlaceDetail(gid) {
   const c = GDET.get(gid); if (c && Date.now() - c.at < 30 * 6e4) return c.j;
   if (!GPL_KEY) throw new Error('key'); if (!navigator.onLine) throw new Error('net');
-  const today = gDay(), n = ls.get('gDetN', {}) || {}; if (n.d === today && n.n >= GDET_DAY) throw new Error('cap'); ls.set('gDetN', { d: today, n: (n.d === today ? n.n : 0) + 1 });
+  const today = gDay(), n = ls.get('gDetN', {}) || {}; if (n.d === today && n.n >= gDetDay()) throw new Error('cap'); ls.set('gDetN', { d: today, n: (n.d === today ? n.n : 0) + 1 });
   const F = 'displayName,rating,userRatingCount,priceRange,priceLevel,currentOpeningHours,nationalPhoneNumber,internationalPhoneNumber,googleMapsUri,primaryTypeDisplayName,businessStatus,utcOffsetMinutes';
   const r = await fetchT(`https://places.googleapis.com/v1/places/${encodeURIComponent(gid)}?languageCode=ko`, { headers: { 'X-Goog-Api-Key': GPL_KEY, 'X-Goog-FieldMask': F } }, 15000);
   if (!r.ok) { const why = await gErrWhy(r); try { window.mpdErr && window.mpdErr('구글 장소 정보: ' + why); } catch {} throw new Error(r.status === 404 ? 'gone' : 'err'); }
@@ -16481,7 +16486,7 @@ function planFindSheet(p, d, done, manual, preQ) {
   const q = el('input', { type: 'search', placeholder: '가게·장소 이름', enterkeyhint: 'search', style: 'flex:1;min-width:0;border:none;outline:none;font:inherit;font-size:16px;background:none' });
   const head = el('div', { class: 'gf-head' }), box = el('div', { class: 'gf-list' }), chips = el('div', { class: 'gf-chips' });
   const say = t => box.replaceChildren(el('div', { class: 'sub', style: 'padding:18px 4px', text: t }));
-  const fail = (e, what) => { box.replaceChildren(); if (e && e.message === 'cap') return failSheet(what, `오늘 이 휴대폰에서 찾을 수 있는 수(${GF_DAY}번)를 다 썼어요`, ['내일 다시 찾아 주세요', '지금은 아래 \'지도에서 직접 찍기\'로 넣을 수 있어요']);
+  const fail = (e, what) => { box.replaceChildren(); if (e && e.message === 'cap') return failSheet(what, `오늘 이 휴대폰에서 찾을 수 있는 수(${gfDay()}번)를 다 썼어요`, ['내일 다시 찾아 주세요', '지금은 아래 \'지도에서 직접 찍기\'로 넣을 수 있어요']);
     failSheet(what, navigator.onLine ? '구글 장소 찾기가 답하지 않았어요 · ' + String(e && e.message || e).slice(0, 80) : '인터넷이 끊겨 있어요', ['인터넷을 확인하고 다시 찾아 주세요', '지금은 아래 \'지도에서 직접 찍기\'로 넣을 수 있어요', '그래도 안 되면 알려 주세요 (오류 기록은 저절로 보내요)']); };
   const row = g => { const th = el('div', { class: 'gf-th' }), by = el('div', { class: 'gf-by' });
     gfThumb(th, g.ph, g.k || gKind(g.ty), by);
@@ -16684,8 +16689,8 @@ async function wishAddNames(p, N, src, fr, prog, line) {   // 이름 여러 개 
     if (fr) g.fr = fr; const r = wishAdd(p, g, src); if (r === 1) ok++; else if (r === 2) have++; else if (r === 3) inP++; else { why = 'save'; break; }
     line && line(`${r === 2 ? '이미 가볼 곳에 있음' : r === 3 ? '이미 일정에 있음' : '☆ 담음'} · ${N[i]}${g.n !== N[i] ? ` → ${g.n}` : ''}`); }
   if (why === 'save') return { ok, have, inP, miss };   // 저장 실패 창은 wishAdd가 이미 띄움(덮지 않음)
-  if (miss.length) failSheet(`${miss.length}곳은 못 담았어요${ok ? ` (${ok}곳은 담았어요)` : ''}`, why === 'cap' ? `오늘 이 휴대폰에서 찾을 수 있는 수(${GF_DAY}번)를 다 썼어요` : why === 'net' ? '인터넷이 끊겨 있어요' : `구글에서 여행지 근처로 찾지 못했어요: ${miss.slice(0, 6).join(', ')}${miss.length > 6 ? ' …' : ''}`,
-    why === 'cap' ? ['내일 다시 해 주세요'] : why === 'net' ? ['인터넷을 확인하고 다시 해 주세요'] : ['이름을 조금 더 정확히(지점 이름까지) 적어 다시 해 보세요', '구글 지도·네이버 지도에서 그 장소를 열고 공유 → MPD로 넣을 수도 있어요']);
+  if (miss.length) failSheet(`${miss.length}곳은 못 담았어요${ok ? ` (${ok}곳은 담았어요)` : ''}`, why === 'cap' ? `오늘 이 휴대폰에서 찾을 수 있는 수(${gfDay()}번)를 다 썼어요` : why === 'net' ? '인터넷이 끊겨 있어요' : `구글에서 여행지 근처로 찾지 못했어요: ${miss.slice(0, 6).join(', ')}${miss.length > 6 ? ' …' : ''}`,
+    why === 'cap' ? ['자정이 지나면 다시 해 주세요'] : why === 'net' ? ['인터넷을 확인하고 다시 해 주세요'] : ['이름을 조금 더 정확히(지점 이름까지) 적어 다시 해 보세요', '구글 지도·네이버 지도에서 그 장소를 열고 공유 → MPD로 넣을 수도 있어요']);
   else toast(`☆ ${ok}곳 담았어요${have ? ` · ${have}곳은 이미 가볼 곳에` : ''}${inP ? ` · ${inP}곳은 이미 일정에` : ''}`);
   return { ok, have, inP, miss };
 }
@@ -16723,7 +16728,7 @@ async function wishQuick(p, t, redraw) {
   if (N.length >= 3) { toast(`가볼 곳에 ${N.length}곳 찾아 담는 중…`); await wishAddNames(p, N, 'share', fr); redraw && redraw(); return; }
   const q = N.join(' ').slice(0, 120), c = at || wishCenter(p); let L = [];
   try { const b = { textQuery: q, languageCode: 'ko', maxResultCount: 5 }; if (c) b.locationBias = { circle: { center: { latitude: c.lat, longitude: c.lng }, radius: at ? 2000 : 50000 } }; L = await gFind(b, false); }
-  catch (e) { return failSheet('가볼 곳에 담지 못했어요', e && e.message === 'cap' ? `오늘 이 휴대폰에서 찾을 수 있는 수(${GF_DAY}번)를 다 썼어요` : navigator.onLine ? '구글 장소 찾기가 답하지 않았어요' : '인터넷이 끊겨 있어요', ['잠시 뒤 다시 공유해 주세요', '그래도 안 되면 알려 주세요 (오류 기록은 저절로 보내요)']); }
+  catch (e) { return failSheet('가볼 곳에 담지 못했어요', e && e.message === 'cap' ? `오늘 이 휴대폰에서 찾을 수 있는 수(${gfDay()}번)를 다 썼어요` : navigator.onLine ? '구글 장소 찾기가 답하지 않았어요' : '인터넷이 끊겨 있어요', e && e.message === 'cap' ? ['자정이 지나면 다시 공유해 주세요', '지금은 \'+ 장소 넣기\' 창의 \'지도에서 직접 찍기\'로 넣을 수 있어요'] : ['잠시 뒤 다시 공유해 주세요']); }
   if (c) L = L.filter(x => dist(c.lat, c.lng, x.lat, x.lng) < 150000);
   const g = at ? (L.filter(x => dist(at.lat, at.lng, x.lat, x.lng) < 300).sort((x, y) => dist(at.lat, at.lng, x.lat, x.lng) - dist(at.lat, at.lng, y.lat, y.lng))[0] || L.find(x => gNameOk(N[0], x.n)))   // 링크 속 자리 300m 안이 그 가게
     : L.length === 1 ? L[0] : L.find(x => gNameOk(N[0], x.n));
@@ -16778,7 +16783,7 @@ function planWishView(p, o) {   // o: { redraw(), focus(w), canEdit }
       let L = WISH_REC.get(key); if (!L) { box.replaceChildren(el('div', { class: 'sub', text: '찾는 중…' }));
         try { L = await gFind({ includedTypes: GF_CH[ch][1], maxResultCount: 10, rankPreference: 'POPULARITY', languageCode: 'ko', locationRestriction: { circle: { center: { latitude: c.lat, longitude: c.lng }, radius: 1500 } } }, true);
           L.sort((a, b) => (b.r * Math.log10(b.rc + 10)) - (a.r * Math.log10(a.rc + 10))); WISH_REC.set(key, L); }
-        catch (e) { box.replaceChildren(el('div', { class: 'sub', text: e && e.message === 'cap' ? `오늘 찾을 수 있는 수(${GF_DAY}번)를 다 썼어요 · 내일 다시 보여 드려요` : navigator.onLine ? '구글 추천을 못 받았어요 · 잠시 뒤 다시 열어 주세요' : '인터넷이 끊겨 있어요' })); return; } }
+        catch (e) { box.replaceChildren(el('div', { class: 'sub', text: e && e.message === 'cap' ? `오늘 찾을 수 있는 수(${gfDay()}번)를 다 썼어요 · 내일 다시 보여 드려요` : navigator.onLine ? '구글 추천을 못 받았어요 · 잠시 뒤 다시 열어 주세요' : '인터넷이 끊겨 있어요' })); return; } }
       const inPlan = new Set((p.it || []).map(x => x.gid).filter(Boolean)), R = L.filter(g => !inPlan.has(g.gid)).slice(0, 8);
       box.replaceChildren(...(R.length ? R.map(recRow) : [el('div', { class: 'sub', text: '추천할 곳을 못 찾았어요 · 다른 칸을 눌러 보세요' })])); };
     wrap.append(el('div', { class: 'pw-rec' }, el('div', { class: 'pw-rh', text: '근처 추천' }), el('div', { class: 'gf-how', text: '☆ 담기는 가볼 곳에 · 누르면 바로 일정에 넣어요' }), dchips, cchips, head, box,
