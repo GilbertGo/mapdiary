@@ -3210,7 +3210,7 @@ await test('여행지 정보 · 인터넷이 안 돼도 저장해 둔 읽을거�
     await __T.trSet('rd:' + id, { at: Date.now() - 9 * 864e5, v: 2, nm: '오사카', T: [{ nm: '오사카', main: 1, ko: { t: '오사카시', url: 'https://ko.wikipedia.org/wiki/x', txt, n: txt.length }, ph: [{ u: 'https://x/a.jpg', k: 'rdi:' + id + ':1', by: 'a' }] }, { nm: '도톤보리', d: 0, ko: { t: '도톤보리', url: 'https://ko.wikipedia.org/wiki/y', txt, n: txt.length }, ph: [] }] });
     await __T.trSet('rdi:' + id + ':1', new Blob([new Uint8Array(3000)], { type: 'image/jpeg' }));
     await __T.trSet('rds:' + id, { at: Date.now() - 9 * 864e5, v: 1, L: [{ t: '오사카성', x: '성', img: 'https://x/b.jpg', url: 'https://ko.wikipedia.org/wiki/z', lang: 'ko' }] });
-    __T.ls.set('planWx:' + id, { at: Date.now() - 5 * 3600e3, sig: 'old', src: 'fc', days: [{ hi: 12, lo: 4, code: 1 }, { hi: 13, lo: 5, code: 2 }, null, null] });
+    __T.ls.set('planWx:' + id, { at: Date.now() - 5 * 3600e3, sig: ymd + '|4|2', src: 'fc', days: [{ hi: 12, lo: 4, code: 1 }, { hi: 13, lo: 5, code: 2 }, null, null] });
     return id; });
   await page.goto(BASE + '?plan=1&p=' + id + '&info=1');   // 바깥 요청은 모두 막힘 = 비행기 안·로밍이 안 되는 때
   await page.waitForFunction(() => /새로 받기는 안 됐어요|글 2편/.test(document.body.innerText) && !/저장하는 중/.test(document.body.innerText), null, { timeout: 60000 }).catch(() => {});
@@ -3222,6 +3222,19 @@ await test('여행지 정보 · 인터넷이 안 돼도 저장해 둔 읽을거�
   ok(r.sl === 1 && /오사카성/.test(r.txt), '저장해 둔 볼거리 그대로');
   ok(!/⚠ 날씨를 못 받았어요/.test(r.txt) && /받아 둔 날씨/.test(r.txt), '받아 둔 날씨를 보여 줌');
   noErr(page, '여행지 정보 인터넷 없음');
+});
+
+await test('여행지 정보 · 저장 없는 계획에서 받기가 다 실패해도 오류 글 없이 안내 (판 -550)', async page => {
+  await page.goto(BASE + '?plan=1'); await page.waitForFunction(() => window.__T && __T.trSet, null, { timeout: 15000 });
+  await page.evaluate(() => __T.planSave({ id: 'plan_rdnone', name: '오사카 여행', start: '2027-03-01', nd: 2, it: [{ id: 'a', d: 0, k: 'spot', n: '도톤보리', lat: 34.6687, lng: 135.5013 }] }));
+  await page.goto(BASE + '?plan=1&p=plan_rdnone&info=1');
+  await page.waitForFunction(() => /저장된 읽을거리가 아직 없어요|못 받았어요/.test(document.body.innerText) && !/저장하는 중/.test(document.body.innerText), null, { timeout: 60000 }).catch(() => {});
+  await sleep(800);
+  const r = await page.evaluate(async () => ({ txt: document.body.innerText, R: await __T.trGet('rd:plan_rdnone') }));
+  ok(!/Cannot read|undefined/.test(r.txt), '프로그램 오류 글이 보이면 안 돼요: ' + r.txt.slice(0, 300));
+  ok(/저장된 읽을거리가 아직 없어요/.test(r.txt) && /인터넷이 약/.test(r.txt) && !/못 찾은 곳: 오사카/.test(r.txt), '인터넷 탓이라고 안내: ' + r.txt.slice(0, 300));
+  ok(!r.R, '빈 결과는 저장하지 않아요');
+  noErr(page, '저장 없는 여행지 정보');
 });
 
 // ─── 판 -545: 여행지 볼거리는 실제 일정 장소 둘레만(한국 쪽 장소·엉뚱한 여행지 가운데 빼기) ───
