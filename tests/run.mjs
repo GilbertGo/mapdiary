@@ -3133,7 +3133,7 @@ await test('가볼 곳 · 네이버·카톡 공유 → 바로 담기·어디서 
   await page.goto(BASE + '?plan=1&p=pg&wq=' + encodeURIComponent('[네이버 지도]\n로바다야끼 카쿠레차야\nhttps://naver.me/abc')); await sleep(2500);
   const W = await page.evaluate(() => ({ W: __T.wishAll(__T.planAll()[0]).map(w => w.n + '/' + w.src + '/' + w.fr), tab: (document.querySelector('.pn-days button.on') || {}).textContent, url: location.search }));
   ok(W.W.join() === '로바다야끼 카쿠레차야/share/네이버' && /가볼 곳/.test(W.tab) && !/wq=/.test(W.url), '공유 한 번에 가볼 곳으로·가볼 곳 칸·주소 정리: ' + JSON.stringify(W));
-  const r3 = await page.evaluate(() => __T.wishAdd(__T.planAll()[0], { n: '도톤보리 거리', lat: 34.6688, lng: 135.5015, ty: [] }, 'find'));
+  const r3 = await page.evaluate(() => __T.wishAdd(__T.planAll()[0], { n: '도톤보리', lat: 34.6688, lng: 135.5015, ty: [] }, 'find'));   // 판 -550: 똑같은 이름·100m 안만 '이미 있음'
   ok(r3 === 3, '이미 일정에 있는 곳은 안 담음: ' + r3);
   await page.goto(BASE + '?plan=1&p=pg&wq=' + encodeURIComponent('https://www.instagram.com/p/xyz')); await sleep(1800);
   ok(await page.evaluate(() => /인스타그램 링크/.test(document.body.innerText)), '인스타 링크만 오면 안 됐어요 창과 까닭');
@@ -5319,11 +5319,12 @@ await test('가볼 곳 · 동네 이름이 가게 이름 안에 있어도 같은
   await page.goto(BASE); await page.waitForFunction(() => window.__T && __T.wishInPlan, null, { timeout: 15000 });
   const r = await page.evaluate(() => { const W = __T.wishInPlan, p = { it: [{ id: 'n', d: 1, n: '난바', k: 'spot', lat: 34.6659, lng: 135.5013 }, { id: 'm', d: 1, n: '마루만', k: 'food', lat: 35.0045, lng: 135.7699, gid: 'GM1' }, { id: 'i', d: 0, n: '이치란 도톤보리점', k: 'food', lat: 34.6687, lng: 135.5025 }] };
     return { sushi: W(p, { n: '고카이타치 스시 난바난카이도리점', gid: 'GS1', lat: 34.66516, lng: 135.50231 }), same: !!W(p, { n: '마루만', gid: 'GM1', lat: 35.0045, lng: 135.7699 }), other: W(p, { n: '마루만', gid: 'GX', lat: 35.0045, lng: 135.7699 }),
-      ichi: !!W(p, { n: '이치란 도톤보리 점', lat: 34.6688, lng: 135.5026 }), nm: W(p, { n: '난바 파크스', lat: 34.6618, lng: 135.5023 }), castle: !!W({ it: [{ d: 0, n: '오사카성', k: 'spot', lat: 34.6873, lng: 135.5262 }] }, { n: '오사카성 공원', lat: 34.6835, lng: 135.5300 }) }; });
-  ok(r.castle, '넓은 구경거리는 1km 안이면 같은 곳: ' + JSON.stringify(r));
+      ichi: !!W(p, { n: '이치란 도톤보리 점!'   /* '!' 하나만 달라도 비슷한 이름 → 막지 않음 */, lat: 34.6688, lng: 135.5026 }), same2: !!W(p, { n: '이치란 도톤보리점', lat: 34.6687, lng: 135.5025 }), one: !!W(p, { n: '이치란 도톤보리점', gid: 'GI9', lat: 34.6687, lng: 135.5025 }), nm: W(p, { n: '난바 파크스', lat: 34.6618, lng: 135.5023 }), castle: !!W({ it: [{ d: 0, n: '오사카성', k: 'spot', lat: 34.6873, lng: 135.5262 }] }, { n: '오사카성 공원', lat: 34.6835, lng: 135.5300 }) }; });
+  ok(r.same2 && r.one, '똑같은 이름·같은 자리는 이미 있음(한쪽만 장소 번호여도): ' + JSON.stringify(r));
+  ok(!r.castle, '비슷한 이름은 막지 않음(판 -550): ' + JSON.stringify(r));
   ok(!r.sushi, '스시집이 \'난바\' 일정으로 잡힘: ' + JSON.stringify(r.sushi));
   ok(r.same && !r.other, '구글 장소 번호가 같을 때만 같은 곳: ' + JSON.stringify(r));
-  ok(r.ichi && !r.nm, '번호 없으면 거의 같은 이름·300m 안만: ' + JSON.stringify(r));
+  ok(!r.ichi && !r.nm, '번호 없으면 똑같은 이름·100m 안만(판 -550): ' + JSON.stringify(r));
 });
 
 await browser.close();
