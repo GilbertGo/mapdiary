@@ -10,7 +10,7 @@ import { chromium } from 'playwright';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const LEAF = path.join(ROOT, 'tests/node_modules/leaflet/dist');
-const EXPOSE = ['gfDay', 'gDetDay', 'gCapDay', 'G_CAP_TILL', 'failSheet', 'acctDel', 'cloudVids', 'locOk', 'acctDelSheet', 'playMoveSheet', 'backupWrite', 'planPrepSheet', 'planDocSheet', 'planDocRows', 'planKml', 'planKmlSheet', 'planMakeSheet', 'planGuideSheet', 'planPrepList', 'GV', 'vidLive', 'uiNewCheck', 'bigNear', 'areaName', 'phStayed', 'cityShort', 'regionOf', 'cityKey', 'tsOwnName', 'momentPick', 'aiPickFor', 'recUpdate', 'sdPairs', 'sdDo', 'sdUndo', 'koHzWrap', 'planWhoTxt', 'planMeMark', 'planBookApply', 'planStayDups', 'PG', 'gShareQuery', 'gKind', 'gDay', 'planPkg', 'planAutoVisit', 'wishInPlan', 'planDayWin', 'planVisitScan', 'planSeenK', 'gPrice', 'pdocSync', 'planMoveUnit', 'planDaySum', 'wishAll', 'wishBack', 'wishPasteNames', 'wishAdd', 'wishShareNames', 'wishSrcOf', 'phMoving', 'vidAuto', 'gvVidUp', 'gvVidUrl', 'vidShrink', 'recapAi', 'revPick', 'askCfg', 'askOpen', 'askReady', 'planAgencyOf', 'planTextStart', 'planBasicParse', 'planImportSheet', 'recvSus', 'galTime', 'tsFixFind', 'tsFixUndo', 'carLike', 'bindFind', 'bindMake', 'bindUndo', 'recDaysSet', 'recapSel', 'recapPlan', 'recapOpen', 'photoBook', 'toast', 'phStarSet', 'phGoneTsOf', 'phBest', 'phPrep', 'phFeat', 'tsFixLine', 'phPickList', 'kanaKo', 'jaRead', 'stayKo', 'famKr', 'postRevName', 'backupSave', 'backupWrite', 'heroFit', 'phEdge', 'phEdgeMake', 'phPreUndo', 'satWire', 'jsAll', 'jsSugs', 'pastTrips', 'albumHeal', 'tsGet', 'tsLoad', 'albumJoin', 'albumJoinUndo', 'joinCands', 'filmAutoSec', 'pfOpen', 'albSugs', 'sugAll', 'tripScanRun', 'pfAlb', 'albumSplitUndo', 'tripFind', 'albumsMergeIn', 'tsLegKind', 'updNote', 'ptSimplify', 'lsRoom', 'trackModesCalc', 'ls', 'lsUse', 'tripGeoThin', 'pfRead', 'pfFind', 'tripHome', 'planNameNear', 'famPick', 'tsDayData', 'addPhotos', 'phDedupe', 'tsSame', 'tripPhotoPick', 'photoDayOf', 'photoAddFiles', 'cloudSync', 'recSig', 'recPack', 'planOwnNear', 'planOwnHero', 'planRealDay', 'planDayOfTs', 'planSeenT', 'planDone', 'tripLocEnd', 'photoReplace', 'photoPlace', 'modeGrid', 'crewGet', 'photoLive', 'icoSvg', 'mateAdd', 'mateList', 'mateDel', 'mateBig', 'origFind', 'origGet', 'origCfg', 'sealRaw', 'openRaw', 'albumDayN', 'dayNameFix', 'albumPlan', 'spotMarkers', 'nmDeclutter', 'gapFill', 'gapUndo', 'trackGaps', 'hzKind', 'planRealSegs', 'tripAutoEnsure', 'albumRoll', 'planPast', 'mapHzArgs', 'destFx', 'cardDistStats', 'trackStats', 'recApply', 'permSheet', 'koNameInfo', 'koPlaceCC', 'koHanjaLoad', 'expWho', 'planAskName', 'permOf', 'permIsV', 'trSet', 'planPhotos', 'filmTripRange', 'filmInset', 'filmAutoStyle', 'photoPut', 'photoDel', 'photoList', 'planSave', 'planDel', 'planAll', 'planMerge', 'errSheet', 'trackAdd', 'trackLoad', 'trackModes', 'flyFlags', 'planCopy', 'planPack', 'planUnpack', 'backupMake', 'backupLoad', 'goneMark', 'recMerge', 'trRoom', 'autoFix', 'autoSt', 'expCalc', 'expGuess', 'decoSync', 'planHeroAll', 'planHeroTake', 'tripMeSync', 'trLocOne', 'trLoginNeed', 'permIsV0', 'ptMake', 'ptOpen', 'ptWallTs', 'ptRoute', 'cRecordSheet', 'filmSplitSel', 'filmSplitAt', 'filmDirector', 'filmPhotoPlace', 'filmAt', 'FILM_STYLES', 'filmAiHero', 'vtGet', 'koHanjaWire', 'filmPath', 'filmCoverG', 'stepDayFeed', 'guestLink', 'guestDrop', 'shrinkImage', 'mapTiles', 'showPhoto', 'galleryOffer', 'stepSample', 'stepShake', 'gapAuto', 'photoPtsFill', 'ptFixDays', 'permAskW', 'destSightPts', 'planLegMode', 'planLegInfo', 'planLegAuto', 'planGTrParse', 'planOsmRailFrom', 'planRtGet', 'planTrGet', 'planRtKey', 'gPlaceView', 'gLinkParse', 'gLinkOf', 'wishInPlan', 'gNameClean', 'trGet', 'planWeather', 'planNextIdx'];
+const EXPOSE = ['fileOpen', 'gfDay', 'gDetDay', 'gCapDay', 'G_CAP_TILL', 'failSheet', 'acctDel', 'cloudVids', 'locOk', 'acctDelSheet', 'playMoveSheet', 'backupWrite', 'planPrepSheet', 'planDocSheet', 'planDocRows', 'planKml', 'planKmlSheet', 'planMakeSheet', 'planGuideSheet', 'planPrepList', 'GV', 'vidLive', 'uiNewCheck', 'bigNear', 'areaName', 'phStayed', 'cityShort', 'regionOf', 'cityKey', 'tsOwnName', 'momentPick', 'aiPickFor', 'recUpdate', 'sdPairs', 'sdDo', 'sdUndo', 'koHzWrap', 'planWhoTxt', 'planMeMark', 'planBookApply', 'planStayDups', 'PG', 'gShareQuery', 'gKind', 'gDay', 'planPkg', 'planAutoVisit', 'wishInPlan', 'planDayWin', 'planVisitScan', 'planSeenK', 'gPrice', 'pdocSync', 'planMoveUnit', 'planDaySum', 'wishAll', 'wishBack', 'wishPasteNames', 'wishAdd', 'wishShareNames', 'wishSrcOf', 'phMoving', 'vidAuto', 'gvVidUp', 'gvVidUrl', 'vidShrink', 'recapAi', 'revPick', 'askCfg', 'askOpen', 'askReady', 'planAgencyOf', 'planTextStart', 'planBasicParse', 'planImportSheet', 'recvSus', 'galTime', 'tsFixFind', 'tsFixUndo', 'carLike', 'bindFind', 'bindMake', 'bindUndo', 'recDaysSet', 'recapSel', 'recapPlan', 'recapOpen', 'photoBook', 'toast', 'phStarSet', 'phGoneTsOf', 'phBest', 'phPrep', 'phFeat', 'tsFixLine', 'phPickList', 'kanaKo', 'jaRead', 'stayKo', 'famKr', 'postRevName', 'backupSave', 'backupWrite', 'heroFit', 'phEdge', 'phEdgeMake', 'phPreUndo', 'satWire', 'jsAll', 'jsSugs', 'pastTrips', 'albumHeal', 'tsGet', 'tsLoad', 'albumJoin', 'albumJoinUndo', 'joinCands', 'filmAutoSec', 'pfOpen', 'albSugs', 'sugAll', 'tripScanRun', 'pfAlb', 'albumSplitUndo', 'tripFind', 'albumsMergeIn', 'tsLegKind', 'updNote', 'ptSimplify', 'lsRoom', 'trackModesCalc', 'ls', 'lsUse', 'tripGeoThin', 'pfRead', 'pfFind', 'tripHome', 'planNameNear', 'famPick', 'tsDayData', 'addPhotos', 'phDedupe', 'tsSame', 'tripPhotoPick', 'photoDayOf', 'photoAddFiles', 'cloudSync', 'recSig', 'recPack', 'planOwnNear', 'planOwnHero', 'planRealDay', 'planDayOfTs', 'planSeenT', 'planDone', 'tripLocEnd', 'photoReplace', 'photoPlace', 'modeGrid', 'crewGet', 'photoLive', 'icoSvg', 'mateAdd', 'mateList', 'mateDel', 'mateBig', 'origFind', 'origGet', 'origCfg', 'sealRaw', 'openRaw', 'albumDayN', 'dayNameFix', 'albumPlan', 'spotMarkers', 'nmDeclutter', 'gapFill', 'gapUndo', 'trackGaps', 'hzKind', 'planRealSegs', 'tripAutoEnsure', 'albumRoll', 'planPast', 'mapHzArgs', 'destFx', 'cardDistStats', 'trackStats', 'recApply', 'permSheet', 'koNameInfo', 'koPlaceCC', 'koHanjaLoad', 'expWho', 'planAskName', 'permOf', 'permIsV', 'trSet', 'planPhotos', 'filmTripRange', 'filmInset', 'filmAutoStyle', 'photoPut', 'photoDel', 'photoList', 'planSave', 'planDel', 'planAll', 'planMerge', 'errSheet', 'trackAdd', 'trackLoad', 'trackModes', 'flyFlags', 'planCopy', 'planPack', 'planUnpack', 'backupMake', 'backupLoad', 'goneMark', 'recMerge', 'trRoom', 'autoFix', 'autoSt', 'expCalc', 'expGuess', 'decoSync', 'planHeroAll', 'planHeroTake', 'tripMeSync', 'trLocOne', 'trLoginNeed', 'permIsV0', 'ptMake', 'ptOpen', 'ptWallTs', 'ptRoute', 'cRecordSheet', 'filmSplitSel', 'filmSplitAt', 'filmDirector', 'filmPhotoPlace', 'filmAt', 'FILM_STYLES', 'filmAiHero', 'vtGet', 'koHanjaWire', 'filmPath', 'filmCoverG', 'stepDayFeed', 'guestLink', 'guestDrop', 'shrinkImage', 'mapTiles', 'showPhoto', 'galleryOffer', 'stepSample', 'stepShake', 'gapAuto', 'photoPtsFill', 'ptFixDays', 'permAskW', 'destSightPts', 'planLegMode', 'planLegInfo', 'planLegAuto', 'planGTrParse', 'planOsmRailFrom', 'planRtGet', 'planTrGet', 'planRtKey', 'gPlaceView', 'gLinkParse', 'gLinkOf', 'wishInPlan', 'gNameClean', 'trGet', 'planWeather', 'planNextIdx'];
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.json': 'application/json', '.webmanifest': 'application/json', '.txt': 'text/plain; charset=utf-8' };
 
 // 저장소를 /mapdiary/ 주소로 띄움 (GitHub Pages와 같은 모양)
@@ -3470,6 +3470,59 @@ await test('예약 창 · 예약마다 한 줄 · 누르면 크게 · 지우기�
   ok(r.cp === '오사카 → 인천|true', '복사한 계획(x@계획)도 예약 보기로 그 캡처: ' + r.cp);
   ok(r.none, '예약 사진이 없는 예약 보기는 안 됐어요 창');
   noErr(page, '예약 창');
+});
+
+// 판 -556 (사용자 체크인 중 '원본 안 열리고 · 확대도 안되고'): 휴대폰 앱(MD_NATIVE)에서 예약 PDF를 열고 확인서를 크게 볼 수 있어야 함
+//   앱은 window.open(blob)을 못 여니 쓰면 안 됨 → 공유 창(navigator.share files)으로 넘김 · 확인서 그림은 누르면 화면 가득·확대(사진 크게 보기)
+await test('앱: 예약 PDF 원본 열기 = 공유 창 · 확인서 누르면 크게·확대 (판 -556)', async page => {
+  await page.addInitScript(() => { window.MD_NATIVE = true; window.MD_APP = { mode: '', name: 'MPD', noti: '다닌 길' }; localStorage.setItem('locOk', '1');
+    window.__open = 0; window.open = () => { window.__open++; return null; };
+    window.__share = []; navigator.share = async d => { window.__share.push((d.files || []).map(f => f.name + '|' + f.type)); }; navigator.canShare = () => true;
+    new MutationObserver(() => document.querySelectorAll('.loc-intro').forEach(x => x.closest('.sheet-bg') && x.closest('.sheet-bg').remove())).observe(document, { childList: true, subtree: true }); });
+  await page.goto(BASE + '?my=1'); await sleep(800);
+  const r = await page.evaluate(async () => {
+    const p = { id: 'pdz', name: '오사카', start: '2027-03-05', nd: 3, docs: [{ id: 'h9', at: 1, nm: '🏨 アークホテル' }], it: [
+      { id: 'h1', d: 0, t: '', k: 'stay', n: '아크 호텔 오사카 신사이바시', m: '체크인 2027-03-05 · 체크아웃 2027-03-07', bk: { doc: 'h9' } }] };
+    __T.planSave(p);
+    await __T.trSet('pdoc:pdz:h9', new Blob(['%PDF-1.4\n%시험\n'], { type: 'application/pdf' }));
+    await __T.trSet('pdoc:pdz:h9:jpg', await (await fetch('/mapdiary/img/onb-bg.jpg')).blob());
+    __T.planDocSheet(__T.planAll().find(x => x.id === 'pdz'), null, 'h9'); await new Promise(z => setTimeout(z, 900));
+    const vw = [...document.querySelectorAll('.sheet-bg')].pop();
+    const btn = [...vw.querySelectorAll('button')].find(x => x.textContent === '원본 PDF 열기');
+    if (!btn) return { btn: false };
+    btn.click(); await new Promise(z => setTimeout(z, 400));
+    const fail = !!document.querySelector('.save-fail');
+    vw.querySelector('img').click(); await new Promise(z => setTimeout(z, 500));
+    const big = document.querySelector('.sheet-bg.pdoc-big'), z = big ? +getComputedStyle(big).zIndex : 0, bimg = big && big.querySelector('img');
+    // 두 번 누르기 = 확대(사진 크게 보기와 같은 것)
+    let zoomed = false;
+    if (bimg) { const R = bimg.getBoundingClientRect(), x = R.left + R.width / 2, y = R.top + R.height / 2;
+      for (let k = 0; k < 2; k++) { big.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: x, clientY: y })); await new Promise(z => setTimeout(z, 80)); }
+      await new Promise(z => setTimeout(z, 300)); zoomed = /scale\(/.test(bimg.style.transform); }
+    const capTxt = big ? big.innerText : '';
+    return { btn: true, share: window.__share, open: window.__open, fail, big: !!big, z, zoomed, nan: /NaN|Invalid/.test(capTxt), cap: /아크 호텔/.test(capTxt), nul: /null/.test(capTxt) };
+  });
+  ok(r.btn, '원본 PDF 열기 단추가 있어야 해요');
+  ok(r.share.length === 1 && /\.pdf\|application\/pdf$/.test(r.share[0][0]) && r.open === 0 && !r.fail, '앱에선 공유 창으로 PDF 파일을 넘기고 window.open은 안 써야 해요: ' + JSON.stringify(r));
+  ok(r.big && r.z > 4200, '확인서를 누르면 예약 창 위로 화면 가득 떠야 해요: ' + JSON.stringify(r));
+  ok(r.zoomed, '크게 본 확인서는 두 번 누르면 확대돼야 해요');
+  ok(!r.nan && r.cap, '크게 볼 때 위 글은 예약 이름(시각 칸 NaN 없음): ' + JSON.stringify(r));
+  ok(!r.nul, "사진 크게 보기 아래 줄에 'null' 글자가 없어야 해요(받은 링크처럼 내 사진이 아닐 때도): " + JSON.stringify(r));
+  noErr(page, '예약 PDF 앱');
+});
+await test('앱: 공유 창이 안 되면 안 됐어요 창 · 취소는 조용히 (판 -556)', async page => {
+  await page.addInitScript(() => { window.MD_NATIVE = true; window.MD_APP = { mode: '', name: 'MPD', noti: '다닌 길' }; localStorage.setItem('locOk', '1');
+    window.__mode = 'cancel'; navigator.share = async () => { throw window.__mode === 'cancel' ? new Error('Share canceled') : new Error('No Activity found'); }; navigator.canShare = () => true; });
+  await page.goto(BASE + '?my=1'); await sleep(800);
+  const r = await page.evaluate(async () => {
+    document.querySelectorAll('.sheet-bg').forEach(x => x.remove());
+    const b = new Blob(['%PDF-1.4'], { type: 'application/pdf' });
+    const a = await __T.fileOpen(b, 'a.pdf', '예약 PDF'); const c1 = !!document.querySelector('.save-fail');
+    window.__mode = 'err'; const b2 = await __T.fileOpen(b, 'a.pdf', '예약 PDF'); const c2 = document.querySelector('.save-fail');
+    return { a, c1, b2, c2: !!c2, t: c2 ? c2.innerText : '' };
+  });
+  ok(r.a === false && !r.c1, '사용자가 공유 창을 닫으면 아무 창도 안 떠야 해요: ' + JSON.stringify(r));
+  ok(r.b2 === false && r.c2 && /안 된 것: 예약 PDF 열기/.test(r.t), '공유 창이 안 되면 안 됐어요 창: ' + JSON.stringify(r));
 });
 await test('준비 목록 · 오사카 자유여행에 중국·패키지 글 없음 (판 -539)', async page => {
   await page.goto(BASE + '?my=1'); await sleep(500);
