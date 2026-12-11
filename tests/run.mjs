@@ -5261,13 +5261,23 @@ await test('구글 가게 정보·공유 링크 읽기·외국 15km 넘으면 �
     const Q = T.gLinkParse('https://maps.google.com/maps?q=%EB%A7%88%EB%A3%A8%EB%A7%8C,+Kyoto&ftid=0x1:0x2'), O = T.gLinkParse('https://maps.app.goo.gl/x', '<meta property="og:title" content="고카이타치 스시 · 12-34 Nanba">');
     const N = T.wishShareNames('고카이타치 스시 난바난카이도리점 · 豪快立ち寿司～難波南海通り店～\n★★★★☆ · 스시/초밥집 · 12-34 Nanbasennichimae, Chuo Ward, Osaka\nhttps://maps.app.goo.gl/AbCd'), lk = T.gLinkOf('보세요 https://maps.app.goo.gl/AbCd?g_st=ac');
     const ky = { id: 'k', n: '마루만', d: 0, lat: 35.0045, lng: 135.7699 }, su = { id: 's', n: '아사히 맥주 스이타 공장', d: 0, lat: 34.7744, lng: 135.5175 }, mJ = T.planLegMode(ky, su, { it: [ky, su], nd: 1 });
-    return { v, L, Q, O, N, lk, mJ }; }, GP547);
+    const c = T.planRtGet.c || (T.planRtGet(ky, su), T.planRtGet.c), k = 'tr:' + T.planRtKey(ky, su);
+    c[k] = { none: 1, s: 'g', at: Date.now() }; const mG = T.planLegMode(ky, su, { it: [ky, su], nd: 1 }); delete c[k];
+    const na = { id: 'n', n: '나하', d: 0, lat: 26.21, lng: 127.68 }, ch = { id: 'c', n: '추라우미', d: 0, lat: 26.69, lng: 127.88 }, mO = T.planLegMode(na, ch, { it: [na, ch], nd: 1 });
+    const v2 = T.gPlaceView(Object.assign({}, J, { currentOpeningHours: Object.assign({}, J.currentOpeningHours, { nextOpenTime: '2026-12-12T09:00:00Z' }), priceRange: { endPrice: { currencyCode: 'JPY', units: '2000' } } }), Date.parse('2026-12-11T01:00:00Z'));
+    const Q2 = T.gLinkParse('https://maps.google.com/?q=34.66,135.50'), O2 = T.gLinkParse('https://x', '<meta content="마루만 · 교토" property="og:title">');
+    const N2 = T.wishShareNames('마루만 · 丸萬 · 돈카츠 전문점\n★4.7 · 스시/초밥집');
+    return { v, L, Q, O, N, lk, mJ, mG, mO, v2, Q2, O2, N2 }; }, GP547);
   ok(r.v.rate === '★ 4.7 (941)' && r.v.kind === '스시/초밥집' && r.v.price === '¥3,000~6,000' && r.v.open === false && /오후 6:00에 열어요/.test(r.v.openTx) && r.v.today === '오후 6:00~10:00' && r.v.telI === '+81752210927', '구글 정보 글: ' + JSON.stringify(r.v));
   ok(r.L.n === '고카이타치 스시 난바난카이도리점' && Math.abs(r.L.lat - 34.6651556) < 1e-6, '구글 지도 가게 주소 읽기: ' + JSON.stringify(r.L));
   ok(r.Q.n === '마루만' && r.O.n === '고카이타치 스시', 'q= 주소·og:title 읽기: ' + JSON.stringify([r.Q, r.O]));
   ok(r.N.includes('고카이타치 스시 난바난카이도리점') && !r.N.some(x => /Nanba|★|스시\/초밥집|goo\.gl/.test(x)), '이름·주소가 한 줄이어도 이름만: ' + JSON.stringify(r.N));
   ok(r.lk === 'https://maps.app.goo.gl/AbCd?g_st=ac', '공유 글 속 구글 지도 링크: ' + r.lk);
   ok(r.mJ === 'rail', '교토→스이타 42km는 택시가 아니라 전철: ' + r.mJ);
+  ok(r.mG === 'car' && r.mO === 'car', '구글이 대중교통 없음이라고 한 곳·오키나와는 차: ' + r.mG + '/' + r.mO);
+  ok(/내일 오후 6:00에 열어요/.test(r.v2.openTx) && r.v2.price === '~¥2,000', '며칠 뒤 여는 날·최고 가격만: ' + JSON.stringify([r.v2.openTx, r.v2.price]));
+  ok(Math.abs(r.Q2.lat - 34.66) < 1e-9 && !r.Q2.n && r.O2.n === '마루만', 'q=위도,경도·og:title 앞뒤: ' + JSON.stringify([r.Q2, r.O2]));
+  ok(r.N2.length === 1 && r.N2[0] === '마루만', '한 줄엔 이름 하나만: ' + JSON.stringify(r.N2));
 });
 await test('장소 창 · 구글 가게는 맨 위 구글 정보·구글 지도에서 보기, 둘레 위키 사진·빈 안내·개발 글 없음 (판 -547)', async page => {
   await page.route(/places\.googleapis\.com\/v1\/places\/GM1\?/, r => r.fulfill({ contentType: 'application/json', body: JSON.stringify(GP547) }));

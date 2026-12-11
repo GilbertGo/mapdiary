@@ -10763,7 +10763,7 @@ function planTrGet(a, b) { const c = planRtGet.c || (planRtGet.c = ls.get('planR
 function planLegAutoK(a, b, p) {
   const st = dist(a.lat, a.lng, b.lat, b.lng), T = planTrGet(a, b), W = planRtGet(a, b), wm = (W ? W.m : st * 1.3) / 4000 * 60;
   if (T && !T.none && T.mn && (T.mn + 8 < wm || wm > 40)) return 'rail';
-  if (st > 15000 && geoidOff(a.lat, a.lng) == null) return 'rail';   // 외국 15km 넘는 도시 사이(교토→스이타·히로시마)는 택시가 아니라 전철·기차 짐작(곧은 선 · 노선 아님) — 판 -547 (예전 60km라 42km가 '택시 1시간 12분')
+  if (st > 15000 && geoidOff(a.lat, a.lng) == null && !(T && T.none && T.s === 'g') && !(a.lat < 27.5 && a.lng > 122.5 && a.lng < 131.5)) return 'rail';   // 점검자: 구글이 대중교통을 주는 나라에서 '없음'이면(괌·다낭 렌터카 길)·오키나와는 택시·차 그대로   // 외국 15km 넘는 도시 사이(교토→스이타·히로시마)는 택시가 아니라 전철·기차 짐작(곧은 선 · 노선 아님) — 판 -547 (예전 60km라 42km가 '택시 1시간 12분')
   return wm <= 40 ? 'walk' : 'car';
 }
 function planLegBase(a, b, p) {
@@ -16383,11 +16383,12 @@ async function gPlaceDetail(gid) {
   if (!r.ok) { const why = await gErrWhy(r); try { window.mpdErr && window.mpdErr('구글 장소 정보: ' + why); } catch {} throw new Error(r.status === 404 ? 'gone' : 'err'); }
   const j = await r.json(); GDET.set(gid, { j, at: Date.now() }); return j;
 }
-function gPlaceView(j, now = Date.now()) {   // 받은 구글 정보 → 화면 글 { rate, kind, price, open, openTx, today, tel, telI, uri, st }
+function gPlaceView(j, now = Date.now(), lng) {   // 받은 구글 정보 → 화면 글 { rate, kind, price, open, openTx, today, tel, telI, uri, st }
   const CUR = { JPY: '¥', KRW: '₩', USD: '$', EUR: '€', CNY: '¥', TWD: 'NT$', HKD: 'HK$', THB: '฿', VND: '₫', GBP: '£' }, num = v => Number(v || 0).toLocaleString('ko-KR');
   const pr = j.priceRange, sp = pr && pr.startPrice, ep = pr && pr.endPrice, cs = sp ? (CUR[sp.currencyCode] || sp.currencyCode + ' ') : '';
-  const price = sp ? `${cs}${num(sp.units)}${ep ? '~' + num(ep.units) : '~'}` : ({ PRICE_LEVEL_INEXPENSIVE: '저렴', PRICE_LEVEL_MODERATE: '보통 가격', PRICE_LEVEL_EXPENSIVE: '비쌈', PRICE_LEVEL_VERY_EXPENSIVE: '아주 비쌈' })[j.priceLevel] || '';
-  const off = Number.isFinite(j.utcOffsetMinutes) ? j.utcOffsetMinutes : 540, loc = t => new Date(t + off * 6e4), hm = t => { const d = loc(t), h = d.getUTCHours(), m = d.getUTCMinutes(); return `${h < 12 ? '오전' : '오후'} ${h % 12 || 12}:${String(m).padStart(2, '0')}`; };
+  const price = sp ? `${cs}${num(sp.units)}${ep ? '~' + num(ep.units) : '~'}` : ep ? `~${CUR[ep.currencyCode] || ep.currencyCode + ' '}${num(ep.units)}` : ({ PRICE_LEVEL_INEXPENSIVE: '저렴', PRICE_LEVEL_MODERATE: '보통 가격', PRICE_LEVEL_EXPENSIVE: '비쌈', PRICE_LEVEL_VERY_EXPENSIVE: '아주 비쌈' })[j.priceLevel] || '';
+  const off = Number.isFinite(j.utcOffsetMinutes) ? j.utcOffsetMinutes : Number.isFinite(lng) ? Math.round(lng / 15) * 60 : 540, loc = t => new Date(t + off * 6e4), dk = t => Math.floor(loc(t).getTime() / 864e5);
+  const hm = t => { const d = loc(t), h = d.getUTCHours(), m = d.getUTCMinutes(), dd = dk(t) - dk(now); return `${dd === 1 ? '내일 ' : dd > 1 ? '일월화수목금토'[d.getUTCDay()] + '요일 ' : ''}${h < 12 ? '오전' : '오후'} ${h % 12 || 12}:${String(m).padStart(2, '0')}`; };
   const H = j.currentOpeningHours || null, wd = H && H.weekdayDescriptions, di = (loc(now).getUTCDay() + 6) % 7, today = wd && wd[di] ? String(wd[di]).replace(/^[^:：]+[:：]\s*/, '') : '';
   let open = null, openTx = ''; const bs = j.businessStatus;
   if (bs === 'CLOSED_PERMANENTLY') { open = false; openTx = '폐업했어요'; } else if (bs === 'CLOSED_TEMPORARILY') { open = false; openTx = '임시 휴업'; }
@@ -16398,7 +16399,7 @@ function gPlaceCard(x) {   // 장소 창 맨 위 구글 정보 칸 (받는 동�
   const box = el('div', { class: 'gp-card' }), url = () => (box._v && box._v.uri) || gMapsUrl(x);
   const btn = () => el('a', { class: 'btn primary full gp-go', href: url(), target: '_blank', rel: 'noopener', text: '구글 지도에서 보기 · 사진·리뷰·길찾기' });
   box.append(el('div', { class: 'gp-ld', text: '구글 정보 받는 중…' }), btn());
-  gPlaceDetail(x.gid).then(j => { const v = box._v = gPlaceView(j);
+  gPlaceDetail(x.gid).then(j => { const v = box._v = gPlaceView(j, Date.now(), x.lng);
     box.replaceChildren(
       el('div', { class: 'gp-r1' }, v.rate ? el('b', { class: 'gp-st', text: v.rate }) : null, ...[v.kind, v.price].filter(Boolean).map(t => el('span', { text: t }))),
       v.openTx ? el('div', { class: 'gp-op' + (v.open === false ? ' no' : v.open ? ' yes' : ''), text: v.openTx }) : null,
@@ -16585,8 +16586,9 @@ function wishInPlan(p, g) {   // 이미 일정에 있는 곳(같은 장소 번�
 function wishSrcOf(t) { t = String(t || ''); return /naver|네이버/i.test(t) ? '네이버' : /instagram|인스타/i.test(t) ? '인스타' : /tabelog|食べログ|타베로그/i.test(t) ? '타베로그' : /catchtable|캐치테이블/i.test(t) ? '캐치테이블' : /google|goo\.gl|구글/i.test(t) ? '구글 지도' : /kakao|카카오/i.test(t) ? '카카오' : ''; }
 function wishShareNames(t) {   // 공유로 받은 글 → 가게 이름 줄들 (링크·[네이버 지도] 같은 머리·주소·전화·영업시간 줄 빼고)
   // 판 -547: '가게 이름 · 주소' 처럼 한 줄에 같이 오면 주소 때문에 줄째 빠졌음 → '·'로 먼저 나눠서 거름 · 별점·종류 줄도 뺌
-  return wishPasteNames(String(t || '').replace(/https?:\/\/\S+/g, '\n').replace(/\[[^\]\n]{1,20}\]/g, '\n').split(/\n|\s·\s/).filter(l => !/[★☆]|^\s*[0-9.]+\s*\(|리뷰\s*[0-9]|^\s*(스시\/초밥집|초밥집|라멘집|카페|음식점|레스토랑|이자카야|호텔|관광 명소)\s*$/.test(l) && !/^\s*(네이버\s*지도|naver\s*map|구글\s*지도|google\s*maps|카카오맵|kakaomap|instagram|인스타그램)\s*$/i.test(l)
-    && !/(〒|丁目|[0-9]+-[0-9]+|\b(japan|osaka-shi|chome)\b|일본\s*오사카|大阪府|大阪市|도로명|지번|전화|tel|영업|open|\+81|0\d{1,3}-\d)/i.test(l)).join('\n')); }
+  const ok = l => !/^\s*[★☆]|[0-9]\.[0-9]\s*[★☆(]|^\s*[0-9.]+\s*\(|리뷰\s*[0-9]|^\s*(스시\/초밥집|초밥집|라멘집|카페|음식점|레스토랑|이자카야|호텔|관광 명소)\s*$/.test(l) && !/^\s*(네이버\s*지도|naver\s*map|구글\s*지도|google\s*maps|카카오맵|kakaomap|instagram|인스타그램)\s*$/i.test(l)
+    && !/(〒|丁目|[0-9]+-[0-9]+|\b(japan|osaka-shi|chome)\b|일본\s*오사카|大阪府|大阪市|도로명|지번|전화|tel|영업|open|\+81|0\d{1,3}-\d)/i.test(l);
+  return wishPasteNames(String(t || '').replace(/https?:\/\/\S+/g, '\n').replace(/\[[^\]\n]{1,20}\]/g, '\n').split('\n').map(l => l.split(/\s·\s/).find(ok) || '').filter(Boolean).join('\n')); }   // 한 줄에선 앞쪽 살아남은 조각 하나만(점검자: 종류 글이 이름으로 끼어 여러 곳이 되지 않게)
 function wishStarBtn(p, g, src, after) {   // 판 -536: 가볼 곳 담기 단추 하나(☆ 담기 ↔ ★ 담음) — 찾기 창·근처 추천이 같이 씀
   const b = el('button', { class: 'pw-st2', 'aria-label': '가볼 곳에 담기' }), paint = () => { const on = !!wishOf(p, g); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.replaceChildren(el('b', { text: on ? '★' : '☆' }), el('span', { text: on ? '담음' : '담기' })); };
   b.onclick = e => { e.stopPropagation(); const w = wishOf(p, g); if (w) { if (wishDel(p, w)) { paint(); wishUndoBar(p, w, () => { paint(); after && after(); }); after && after(); } return; }
@@ -16631,9 +16633,9 @@ function gLinkOf(t) { const m = String(t || '').match(/https?:\/\/(?:maps\.app\.
 function gLinkParse(u, html) {   // 구글 지도 주소(+받은 쪽 글) → { n, lat, lng }
   let n = '', lat = NaN, lng = NaN; const s = String(u || '');
   const pm = s.match(/\/maps\/place\/([^/?#]+)/); if (pm) { try { n = decodeURIComponent(pm[1].replace(/\+/g, ' ')); } catch { n = pm[1].replace(/\+/g, ' '); } }
-  if (!n) { const q = s.match(/[?&](?:q|query)=([^&#]+)/); if (q) { try { n = decodeURIComponent(q[1].replace(/\+/g, ' ')); } catch {} n = n.split(',')[0].trim(); if (/^-?\d+(\.\d+)?$/.test(n)) n = ''; } }
-  const d = s.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/) || s.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/); if (d) { lat = +d[1]; lng = +d[2]; }
-  if (!n && html) { const o = String(html).match(/<meta[^>]+property="og:title"[^>]+content="([^"]+)"/i) || String(html).match(/<title>([^<]+)<\/title>/i); if (o) n = o[1].replace(/&amp;/g, '&').replace(/&#39;/g, "'").split(' · ')[0].replace(/\s*-\s*Google\s*(지도|Maps)\s*$/i, '').trim(); if (/^Google\s*(지도|Maps)$/i.test(n)) n = ''; }
+  if (!n) { const q = s.match(/[?&](?:q|query)=([^&#]+)/); if (q) { let v = ''; try { v = decodeURIComponent(q[1].replace(/\+/g, ' ')); } catch {} const ll = v.match(/^\s*(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)\s*$/); if (ll) { lat = +ll[1]; lng = +ll[2]; } else n = v.split(',')[0].trim(); } }
+  const d = s.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/) || s.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/); if (d && !Number.isFinite(lat)) { lat = +d[1]; lng = +d[2]; }
+  if (!n && html) { const o = String(html).match(/<meta[^>]+property="og:title"[^>]+content="([^"]+)"/i) || String(html).match(/<meta[^>]+content="([^"]+)"[^>]+property="og:title"/i) || String(html).match(/<title>([^<]+)<\/title>/i); if (o) n = o[1].replace(/&amp;/g, '&').replace(/&#39;/g, "'").split(' · ')[0].replace(/\s*-\s*Google\s*(지도|Maps)\s*$/i, '').trim(); if (/^Google\s*(지도|Maps)$/i.test(n)) n = ''; }
   return { n: n.slice(0, 80), lat, lng };
 }
 async function gLinkInfo(u) {
@@ -16644,8 +16646,11 @@ async function gLinkInfo(u) {
 }
 async function wishQuick(p, t, redraw) {
   const fr = wishSrcOf(t); let N = wishShareNames(t), at = null;
-  const gl = gLinkOf(t); if (gl) { const I = await gLinkInfo(gl); if (I) { if (Number.isFinite(I.lat)) at = { lat: I.lat, lng: I.lng }; if (I.n) N = [I.n]; } }
-  if (!N.length) return failSheet('가볼 곳에 담지 못했어요', /instagram|instagr\.am/i.test(t) ? '인스타그램 링크만으로는 가게 이름을 읽을 수 없어요' : gl && !planHttp() ? '구글 지도 링크만 왔어요. 링크 속 가게는 MPD 앱에서만 읽을 수 있어요' : gl ? '구글 지도 링크를 열었는데 가게 이름을 못 읽었어요' : '받은 글에 가게 이름이 없어요', ['가게 이름을 글로 적어 공유하거나, 가볼 곳 › 📋 여러 곳 붙여 넣기에 이름을 붙여 넣어 주세요', '네이버 지도·구글 지도에서 가게를 열고 공유 → MPD를 누르면 이름이 같이 와요']);
+  const gl = gLinkOf(t); let gI = null; if (gl) { if (planHttp()) toast('구글 지도 링크를 여는 중…'); gI = await gLinkInfo(gl); if (gI) { if (Number.isFinite(gI.lat)) at = { lat: gI.lat, lng: gI.lng }; if (gI.n) N = [gI.n]; } }
+  if (!N.length && at) {   // 이름은 못 읽고 자리만 읽음 → 그 자리 60m 안 가장 가까운 가게
+    let L = []; try { L = await gFind({ maxResultCount: 5, rankPreference: 'DISTANCE', languageCode: 'ko', locationRestriction: { circle: { center: { latitude: at.lat, longitude: at.lng }, radius: 60 } } }, true); } catch {}
+    const g = L[0]; if (g) { g.fr = fr; const r = wishAdd(p, g, 'share'); toast(r === 2 ? `이미 가볼 곳에 있어요 · ${g.n}` : `☆ 가볼 곳에 담았어요 · ${g.n}`); redraw && redraw(); return; } }
+  if (!N.length) return failSheet('가볼 곳에 담지 못했어요', /instagram|instagr\.am/i.test(t) ? '인스타그램 링크만으로는 가게 이름을 읽을 수 없어요' : gl && !planHttp() ? '구글 지도 링크만 왔어요. 링크 속 가게는 MPD 앱에서만 읽을 수 있어요' : gl && !gI ? (navigator.onLine ? '구글 지도 링크를 열지 못했어요' : '인터넷이 끊겨 구글 지도 링크를 못 열었어요') : gl ? '구글 지도 링크를 열었는데 가게 이름을 못 읽었어요' : '받은 글에 가게 이름이 없어요', ['가게 이름을 글로 적어 공유하거나, 가볼 곳 › 📋 여러 곳 붙여 넣기에 이름을 붙여 넣어 주세요', '네이버 지도·구글 지도에서 가게를 열고 공유 → MPD를 누르면 이름이 같이 와요']);
   if (N.length >= 3) { toast(`가볼 곳에 ${N.length}곳 찾아 담는 중…`); await wishAddNames(p, N, 'share', fr); redraw && redraw(); return; }
   const q = N.join(' ').slice(0, 120), c = at || wishCenter(p); let L = [];
   try { const b = { textQuery: q, languageCode: 'ko', maxResultCount: 5 }; if (c) b.locationBias = { circle: { center: { latitude: c.lat, longitude: c.lng }, radius: at ? 2000 : 50000 } }; L = await gFind(b, false); }
@@ -17835,7 +17840,7 @@ function viewPlanOne(id) {
           el('div', { style: 'display:flex;gap:12px;margin-top:3px;font-size:13px' }, c.tel ? el('a', { href: 'tel:' + (d0 => /^86/.test(d0) ? '+' + d0 : d0)(c.tel.replace(/[^\d]/g, '')), style: 'color:#1D7FA0;text-decoration:none', text: '전화 ' + c.tel }) : null, c.url ? el('a', { href: c.url, target: '_blank', rel: 'noopener', style: 'color:#1D7FA0;text-decoration:none', text: '호텔 홈페이지 ↗' }) : null)))) : null,
       x.x ? box(planXLab(p), x.x) : null,   // 판 -547: 손으로·구글로 넣은 곳에 '여행사 안내 · 설명이 없어요'를 보이지 않음
       x.m ? box(x.ai ? '✨ 추천 이유 (AI가 쓴 글 · 영업시간·가격은 확인해 주세요)' : '📝 메모', x.m, '#FFF8E6') : null,
-      x.gid || !gPhotoInfo(x, p).bad ? null : (() => { const w = el('div', { style: 'padding:9px 12px;border-radius:12px;background:#F5F6F8;font-size:13px;color:#4E5968' }); const paint = (busy) => { const i = gPhotoInfo(x, p); w.replaceChildren(el('div', {}, el('b', { style: 'font-weight:600;color:#191F28', text: '구글 사진 · ' }), el('span', { style: i.bad ? 'color:#D2462A' : '', text: busy ? '찾는 중…' : i.t })), !busy && !i.ok && !/찾지 않아요|여행사 사진만/.test(i.t) && navigator.onLine ? el('button', { style: 'margin-top:6px;border:none;background:none;padding:0;color:#1D7FA0;font:inherit;font-weight:600;cursor:pointer', text: '↻ 지금 다시 찾기', onclick: async () => { const a = ls.get('gPhoto', {}) || {}; delete a[gPhotoKey(x)]; ls.set('gPhoto', a); paint(1); try { await gPhoto(x, p); } catch {} paint(); drawAll(); } }) : ''); }; paint(); return w; })(),   // 판 -229: 구글 사진 받았나·까닭
+      (i => i.ok || /찾지 않아요|여행사 안내서 사진/.test(i.t))(gPhotoInfo(x, p)) ? null : (() => { const w = el('div', { style: 'padding:9px 12px;border-radius:12px;background:#F5F6F8;font-size:13px;color:#4E5968' }); const paint = (busy) => { const i = gPhotoInfo(x, p); w.replaceChildren(el('div', {}, el('b', { style: 'font-weight:600;color:#191F28', text: '구글 사진 · ' }), el('span', { style: i.bad ? 'color:#D2462A' : '', text: busy ? '찾는 중…' : i.t })), !busy && !i.ok && !/찾지 않아요|여행사 사진만/.test(i.t) && navigator.onLine ? el('button', { style: 'margin-top:6px;border:none;background:none;padding:0;color:#1D7FA0;font:inherit;font-weight:600;cursor:pointer', text: '↻ 지금 다시 찾기', onclick: async () => { const a = ls.get('gPhoto', {}) || {}; delete a[gPhotoKey(x)]; ls.set('gPhoto', a); paint(1); try { await gPhoto(x, p); } catch {} paint(); drawAll(); } }) : ''); }; paint(); return w; })(),   // 판 -229: 구글 사진 받았나·까닭
       !x.gid && (x.k !== 'stay' || has) ? placeInfoBox(x, (p.dest && p.dest.n) || planDestName(p)) : null,   // 판 -143: 사진·소개·참고 링크 · 판 -547: 구글 가게엔 둘레 위키 사진·소개를 안 붙임(그 가게가 아님)
       x.bk ? el('button', { style: 'text-align:left;border:none;font:inherit;cursor:pointer;padding:10px 12px;border-radius:12px;background:#EEF6FB', onclick: () => { bg.remove(); planDocSheet(p, () => { Object.assign(p, planGet(p.id) || {}); drawAll(); }); } },
         el('div', { style: 'font-weight:800;font-size:13px;color:#4E5968', text: '🎫 예약 (예약 캡처에서 AI가 읽음)' }), el('div', { style: 'font-size:15px', text: x.bk.ref ? `예약번호 ${x.bk.ref}` : '예약번호 없음' }), el('div', { style: 'font-size:12.5px;color:#6B7684', text: '예약 캡처 보기 ›' })) : null,
