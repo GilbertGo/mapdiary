@@ -5216,8 +5216,11 @@ await test('계획 구간 · 대중교통 길 읽기(구글·OSM)와 추천 고�
     c[k] = o; const m1 = T.planLegMode(a, b, p), I1 = T.planLegInfo(a, b, p);
     c[k] = { none: 1 }; const m2 = T.planLegMode(a, b, p), I2 = T.planLegInfo(a, b, p);
     const b2 = Object.assign({}, b, { lm: 'walk', lmf: 'a' }), m3 = T.planLegMode(a, b2, { it: [a, b2], nd: 1 }), au3 = T.planLegAuto(a, b2, { it: [a, b2], nd: 1 }) && !b2.lm;
-    const hk = T.planLegMode(a, b, { it: [a, b], nd: 1, hike: { on: 1 } }); delete c[k];
-    return { o: { n: o.n, ln: o.ln, col: o.col, v: o.v, pts: o.c[1].pts.length, mn: o.mn }, none: !!none.none, g: g && { n: g.n, ln: g.ln, v: g.v, ag: g.ag, mn: g.mn, segs: g.c.map(x => x.w) }, gw, m0, m1, t1: I1.t, n1: I1.note, m2, n2: I2.note, m3, au3, hk }; }, OSM546());
+    const hk = T.planLegMode(a, b, { it: [a, b], nd: 1, hike: { on: 1 } });
+    c[k] = Object.assign({}, o, { s: 'g', at: Date.now() - 26 * 864e5 }); const old = T.planTrGet(a, b); delete c[k];
+    const kyo = { id: 'k', n: '교토', d: 0, lat: 34.9858, lng: 135.7588 }, hiro = { id: 'h', n: '히로시마', d: 0, lat: 34.3978, lng: 132.4753 }, mK = T.planLegMode(kyo, hiro, { it: [kyo, hiro], nd: 1 });
+    const se = { id: 's', n: '서울', d: 0, lat: 37.55, lng: 126.97 }, gn = { id: 'g', n: '강릉', d: 0, lat: 37.75, lng: 128.9 }, mG = T.planLegMode(se, gn, { it: [se, gn], nd: 1 });
+    return { o: { n: o.n, ln: o.ln, col: o.col, v: o.v, pts: o.c[1].pts.length, mn: o.mn }, none: !!none.none, g: g && { n: g.n, ln: g.ln, v: g.v, ag: g.ag, mn: g.mn, segs: g.c.map(x => x.w) }, gw, m0, m1, t1: I1.t, n1: I1.note, m2, n2: I2.note, m3, au3, hk, old, mK, mG }; }, OSM546());
   ok(r.o.n === 2 && r.o.ln === '미도스지선' && r.o.col === '#E5171F' && r.o.v === 'subway' && r.o.pts >= 3, 'OSM 한 노선 읽기: ' + JSON.stringify(r.o));
   ok(r.none, 'OSM 노선 없으면 none');
   ok(r.g && r.g.n === 3 && r.g.ln === '2호선' && r.g.v === 'subway' && r.g.ag[0].n === '서울교통공사' && r.g.mn === 25 && r.g.segs.join() === '1,0', '구글 대중교통 읽기: ' + JSON.stringify(r.g));
@@ -5227,6 +5230,8 @@ await test('계획 구간 · 대중교통 길 읽기(구글·OSM)와 추천 고�
   ok(r.m2 === 'car' && /추천/.test(r.n2), '바로 가는 노선이 없으면 택시 추천(길찾기는 대중교통): ' + JSON.stringify([r.m2, r.n2]));
   ok(r.m3 === 'walk', '사람이 고른 방법은 그대로: ' + r.m3);
   ok(r.hk === 'walk', '산행 계획은 예전대로 걷기: ' + r.hk);
+  ok(r.old === null, '구글 결과는 25일 지나면 다시 받음');
+  ok(r.mK === 'rail' && r.mG === 'car', '외국 먼 도시 사이는 기차 짐작, 우리나라는 차: ' + r.mK + '/' + r.mG);
 });
 await test('계획 지도 · 먼 구간이 직선 대신 노선 모양 선 + 구간 줄 추천·바꾸기 창 (판 -546)', async page => {
   await page.route(/routes\.googleapis\.com/, r => r.fulfill({ contentType: 'application/json', body: '{}' }));

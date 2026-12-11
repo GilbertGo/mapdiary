@@ -10758,10 +10758,11 @@ function planLmBind(p) {   // 예전에 고른 방법(lmf 없음)은 순서를 �
 //   아니면 걷기(40분 안)·택시. 자료는 안 바꿈(보여 줄 때만), 구간 줄 '추천'을 눌러 바꿈(고른 것은 그대로)
 function planLegMode(a, b, p) { const k = planLegBase(a, b, p); return k === 'auto' ? planLegAutoK(a, b, p) : k; }
 function planLegAuto(a, b, p) { return planLegBase(a, b, p) === 'auto'; }
-function planTrGet(a, b) { const c = planRtGet.c || (planRtGet.c = ls.get('planRt', {}) || {}); return c['tr:' + planRtKey(a, b)] || null; }
+function planTrGet(a, b) { const c = planRtGet.c || (planRtGet.c = ls.get('planRt', {}) || {}), T = c['tr:' + planRtKey(a, b)]; return T && Date.now() - (T.at || 0) < (T.s === 'g' ? 25 : 30) * 864e5 ? T : null; }   // 구글 결과는 25일까지만(구글 규칙) · 지나면 다시 받음
 function planLegAutoK(a, b, p) {
   const st = dist(a.lat, a.lng, b.lat, b.lng), T = planTrGet(a, b), W = planRtGet(a, b), wm = (W ? W.m : st * 1.3) / 4000 * 60;
   if (T && !T.none && T.mn && (T.mn + 8 < wm || wm > 40)) return 'rail';
+  if (st > 60000 && geoidOff(a.lat, a.lng) == null) return 'rail';   // 외국 먼 도시 사이(교토→히로시마)는 택시가 아니라 기차 짐작(곧은 선 · 노선 아님)
   return wm <= 40 ? 'walk' : 'car';
 }
 function planLegBase(a, b, p) {
@@ -10780,7 +10781,7 @@ function planLegBase(a, b, p) {
     if (X.W.test(t) && st < 8000) return 'walk';
   }
   if (st < (hike ? 15000 : 1500)) return 'walk';
-  if (!hike && st <= 300000) return 'auto';   // 판 -546
+  if (!hike && st <= 700000) return 'auto';   // 판 -546 (700km 넘으면 위에서 비행)
   return 'line';
 }
 function planWalkPair(a, b, p) { return planLegMode(a, b, p) === 'walk'; }
@@ -10935,7 +10936,7 @@ async function planRoutes(p, d) {   // 그날 걸어서 갈 사이마다 길 받
   const S = planRoutes.st || (planRoutes.st = {}); S.fail = S.fail || {};
   { const J = [];   // 판 -546: 추천할 구간·전철 구간은 대중교통 길부터(걷기·택시와 견줄 수 있게) · 두 개씩 함께(공개 철도 자료 서버가 느려서)
     for (let i = 1; i < its.length; i++) { const a = its[i - 1], b = its[i], bk = planLegBase(a, b, p), tk = 'tr:' + planRtKey(a, b);
-      if ((bk === 'auto' || bk === 'rail') && dist(a.lat, a.lng, b.lat, b.lng) >= 1000 && !c[tk] && !(S.fail[tk] > Date.now()) && !J.some(z => z[2] === tk)) J.push([a, b, tk]); }
+      if ((bk === 'auto' || bk === 'rail') && dist(a.lat, a.lng, b.lat, b.lng) >= 1000 && !planTrGet(a, b) && !(S.fail[tk] > Date.now()) && !J.some(z => z[2] === tk)) J.push([a, b, tk]); }
     const run = async () => { for (let z; (z = J.shift());) { S.fail[z[2]] = Date.now() + 5 * 60000; const r = await planTransit(z[0], z[1]); if (r) { c[z[2]] = r; delete S.fail[z[2]]; got++; } } };
     await Promise.all([run(), run()]); }
   for (let i = 1; i < its.length; i++) { const a = its[i - 1], b = its[i];
@@ -11000,7 +11001,7 @@ function planGTrParse(j) {
   const c = []; S.forEach(x => { const pl = x.polyline && x.polyline.encodedPolyline; let pts = pl ? planPoly5(pl) : []; if (pts.length < 2) return;
     if (pts.length > 150) { const k = Math.ceil(pts.length / 150); pts = pts.filter((q, i) => i % k === 0 || i === pts.length - 1); }
     if (x.travelMode === 'TRANSIT' && x.transitDetails) { const t = x.transitDetails, l = t.transitLine || {}; c.push({ w: 0, ln: l.nameShort || l.name || '', col: /^#[0-9a-f]{6}$/i.test(l.color || '') ? l.color : '', v: vt(x), n: t.stopCount || 0, pts }); }
-    else { const P = c[c.length - 1]; if (P && P.w) P.pts = P.pts.concat(pts.slice(1)); else c.push({ w: 1, pts }); } });
+    else { const P = c[c.length - 1]; if (P && P.w) { P.pts = P.pts.concat(pts.slice(1)); if (P.pts.length > 150) { const k = Math.ceil(P.pts.length / 150); P.pts = P.pts.filter((q, i) => i % k === 0 || i === P.pts.length - 1); } } else c.push({ w: 1, pts }); } });
   const ag = []; tr.forEach(x => ((x.transitDetails.transitLine || {}).agencies || []).forEach(g => { if (g && g.name && !ag.some(z => z.n === g.name)) ag.push({ n: g.name, u: g.uri || '' }); }));
   const T = c.filter(x => !x.w), names = [...new Set(tr.map(x => (x.transitDetails.transitLine || {}).nameShort || (x.transitDetails.transitLine || {}).name).filter(Boolean))];
   return { s: 'g', mn: Math.max(1, Math.round(parseInt(r.duration || '0', 10) / 60)), m: r.distanceMeters || 0, n: tr.reduce((t, x) => t + (x.transitDetails.stopCount || 0), 0), ln: names.slice(0, 2).join(' → '), v: tr.every(x => vt(x) === 'bus') ? 'bus' : vt(tr.find(x => vt(x) !== 'bus')), x: tr.length - 1, c, ag, at: Date.now() };
@@ -11042,7 +11043,7 @@ async function planOsmRail(a, b) {
   const near = (q, v) => `(node(around:${R},${q.lat.toFixed(5)},${q.lng.toFixed(5)})[public_transport~"^(stop_position|platform|station)$"];node(around:${R},${q.lat.toFixed(5)},${q.lng.toFixed(5)})[railway~"^(station|halt|stop)$"];)->.${v};`;
   const bb = [Math.min(a.lat, b.lat) - pad, Math.min(a.lng, b.lng) - pad, Math.max(a.lat, b.lat) + pad, Math.max(a.lng, b.lng) + pad].map(v => v.toFixed(4)).join(',');
   const Q = `[out:json][timeout:25];${near(a, 'a')}${near(b, 'b')}rel(bn.a)[type=route][route~"${rx}"]->.ra;rel(bn.b)[type=route][route~"${rx}"]->.rb;rel.ra.rb;out geom(${bb});`;
-  for (const h of ['maps.mail.ru/osm/tools/overpass', 'overpass-api.de', 'overpass.kumi.systems']) { try { const r = await fetchT(`https://${h}/api/interpreter?data=` + encodeURIComponent(Q), {}, 30000); if (!r.ok) continue; const j = await r.json(); if (j && j.elements) return planOsmRailFrom(j, a, b); } catch {} }
+  for (const h of ['maps.mail.ru/osm/tools/overpass', 'overpass-api.de', 'overpass.kumi.systems']) { try { const r = await fetchT(`https://${h}/api/interpreter?data=` + encodeURIComponent(Q), {}, 30000); if (!r.ok) continue; const j = await r.json(); if (j && j.elements && !(j.remark && !j.elements.length)) return planOsmRailFrom(j, a, b); } catch {} }   // 시간 초과(remark)는 '없음'이 아님
   return null;
 }
 async function planGTransit(a, b) {   // 구글 대중교통 · 나라 시각으로 내일 오전 10시 출발(밤에 물으면 차가 끊겨서)
@@ -11135,8 +11136,8 @@ function planLegInfo(a, b, p) {
   const auto = planLegAuto(a, b, p);   // 판 -546: 앱이 견줘 고른 구간은 '추천'
   if (k === 'rail') { const T = planTrGet(a, b);
     if (T && !T.none && T.mn) { const vn = T.v === 'bus' ? '버스' : T.v === 'subway' ? '지하철' : '전철', ln = T.ln ? ` · ${T.ln.split(' → ')[0]}${T.x > 0 ? ' 등' : ''}${T.n ? ` ${T.n}정거장` : ''}` : '';   // 구간 줄은 한 줄에 들게 짧게(갈아타기·짐작 안내는 바꾸기 창에)
-      return { k, m: T.m, mn: T.mn, ic: T.v === 'bus' ? '🚌' : T.v === 'subway' ? '🚇' : '🚆', svg: T.v === 'bus' ? 'bus' : 'train', t: `${vn} 약 ${fm(T.mn)}${ln}`, s: `${vn} 약 ${fm(T.mn)}${ln}`, real: 1, auto, tr: T, note: auto ? '추천' : '' }; }
-    const m = st * 1.15, mn = Math.round(m / 40000 * 60); return { k, m, mn, ic: '🚆', svg: 'train', t: `전철 약 ${fm(mn)} · ${fmtDist(m)}`, s: `전철 약 ${fmtDist(m)} · 약 ${fm(mn)}`, real: 0, note: '노선 아님' }; }
+      return { k, m: T.m, mn: T.mn, ic: T.v === 'bus' ? '🚌' : T.v === 'subway' ? '🚇' : '🚆', svg: T.v === 'bus' ? 'bus' : 'train', t: `${vn} 약 ${fm(T.mn)}${ln}`, s: `${vn} 약 ${fm(T.mn)}${ln}`, real: 1, auto, tr: T, note: [auto ? '추천' : '', T.s === 'g' ? 'Google' : ''].filter(Boolean).join(' · ') }; }
+    const m = st * 1.15, mn = Math.round(m / 40000 * 60); return { k, m, mn, ic: '🚆', svg: 'train', t: `${auto ? '기차' : '전철'} 약 ${fm(mn)} · ${fmtDist(m)}`, s: `전철 약 ${fmtDist(m)} · 약 ${fm(mn)}`, real: 0, auto, note: auto ? '추천 · 노선 아님' : '노선 아님' }; }
   const car = k === 'car' || (k === 'line' && st > 1500);
   if (car) { const CR = k === 'car' && planRtGet(a, b, true), m = CR ? CR.m : st * 1.3, ln = planLmOk(a, b) ? b.lmn : '', nm = ln === 'taxi' ? ['🚕', '택시로'] : ln === 'bus' ? ['🚌', '버스로'] : ['🚗', '차로'];
     const mn = Math.round(m / (ln === 'bus' ? 25000 : 35000) * 60);
@@ -11423,7 +11424,8 @@ function planGap(a, b, p) {   // 두 곳 사이 (등산 계획이면 등산 짐�
     return `↓ 등산로 약 ${fmtDist(e.m)}${e.up > 20 ? ` · ↑${Math.round(e.up)}m` : e.dn > 20 ? ` · ↓${Math.round(e.dn)}m` : ''} · 걸어서 약 ${h ? h + '시간 ' : ''}${e.min % 60 || !h ? (e.min % 60) + '분' : ''} (짐작)`; }
   { const k = planLegMode(a, b, p), CR = k === 'car' && planRtGet(a, b, true);
     if (CR) { const mn = Math.max(1, Math.round(CR.m / 35000 * 60)); return `↓ 🚗 도로 ${fmtDist(CR.m)} · 차로 약 ${mn >= 60 ? Math.floor(mn / 60) + '시간 ' + (mn % 60 ? (mn % 60) + '분' : '') : mn + '분'}`; }
-    if (k === 'rail') { const mn = Math.max(1, Math.round(m * 1.15 / 40000 * 60)); return `↓ 🚆 전철 · 직선 ${fmtDist(m)} · 약 ${mn >= 60 ? Math.floor(mn / 60) + '시간 ' + (mn % 60 ? (mn % 60) + '분' : '') : mn + '분'} (노선 시간 아님)`; } }
+    if (k === 'rail') { const T = planTrGet(a, b); if (T && !T.none && T.mn) return `↓ ${T.v === 'bus' ? '🚌 버스' : '🚇 대중교통'}${T.ln ? ' ' + T.ln : ''} · 약 ${T.mn >= 60 ? Math.floor(T.mn / 60) + '시간 ' + (T.mn % 60 ? (T.mn % 60) + '분' : '') : T.mn + '분'}${T.s === 'o' ? ' (짐작)' : ''}`;   // 판 -546
+      const mn = Math.max(1, Math.round(m * 1.15 / 40000 * 60)); return `↓ 🚆 전철 · 직선 ${fmtDist(m)} · 약 ${mn >= 60 ? Math.floor(mn / 60) + '시간 ' + (mn % 60 ? (mn % 60) + '분' : '') : mn + '분'} (노선 시간 아님)`; } }
   const car = m > 1500, min = Math.max(1, Math.round(m / (car ? 35000 : 4000) * 60));
   return `↓ 직선 ${fmtDist(m)} · ${car ? '차로' : '걸어서'} 약 ${min >= 60 ? Math.floor(min / 60) + '시간 ' + (min % 60 ? (min % 60) + '분' : '') : min + '분'}`;
 }
