@@ -3510,6 +3510,36 @@ await test('앱: 예약 PDF 원본 열기 = 공유 창 · 확인서 누르면 �
   ok(!r.nul, "사진 크게 보기 아래 줄에 'null' 글자가 없어야 해요(받은 링크처럼 내 사진이 아닐 때도): " + JSON.stringify(r));
   noErr(page, '예약 PDF 앱');
 });
+await test('앱: 예약 PDF 모든 쪽을 앱 안에서 넘겨 보기 · ✕로만 닫힘 (판 -556)', async page => {
+  await page.addInitScript(() => { window.MD_NATIVE = true; window.MD_APP = { mode: '', name: 'MPD', noti: '다닌 길' }; localStorage.setItem('locOk', '1');
+    window.__share = 0; navigator.share = async () => { window.__share++; }; navigator.canShare = () => true;
+    new MutationObserver(() => document.querySelectorAll('.loc-intro').forEach(x => x.closest('.sheet-bg') && x.closest('.sheet-bg').remove())).observe(document, { childList: true, subtree: true }); });
+  await page.goto(BASE + '?my=1'); await sleep(800);
+  const r = await page.evaluate(async () => {
+    const p = { id: 'pdy', name: '오사카', start: '2027-03-05', nd: 3, docs: [{ id: 'h8', at: 1 }], it: [{ id: 'h1', d: 0, t: '', k: 'stay', n: '아크 호텔', m: '체크인 2027-03-05 · 체크아웃 2027-03-07', bk: { doc: 'h8' } }] };
+    __T.planSave(p); const jpg = await (await fetch('/mapdiary/img/onb-bg.jpg')).blob();
+    await __T.trSet('pdoc:pdy:h8', new Blob(['%PDF-1.4'], { type: 'application/pdf' })); await __T.trSet('pdoc:pdy:h8:jpg', jpg); await __T.trSet('pdoc:pdy:h8:pgs', [jpg, jpg]);
+    __T.planDocSheet(__T.planAll().find(x => x.id === 'pdy'), null, 'h8'); await new Promise(z => setTimeout(z, 900));
+    const vw = [...document.querySelectorAll('.sheet-bg')].pop();
+    [...vw.querySelectorAll('button')].find(x => x.textContent === '원본 PDF 열기').click(); await new Promise(z => setTimeout(z, 600));
+    const big = document.querySelector('.sheet-bg.pdoc-big'); if (!big) return { big: false, share: window.__share };
+    const two = /1 \/ 2/.test(big.innerText), x = !!big.querySelector('.ph-x');
+    big.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 100, clientY: 400 })); await new Promise(z => setTimeout(z, 500));
+    const stay = big.isConnected; big.querySelector('.ph-x').click(); await new Promise(z => setTimeout(z, 100));
+    return { big: true, two, x, stay, gone: !big.isConnected, share: window.__share, under: !!document.querySelector('.bdk-del') };
+  });
+  ok(r.big && r.two && r.share === 0, 'PDF 두 쪽을 앱 안 크게 보기로 열어야 해요(공유 창 아님): ' + JSON.stringify(r));
+  ok(r.x && r.stay && r.gone && r.under, '톡 건드려도 안 닫히고 ✕로 닫히면 예약 창으로 돌아와야 해요: ' + JSON.stringify(r));
+  noErr(page, '예약 PDF 쪽');
+});
+await test('카톡 안 브라우저: 파일 열기는 안 됐어요 창 + 다른 브라우저로 열기 (판 -556)', async page => {
+  await page.addInitScript(() => { Object.defineProperty(navigator, 'userAgent', { get: () => 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36 KAKAOTALK 10.9.0' }); });
+  await page.goto(BASE + '?my=1'); await sleep(800);
+  const r = await page.evaluate(async () => { document.querySelectorAll('.sheet-bg').forEach(x => x.remove());
+    const v = await __T.fileOpen(new Blob(['%PDF'], { type: 'application/pdf' }), 'a.pdf', '예약 PDF'); const f = document.querySelector('.save-fail');
+    return { v, t: f ? f.innerText : '' }; });
+  ok(r.v === false && /카카오톡/.test(r.t) && /다른 브라우저로 열기/.test(r.t), '카톡 안에선 받았다고 하지 않고 까닭과 다른 브라우저 단추: ' + JSON.stringify(r));
+});
 await test('앱: 공유 창이 안 되면 안 됐어요 창 · 취소는 조용히 (판 -556)', async page => {
   await page.addInitScript(() => { window.MD_NATIVE = true; window.MD_APP = { mode: '', name: 'MPD', noti: '다닌 길' }; localStorage.setItem('locOk', '1');
     window.__mode = 'cancel'; navigator.share = async () => { throw window.__mode === 'cancel' ? new Error('Share canceled') : new Error('No Activity found'); }; navigator.canShare = () => true; });
@@ -3522,7 +3552,7 @@ await test('앱: 공유 창이 안 되면 안 됐어요 창 · 취소는 조용�
     return { a, c1, b2, c2: !!c2, t: c2 ? c2.innerText : '' };
   });
   ok(r.a === false && !r.c1, '사용자가 공유 창을 닫으면 아무 창도 안 떠야 해요: ' + JSON.stringify(r));
-  ok(r.b2 === false && r.c2 && /안 된 것: 예약 PDF 열기/.test(r.t), '공유 창이 안 되면 안 됐어요 창: ' + JSON.stringify(r));
+  ok(r.b2 === false && r.c2 && /안 된 것: 예약 PDF 보내기/.test(r.t), '공유 창이 안 되면 안 됐어요 창: ' + JSON.stringify(r));
 });
 await test('준비 목록 · 오사카 자유여행에 중국·패키지 글 없음 (판 -539)', async page => {
   await page.goto(BASE + '?my=1'); await sleep(500);
