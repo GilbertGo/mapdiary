@@ -4778,7 +4778,7 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.12.11-548-wishdup';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.12.11-549-wishdup';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
 const UI_NOTES = "가볼 곳에 담을 때 이름 일부만 같은 일정(난바 같은 동네 이름)을 같은 곳으로 잘못 보지 않아요";
 // 판 -531: 쓰는 사람에게 띄울 큰 변화 한 줄(새 기능·화면이 크게 바뀜일 때만). 비우면 새 판 창을 안 띄움 — 작은 고침·개발 이야기는 여기 쓰지 말 것
@@ -14210,7 +14210,7 @@ function planPrepSheet(p, wx) {
     nrow('📘', `${nm0} 여행 정보`, planAbroad(p) ? '소개·환율' : '소개·볼거리', './?plan=1&p=' + encodeURIComponent(p.id) + '&info=1'),
     ), V ? '' : H(planShared(p) ? '🔒 일행만 보는 정보' : '내 여행 정보'), V ? '' : grp(   // 판 -324 (사용자 '여행멤버가 아닌 사람이 볼수 있는 것과 볼수 없는 것 … 티가 나게'): 구경도 보는 것 / 일행만 나눔
     V ? null : nrow('👥', '함께 가는 사람', nMem ? `${nMem}명` : p.shOn ? '같이 고치는 중' : '나 혼자', () => planMemSheet(p, rd)),
-    V ? null : (() => { const gv = () => p.guide && (p.guide.n || p.guide.tel) ? (p.guide.n || p.guide.tel) : '적기';
+    V || !planGuideOn(p) ? null : (() => { const gv = () => p.guide && (p.guide.n || p.guide.tel) ? (p.guide.n || p.guide.tel) : '적기';
       const r = nrow('📞', '현지 가이드', gv(), () => planGuideEdit(p, () => { rd(); const v = r.querySelector('.st-v'); if (v) v.textContent = gv(); })); return r; })(),
     V ? null : p.room && p.room.code ? nrow('🔐', '일행 권한', (() => { const S = permCached(p); if (!S || !S.own) return '보기·고치기·AI'; if (S.own.by !== trMe()) { const P = permOf(S, trMe()); return P.w ? '보기·고치기' + (P.ai ? '·AI' : '') : P.r ? '보기만' : '볼 수 없음'; } return `${(S.tk || []).length}명`; })(), () => permSheet(p, rd)) : null,
     V ? null : (p.chLog || []).length ? nrow('✎', '바뀐 기록', `${planWhoTxt(p.chLog[0].k, p.chLog[0].nm, '', false)} · ${trAgo(p.chLog[0].t)}`, sub('✎ 누가 고쳤나', el('div', { class: 'sub', text: '나·일행·AI·앱이 바꾼 것이에요 (최근 80개) · ✨ AI는 누가 시켰는지, ⚙ 앱은 어느 휴대폰에서인지 함께 적어요' }),
@@ -14258,7 +14258,7 @@ function planPrepSheet(p, wx) {
     nrow('🆘', '긴급 도움', '영사콜센터', sub('🆘 긴급 도움',
       el('a', { href: 'tel:+82232100404', class: 'btn primary full', text: '📞 외교부 영사콜센터 +82-2-3210-0404' }),
       el('div', { class: 'dt', text: '24시간 · 한국어' }), cn ? el('div', { text: '중국 경찰 110 · 구급차 120 · 불 119' }) : planJP(p) ? el('div', { text: '일본 경찰 110 · 구급차·불 119' }) : null,
-      el('div', { class: 'dt', text: '여권을 잃어버리면 영사콜센터에 먼저 전화 · 가이드 전화번호는 첫날 받아 두세요' })))));
+      el('div', { class: 'dt', text: '여권을 잃어버리면 영사콜센터에 먼저 전화' + (planPkg(p) ? ' · 가이드 전화번호는 첫날 받아 두세요' : '') })))));
   if (!V) body.append(el('div', { class: 'pn-note', style: 'margin-top:10px', text: '옷은 일기 예보(없으면 작년 이맘때) 날씨로 셈한 것, 나머지는 앱이 쓴 일반 준비 목록이에요. 입국·반입·결제 규칙은 바뀔 수 있어 공식 안내로 확인해 주세요.' }));
   paintTop();
   return labSheet('📒 준비·정보', el('div', { class: 'pn-sub', text: p.name }), body);
@@ -14636,6 +14636,9 @@ function planRoomCard(p, tile) {
 //   ② 하나투어 일정 다시 받기: 계획을 만든 하나투어 상품(p.code, pkgCd)의 일정을 다시 받아 바뀐 것(시각·호텔 확정·새 일정·빠진 일정·안내 글)을 계획에 반영
 //      앱에서만(웹은 하나투어가 막아 둠) · 앱이 계획 화면을 열 때 12시간마다 저절로(ls 없이 p.hanaAt), 여행 끝나면 안 함 · 직접은 ⋯ 더보기
 function planHanaThin(p) { return planIsHana(p) && !p.meet && !(p.info || []).length && !(p.it || []).some(x => x.x); }   // 하나투어 계획인데 상세 안내가 하나도 없음
+// 판 -548 (사용자 오늘 칸 캡처 '자유여행때는 이 두가지 필요없어' — 출발 미팅·가이드): 여행사 패키지(하나투어·참고 상품·미팅 자료)일 때만 미팅·가이드 칸 · 가이드를 적어 둔 계획은 늘 보임
+function planPkg(p) { return !!p && (planIsHana(p) || !!(p.refs || []).length || !!(p.meet && p.meet.n)); }
+function planGuideOn(p) { return planPkg(p) || !!(p && p.guide && (p.guide.n || p.guide.tel)); }
 function planIsHana(p) { return !!p && (p.src === 'hanatour' || !!p.code || /하나투어/.test(p.name || '')); }
 function hanaAskOpen(p, q) {
   const t = `[${p ? p.name : '여행'}${p && p.start ? ` · 출발 ${p.start}` : ''}${p && p.code ? ` · 상품 ${p.code}` : ''}] ${q || ''}`.trim();
@@ -15164,7 +15167,7 @@ function planBotCtx(p) {   // 계획 자료를 글로 (Claude에게 보낼 것)
   const L = [], wx = ls.get('planWx:' + p.id, null), K = planToday(p), cut = (s, n) => String(s || '').replace(/\s+\n/g, '\n').trim().slice(0, n);
   L.push(`여행 이름: ${p.name}`, `기간: ${p.start ? `${planDayLabel(p, 0)} ~ ${planDayLabel(p, p.nd - 1)}` : '날짜 없음'} (${p.nd - 1}박 ${p.nd}일)`);
   L.push(p.meet ? `[출발 미팅 · 여행사 안내 그대로] ${[p.meet.d, p.meet.t, p.meet.n].filter(Boolean).join(' · ')}` : '[출발 미팅] 자료 없음 — 항공편 출발 시각은 미팅 시각이 아님. 미팅 시각·장소를 짐작하지 말 것');
-  L.push(p.guide && (p.guide.n || p.guide.tel) ? `[가이드 연락처 · 이 휴대폰에 직접 적은 것] ${[p.guide.n, p.guide.tel].filter(Boolean).join(' · ')}` : '[가이드 연락처] 자료 없음', '[알아 둘 것] 일정에 등록된 것과 상품 가격에 포함된 것은 다르다. 포함 여부는 자료에 "포함"·"포함사항"·"스페셜포함" 같은 글자가 그 일정에 직접 적혀 있을 때만 그 글자를 근거로 말하고, 없으면 "포함 여부는 자료로 확인할 수 없어요"라고 한다');
+  L.push(...(planGuideOn(p) ? [p.guide && (p.guide.n || p.guide.tel) ? `[가이드 연락처 · 이 휴대폰에 직접 적은 것] ${[p.guide.n, p.guide.tel].filter(Boolean).join(' · ')}` : '[가이드 연락처] 자료 없음'] : []), '[알아 둘 것] 일정에 등록된 것과 상품 가격에 포함된 것은 다르다. 포함 여부는 자료에 "포함"·"포함사항"·"스페셜포함" 같은 글자가 그 일정에 직접 적혀 있을 때만 그 글자를 근거로 말하고, 없으면 "포함 여부는 자료로 확인할 수 없어요"라고 한다');
   for (const z of (p.info || [])) L.push(`[안내 · ${z.h}]\n${cut(z.x, 1500)}`);
   for (let d = 0; d < p.nd; d++) {
     L.push(`\n[${d + 1}일차 · ${planDayLabel(p, d)}]`);
@@ -15187,6 +15190,7 @@ function trBotLocal(p, x) {
   const fly = (p.it || []).find(y => y.k === 'fly' && y.d === 0 && y.t);
   if (/미팅|집합|모이|만나는\s*(곳|장소|시간)|어디서\s*만나/.test(x) && !/식사|점심|저녁/.test(x)) {
     if (p.meet) return { x: `출발 미팅 (여행사 안내 그대로)\n${[p.meet.d ? planDayLabel({ start: p.meet.d }, 0) : '', p.meet.t].filter(Boolean).join(' ')}\n${p.meet.n}`, src: ['출발 미팅'] };
+    if (!planPkg(p)) return { x: `이 계획에는 출발 미팅(집합) 자료가 없어요. 자유여행이면 따로 없고, 여행사 상품이면 여행사 확정 안내(문자·메일)로 확인해 주세요.${fly ? `\n1일차 항공편 '${fly.n}' ${fly.t}은 비행기 시각이에요.` : ''}`, src: ['일정'] };   // 점검자: 붙여 넣은 여행사 일정은 패키지인데도 자유여행으로 보일 수 있어 단정하지 않음
     return { x: `이 계획에는 출발 미팅(집합) 시각·장소 자료가 없어요.${fly ? `\n1일차 항공편 '${fly.n}' ${fly.t}은 비행기 시각이고 미팅 시각이 아니에요.` : ''}\n여행사 확정 안내(문자·메일)나 담당자에게 확인해 주세요.${planIsHana(p) && IN_NATIVE ? '\n앱에서 ⋯ 더보기 → 하나투어 일정 다시 받기를 하면 미팅 정보가 들어올 수 있어요.' : ''}`, src: ['출발 미팅 · 자료 없음'], miss: 1 };
   }
   if (/선택\s*관광|옵션|선택관|추가\s*(요금|비용)|포함(이야|이에요|인가|돼|되|된)|스페셜/.test(x)) {
@@ -15283,9 +15287,10 @@ function trBotBubble(a, q, p) {   // 도우미 답 말풍선 · 근거를 누르
 }
 function planMissNote(p) {   // 이 계획에 없는 자료 (판 -135 · 개선 지시서 3번)
   const L = [];
-  if (!p.meet) L.push('출발 미팅 시각·장소');
-  if (!(p.it || []).some(x => x.opt) && !p.optV) L.push('선택관광·포함 여부');
-  L.push('가이드 연락처');
+  const pk = planPkg(p); if (pk && !p.meet) L.push('출발 미팅 시각·장소');
+  if (pk && !(p.it || []).some(x => x.opt) && !p.optV) L.push('선택관광·포함 여부');
+  if (pk && !(p.guide && (p.guide.n || p.guide.tel))) L.push('가이드 연락처');
+  if (!L.length) return null;
   return el('div', { style: 'margin:0 4px;padding:9px 12px;border-radius:12px;background:#FFF7ED;color:#9A3412;font-size:13px;line-height:1.5;white-space:pre-wrap', text: `⚠ 이 계획에 없는 자료: ${L.join(' · ')}\n물어봐도 '자료가 없어요'라고 답해요. 여행사 확정 안내로 확인해 주세요.` });
 }
 function trSrcOpen(p, t) {   // 근거 이름 → 계획 속 원문(여행사 안내·메모·미팅)
@@ -16581,7 +16586,7 @@ function wishCenter(p) {   // 여행지 가운데(공항·비행 빼고, 가운�
   const ok = x => x && Number.isFinite(x.lat) && Number.isFinite(x.lng) && !x.ap && x.k !== 'fly' && !/공항|airport/i.test(x.n || ''), A = (p.it || []).filter(ok);
   if (!A.length) return p.dest && ok(p.dest) ? p.dest : null; const md = a => a.slice().sort((u, v) => u - v)[a.length >> 1], c = { lat: md(A.map(x => x.lat)), lng: md(A.map(x => x.lng)) };
   const B = A.filter(x => dist(c.lat, c.lng, x.lat, x.lng) < 300000); return { n: '', lat: B.reduce((s, x) => s + x.lat, 0) / B.length, lng: B.reduce((s, x) => s + x.lng, 0) / B.length }; }
-// 판 -548 (사용자 '고카이타치 스시 난바난카이도리점' 공유 → '이미 2일차 일정에 있어요 · 난바' → '이상해 분석해봐'): 예전엔 이름 하나가 다른 이름 안에 들어 있으면(난바 ⊂ …난바난카이도리점)
+// 판 -549 (사용자 '고카이타치 스시 난바난카이도리점' 공유 → '이미 2일차 일정에 있어요 · 난바' → '이상해 분석해봐'): 예전엔 이름 하나가 다른 이름 안에 들어 있으면(난바 ⊂ …난바난카이도리점)
 //   1km 안 같은 곳으로 봤음 → 둘 다 구글 장소 번호가 있으면 번호로만, 없으면 이름이 거의 같고(짧은 쪽이 긴 쪽의 60% 넘게) 300m 안일 때만
 function gSameName(a, b) { const x = gNm(a), y = gNm(b); if (!x || !y) return false; if (x === y) return true; const s = x.length < y.length ? x : y, l = s === x ? y : x;
   if (s.length / l.length < 0.6) return false; if (l.includes(s)) return true; const A = new Set(x), B = new Set(y); let c = 0; A.forEach(ch => { if (B.has(ch)) c++; }); return c / Math.max(A.size, B.size) >= 0.75; }
@@ -17916,9 +17921,9 @@ function viewPlanOne(id) {
       row('다음 갈 곳', x ? `${nx + 1}. ${x.n}` : untimed ? '앱이 짐작하지 않아요' : its.length && its.every(y => y.ok) ? '오늘 일정을 다 다녀왔어요' : '남은 일정이 없어요',
         x ? [x.t ? x.t + ' 예정' : '시각 없음', Number.isFinite(x.lat) ? '' : '지도 위치 없음'].filter(Boolean).join(' · ') : untimed ? '시각이 없는 일정이라 지금 어디쯤인지 몰라요 · 다녀온 곳을 ✓로 표시하면 다음 곳을 보여 줘요' : '',
         x ? el('div', { style: 'display:flex;flex-direction:column;gap:4px' }, Number.isFinite(x.lat) ? el('button', { class: 'btn primary small', text: '길찾기', onclick: () => planGo(x) }) : null, el('button', { class: 'btn line small', text: '✓ 다녀옴', onclick: () => { x.ok = true; x.okT = Date.now(); x.okA = 0; x.okNo = 0; planSave(p); drawAll(); } })) : null),
-      d === 0 ? row('출발 미팅', p.meet ? [p.meet.t, p.meet.n].filter(Boolean).join(' · ') : '등록된 자료 없음', p.meet ? '여행사 안내 그대로' : '항공편 시각은 미팅 시각이 아니에요 · 여행사 확정 안내로 확인해 주세요') : null,
+      d === 0 && planPkg(p) ? row('출발 미팅', p.meet ? [p.meet.t, p.meet.n].filter(Boolean).join(' · ') : '등록된 자료 없음', p.meet ? '여행사 안내 그대로' : '항공편 시각은 미팅 시각이 아니에요 · 여행사 확정 안내로 확인해 주세요') : null,
       row('오늘 숙소', stay ? stay.n : d === p.nd - 1 ? '마지막 날 (숙소 없음)' : '등록된 숙소 없음', stay && /예정 호텔|중 한 곳|출발 전 확정/.test(stay.m || '') ? '⚠ 여행사 예정 목록 중 한 곳 · 확정된 호텔이 아닐 수 있어요' : stay ? '' : ''),
-      row('가이드', g && (g.n || g.tel) ? [g.n, g.tel].filter(Boolean).join(' · ') : '등록된 연락처 없음', g && g.tel ? '' : '첫날 받으면 여기에 적어 두세요',
+      !planGuideOn(p) ? null : row('가이드', g && (g.n || g.tel) ? [g.n, g.tel].filter(Boolean).join(' · ') : '등록된 연락처 없음', g && g.tel ? '' : '첫날 받으면 여기에 적어 두세요',
         el('div', { style: 'display:flex;flex-direction:column;gap:4px' }, g && g.tel ? el('a', { class: 'btn primary small', href: 'tel:' + String(g.tel).replace(/[^\d+]/g, ''), text: '📞 전화' }) : null, el('button', { class: 'btn line small', text: g ? '✎' : '+ 적기', onclick: guideEdit }))));
   }
   function guideEdit() { planGuideEdit(p, drawAll); }
