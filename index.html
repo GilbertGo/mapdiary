@@ -16154,7 +16154,10 @@ function planCur() {   // 여행 중인 계획, 없으면 30일 안에 떠나는
 function planNextIdx(its, now = new Date()) {
   const hm = now.getHours() * 60 + now.getMinutes(), tm = x => x.t && /^\d{1,2}:\d{2}/.test(x.t) ? +x.t.split(':')[0] * 60 + +x.t.split(':')[1] : null;
   const last = its.reduce((a, x, j) => x.ok ? j : a, -1);
-  if (last >= 0) return its.findIndex((x, j) => j > last && !x.ok);   // 마지막으로 다녀온 곳 다음 차례(그 뒤가 없으면 남은 곳 없음)
+  if (last >= 0) {   // 마지막으로 다녀온 곳 다음 차례(그 뒤가 없으면 남은 곳 없음) · ✓를 잊고 다닌 때를 위해 시각이 2시간 넘게 지난 칸까지는 지난 것으로
+    const stale = its.reduce((a, x, j) => tm(x) != null && tm(x) < hm - 120 ? j : a, -1);
+    return its.findIndex((x, j) => j > Math.max(last, stale) && !x.ok);
+  }
   if (!its.some(x => tm(x) != null)) return -1;   // 시각도 ✓도 없으면 앱이 짐작하지 않아요(판 -135)
   const past = its.reduce((a, x, j) => tm(x) != null && tm(x) < hm ? j : a, -1);   // 시각이 지난 마지막 칸
   const i = its.findIndex((x, j) => j > past && !x.ok); return i >= 0 ? i : its.findIndex(x => !x.ok);
@@ -17971,11 +17974,12 @@ function viewPlanOne(id) {
     const now = new Date(), row = (h, v, sub, act) => el('div', { style: 'display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid #EEF0F3' },
       el('div', { style: 'flex:none;width:76px;font:700 12.5px Pretendard,sans-serif;color:#6B7684;padding-top:2px', text: h }),
       el('div', { style: 'flex:1;min-width:0' }, el('div', { style: 'font-weight:800;font-size:15px;line-height:1.4', text: v }), sub ? el('div', { class: 'dt', style: 'line-height:1.45', text: sub }) : null), act || null);
-    const untimed = !its.some(y => y.t) && !its.some(y => y.ok);
+    const untimed = !its.some(y => y.t && /^\d{1,2}:\d{2}/.test(y.t)) && !its.some(y => y.ok);   // 판 -553: planNextIdx와 같은 시각 기준
+    const left = its.filter(y => !y.ok).length, xno = x ? (planNoMap(planUniq(its.filter(y => planVis(p, y)))).get(x) || nx + 1) : 0;   // 번호는 일정 목록·지도와 같게(planNoMap)
     return el('div', { style: 'background:#fff;border-radius:18px;padding:12px 14px;margin:4px 0 8px;border:2px solid #FF8A6B' },
       el('div', {}, el('div', { style: 'font:800 17px Pretendard,sans-serif;white-space:nowrap', text: `오늘 · ${d + 1}일차` }), el('div', { class: 'dt', text: `${planDayLabel(p, d)} · 지금 ${now.toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' })} (휴대폰 시계)` })),
       // 판 -383: 기록 줄은 여행 화면 맨 위 알약(planRecPill)으로 옮김(같은 내용 두 번 안 보이게)
-      row('다음 갈 곳', x ? `${nx + 1}. ${x.n}` : untimed ? '앱이 짐작하지 않아요' : its.length && its.every(y => y.ok) ? '오늘 일정을 다 다녀왔어요' : '남은 일정이 없어요',
+      row('다음 갈 곳', x ? `${xno}. ${x.n}` : untimed ? '앱이 짐작하지 않아요' : its.length && its.every(y => y.ok) ? '오늘 일정을 다 다녀왔어요' : left ? `안 간 곳 ${left}곳이 남아 있어요` : '남은 일정이 없어요',
         x ? [x.t ? x.t + ' 예정' : '시각 없음', Number.isFinite(x.lat) ? '' : '지도 위치 없음'].filter(Boolean).join(' · ') : untimed ? '시각이 없는 일정이라 지금 어디쯤인지 몰라요 · 다녀온 곳을 ✓로 표시하면 다음 곳을 보여 줘요' : '',
         x ? el('div', { style: 'display:flex;flex-direction:column;gap:4px' }, Number.isFinite(x.lat) ? el('button', { class: 'btn primary small', text: '길찾기', onclick: () => planGo(x) }) : null, el('button', { class: 'btn line small', text: '✓ 다녀옴', onclick: () => { x.ok = true; x.okT = Date.now(); x.okA = 0; x.okNo = 0; planSave(p); drawAll(); } })) : null),
       d === 0 && planPkg(p) ? row('출발 미팅', p.meet ? [p.meet.t, p.meet.n].filter(Boolean).join(' · ') : '등록된 자료 없음', p.meet ? '여행사 안내 그대로' : '항공편 시각은 미팅 시각이 아니에요 · 여행사 확정 안내로 확인해 주세요') : null,

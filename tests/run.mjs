@@ -2269,11 +2269,17 @@ await test('다음 갈 곳 · 마지막 ✓ 다음 차례 · 시각 없는 곳·
     const noTime = [{ n: 'A' }, { n: 'B' }];
     const early = [{ n: 'A', t: '16:00' }, { n: 'B', t: '18:00' }];
     const late = [{ n: 'A', t: '09:00' }, { n: 'B', t: '10:00' }];
-    return [f(osaka, now), f(noOk, now), f(allOk, now), f(noTime, now), f(early, now), f(late, now)]; });
+    const forgot = [{ n: '공항', t: '08:00', ok: 1 }, { n: '시장', t: '10:00' }, { n: '절', t: '13:00' }, { n: '저녁', t: '18:00' }];   // 공항만 ✓ 누르고 잊음
+    const y = new Date(now); y.setDate(y.getDate() - 1); const ymd = `${y.getFullYear()}-${String(y.getMonth() + 1).padStart(2, '0')}-${String(y.getDate()).padStart(2, '0')}`;
+    const pl = { id: 'pn553', start: ymd, nd: 3, it: osaka.map((x, i) => Object.assign({ id: 'o' + i, d: 1, k: 'spot', lat: 34.66 + i * 0.002, lng: 135.5 }, x)) };
+    const P = __T.planPast, past = pl.it.map(x => P(pl, 1, x, now));
+    return [f(osaka, now), f(noOk, now), f(allOk, now), f(noTime, now), f(early, now), f(late, now), f(forgot, now), past]; });
   ok(r[0] === 5, '숙소 ✓ 뒤 타마타마(6번째)가 다음이어야 해요: ' + r[0]);
   ok(r[1] === 1, '✓가 없으면 시각이 지난 칸 다음 차례(시각 없는 B): ' + r[1]);
   ok(r[2] === -1 && r[3] === -1, '다 다녀왔거나 시각도 ✓도 없으면 -1: ' + r[2] + ',' + r[3]);
   ok(r[4] === 0 && r[5] === 0, '시각이 다 앞이면 첫 칸 · 다 지났으면 남은 첫 칸: ' + r[4] + ',' + r[5]);
+  ok(r[6] === 3, '✓를 잊고 다녀도 2시간 넘게 지난 칸은 지난 것으로(15:21이면 저녁 칸): ' + r[6]);
+  ok(JSON.stringify(r[7]) === JSON.stringify([true, true, true, true, true, false, false, false, false]), '지난 길 회색 = 다음 갈 곳 앞 차례만(14:45 돈키호테는 아직): ' + JSON.stringify(r[7]));
   noErr(page, '다음 갈 곳');
 });
 
