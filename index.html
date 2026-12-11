@@ -4817,9 +4817,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.12.12-557-photogmap';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.12.12-558-stayask';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "사진 크게 보기에서 위치를 누르면 구글 지도로 보여서 둘레 가게 이름이 보여요 · 그 지도에서 구글 지도 앱으로 바로 열 수 있어요 · 여행 계획에 넣기를 누르면 사진 찍은 곳 둘레 가게가 가까운 차례로 나와 누르면 그날 일정에 들어가요";
+const UI_NOTES = "여행 중 기록하다가 계획에 없는 곳에 12분 넘게 머물면 화면 아래에서 여행 계획에 넣을지 물어요 · 넣기를 누르면 그 자리 둘레 구글 가게 중에서 골라 오늘 일정에 넣어요 · 아니요를 누른 곳은 다시 묻지 않아요";
 // 판 -531: 쓰는 사람에게 띄울 큰 변화 한 줄(새 기능·화면이 크게 바뀜일 때만). 비우면 새 판 창을 안 띄움 — 작은 고침·개발 이야기는 여기 쓰지 말 것
 const UI_BIG = '';
 window.MPD_VER = UI_VER;
@@ -18761,6 +18761,61 @@ function recKeep() {
   }, () => {}, { enableHighAccuracy: true, maximumAge: 5000, timeout: 30000, mdBg: { title: 'MPD 기록 중', message: '다른 화면을 보는 동안에도 기록해요', distanceFilter: 5 } });
 }
 if (!LAB_QUIET) setTimeout(recKeep, 1800);
+// 판 -558 (사용자 '기록중 여행계획과 비교해서 없는 곳이면 넣을 까요? 물어보고 넣어'): 여행 중 기록에서 12분 넘게 머문 곳이 그 여행 계획 어느 장소와도 200m 넘게 떨어져 있으면
+//   화면 아래 한 줄로 물어요(창을 막지 않음, 한 번에 하나) → '넣기'는 그 자리 둘레 구글 가게 목록(planFindSheet at)에서 골라 오늘 일정에, '아니요'는 다시 안 물음.
+//   가게 이름은 MPD가 짐작하지 않고 사람이 구글 목록에서 고름(판 -524). 묻고 답한 곳은 ls `stayPlanAsk:{기록}`(머문 시작 시각)
+var STAY_PLAN_M = 80, STAY_PLAN_MS = 20 * 60000, STAY_PLAN_TOUCH = 0;   // 점검자(PR-827): 12분은 역·줄 서기까지 물어 20분
+function stayPlanFind(tr) {   // 길 점 → 머문 곳 [{lat,lng,ts,te}] (채운 점 빼고)
+  const P = (tr || []).filter(q => q && Number.isFinite(q[0]) && Number.isFinite(q[2]) && !q[6]), out = []; let i = 0;
+  while (i < P.length) { let la = P[i][0], ln = P[i][1], n = 1, j = i + 1;
+    while (j < P.length && dist(la, ln, P[j][0], P[j][1]) <= STAY_PLAN_M) { la = (la * n + P[j][0]) / (n + 1); ln = (ln * n + P[j][1]) / (n + 1); n++; j++; }
+    if (P[j - 1][2] - P[i][2] >= STAY_PLAN_MS) { out.push({ lat: +la.toFixed(6), lng: +ln.toFixed(6), ts: P[i][2], te: P[j - 1][2] }); i = j; } else i++; }
+  return out;
+}
+function stayPlanOf(w) {   // 지금 기록의 여행 계획(오늘이 여행 날인 것만)
+  const inTrip = q => { const d = q ? planToday(q) : null; return q && d != null && d >= 0 && d < (q.nd || 1) && !planGoneNow(q.id); };
+  const p0 = planOfRec(w); if (inTrip(p0)) return p0;
+  return planAll().filter(inTrip)[0] || null;
+}
+// 계획 칸 둘레 넓이: 대략 위치(ap·near) 1.5km, 비행·이동(공항·역) 3km, 나머지 200m
+function stayPlanR(x) { return x.k === 'fly' || x.k === 'move' ? 3000 : x.ap || x.near ? 1500 : 200; }
+function stayPlanNext() {
+  const w = ls.get('walkNow', null); if (!w || GV) return null; const p = stayPlanOf(w); if (!p) return null;
+  const now = Date.now(), dayK = 'stayPlanN:' + p.id, nd = ls.get(dayK, {}), today = new Date().toDateString();
+  if (nd.d === today && nd.n >= 4) return null;   // 하루 4번까지
+  const done = ls.get('stayPlanAsk:' + p.id, []), its = (p.it || []).filter(x => Number.isFinite(+x.lat) && Number.isFinite(+x.lng) && x.lat !== null && x.lng !== null);
+  const tr = trackLoad(w), home = tr.length ? tr[0] : null, stayNoLL = (p.it || []).some(x => x.k === 'stay' && (x.lat == null || x.ap || x.near));
+  // 머문 곳: 기록 화면이 남긴 들른 곳(walkSpots stay, 시작 시각이 고정) 먼저 + 길 점에서 찾은 곳, 150m 안은 하나로
+  const C = []; const put = x => { if (!C.some(c => dist(c.lat, c.lng, x.lat, x.lng) < 150 && Math.abs(c.ts - x.ts) < 3 * 3600e3)) C.push(x); };
+  ls.get('walkSpots:' + w, []).filter(x => x.k === 'stay' && Number.isFinite(+x.lat) && x.ts && (x.te || x.ts) - x.ts >= STAY_PLAN_MS).forEach(x => put({ lat: +x.lat, lng: +x.lng, ts: x.ts, te: x.te || x.ts }));
+  stayPlanFind(tr).forEach(put);
+  const night = x => { const a = new Date(x.ts).getHours(), b = new Date(x.te).getHours(); return a >= 22 || a < 7 || b < 7 || x.te - x.ts > 3 * 3600e3 || new Date(x.ts).getDate() !== new Date(x.te).getDate(); };
+  const S = C.filter(x => now - x.te < 90 * 60000)   // 끝난 지 90분 안만(아침 곳을 저녁에 묻지 않음)
+    .filter(x => !done.some(d => dist(d.lat, d.lng, x.lat, x.lng) < 150))   // 답한 곳은 자리로 기억
+    .filter(x => !its.some(it => dist(+it.lat, +it.lng, x.lat, x.lng) <= stayPlanR(it)))
+    .filter(x => !(home && dist(home[0], home[1], x.lat, x.lng) < 300))   // 기록 시작 자리(집·숙소)
+    .filter(x => !(stayNoLL && night(x)));   // 숙소 위치를 모르면 밤·긴 머묾은 숙소로 봄
+  return S.length ? { w, p, s: S.sort((a, b) => b.te - a.te)[0] } : null;
+}
+function stayPlanTick() {
+  const old = document.querySelector('.stay-ask');
+  if (old && (old._w !== ls.get('walkNow', null) || Date.now() - old._at > 10 * 60000)) old.remove();   // 기록이 끝났거나 10분 지나면 치움
+  if (LAB_QUIET || GV || document.querySelector('.stay-ask') || document.querySelector('.sheet-bg') || Date.now() - STAY_PLAN_TOUCH < 3000) return;
+  let q = null; try { q = stayPlanNext(); } catch {} if (!q) return;
+  const mark = () => { const L = ls.get('stayPlanAsk:' + q.p.id, []); L.push({ lat: q.s.lat, lng: q.s.lng, ts: q.s.ts }); ls.set('stayPlanAsk:' + q.p.id, L.slice(-300));
+    const today = new Date().toDateString(), nd = ls.get('stayPlanN:' + q.p.id, {}); ls.set('stayPlanN:' + q.p.id, { d: today, n: nd.d === today ? (nd.n || 0) + 1 : 1 }); bar.remove(); };
+  const min = Math.round((q.s.te - q.s.ts) / 60000), now = Date.now() - q.s.te < 3 * 60000, top = /[?&]walk=1/.test(location.search);
+  let k = -1; try { const s0 = planDate(q.p, 0), dd = new Date(q.s.ts); dd.setHours(0, 0, 0, 0); if (s0) k = Math.round((dd - s0) / 864e5); } catch {}
+  const d = k >= 0 && k < (q.p.nd || 1) ? k : planToday(q.p);
+  const bar = el('div', { class: 'stay-ask', style: `position:fixed;left:12px;right:12px;${top ? 'top:calc(64px + env(safe-area-inset-top,0px))' : 'bottom:calc(84px + env(safe-area-inset-bottom,0px))'};z-index:2900;background:#fff;border-radius:16px;box-shadow:0 6px 24px rgba(0,0,0,.18);padding:12px 14px;display:flex;flex-direction:column;gap:8px` },
+    el('div', { style: 'font-weight:700', text: now ? `지금 계신 곳은 '${q.p.name || '여행 계획'}'에 없는 곳이에요` : `${fmtClock(q.s.ts)}에 ${min}분 머문 곳은 '${q.p.name || '여행 계획'}'에 없는 곳이에요` }),
+    el('div', { class: 'sub', text: now ? `${min}분째 머물고 있어요 · 여행 계획에 넣을까요?` : '여행 계획에 넣을까요?' }),
+    el('div', { class: 'row', style: 'gap:8px' },
+      el('button', { class: 'btn line small grow', text: '아니요', onclick: mark }),
+      el('button', { class: 'btn primary small grow', text: '넣기', onclick: () => { mark(); planFindSheet(q.p, d, null, null, '', { lat: q.s.lat, lng: q.s.lng, n: '머문 곳' }); } })));
+  bar._w = q.w; bar._at = Date.now(); document.body.append(bar);
+}
+if (!LAB_QUIET) { document.addEventListener('pointerdown', () => { STAY_PLAN_TOUCH = Date.now(); }, true); setTimeout(stayPlanTick, 6000); setInterval(stayPlanTick, 120000); document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(stayPlanTick, 1500); }); }
 // 판 -253 (사용자 'MPD가 열려 있을 때만 보이면 안 되지 · 본인 승인 후에 언제나 보여야 돼'): 일행 채팅에서 '내 위치 같이 보기'를 켠 사람은
 //   끌 때까지 화면을 꺼도 1분마다 위치를 보내요 — 안드로이드 MPD 앱만(백그라운드 위치, 알림 'MPD 일행과 위치 공유 중').
 //   웹·아이폰은 브라우저를 닫거나 화면을 끄면 멈춰요(기술 한계). 앱을 최근 앱에서 밀어 닫거나 휴대폰을 껐다 켜면 MPD를 다시 열 때까지 멈춰요
