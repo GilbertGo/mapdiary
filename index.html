@@ -3076,14 +3076,14 @@ function photoWhere(r) {
   const box = el('div', { class: 'sheet-bg', style: 'position:fixed;inset:0;z-index:4200;background:#fff;display:block;padding:0' });   // 판 -531: sheet-bg라 휴대폰 '뒤로'가 이 지도부터 닫아요(사진 크게 보기 작은 지도에서 열 때)
   const mapEl = el('div', { style: 'position:absolute;inset:0' });
   const x = el('button', { type: 'button', 'aria-label': '닫기', style: 'position:absolute;top:calc(14px + env(safe-area-inset-top,0px));right:14px;z-index:1000;width:44px;height:44px;border-radius:22px;border:none;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.18);display:flex;align-items:center;justify-content:center', onclick: () => { try { m.remove(); } catch {} box.remove(); } }, cSvg('x', 22));
-  const cap = el('div', { style: 'position:absolute;left:14px;right:70px;top:calc(18px + env(safe-area-inset-top,0px));z-index:1000;font-weight:700;font-size:15px;color:#191F28;text-shadow:0 0 6px #fff', text: `${r.ts ? mdOf(r.ts) + fmtClock(r.ts) + ' · ' : ''}찍은 곳` });
+  const cap = el('div', { style: 'position:absolute;left:14px;right:70px;top:calc(18px + env(safe-area-inset-top,0px));z-index:1000;font-weight:700;font-size:15px;color:#191F28;text-shadow:0 0 6px #fff', text: `${r.ts ? mdOf(r.ts) + fmtClock(r.ts) + ' · ' : ''}${r.gs ? '찍은 곳(길 위로 짐작한 자리)' : '찍은 곳'}` });
   // 판 -557 (사용자 갤러리 지도 캡처 '마에다야 별관을 구글맵으로 볼 수 있어야하는거 아냐?' · '그곳도 여행계획 넣기편하게 넣게해'): 바탕은 구글 지도(가게 이름이 구글 것으로 보임, 안 되면 예전 지도) · 아래 두 줄 = 구글 지도 앱에서 열기 · 이 근처 가게를 여행 계획에
   const bar = el('div', { style: 'position:absolute;left:12px;right:12px;bottom:calc(46px + env(safe-area-inset-bottom,0px));z-index:1000;display:flex;gap:8px' },   // 아래 구글 표시·저작권 줄을 가리지 않게
     el('a', { class: 'btn line', style: 'flex:1;background:#fff;height:48px;display:flex;align-items:center;justify-content:center;text-decoration:none', href: `https://www.google.com/maps/search/?api=1&query=${(+r.lat).toFixed(6)},${(+r.lng).toFixed(6)}`, target: '_blank', rel: 'noopener', text: '구글 지도에서 열기' }),
-    GV ? null : el('button', { class: 'btn primary', style: 'flex:1;height:48px', text: '여행 계획에 넣기', onclick: () => photoPlanAdd(r) }));
+    GV || r.gs ? null : el('button', { class: 'btn primary', style: 'flex:1;height:48px', text: '여행 계획에 넣기', onclick: () => photoPlanAdd(r) }));   // 짐작 자리(gs)는 둘레 가게가 엉뚱할 수 있어 안 넣음(점검자 2)
   box.append(mapEl, x, cap, bar); document.body.append(box); ovGuard();
-  const pg0 = PG.ok, m = L.map(mapEl, { zoomControl: false }).setView([r.lat, r.lng], 17); gBaseLayer(m, g => mdTileLayer({ vec: true }).addTo(g));
-  new MutationObserver((_, o) => { if (!box.isConnected) { PG.ok = pg0; o.disconnect(); } }).observe(document.body, { childList: true });   // 계획 화면 위에서 열었어도 그 화면의 구글 지도 상태는 그대로
+  const m = L.map(mapEl, { zoomControl: false }).setView([r.lat, r.lng], 17); gBaseLayer(m, g => mdTileLayer({ vec: true }).addTo(g), { ok: null });   // 자기 상태 칸 — 계획 화면 구글 지도 판단(PG)은 그대로
+  new MutationObserver((_, o) => { if (!box.isConnected) { o.disconnect(); try { m.remove(); } catch {} } }).observe(document.body, { childList: true });   // 휴대폰 '뒤로'로 닫아도 지도를 치움
   try { const tr = r.t ? trackLoad(r.t) : []; if (tr.length > 1) L.polyline(tr.map(q => [q[0], q[1]]), { color: '#E4572E', weight: 4, opacity: .55, interactive: false }).addTo(m); } catch {}
   const src = r.thumb || phSrc(r);
   L.marker([r.lat, r.lng], { icon: L.divIcon({ className: '', iconSize: [64, 64], iconAnchor: [32, 32], html: `<div style="width:64px;height:64px;border-radius:32px;border:4px solid #fff;box-shadow:0 2px 10px rgba(0,0,0,.35);background:#ddd center/cover no-repeat;background-image:url('${String(src).replace(/'/g, '%27')}')"></div>` }) }).addTo(m);
@@ -3093,11 +3093,11 @@ function photoPlanAdd(r) {   // 판 -557: 사진 찍은 곳 둘레 구글 가게
   const at = { lat: +r.lat, lng: +r.lng, n: '사진 찍은 곳' };
   const open = p => { let k = -1; try { const s0 = planDate(p, 0); if (r.ts && s0) { const dd = tzAt(r.ts, r.t ? recTz(r.t) : null); dd.setHours(0, 0, 0, 0); k = Math.round((dd - s0) / 864e5); } } catch {}
     planFindSheet(p, k >= 0 && k < (p.nd || 1) ? k : -1, null, null, '', at); };
-  const p0 = r.t ? planOfRec(r.t) : null, L = planUpcoming().filter(q => !p0 || q.id !== p0.id);
-  if (p0 && !planGoneNow(p0.id)) return open(p0);
-  if (L.length === 1) return open(L[0]);
-  if (!L.length) return failSheet('여행 계획에 넣지 못했어요', '넣을 여행 계획이 없어요 (지금 가거나 앞으로 갈 계획)', ['첫 화면 › 여행 계획에서 계획을 먼저 만들어 주세요', '지금은 \'구글 지도에서 열기\'로 가게를 볼 수 있어요']);
-  const bg = labSheet('어느 계획에 넣을까요?', ...L.map(q => el('button', { class: 'btn line full', style: 'text-align:left', text: `${q.name || '여행 계획'}${q.start ? ' · ' + q.start.slice(5).replace('-', '/') : ''}`, onclick: () => { bg.remove(); open(q); } })));
+  const ups = planUpcoming(), p0 = r.t ? planOfRec(r.t) : null;   // 끝난 여행 계획엔 안 넣음(점검자 3)
+  if (p0 && ups.some(q => q.id === p0.id)) return open(p0);
+  if (ups.length === 1) return open(ups[0]);
+  if (!ups.length) return failSheet('여행 계획에 넣지 못했어요', '넣을 여행 계획이 없어요 (지금 가거나 앞으로 갈 계획)', ['첫 화면 › 여행 계획에서 계획을 먼저 만들어 주세요', '지금은 \'구글 지도에서 열기\'로 가게를 볼 수 있어요']);
+  const bg = labSheet('어느 계획에 넣을까요?', ...ups.map(q => el('button', { class: 'btn line full', style: 'text-align:left', text: `${q.name || '여행 계획'}${q.start ? ' · ' + q.start.slice(5).replace('-', '/') : ''}`, onclick: () => { bg.remove(); open(q); } })));
   bg.style.zIndex = 4500;
 }
 function showPhoto(p, list, cover, opt) {   // opt.z: 다른 창(labSheet 4200) 위에 띄울 때 · 판 -556 예약 확인서처럼 기록 사진이 아닌 그림도 (확대 그대로)
@@ -16418,10 +16418,11 @@ async function gTileSess() {
   const j = await r.json(); if (!j.session) throw new Error('구글 지도 답이 비었어요');
   ls.set('gTileSess', { s: j.session, exp: (+j.expiry || 0) * 1000 || Date.now() + 7 * 864e5 }); return j.session;
 }
-function gBaseLayer(map, fallback) {   // 구글 지도 바탕 · 첫 조각이 오면 PG.ok = true · 안 되면 fallback()(예전 지도)
-  PG.ok = null; const grp = L.layerGroup().addTo(map); let done = 0, good = 0, bad = 0, cp = null, cpT = 0;
+function gBaseLayer(map, fallback, st) {   // st: 판 -557 상태 칸(기본 PG — 사진 위치 지도는 자기 칸을 넘겨 계획 화면 PG를 안 건드림)
+  st = st || PG; const gone = () => !map._container || !map._container.isConnected;   // 구글 지도 바탕 · 첫 조각이 오면 st.ok = true · 안 되면 fallback()(예전 지도)
+  st.ok = null; const grp = L.layerGroup().addTo(map); let done = 0, good = 0, bad = 0, cp = null, cpT = 0;
   const logo = L.control({ position: 'bottomleft' }); logo.onAdd = () => el('div', { class: 'g-logo', text: 'Google' });
-  const fail = why => { if (done) return; done = 1; PG.ok = false; grp.clearLayers(); try { logo.remove(); } catch {} if (/40[13]|session|세션/i.test(why)) ls.set('gTileSess', null); try { window.mpdErr && window.mpdErr('계획 구글 지도: ' + String(why).slice(0, 140)); } catch {} fallback(grp); };
+  const fail = why => { if (done || gone()) return; done = 1; st.ok = false; grp.clearLayers(); try { logo.remove(); } catch {} if (/40[13]|session|세션/i.test(why)) ls.set('gTileSess', null); try { window.mpdErr && window.mpdErr('계획 구글 지도: ' + String(why).slice(0, 140)); } catch {} fallback(grp); };
   const copy = async s => { if (!map._loaded) return; clearTimeout(cpT); cpT = setTimeout(async () => { try { const b = map.getBounds(), z = Math.round(map.getZoom());
     const j = await (await fetchT(`https://tile.googleapis.com/tile/v1/viewport?session=${s}&key=${GPL_KEY}&zoom=${z}&north=${b.getNorth().toFixed(5)}&south=${b.getSouth().toFixed(5)}&east=${b.getEast().toFixed(5)}&west=${b.getWest().toFixed(5)}`, {}, 8000)).json();
     if (j && j.copyright && cp) cp.textContent = j.copyright; } catch {} }, 700); };
@@ -16429,9 +16430,9 @@ function gBaseLayer(map, fallback) {   // 구글 지도 바탕 · 첫 조각이 
   gTileSess().then(s => {
     if (done) return;
     const ly = L.tileLayer(`https://tile.googleapis.com/v1/2dtiles/{z}/{x}/{y}?session=${s}&key=${GPL_KEY}`, { maxZoom: 21, maxNativeZoom: 21, attribution: '' });
-    ly.on('tileload', () => { good++; if (PG.ok !== true) { PG.ok = true; try { map.attributionControl && map.attributionControl.setPrefix(false); } catch {} logo.addTo(map); cp = el('div', { class: 'g-copy' }); map.getContainer().append(cp); copy(s); } });
+    ly.on('tileload', () => { if (gone()) return; good++; if (st.ok !== true) { st.ok = true; try { map.attributionControl && map.attributionControl.setPrefix(false); } catch {} logo.addTo(map); cp = el('div', { class: 'g-copy' }); map.getContainer().append(cp); copy(s); } });
     ly.on('tileerror', () => { bad++; if (!good && bad >= 3) fail('조각을 못 받음'); });
-    ly.addTo(grp); map.on('moveend', () => { if (PG.ok) copy(s); });
+    ly.addTo(grp); map.on('moveend', () => { if (st.ok) copy(s); });
     setTimeout(() => { if (!good && !done) fail('12초 안에 조각이 안 옴'); }, 12000);
   }).catch(e => fail(e.message || String(e)));
   return grp;
@@ -16535,7 +16536,7 @@ function planFindSheet(p, d, done, manual, preQ, at) {   // at: 판 -557 사진 
       el('div', { style: 'flex:1;min-width:0;text-align:left' }, el('div', { class: 'gf-nm', text: g.n }),
         el('div', { class: 'gf-m', text: [g.r ? `★ ${g.r.toFixed(1)}${g.rc ? ` (${g.rc >= 10000 ? Math.round(g.rc / 1000) / 10 + '만' : g.rc.toLocaleString()})` : ''}` : '', g.tn].filter(Boolean).join(' · ') }),
         el('div', { class: 'gf-s', text: [c0 ? gWalk(c0, g) : '', g.pr].filter(Boolean).join(' · ') }))), st); };
-  const show = (L, t) => { head.replaceChildren(el('div', { text: t }), el('div', { class: 'gf-how', text: d >= 0 ? `누르면 ${d + 1}일차에 넣어요 · ☆ 담기는 날짜 없이 후보로` : '누르면 일정에 넣어요 · ☆ 담기는 날짜 없이 후보로' })); if (!L.length) return say('찾은 곳이 없어요 · 다른 이름으로 찾거나 아래 \'지도에서 직접 찍기\'로 넣어 주세요'); box.replaceChildren(...L.map(row)); };
+  const show = (L, t) => { head.replaceChildren(el('div', { text: t }), el('div', { class: 'gf-how', text: d >= 0 ? `누르면 ${d + 1}일차에 넣어요 · ☆ 담기는 날짜 없이 후보로` : '누르면 일정에 넣어요 · ☆ 담기는 날짜 없이 후보로' })); if (!L.length) return say(at && chip < 0 ? '사진 찍은 곳 바로 둘레엔 가게가 없어요 · 위 맛집·카페 칸을 누르면 조금 더 넓게 찾아요' : manual ? '찾은 곳이 없어요 · 다른 이름으로 찾거나 아래 \'지도에서 직접 찍기\'로 넣어 주세요' : '찾은 곳이 없어요 · 다른 이름으로 찾아 주세요'); box.replaceChildren(...L.map(row)); };
   const near = async () => { if (busy) return; if (!c0) { head.textContent = ''; return say('이 계획에 위치 있는 장소가 아직 없어요 · 위에 이름으로 찾아 주세요'); }
     busy = 1; say('찾는 중…'); paintChips();
     try { if (chip < 0) { const L = await gFind({ maxResultCount: 10, rankPreference: 'DISTANCE', languageCode: 'ko', locationRestriction: { circle: { center: { latitude: c0.lat, longitude: c0.lng }, radius: 120 } } }, true);
@@ -16555,9 +16556,9 @@ function planFindSheet(p, d, done, manual, preQ, at) {   // at: 판 -557 사진 
     el('div', { class: 'gf-q' }, el('span', { 'aria-hidden': 'true', class: 'gf-ic', text: '⌕' }), q, el('button', { class: 'btn small primary', text: '찾기', onclick: find })),
     chips, head, box,
     el('button', { class: 'gf-more', onclick: () => {   // 판 -533 (사용자 '찾는곳이 없으면 구글검색 연결해'): 쓴 말(없으면 고른 칸)로 구글 지도 검색을 그 둘레에서 엶
-        const w = gShareQuery(q.value) || (GF_CH[chip] || GF_CH[0])[0],   // 점검자 4: 붙여 넣은 공유 글은 이름만
+        const w = gShareQuery(q.value) || (chip < 0 ? '' : (GF_CH[chip] || GF_CH[0])[0]),   // 점검자 4: 붙여 넣은 공유 글은 이름만
         c = c0 && Number.isFinite(c0.lat) ? c0 : null;
-        window.open(c ? `https://www.google.com/maps/search/${encodeURIComponent(w)}/@${c.lat.toFixed(5)},${c.lng.toFixed(5)},15z` : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(w + ' ' + (planDestName(p) || ''))}`, '_blank', 'noopener'); } },
+        window.open(c && !w ? `https://www.google.com/maps/search/?api=1&query=${c.lat.toFixed(6)},${c.lng.toFixed(6)}` : c ? `https://www.google.com/maps/search/${encodeURIComponent(w)}/@${c.lat.toFixed(5)},${c.lng.toFixed(5)},15z` : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(w + ' ' + (planDestName(p) || ''))}`, '_blank', 'noopener'); } },
       el('b', { text: '🔎 구글 지도에서 더 찾아보기' }), el('span', { text: IN_NATIVE ? '찾으면 구글 지도에서 공유 → MPD를 누르면 이 계획에 바로 들어와요' : '찾은 곳 이름을 위 칸에 쓰면 여기서 바로 넣을 수 있어요' })),
     el('div', { class: 'gf-foot' }, manual ? el('button', { class: 'link', text: '지도에서 직접 찍기', onclick: () => { bg.remove(); manual(); } }) : el('span'), el('span', { class: 'g-txt', text: 'Google Maps' })));
   bg.classList.add('gf-sheet');
