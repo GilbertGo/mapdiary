@@ -10,7 +10,7 @@ import { chromium } from 'playwright';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const LEAF = path.join(ROOT, 'tests/node_modules/leaflet/dist');
-const EXPOSE = ['acctDel', 'cloudVids', 'locOk', 'acctDelSheet', 'playMoveSheet', 'backupWrite', 'planPrepSheet', 'planDocSheet', 'planDocRows', 'planKml', 'planKmlSheet', 'planMakeSheet', 'planGuideSheet', 'planPrepList', 'GV', 'vidLive', 'uiNewCheck', 'bigNear', 'areaName', 'phStayed', 'cityShort', 'regionOf', 'cityKey', 'tsOwnName', 'momentPick', 'aiPickFor', 'recUpdate', 'sdPairs', 'sdDo', 'sdUndo', 'koHzWrap', 'planWhoTxt', 'planMeMark', 'planBookApply', 'planStayDups', 'PG', 'gShareQuery', 'gKind', 'gDay', 'gPrice', 'pdocSync', 'planMoveUnit', 'planDaySum', 'wishAll', 'wishBack', 'wishPasteNames', 'wishAdd', 'wishShareNames', 'wishSrcOf', 'phMoving', 'vidAuto', 'gvVidUp', 'gvVidUrl', 'vidShrink', 'recapAi', 'revPick', 'askCfg', 'askOpen', 'askReady', 'planAgencyOf', 'planTextStart', 'planBasicParse', 'planImportSheet', 'recvSus', 'galTime', 'tsFixFind', 'tsFixUndo', 'carLike', 'bindFind', 'bindMake', 'bindUndo', 'recDaysSet', 'recapSel', 'recapPlan', 'recapOpen', 'photoBook', 'toast', 'phStarSet', 'phGoneTsOf', 'phBest', 'phPrep', 'phFeat', 'tsFixLine', 'phPickList', 'kanaKo', 'jaRead', 'stayKo', 'famKr', 'postRevName', 'backupSave', 'backupWrite', 'heroFit', 'phEdge', 'phEdgeMake', 'phPreUndo', 'satWire', 'jsAll', 'jsSugs', 'pastTrips', 'albumHeal', 'tsGet', 'tsLoad', 'albumJoin', 'albumJoinUndo', 'joinCands', 'filmAutoSec', 'pfOpen', 'albSugs', 'sugAll', 'tripScanRun', 'pfAlb', 'albumSplitUndo', 'tripFind', 'albumsMergeIn', 'tsLegKind', 'updNote', 'ptSimplify', 'lsRoom', 'trackModesCalc', 'ls', 'lsUse', 'tripGeoThin', 'pfRead', 'pfFind', 'tripHome', 'planNameNear', 'famPick', 'tsDayData', 'addPhotos', 'phDedupe', 'tsSame', 'tripPhotoPick', 'photoDayOf', 'photoAddFiles', 'cloudSync', 'recSig', 'recPack', 'planOwnNear', 'planOwnHero', 'planRealDay', 'planDayOfTs', 'planSeenT', 'planDone', 'tripLocEnd', 'photoReplace', 'photoPlace', 'modeGrid', 'crewGet', 'photoLive', 'icoSvg', 'mateAdd', 'mateList', 'mateDel', 'mateBig', 'origFind', 'origGet', 'origCfg', 'sealRaw', 'openRaw', 'albumDayN', 'dayNameFix', 'albumPlan', 'spotMarkers', 'nmDeclutter', 'gapFill', 'gapUndo', 'trackGaps', 'hzKind', 'planRealSegs', 'tripAutoEnsure', 'albumRoll', 'planPast', 'mapHzArgs', 'destFx', 'cardDistStats', 'trackStats', 'recApply', 'permSheet', 'koNameInfo', 'koPlaceCC', 'koHanjaLoad', 'expWho', 'planAskName', 'permOf', 'permIsV', 'trSet', 'planPhotos', 'filmTripRange', 'filmInset', 'filmAutoStyle', 'photoPut', 'photoDel', 'photoList', 'planSave', 'planDel', 'planAll', 'planMerge', 'errSheet', 'trackAdd', 'trackLoad', 'trackModes', 'flyFlags', 'planCopy', 'planPack', 'planUnpack', 'backupMake', 'backupLoad', 'goneMark', 'recMerge', 'trRoom', 'autoFix', 'autoSt', 'expCalc', 'expGuess', 'decoSync', 'planHeroAll', 'planHeroTake', 'tripMeSync', 'trLocOne', 'trLoginNeed', 'permIsV0', 'ptMake', 'ptOpen', 'ptWallTs', 'ptRoute', 'cRecordSheet', 'filmSplitSel', 'filmSplitAt', 'filmDirector', 'filmPhotoPlace', 'filmAt', 'FILM_STYLES', 'filmAiHero', 'vtGet', 'koHanjaWire', 'filmPath', 'filmCoverG', 'stepDayFeed', 'guestLink', 'guestDrop', 'shrinkImage', 'mapTiles', 'showPhoto', 'galleryOffer', 'stepSample', 'stepShake', 'gapAuto', 'photoPtsFill', 'ptFixDays', 'permAskW', 'destSightPts'];
+const EXPOSE = ['acctDel', 'cloudVids', 'locOk', 'acctDelSheet', 'playMoveSheet', 'backupWrite', 'planPrepSheet', 'planDocSheet', 'planDocRows', 'planKml', 'planKmlSheet', 'planMakeSheet', 'planGuideSheet', 'planPrepList', 'GV', 'vidLive', 'uiNewCheck', 'bigNear', 'areaName', 'phStayed', 'cityShort', 'regionOf', 'cityKey', 'tsOwnName', 'momentPick', 'aiPickFor', 'recUpdate', 'sdPairs', 'sdDo', 'sdUndo', 'koHzWrap', 'planWhoTxt', 'planMeMark', 'planBookApply', 'planStayDups', 'PG', 'gShareQuery', 'gKind', 'gDay', 'gPrice', 'pdocSync', 'planMoveUnit', 'planDaySum', 'wishAll', 'wishBack', 'wishPasteNames', 'wishAdd', 'wishShareNames', 'wishSrcOf', 'phMoving', 'vidAuto', 'gvVidUp', 'gvVidUrl', 'vidShrink', 'recapAi', 'revPick', 'askCfg', 'askOpen', 'askReady', 'planAgencyOf', 'planTextStart', 'planBasicParse', 'planImportSheet', 'recvSus', 'galTime', 'tsFixFind', 'tsFixUndo', 'carLike', 'bindFind', 'bindMake', 'bindUndo', 'recDaysSet', 'recapSel', 'recapPlan', 'recapOpen', 'photoBook', 'toast', 'phStarSet', 'phGoneTsOf', 'phBest', 'phPrep', 'phFeat', 'tsFixLine', 'phPickList', 'kanaKo', 'jaRead', 'stayKo', 'famKr', 'postRevName', 'backupSave', 'backupWrite', 'heroFit', 'phEdge', 'phEdgeMake', 'phPreUndo', 'satWire', 'jsAll', 'jsSugs', 'pastTrips', 'albumHeal', 'tsGet', 'tsLoad', 'albumJoin', 'albumJoinUndo', 'joinCands', 'filmAutoSec', 'pfOpen', 'albSugs', 'sugAll', 'tripScanRun', 'pfAlb', 'albumSplitUndo', 'tripFind', 'albumsMergeIn', 'tsLegKind', 'updNote', 'ptSimplify', 'lsRoom', 'trackModesCalc', 'ls', 'lsUse', 'tripGeoThin', 'pfRead', 'pfFind', 'tripHome', 'planNameNear', 'famPick', 'tsDayData', 'addPhotos', 'phDedupe', 'tsSame', 'tripPhotoPick', 'photoDayOf', 'photoAddFiles', 'cloudSync', 'recSig', 'recPack', 'planOwnNear', 'planOwnHero', 'planRealDay', 'planDayOfTs', 'planSeenT', 'planDone', 'tripLocEnd', 'photoReplace', 'photoPlace', 'modeGrid', 'crewGet', 'photoLive', 'icoSvg', 'mateAdd', 'mateList', 'mateDel', 'mateBig', 'origFind', 'origGet', 'origCfg', 'sealRaw', 'openRaw', 'albumDayN', 'dayNameFix', 'albumPlan', 'spotMarkers', 'nmDeclutter', 'gapFill', 'gapUndo', 'trackGaps', 'hzKind', 'planRealSegs', 'tripAutoEnsure', 'albumRoll', 'planPast', 'mapHzArgs', 'destFx', 'cardDistStats', 'trackStats', 'recApply', 'permSheet', 'koNameInfo', 'koPlaceCC', 'koHanjaLoad', 'expWho', 'planAskName', 'permOf', 'permIsV', 'trSet', 'planPhotos', 'filmTripRange', 'filmInset', 'filmAutoStyle', 'photoPut', 'photoDel', 'photoList', 'planSave', 'planDel', 'planAll', 'planMerge', 'errSheet', 'trackAdd', 'trackLoad', 'trackModes', 'flyFlags', 'planCopy', 'planPack', 'planUnpack', 'backupMake', 'backupLoad', 'goneMark', 'recMerge', 'trRoom', 'autoFix', 'autoSt', 'expCalc', 'expGuess', 'decoSync', 'planHeroAll', 'planHeroTake', 'tripMeSync', 'trLocOne', 'trLoginNeed', 'permIsV0', 'ptMake', 'ptOpen', 'ptWallTs', 'ptRoute', 'cRecordSheet', 'filmSplitSel', 'filmSplitAt', 'filmDirector', 'filmPhotoPlace', 'filmAt', 'FILM_STYLES', 'filmAiHero', 'vtGet', 'koHanjaWire', 'filmPath', 'filmCoverG', 'stepDayFeed', 'guestLink', 'guestDrop', 'shrinkImage', 'mapTiles', 'showPhoto', 'galleryOffer', 'stepSample', 'stepShake', 'gapAuto', 'photoPtsFill', 'ptFixDays', 'permAskW', 'destSightPts', 'planLegMode', 'planLegInfo', 'planLegAuto', 'planGTrParse', 'planOsmRailFrom', 'planRtGet', 'planTrGet', 'planRtKey'];
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.json': 'application/json', '.webmanifest': 'application/json', '.txt': 'text/plain; charset=utf-8' };
 
 // 저장소를 /mapdiary/ 주소로 띄움 (GitHub Pages와 같은 모양)
@@ -3393,14 +3393,14 @@ await test('순서 바꾸기 · 여행사 이동 글·앞 구간 직선도 그 �
       it(3, '11:00', '우메다', 'spot', 34.7053, 135.4906, { st: 1 }), it(4, '15:00', '신사이바시', 'shop', 34.675, 135.5013)] }])); });
   await page.goto(BASE + '?plan=1&p=plt'); await sleep(1500);
   const legs = () => page.evaluate(() => { window.__op = []; window.open = u => { window.__op.push(u); };
-    return [...document.querySelectorAll('.tv-tl .tv-leg')].map(l => { const b = l.querySelector('.tv-lgo'); if (b) b.click(); const u = decodeURIComponent(window.__op.pop() || ''), m = u.match(/destination=([^&]*)&travelmode=(\w+)/); return m ? m[1] + ' ' + m[2] : ''; }).filter(Boolean); });
+    return [...document.querySelectorAll('.tv-tl .tv-leg')].map(l => { const b = l.querySelector('.tv-lgo'); if (b) b.click(); const u = decodeURIComponent(window.__op.pop() || ''), m = u.match(/destination=([^&]*)&travelmode=(\w+)/); return m ? m[1] + ' ' + m[2] + (/추천/.test(l.textContent) ? ' auto' : '') : ''; }).filter(Boolean); });
   const a = await legs();
-  ok(a.includes('34.6873,135.5262 transit'), '처음엔 호텔→오사카성 전철(여행사 글): ' + JSON.stringify(a));
+  ok(a.includes('34.6873,135.5262 transit'), '처음엔 호텔→오사카성 전철(여행사 글, 추천 아님): ' + JSON.stringify(a));
   await page.evaluate(() => [...document.querySelectorAll('button')].find(b => /순서 바꾸기/.test(b.textContent)).click()); await sleep(400);
   await page.evaluate(() => [...document.querySelectorAll('.sheet-bg button')].filter(b => b.textContent === '↓')[1].click()); await sleep(500);   // 오사카성 ↔ 우메다
   const b = await legs(), P = await page.evaluate(() => JSON.parse(localStorage.getItem('tripPlans'))[0].it.map(x => x.n));
   ok(P.join(',') === '호텔,우메다,오사카성,신사이바시', '바뀐 차례: ' + P.join(','));
-  ok(!b.includes('34.7053,135.4906 transit') && !b.includes('34.6873,135.5262 transit'), '여행사 전철 글은 새 구간에 안 따라감: ' + JSON.stringify(b));
+  ok(!b.includes('34.7053,135.4906 transit') && !b.includes('34.6873,135.5262 transit') && b.some(x => /^34\.6873,135\.5262 \w+ auto$/.test(x)), '여행사 전철 글은 새 구간에 안 따라감(판 -546: 정하지 않은 먼 구간은 앱 추천): ' + JSON.stringify(b));
   ok(await page.evaluate(() => !__T.planAll()[0].it.find(x => x.n === '우메다').lf || __T.planAll()[0].it.find(x => x.n === '우메다').lf === 'r2'), '우메다 직선은 예전 앞 장소(오사카성)에 묶임');
   noErr(page, '순서 바꾸기 이동 글');
 });
@@ -3414,7 +3414,7 @@ await test('순서 바꾸기 · 고른 가는 방법은 그 구간에만 · 시�
       it(4, '11:00', '우메다 공중정원', 'spot', 34.7053, 135.4906, { lm: 'rail' }), it(5, '15:00', '신사이바시', 'shop', 34.675, 135.5013)] }])); });
   await page.goto(BASE + '?plan=1&p=pord'); await sleep(1500);
   const legs = () => page.evaluate(() => { window.__op = []; window.open = u => { window.__op.push(u); };
-    return [...document.querySelectorAll('.tv-tl .tv-leg')].map(l => { const b = l.querySelector('.tv-lgo'); if (b) b.click(); const u = decodeURIComponent(window.__op.pop() || ''), m = u.match(/destination=([^&]*)&travelmode=(\w+)/); return m ? m[1] + ' ' + m[2] : ''; }).filter(Boolean); });
+    return [...document.querySelectorAll('.tv-tl .tv-leg')].map(l => { const b = l.querySelector('.tv-lgo'); if (b) b.click(); const u = decodeURIComponent(window.__op.pop() || ''), m = u.match(/destination=([^&]*)&travelmode=(\w+)/); return m ? m[1] + ' ' + m[2] + (/추천/.test(l.textContent) ? ' auto' : '') : ''; }).filter(Boolean); });
   const a = await legs();
   ok(a.includes('34.7053,135.4906 transit'), '처음엔 오사카성→우메다 전철: ' + JSON.stringify(a));
   await page.evaluate(() => [...document.querySelectorAll('button')].find(b => /순서 바꾸기/.test(b.textContent)).click()); await sleep(400);
@@ -3424,8 +3424,8 @@ await test('순서 바꾸기 · 고른 가는 방법은 그 구간에만 · 시�
   const P = await page.evaluate(() => JSON.parse(localStorage.getItem('tripPlans'))[0].it.map(x => x.n + '@' + (x.t || '')));
   ok(P.join(',') === '호텔 조식@08:00,우메다 공중정원@09:00,전용버스로 이동@,오사카성@11:00,신사이바시@15:00', '차례·시각 칸 자리·이동 칸 같이: ' + P.join(','));
   const b = await legs();
-  ok(b[0] === '34.7053,135.4906 driving', '호텔→우메다는 예전 구간의 전철을 따라가지 않음: ' + JSON.stringify(b));
-  ok(b[1] === '34.6873,135.5262 driving' && b[2] === '34.675,135.5013 driving', '나머지 길찾기도 바뀐 차례대로: ' + JSON.stringify(b));
+  ok(/^34\.7053,135\.4906 \w+ auto$/.test(b[0]), '호텔→우메다는 예전 구간의 전철을 따라가지 않음(판 -546: 앱 추천): ' + JSON.stringify(b));
+  ok(b[1] === '34.6873,135.5262 driving' && /^34\.675,135\.5013 \w+ auto$/.test(b[2]), '나머지 길찾기도 바뀐 차례대로(버스 이동 칸은 차, 정하지 않은 곳은 추천): ' + JSON.stringify(b));
   await page.evaluate(() => [...document.querySelectorAll('.sheet-bg button')].find(b => /처음대로/.test(b.textContent)).click()); await sleep(500);
   const c = await legs();
   ok(c.includes('34.7053,135.4906 transit'), '처음대로 하면 전철도 돌아옴: ' + JSON.stringify(c));
@@ -5194,8 +5194,62 @@ await test('계정 지우기: 계정 단계가 막혀도 로그아웃해서 지�
 await test('개인정보 처리방침이 실제와 맞음 (판 -540)', async page => {
   await page.goto(BASE + 'privacy.html');
   const t = await page.evaluate(() => document.body.innerText);
-  for (const w of ['Google 지도', '카카오톡 공유', '가족 앨범', 'Claude 열쇠', '사진첩 훑기', '파일 창고', '계정과 클라우드 자료 지우기', 'acct=del', 'Google Maps Platform', 'Delete your account']) ok(t.includes(w), '처리방침에 빠짐: ' + w);
+  for (const w of ['Google 지도', '카카오톡 공유', '가족 앨범', 'Claude 열쇠', '사진첩 훑기', '파일 창고', '계정과 클라우드 자료 지우기', 'acct=del', 'Google Maps Platform', 'Delete your account', '대중교통 길찾기', 'transit directions']) ok(t.includes(w), '처리방침에 빠짐: ' + w);
   ok(!/파크골프|Park Golf/.test(t), '없어진 파크골프 앱이 아직 적혀 있어요');
+});
+
+// ─── 판 -546: 가는 방법을 안 정한 먼 구간 = 대중교통과 견줘 추천 · 실제 노선 모양 ───
+const OSM546 = () => ({ elements: [{ type: 'relation', id: 9, tags: { type: 'route', route: 'subway', 'name:ko': '오사카고속전기궤도 미도스지선 (에사카 => 나카모즈)', colour: 'E5171F' }, members: [
+  { type: 'node', ref: 1, role: 'stop', lat: 34.6850, lon: 135.5240 }, { type: 'node', ref: 11, role: 'platform', lat: 34.6851, lon: 135.5241 },
+  { type: 'node', ref: 2, role: 'stop', lat: 34.6770, lon: 135.5130 }, { type: 'node', ref: 3, role: 'stop', lat: 34.6700, lon: 135.5030 },
+  { type: 'way', ref: 5, role: '', geometry: [{ lat: 34.6850, lon: 135.5240 }, { lat: 34.6810, lon: 135.5190 }, { lat: 34.6770, lon: 135.5130 }] },
+  { type: 'way', ref: 6, role: '', geometry: [{ lat: 34.6770, lon: 135.5130 }, { lat: 34.6735, lon: 135.5075 }, { lat: 34.6700, lon: 135.5030 }] }] }] });
+await test('계획 구간 · 대중교통 길 읽기(구글·OSM)와 추천 고르기 (판 -546)', async page => {
+  await page.goto(BASE); await page.waitForFunction(() => window.__T && __T.planOsmRailFrom, null, { timeout: 15000 });
+  const r = await page.evaluate(OS => { const T = __T, a = { id: 'a', n: '오사카성', d: 0, lat: 34.6873, lng: 135.5262 }, b = { id: 'b', n: '도톤보리', d: 0, lat: 34.6687, lng: 135.5013 };
+    const o = T.planOsmRailFrom(OS, a, b), none = T.planOsmRailFrom({ elements: [] }, a, b);
+    const g = T.planGTrParse({ routes: [{ duration: '1500s', distanceMeters: 3100, legs: [{ steps: [{ travelMode: 'WALK', polyline: { encodedPolyline: '_p~iF~ps|U_ulLnnqC' } },
+      { travelMode: 'TRANSIT', polyline: { encodedPolyline: '_p~iF~ps|U_ulLnnqC_mqNvxq`@' }, transitDetails: { stopCount: 3, transitLine: { nameShort: '2호선', color: '#00A84D', vehicle: { type: 'SUBWAY' }, agencies: [{ name: '서울교통공사', uri: 'http://www.seoulmetro.co.kr' }] } } }] }] }] });
+    const gw = T.planGTrParse({ routes: [{ duration: '900s', legs: [{ steps: [{ travelMode: 'WALK' }] }] }] });
+    T.planRtGet(a, b); const c = T.planRtGet.c, k = 'tr:' + T.planRtKey(a, b), p = { it: [a, b], nd: 1 };
+    delete c[k]; const m0 = T.planLegMode(a, b, p);          // 아직 모름: 걷기 40분 넘으면 택시
+    c[k] = o; const m1 = T.planLegMode(a, b, p), I1 = T.planLegInfo(a, b, p);
+    c[k] = { none: 1 }; const m2 = T.planLegMode(a, b, p), I2 = T.planLegInfo(a, b, p);
+    const b2 = Object.assign({}, b, { lm: 'walk', lmf: 'a' }), m3 = T.planLegMode(a, b2, { it: [a, b2], nd: 1 }), au3 = T.planLegAuto(a, b2, { it: [a, b2], nd: 1 }) && !b2.lm;
+    const hk = T.planLegMode(a, b, { it: [a, b], nd: 1, hike: { on: 1 } });
+    c[k] = Object.assign({}, o, { s: 'g', at: Date.now() - 26 * 864e5 }); const old = T.planTrGet(a, b); delete c[k];
+    const kyo = { id: 'k', n: '교토', d: 0, lat: 34.9858, lng: 135.7588 }, hiro = { id: 'h', n: '히로시마', d: 0, lat: 34.3978, lng: 132.4753 }, mK = T.planLegMode(kyo, hiro, { it: [kyo, hiro], nd: 1 });
+    const se = { id: 's', n: '서울', d: 0, lat: 37.55, lng: 126.97 }, gn = { id: 'g', n: '강릉', d: 0, lat: 37.75, lng: 128.9 }, mG = T.planLegMode(se, gn, { it: [se, gn], nd: 1 });
+    return { o: { n: o.n, ln: o.ln, col: o.col, v: o.v, pts: o.c[1].pts.length, mn: o.mn }, none: !!none.none, g: g && { n: g.n, ln: g.ln, v: g.v, ag: g.ag, mn: g.mn, segs: g.c.map(x => x.w) }, gw, m0, m1, t1: I1.t, n1: I1.note, m2, n2: I2.note, m3, au3, hk, old, mK, mG }; }, OSM546());
+  ok(r.o.n === 2 && r.o.ln === '미도스지선' && r.o.col === '#E5171F' && r.o.v === 'subway' && r.o.pts >= 3, 'OSM 한 노선 읽기: ' + JSON.stringify(r.o));
+  ok(r.none, 'OSM 노선 없으면 none');
+  ok(r.g && r.g.n === 3 && r.g.ln === '2호선' && r.g.v === 'subway' && r.g.ag[0].n === '서울교통공사' && r.g.mn === 25 && r.g.segs.join() === '1,0', '구글 대중교통 읽기: ' + JSON.stringify(r.g));
+  ok(r.gw === null, '구글이 걷는 길만 주면 대중교통 없음');
+  ok(r.m0 === 'car', '대중교통을 아직 모르면 2.9km는 택시 추천: ' + r.m0);
+  ok(r.m1 === 'rail' && /지하철 약/.test(r.t1) && /미도스지선 2정거장/.test(r.t1) && /추천/.test(r.n1), '대중교통이 빠르면 지하철 추천: ' + JSON.stringify([r.m1, r.t1, r.n1]));
+  ok(r.m2 === 'car' && /추천/.test(r.n2), '바로 가는 노선이 없으면 택시 추천(길찾기는 대중교통): ' + JSON.stringify([r.m2, r.n2]));
+  ok(r.m3 === 'walk', '사람이 고른 방법은 그대로: ' + r.m3);
+  ok(r.hk === 'walk', '산행 계획은 예전대로 걷기: ' + r.hk);
+  ok(r.old === null, '구글 결과는 25일 지나면 다시 받음');
+  ok(r.mK === 'rail' && r.mG === 'car', '외국 먼 도시 사이는 기차 짐작, 우리나라는 차: ' + r.mK + '/' + r.mG);
+});
+await test('계획 지도 · 먼 구간이 직선 대신 노선 모양 선 + 구간 줄 추천·바꾸기 창 (판 -546)', async page => {
+  await page.route(/routes\.googleapis\.com/, r => r.fulfill({ contentType: 'application/json', body: '{}' }));
+  await page.route(/overpass/, r => r.fulfill({ contentType: 'application/json', body: JSON.stringify(OSM546()) }));
+  await G530(page, true); await sleep(2500);
+  for (let i = 0; i < 30 && !(await page.evaluate(() => [...document.querySelectorAll('.tv-leg')].some(x => /정거장/.test(x.textContent)))); i++) await sleep(300);
+  const v = await page.evaluate(() => { const L = [...document.querySelectorAll('.tv-leg')].map(x => x.textContent), red = [...document.querySelectorAll('path.leaflet-interactive')].filter(x => (x.getAttribute('stroke') || '').toUpperCase() === '#E5171F').length;
+    const dash = [...document.querySelectorAll('path.leaflet-interactive')].filter(x => x.getAttribute('stroke-dasharray') === '6 6').length; return { L, red, dash }; });
+  ok(v.L.some(t => /지하철 약 .*미도스지선 2정거장.*추천/.test(t)), '구간 줄에 지하철 추천: ' + JSON.stringify(v.L));
+  if (process.env.SHOT) { await page.evaluate(() => window.scrollTo(0, 0)); await sleep(500); await page.screenshot({ path: process.env.SHOT }); await page.evaluate(() => { const e = [...document.querySelectorAll('.tv-leg')].find(x => /정거장/.test(x.textContent)); e && e.scrollIntoView({ block: 'center' }); }); await sleep(400); await page.screenshot({ path: process.env.SHOT.replace('.png', '-list.png') }); }
+  ok(v.red >= 1 && v.dash <= 1, '지도에 노선 색 선, 먼 구간 직선 점선 없음(시험엔 인터넷이 없어 짧은 걷는 길 하나만 점선): ' + JSON.stringify(v));
+  await page.evaluate(() => [...document.querySelectorAll('.tv-leg .tv-lgt')].find(x => /정거장/.test(x.textContent)).click()); await sleep(400);
+  const sh = await page.evaluate(() => document.querySelector('.sheet-bg') && document.querySelector('.sheet-bg').textContent);
+  ok(/앱이 추천한 '대중교통'/.test(sh || '') && /OpenStreetMap/.test(sh || ''), '바꾸기 창에 추천 안내·자료 출처: ' + (sh || '').slice(0, 200));
+  await page.evaluate(() => [...document.querySelectorAll('.sheet-bg button')].find(x => /걸어서/.test(x.textContent)).click()); await sleep(600);
+  const L2 = await page.evaluate(() => [...document.querySelectorAll('.tv-leg')].map(x => x.textContent));
+  ok(L2.some(t => /도보/.test(t)) && !L2.some(t => /정거장.*추천/.test(t)), '걸어서로 바꾸면 그대로: ' + JSON.stringify(L2));
+  noErr(page, '계획 화면');
 });
 
 await browser.close();
