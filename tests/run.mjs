@@ -3242,7 +3242,7 @@ await test('가볼 곳 근처 추천 사진 · 다시 열어도 한도 안 셈·
   await openWish();
   const b = await page.evaluate(() => ({ on: document.querySelectorAll('.pw-rec .gf-th.on').length, n: JSON.parse(localStorage.getItem('gPhotoN') || '{}').n }));
   ok(b.on === 2 && media === 2 && b.n === 2, '다시 열어도 새로 안 받고 안 셈: ' + JSON.stringify({ b, media }));
-  await page.evaluate(d => { localStorage.setItem('gPhotoN', JSON.stringify({ d, n: 150 })); sessionStorage.removeItem('gfPh'); }, loc);
+  await page.evaluate(d => { localStorage.setItem('gPhotoN', JSON.stringify({ d, n: 1000 }));   // 판 -555: 여행 동안 한도가 바뀌어도 넘게 sessionStorage.removeItem('gfPh'); }, loc);
   await page.reload(); await sleep(1200); for (let i = 0; i < 40 && await page.evaluate(() => !window.__T || __T.PG.ok == null); i++) await sleep(150);
   await openWish();
   if (process.env.SHOT) { await page.setViewportSize({ width: 390, height: 844 }); await sleep(400); await page.locator('.gf-cap').scrollIntoViewIfNeeded(); await page.mouse.wheel(0, 250); await sleep(500); await page.screenshot({ path: process.env.SHOT }); }
