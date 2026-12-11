@@ -5636,10 +5636,10 @@ const P554 = async (page, tiles, wish) => {
 await test('추천 목록 · 붙여 넣은 이름 한꺼번에·중복·못 찾은 이름·링크 확인 · 내 둘레 가까운 순·범위·종류 · 길찾기 · 다녀왔어요 소감 (판 -554)', async page => {
   await page.addInitScript(() => { try { navigator.geolocation.getCurrentPosition = ok => setTimeout(() => ok({ coords: { latitude: 34.6690, longitude: 135.5020, accuracy: 15 } }), 30); } catch {} });
   await P554(page, false);
-  const f = await page.evaluate(() => [__T.wlIsList('https://www.google.com/maps/@34.6,135.5,12z/data=!4m3!11m2!2sAbC!3e3'), __T.wlIsList('https://maps.app.goo.gl/x', '오사카 맛집 목록 https://maps.app.goo.gl/x'), __T.wlIsList('https://www.google.com/maps/place/Ichiran/@34.6,135.5,17z'),
+  const f = await page.evaluate(() => [__T.wlIsList('https://www.google.com/maps/@34.6,135.5,12z/data=!4m3!11m2!2sAbC!3e3'), __T.wlIsList('https://maps.app.goo.gl/x', 'Google 지도에서 이 목록 보기: 26 Osaka https://maps.app.goo.gl/x'), __T.wlIsList('https://maps.app.goo.gl/y', 'List Coffee 리스트 커피\nhttps://maps.app.goo.gl/y'), __T.wishInTrip({ nd: 2 }), __T.wlIsList('https://www.google.com/maps/place/Ichiran/@34.6,135.5,17z'),
     __T.wlNameFromShare('Google 지도에서 이 목록 보기: 26 Osaka https://maps.app.goo.gl/x'), __T.wishCat({ k: 'food', tn: '카페' }), __T.wishCat({ k: 'food', tn: '라멘 전문점' }), __T.wishCat({ k: 'spot', tn: '시장' }), __T.wishCat({ k: 'spot', tn: '성' }),
     __T.wlPasteList('1. 이치란\n- 이치란\n구로몬 시장').map(q => q.n)]);
-  ok(JSON.stringify(f) === JSON.stringify([true, true, false, '26 Osaka', 'cafe', 'food', 'shop', 'sight', ['이치란', '구로몬 시장']]), '목록 링크 알아보기·이름·종류: ' + JSON.stringify(f));
+  ok(JSON.stringify(f) === JSON.stringify([true, true, false, false, false, '26 Osaka', 'cafe', 'food', 'shop', 'sight', ['이치란', '구로몬 시장']]), '목록 링크 알아보기·이름·종류: ' + JSON.stringify(f));
   ok(await page.evaluate(() => !!document.querySelector('.wl-imp') && /추천 목록 가져오기/.test(document.querySelector('.pw-empty').textContent)), '빈 가볼 곳에 추천 목록 가져오기');
   await page.evaluate(() => document.querySelector('.wl-imp').click()); await sleep(300);
   const sh = () => [...document.querySelectorAll('.sheet-bg')].find(b => /추천 목록 가져오기/.test(b.textContent));
@@ -5679,9 +5679,13 @@ await test('추천 목록 · 붙여 넣은 이름 한꺼번에·중복·못 찾�
   await page.evaluate(() => { const b = [...document.querySelectorAll('.sheet-bg')].pop(); b.querySelector('textarea').value = '국물이 진해요'; [...b.querySelectorAll('button')].find(x => /다녀왔어요/.test(x.textContent)).click(); }); await sleep(600);
   const Dn = await page.evaluate(() => { const p = __T.planAll()[0], x = p.it.find(y => y.gid === 'GA'); return { x: x && [x.d, x.ok, x.rv, !!x.wl, x.okT > 0], W: __T.wishAll(p).map(w => w.gid).sort().join(), gone: !!(p.wishGone || {}).w_GA }; });
   ok(JSON.stringify(Dn.x) === JSON.stringify([0, true, '국물이 진해요', true, true]) && Dn.W === 'GB,GC,GD' && Dn.gone, '다녀왔어요 → 오늘 일정에 ✓·소감·목록 · 가볼 곳에선 빠짐: ' + JSON.stringify(Dn));
-  const hid = await rows(); await chip('다녀온 곳 빼기'); await sleep(200); const shown = await page.evaluate(() => [...document.querySelectorAll('.pw-row')].map(r => r.querySelector('.gf-nm').textContent + ((r.querySelector('.wl-badge') || {}).textContent || '')).join('|'));
+  const hid = await rows(); await page.evaluate(() => document.querySelector('.wl-nd input').click()); await sleep(200); const shown = await page.evaluate(() => [...document.querySelectorAll('.pw-row')].map(r => r.querySelector('.gf-nm').textContent + ((r.querySelector('.wl-badge') || {}).textContent || '')).join('|'));
   ok(!/이치란/.test(hid) && /이치란 도톤보리점✓ 다녀옴 · 💬 국물이 진해요/.test(shown), '다녀온 곳 빼기 끄면 ✓ 다녀옴으로 보임: ' + JSON.stringify([hid, shown]));
   ok(/목록 4곳 중|4곳 담음/.test(await page.evaluate(() => document.querySelector('.wl-row').textContent)) && /다녀옴 1/.test(await page.evaluate(() => document.querySelector('.wl-row').textContent)), '목록 줄에 다녀옴 수');
+  await page.evaluate(() => [...document.querySelectorAll('.wl-row button')].find(b => /못 찾은 이름 1/.test(b.textContent)).click()); await sleep(300);
+  await page.evaluate(() => { const b = [...document.querySelectorAll('.sheet-bg')].pop(); b.querySelector('textarea').value = '교토 우동'; [...b.querySelectorAll('button')].find(x => x.textContent === '다시 찾기').click(); }); await sleep(900);
+  const mi = await page.evaluate(() => ({ miss: (__T.planAll()[0].wl[0].miss || []).length, row: /못 찾은 이름/.test(document.querySelector('.wl-row').textContent) }));
+  ok(mi.miss === 0 && !mi.row, '못 찾은 이름 → 고쳐서 다시 찾기: ' + JSON.stringify(mi));
   await page.evaluate(() => [...document.querySelectorAll('.pn-days button')].find(b => /^오늘/.test(b.textContent)).click()); await sleep(400);
   const card = await page.evaluate(() => document.body.innerText);
   ok(/💬 국물이 진해요/.test(card) && /📥 26 Osaka · 민준 추천/.test(card), '일정 칸에 소감·추천 목록');
