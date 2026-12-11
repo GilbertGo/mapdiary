@@ -5552,9 +5552,9 @@ await test('여행 중 계획에 없는 곳에 머물면 넣을지 물어봄 (�
   const r = await page.evaluate(async () => { const t = new Date(); const ymd = t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0');
     localStorage.setItem('tripPlans', JSON.stringify([{ id: 'pp', name: '오사카 시험', start: ymd, nd: 3, at: 1, u: 1, it: [{ id: 'a1', d: 0, t: '', n: '도톤보리', k: 'spot', lat: 34.6687, lng: 135.5013, m: '' }] }]));
     const now = Date.now(), pts = [];
-    for (let i = 0; i < 20; i++) pts.push([34.6687 + i * 1e-6, 135.5013, now - 3 * 3600e3 + i * 60000]);   // 계획 장소(도톤보리)에 20분 → 안 물음
-    for (let i = 0; i < 20; i++) pts.push([34.6800 + i * 1e-6, 135.5100, now - 2 * 3600e3 + i * 60000]);   // 계획에 없는 곳 20분 → 물음
-    for (let i = 0; i < 5; i++) pts.push([34.6900 + i * 2e-3, 135.5200, now - 3600e3 + i * 60000]);   // 걸어감
+    for (let i = 0; i < 25; i++) pts.push([34.6687 + i * 1e-6, 135.5013, now - 3 * 3600e3 + i * 60000]);   // 계획 장소(도톤보리)에 24분 → 안 물음
+    for (let i = 0; i < 25; i++) pts.push([34.6800 + i * 1e-6, 135.5100, now - 70 * 60000 + i * 60000]);   // 계획에 없는 곳 24분(끝난 지 46분) → 물음
+    for (let i = 0; i < 5; i++) pts.push([34.6900 + i * 2e-3, 135.5200, now - 40 * 60000 + i * 60000]);   // 걸어감
     localStorage.setItem('track:r1', JSON.stringify(pts)); localStorage.setItem('walkNow', JSON.stringify('r1')); localStorage.setItem('trackName:r1', JSON.stringify('오사카 시험 1일차'));
     const o = { stays: __T.stayPlanFind(pts).length };
     __T.stayPlanTick(); const bar = document.querySelector('.stay-ask'); o.bar = bar ? bar.textContent : ''; return o; });
@@ -5564,12 +5564,15 @@ await test('여행 중 계획에 없는 곳에 머물면 넣을지 물어봄 (�
     for (let i = 0; i < 40 && !document.querySelector('.gf-row'); i++) await new Promise(z => setTimeout(z, 100));
     o.title = [...document.querySelectorAll('.gf-sheet')].map(x => x.textContent).join('|').slice(0, 200);
     o.rows = [...document.querySelectorAll('.gf-row .gf-nm')].map(x => x.textContent);
-    document.querySelectorAll('.sheet-bg').forEach(x => x.remove()); __T.stayPlanTick(); o.again = !!document.querySelector('.stay-ask'); return o; }));
+    document.querySelectorAll('.sheet-bg').forEach(x => x.remove()); __T.stayPlanTick(); o.again = !!document.querySelector('.stay-ask');
+    const tr = JSON.parse(localStorage.getItem('track:r1')), n2 = Date.now();   // 같은 곳(100m 옆) 다시 머묾 → 자리로 기억해 안 물음
+    for (let i = 0; i < 25; i++) tr.push([34.6809, 135.5100, n2 - 30 * 60000 + i * 60000]); localStorage.setItem('track:r1', JSON.stringify(tr));
+    __T.stayPlanTick(); o.again2 = !!document.querySelector('.stay-ask'); return o; }));
   ok(r.stays === 2, '머문 곳 둘: ' + r.stays);
-  ok(/여행 계획에 없는 곳/.test(r.bar) && /19분 머물렀어요/.test(r.bar), '물음: ' + r.bar);
+  ok(/24분 머문 곳은 '오사카 시험'에 없는 곳이에요/.test(r.bar) && /넣을까요/.test(r.bar), '물음: ' + r.bar);
   ok(/머문 곳 둘레 가게/.test(r.title) && r.rows.includes('쿠시카츠 가게'), '둘레 가게 목록: ' + JSON.stringify(r));
   ok(body && Math.abs(body.locationRestriction.circle.center.latitude - 34.6801) < 0.001, '머문 자리 둘레로 찾음');
-  ok(!r.again, '답한 곳은 다시 안 물음');
+  ok(!r.again && !r.again2, '답한 곳(옆자리 포함)은 다시 안 물음: ' + r.again + r.again2);
 });
 
 await browser.close();
