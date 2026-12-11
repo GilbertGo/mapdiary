@@ -5528,7 +5528,7 @@ await test('사진 찍은 곳 = 구글 지도 · 둘레 가게 이름을 여행 
     return { gmap: (document.querySelector('a[href*="google.com/maps/search/?api=1&query=34.673100,135.507200"]') || {}).textContent || '' }; });
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT.replace('.png', '_1.png') });
   Object.assign(r, await page.evaluate(async () => { const o = {};
-    [...document.querySelectorAll('button')].find(b => b.textContent === '이름 남기기').click();
+    [...document.querySelectorAll('button')].find(b => b.textContent === '이 곳 이름 남기기').click();
     for (let i = 0; i < 40 && !document.querySelector('.gf-row'); i++) await new Promise(z => setTimeout(z, 100));
     o.rows = [...document.querySelectorAll('.gf-row .gf-nm')].map(x => x.textContent); o.title = [...document.querySelectorAll('.gf-sheet h2')].map(x => x.textContent).join('|');
     o.manual = !![...document.querySelectorAll('.gf-sheet .link')].find(b => b.textContent === '지도에서 직접 찍기'); return o; }));
@@ -5542,7 +5542,7 @@ await test('사진 찍은 곳 = 구글 지도 · 둘레 가게 이름을 여행 
   ok(body && body.rankPreference === 'DISTANCE' && body.locationRestriction.circle.radius === 120 && !body.includedTypes, '사진 둘레 가까운 차례: ' + JSON.stringify(body));
   ok(JSON.stringify(r.rows) === JSON.stringify(['마에다야 별저']), '길 같은 건 빼고 가게만: ' + JSON.stringify(r.rows));
   ok(/여행 기록에 이름 남기기/.test(r.title) && !r.manual, '기록에 이름 남기기 창: ' + r.title + ' ' + r.manual);
-  ok(r.sp.length === 1 && r.sp[0].n === '마에다야 별저' && r.sp[0].un === 1 && r.sp[0].k === 'stay' && r.it === 1, '기록에 남고 계획은 그대로: ' + JSON.stringify(r.sp) + r.it);
+  ok(r.sp.length === 1 && r.sp[0].n === '마에다야 별저' && r.sp[0].un === 1 && r.sp[0].k === 'stay' && r.sp[0].gid === 'GM1' && r.sp[0].ph === 1 && r.it === 1, '기록에 남고 계획은 그대로: ' + JSON.stringify(r.sp) + r.it);
   ok(r.undo && r.sp2 === 0, '되돌리기: ' + r.undo + r.sp2);
 });
 

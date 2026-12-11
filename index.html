@@ -3080,7 +3080,7 @@ function photoWhere(r) {
   // 판 -557 (사용자 갤러리 지도 캡처 '마에다야 별관을 구글맵으로 볼 수 있어야하는거 아냐?' · '그곳도 여행계획 넣기편하게 넣게해'): 바탕은 구글 지도(가게 이름이 구글 것으로 보임, 안 되면 예전 지도) · 아래 두 줄 = 구글 지도 앱에서 열기 · 이 근처 가게를 여행 계획에
   const bar = el('div', { style: 'position:absolute;left:12px;right:12px;bottom:calc(46px + env(safe-area-inset-bottom,0px));z-index:1000;display:flex;gap:8px' },   // 아래 구글 표시·저작권 줄을 가리지 않게
     el('a', { class: 'btn line', style: 'flex:1;background:#fff;height:48px;display:flex;align-items:center;justify-content:center;text-decoration:none', href: `https://www.google.com/maps/search/?api=1&query=${(+r.lat).toFixed(6)},${(+r.lng).toFixed(6)}`, target: '_blank', rel: 'noopener', text: '구글 지도에서 열기' }),
-    GV || r.gs || !r.t ? null : el('button', { class: 'btn primary', style: 'flex:1;height:48px', text: '이름 남기기', onclick: () => photoRecName(r) }));   // 판 -559: 여행 계획 → 여행 기록(사진 찍은 곳 이름)   // 짐작 자리(gs)는 둘레 가게가 엉뚱할 수 있어 안 넣음(점검자 2)
+    GV || r.gs || !r.t ? null : el('button', { class: 'btn primary', style: 'flex:1;height:48px', text: '이 곳 이름 남기기', onclick: () => photoRecName(r) }));   // 판 -559: 여행 계획 → 여행 기록(사진 찍은 곳 이름)   // 짐작 자리(gs)는 둘레 가게가 엉뚱할 수 있어 안 넣음(점검자 2)
   box.append(mapEl, x, cap, bar); document.body.append(box); ovGuard();
   const m = L.map(mapEl, { zoomControl: false }).setView([r.lat, r.lng], 17); gBaseLayer(m, g => mdTileLayer({ vec: true }).addTo(g), { ok: null });   // 자기 상태 칸 — 계획 화면 구글 지도 판단(PG)은 그대로
   new MutationObserver((_, o) => { if (!box.isConnected) { o.disconnect(); try { m.remove(); } catch {} } }).observe(document.body, { childList: true });   // 휴대폰 '뒤로'로 닫아도 지도를 치움
@@ -3092,14 +3092,16 @@ function photoWhere(r) {
 // 판 -559 (사용자 '여행계획이 아니라 여행 기록이라고 변경할까?' → '그래'): 머문 곳·사진 찍은 곳에서 구글 목록으로 고른 가게 이름을 그 기록의 들른 곳에 남김
 //   (사람이 고른 이름 un:1 → 여행 결과·포토북·받은 링크에 보임, 판 -524 짐작 이름과 다름). 그 시각·150m 안 들른 곳이 있으면 그 이름만 바꾸고, 없으면 새 들른 곳
 function recNameAt(id, x, g) {
-  const L = ls.get('walkSpots:' + id, []), te = x.te || x.ts, old = L.find(s => s.k === 'stay' && Number.isFinite(+s.lat) && dist(+s.lat, +s.lng, x.lat, x.lng) < 150 && s.ts <= te + 10 * 60000 && (s.te || s.ts) >= x.ts - 10 * 60000);
+  const L = ls.get('walkSpots:' + id, []), te = x.te || x.ts, near = L.filter(s => s.k === 'stay' && Number.isFinite(+s.lat) && dist(+s.lat, +s.lng, x.lat, x.lng) < 150),
+    gap = s => Math.max(0, s.ts - te, x.ts - (s.te || s.ts)), old = near.filter(s => gap(s) < 3 * 3600e3).sort((a, b) => gap(a) - gap(b))[0];   // 점검자 2: 시간이 딱 안 맞아도 150m 안 가장 가까운 시각의 들른 곳
   const n0 = old ? { n: old.n, un: old.un, gid: old.gid } : null;
-  if (old) { old.n = g.n; old.un = 1; if (g.id) old.gid = g.id; }
-  else L.push({ k: 'stay', n: g.n, un: 1, gid: g.id || undefined, lat: +(+x.lat).toFixed(6), lng: +(+x.lng).toFixed(6), ts: x.ts, te });
+  if (old) { old.n = g.n; old.un = 1; if (g.gid) old.gid = g.gid; }
+  else L.push(Object.assign({ k: 'stay', n: g.n, un: 1, lat: +(+x.lat).toFixed(6), lng: +(+x.lng).toFixed(6), ts: x.ts, te }, g.gid ? { gid: g.gid } : {}, x.ph ? { ph: 1 } : {}));
   if (!ls.set('walkSpots:' + id, L)) return false;   // 저장이 안 되면 ls.set이 '안 됐어요' 창
-  const ts = (old || L[L.length - 1]).ts;
+  const ts = (old || L[L.length - 1]).ts, te0 = (old || L[L.length - 1]).te || ts;
   const undo = () => { const M = ls.get('walkSpots:' + id, []), i = M.findIndex(s => s.k === 'stay' && s.ts === ts);
-    if (i < 0) return; if (n0) { M[i].n = n0.n; if (n0.un) M[i].un = n0.un; else delete M[i].un; if (n0.gid) M[i].gid = n0.gid; else delete M[i].gid; } else M.splice(i, 1);
+    if (i < 0) return; if (n0) { M[i].n = n0.n; if (n0.un) M[i].un = n0.un; else delete M[i].un; if (n0.gid) M[i].gid = n0.gid; else delete M[i].gid; }
+    else if ((M[i].te || M[i].ts) !== te0) { M[i].n = `${fmtClock(M[i].ts)} 들른 곳`; delete M[i].un; delete M[i].gid; } else M.splice(i, 1);   // 점검자 4: 그사이 기록이 이어 붙은 머묾은 지우지 않고 이름만 되돌림
     if (ls.set('walkSpots:' + id, M)) toast('되돌렸어요'); };
   document.querySelectorAll('.toast').forEach(t => t.remove()); clearTimeout(toastT);
   const bar = el('div', { class: 'toast rn-undo', role: 'status', style: 'pointer-events:auto;display:flex;gap:10px;align-items:center;bottom:calc(96px + env(safe-area-inset-bottom,0px));z-index:4450' },
@@ -3108,7 +3110,7 @@ function recNameAt(id, x, g) {
   document.body.append(bar); toastT = setTimeout(() => bar.remove(), 7000);   // spots-changed는 안 보냄(기록 화면이 다시 불러와 되돌리기 줄이 사라짐)
   return true;
 }
-function photoRecName(r) { if (!r.t) return; planFindSheet(null, -1, null, null, '', { lat: +r.lat, lng: +r.lng, n: '사진 찍은 곳', pick: g => recNameAt(r.t, { lat: +r.lat, lng: +r.lng, ts: r.ts }, g) }); }
+function photoRecName(r) { if (!r.t) return; planFindSheet(null, -1, null, null, '', { lat: +r.lat, lng: +r.lng, n: '사진 찍은 곳', pick: g => recNameAt(r.t, { lat: +r.lat, lng: +r.lng, ts: r.ts, ph: 1 }, g) }); }
 function photoPlanAdd(r) {   // 판 -557: 사진 찍은 곳 둘레 구글 가게 → 여행 계획(사진 기록의 계획 → 지금·앞으로 가는 계획)
   const at = { lat: +r.lat, lng: +r.lng, n: '사진 찍은 곳' };
   const open = p => { let k = -1; try { const s0 = planDate(p, 0); if (r.ts && s0) { const dd = tzAt(r.ts, r.t ? recTz(r.t) : null); dd.setHours(0, 0, 0, 0); k = Math.round((dd - s0) / 864e5); } } catch {}
@@ -18813,6 +18815,7 @@ function stayPlanNext() {
   const night = x => { const a = new Date(x.ts).getHours(), b = new Date(x.te).getHours(); return a >= 22 || a < 7 || b < 7 || x.te - x.ts > 3 * 3600e3 || new Date(x.ts).getDate() !== new Date(x.te).getDate(); };
   const S = C.filter(x => now - x.te < 90 * 60000)   // 끝난 지 90분 안만(아침 곳을 저녁에 묻지 않음)
     .filter(x => !done.some(d => dist(d.lat, d.lng, x.lat, x.lng) < 150))   // 답한 곳은 자리로 기억
+    .filter(x => !ls.get('walkSpots:' + w, []).some(s => s.un && Number.isFinite(+s.lat) && dist(+s.lat, +s.lng, x.lat, x.lng) < 150 && Math.abs(s.ts - x.ts) < 3 * 3600e3))   // 판 -559 점검자 7: 이미 이름을 붙인 곳
     .filter(x => !its.some(it => dist(+it.lat, +it.lng, x.lat, x.lng) <= stayPlanR(it)))
     .filter(x => !(home && dist(home[0], home[1], x.lat, x.lng) < 300))   // 기록 시작 자리(집·숙소)
     .filter(x => !(stayNoLL && night(x)));   // 숙소 위치를 모르면 밤·긴 머묾은 숙소로 봄
@@ -21384,13 +21387,16 @@ function tsDayData(id, z0, phs, trX, win) {
   // 들른 곳(저절로 남은 곳·별표), 같은 이름이 이어지거나 150m 안이면 한 곳
   let sp = (ls.get('walkSpots:' + id, []) || []).filter(s => s && Number.isFinite(s.lat) && Number.isFinite(s.lng) && Number.isFinite(+s.ts) && inW(+s.ts)).map(s => Object.assign({}, s, { ts: +s.ts, te: +s.te || +s.ts })).sort((p, q) => p.ts - q.ts);
   const out = []; for (const s of sp) { const l = out[out.length - 1];
-    if (l && (dist(l.lat, l.lng, s.lat, s.lng) < 150 || (s.n && s.n === l.n && !STAY_DEF.test(s.n)))) { l.te = Math.max(l.te, s.te); if (s.k !== 'stay') { l.k = s.k; l.n = s.n || l.n; } if (s.m && !l.m) l.m = s.m; continue; }
+    if (l && (dist(l.lat, l.lng, s.lat, s.lng) < 150 || (s.n && s.n === l.n && !STAY_DEF.test(s.n)))) { l.te = Math.max(l.te, s.te); if (s.k !== 'stay') { l.k = s.k; l.n = s.n || l.n; } if (s.un && !l.un && l.k === 'stay') { l.n = s.n; l.un = 1; } if (s.m && !l.m) l.m = s.m; continue; }   // 판 -559 점검자 2: 사람이 고른 이름이 저절로 남은 곳에 묻히지 않게
     out.push(s); }
   sp = out;
   // 들른 곳이 없으면 사진 묶음(30분·500m 넘게 떨어지면 다른 곳)을 곳으로 — 이름은 지도 이름으로
-  if (!sp.length) { let g = null; for (const p of ps) { if (!Number.isFinite(p.lat) || mvOf(p)) continue;
+  // 판 -559 점검자 1: 사진에서 이름만 남긴 곳(ph)뿐인 날도 예전처럼 사진 묶음으로 곳을 만들고, 그 이름은 겹치는 묶음에 붙임
+  if (!sp.some(s => !s.ph)) { const PN = sp; sp = []; let g = null; for (const p of ps) { if (!Number.isFinite(p.lat) || mvOf(p)) continue;
       if (g && p.ts - g.te < 30 * 60000 && dist(g.lat, g.lng, p.lat, p.lng) < 500) { g.te = p.ts; continue; }
-      const d = tzAt(p.ts, tz); g = { k: 'stay', ts: p.ts, te: p.ts, lat: p.lat, lng: p.lng, n: `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')} 들른 곳` }; sp.push(g); } }
+      const d = tzAt(p.ts, tz); g = { k: 'stay', ts: p.ts, te: p.ts, lat: p.lat, lng: p.lng, n: `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')} 들른 곳` }; sp.push(g); }
+    for (const x of PN) { const h = sp.find(q => x.ts >= q.ts - 30 * 60000 && x.ts <= q.te + 30 * 60000 && dist(q.lat, q.lng, x.lat, x.lng) < 500); if (h) { h.n = x.n; h.un = 1; } else sp.push(x); }
+    sp.sort((a, b) => a.ts - b.ts); }
   // 판 -432 (사용자 '사진이 큰 것도 있고 작은 것도 있네. 의도가 뭐야?' → 추천 → '보여줘'): 들른 곳이 없는 시간에 같은 자리(150m 안)에서
   //   10분 넘게 사진을 2장 넘게 찍었으면(식당·공연장 등 기록이 못 잡은 머문 곳) 그곳도 들른 곳 카드로 — 사진이 크게. 이동 중 사진만 작은 줄에
   if (sp.length) { const inSp = p => sp.some(s => p.ts >= s.ts - 15 * 60000 && p.ts <= s.te + 15 * 60000);
