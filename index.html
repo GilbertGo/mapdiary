@@ -323,7 +323,7 @@ html.vw-lt .gallery .ph-add{width:104px;height:104px}
 .fd-pin{width:30px;height:30px;border-radius:50%;background:var(--accent);color:#fff;font-weight:800;font-size:14px;display:flex;align-items:center;justify-content:center;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.25)}
 .fd-pin.meh{background:#B9B3A3}
 .mapbar .btn.line{background:#fff;box-shadow:var(--shadow)}
-.toast{position:fixed;left:16px;right:16px;bottom:calc(84px + env(safe-area-inset-bottom,0px));max-width:488px;margin:0 auto;background:rgba(30,59,47,.96);color:#fff;border-radius:16px;padding:14px 18px;font-size:15px;z-index:2000;box-shadow:0 8px 24px rgba(60,45,20,.2)}
+.toast{position:fixed;left:16px;right:16px;bottom:calc(84px + env(safe-area-inset-bottom,0px));max-width:488px;margin:0 auto;background:rgba(30,59,47,.96);color:#fff;border-radius:16px;padding:14px 18px;font-size:15px;z-index:5300;box-shadow:0 8px 24px rgba(60,45,20,.2)}
 .sheet-bg{position:fixed;inset:0;background:rgba(20,30,24,.5);z-index:3000;display:flex;align-items:flex-end;justify-content:center}
 .sheet{background:#fff;width:100%;max-width:520px;border-radius:28px 28px 0 0;padding:24px 20px calc(20px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:10px;max-height:85vh;overflow:auto}
 .sheet>*{flex-shrink:0}
@@ -2989,6 +2989,28 @@ function photoMarkers(map, layer, photos) {
   const go = () => { if (!map.hasLayer(g)) return map.off('zoomend', go); try { draw(); } catch (e) {} };
   map.whenReady(() => setTimeout(go, 0)); map.on('zoomend', go);
 }
+// 판 -556 (사용자 체크인 중 '원본 안 열리고 · 확대도 안되고' → 원인: 휴대폰 앱(웹뷰)은 window.open(blob 주소)을 열지 못하고 PDF를 그릴 줄도 몰라 눌러도 아무 일 없었음):
+//   파일(PDF 등)을 휴대폰에서 여는 길은 이 함수 하나로. 앱은 휴대폰 공유 창(PDF 보기·드라이브·카톡 등으로 열기), 휴대폰 웹은 공유 창 → 안 되면 내려받기,
+//   컴퓨터는 새 탭 → 막히면 내려받기. 안 되면 '안 됐어요' 창. **앱 안에서 window.open(blob)·blob 주소로 옮겨 가기를 새로 쓰지 말 것**
+async function fileOpen(blob, name, what) {
+  what = what || '파일';
+  const f = (() => { try { return new File([blob], name, { type: blob.type || 'application/octet-stream' }); } catch { return null; } })();
+  const cancel = e => e && (e.name === 'AbortError' || /cancel/i.test(String(e.message || e)));
+  const mobile = IN_NATIVE || IS_ANDROID_WEB || IS_IOS;
+  if (IN_KAKAO) { failSheet(`${what} 열기`, '카카오톡 안 화면에서는 파일을 열 수 없어요', ['오른쪽 아래 ⋮ → 다른 브라우저로 열기', '또는 확인서 그림을 눌러 크게 보여 주세요'], { text: '다른 브라우저로 열기', fn: () => { location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(location.href); } }); return false; }
+  if (f && mobile && navigator.share) {
+    try { if (IN_NATIVE || !navigator.canShare || navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: name }); return true; } }
+    catch (e) { if (cancel(e)) return false; if (IN_NATIVE) { try { window.mpdErr && window.mpdErr('파일 열기(공유 창) 실패: ' + String(e && e.message || e).slice(0, 80)); } catch {} } }
+  }
+  if (IN_NATIVE) {   // 공유 창이 안 되면 묻지 않고 넘어가지 않고 창으로 (내 파일에 저장은 누를 때만)
+    failSheet(`${what} 보내기`, '휴대폰이 이 파일을 넘겨받을 앱을 찾지 못했어요', ['앱을 닫았다가 다시 열고 한 번 더 눌러 주세요', '아래 단추로 휴대폰 내 파일(Documents/MapDiary)에 저장한 뒤 내 파일 앱에서 열어 주세요'],
+      window.mdNativeSave ? { text: '내 파일에 저장', fn: () => window.mdNativeSave(blob, name) } : null); return false;
+  }
+  const u = URL.createObjectURL(blob); setTimeout(() => URL.revokeObjectURL(u), 120000);
+  if (!mobile) { let w = null; try { w = window.open(u, '_blank'); } catch {} if (w) return true; }
+  try { const a = el('a', { href: u, download: name }); document.body.append(a); a.click(); a.remove(); toast(IS_IOS ? `파일 앱 › 다운로드에서 열어 보세요 · ${name}` : `다운로드 폴더를 확인해 보세요 · ${name}`); return true; }
+  catch { failSheet(`${what} 열기`, '브라우저가 파일 열기를 막았어요', ['MPD 앱이나 다른 브라우저로 다시 열어 주세요']); return false; }
+}
 // 사진 크게 보기. list를 주면 좌우로 밀거나 ‹ › 를 눌러 앞뒤 사진으로 넘겨요. 사진을 톡 누르면 닫혀요.
 // 사진을 휴대폰에 내려받아요 (다운로드 폴더에 저장되고 갤러리에도 보여요). 여러 장이면 조금씩 띄워서
 const photoExt = b => { const t = b && b.type || ''; return /png/.test(t) ? 'png' : /quicktime/.test(t) ? 'mov' : /webm/.test(t) ? 'webm' : /3gpp/.test(t) ? '3gp' : /^video/.test(t) ? 'mp4' : 'jpg'; };
@@ -3062,7 +3084,7 @@ function photoWhere(r) {
   L.marker([r.lat, r.lng], { icon: L.divIcon({ className: '', iconSize: [64, 64], iconAnchor: [32, 32], html: `<div style="width:64px;height:64px;border-radius:32px;border:4px solid #fff;box-shadow:0 2px 10px rgba(0,0,0,.35);background:#ddd center/cover no-repeat;background-image:url('${String(src).replace(/'/g, '%27')}')"></div>` }) }).addTo(m);
   setTimeout(() => m.invalidateSize(), 60);
 }
-function showPhoto(p, list, cover) {
+function showPhoto(p, list, cover, opt) {   // opt.z: 다른 창(labSheet 4200) 위에 띄울 때 · 판 -556 예약 확인서처럼 기록 사진이 아닌 그림도 (확대 그대로)
   const all = Array.isArray(list) && list.length ? list : [p];
   let i = Math.max(0, all.indexOf(p)), url = null;
   const img = el('img', { alt: '찍은 사진', style: 'max-width:100%;max-height:80vh;border-radius:12px;transition:transform .15s;touch-action:none;user-select:none;-webkit-user-drag:none;will-change:transform' });
@@ -3091,7 +3113,7 @@ function showPhoto(p, list, cover) {
       cover && !isVid(r) ? go(isCover(r) ? '✓ 지금 대표 사진이에요' : '대표 사진으로 설정', () => { if (!isCover(r)) coverSet(cover, r.id); }) : null);
     sb.style.zIndex = 4100; };
   const drawMemo = () => { const r = all[i]; memo.textContent = r.m ? `“${r.m}”` : '';
-    bar.replaceChildren(bb('dl', '저장', () => savePhotos([r], 'MapDiary사진')),
+    bar.replaceChildren(...[bb('dl', '저장', () => savePhotos([r], 'MapDiary사진')),
       mine(r) && !isVid(r) ? bb(r.star ? 'starOn' : 'star', '별표', async () => { const v = !r.star;   // 판 -479 사용자 '사진에 별표표시하기 어렵다' — 별표 단추가 없었음(곳 큰 사진·영상이 별표를 먼저 써요)
         let ok = false; try { ok = await phStarSet(r.id, v); } catch {} if (ok) { if (v) r.star = 1; else delete r.star; } else return failSheet('별표를 못 남겼어요', '사진을 저장하지 못했어요', ['앱을 닫았다가 다시 열어 주세요', '그래도 안 되면 알려 주세요(오류 기록은 저절로 보내요)']);
         try { const fs = ls.get('filmStar:' + r.t, []) || []; if (!v && fs.includes(r.id)) ls.set('filmStar:' + r.t, fs.filter(x => x !== r.id)); } catch {}
@@ -3099,7 +3121,7 @@ function showPhoto(p, list, cover) {
       r.lat != null && r.lng != null ? bb('pin', '위치', () => photoWhere(r)) : null,   // 판 -369 사용자 '사진 선택하면 촬영한 위치를 지도에서 보여주는 기능'
       mine(r) ? bb('trash', '삭제', async () => { if (!confirm('이 사진을 지울까요? 되돌릴 수 없어요.')) return;
         await photoDel(r.id); all.splice(i, 1); dispatchEvent(new Event('photo-changed')); toast('사진을 지웠어요'); if (!all.length) close(); else show(i); }) : null,
-      mine(r) ? bb('more', '더보기', () => moreSheet(r)) : null); };
+      mine(r) ? bb('more', '더보기', () => moreSheet(r)) : null].filter(Boolean)); };   // 판 -556: 빈 칸(null)을 넘기면 'null' 글자가 찍혔음(받은 링크·예약 확인서)
   const close = () => { clearTimeout(tapT); try { vid.pause(); } catch {} try { if (mmMap) mmMap.remove(); } catch {} bg.remove(); if (url) URL.revokeObjectURL(url); };
   const show = n => {
     i = (n + all.length) % all.length; const r = all[i];
@@ -3109,7 +3131,7 @@ function showPhoto(p, list, cover) {
       if (url) vid.src = url; else if (r._vs) { vid.src = gvVidUrl(r); vid.onerror = () => { if (all[i] === r) failSheet('동영상을 열지 못했어요', GV ? '인터넷이 끊겼거나, 보낸 사람이 이 동영상을 지웠어요.' : '이 동영상은 클라우드에 있어서 인터넷이 있어야 볼 수 있어요.', ['인터넷 연결을 확인하고 다시 눌러 주세요']); }; vid.play().catch(() => {}); } else vid.removeAttribute('src'); }   // 판 -504 받은 링크 동영상은 바로 스트리밍
     else { vid.style.display = 'none'; vid.removeAttribute('src'); img.style.display = ''; img.src = url; apply(false);
       if (GV && r._o && !r._big) origGet(r).then(b => { if (b && all[i] === r) { if (url) URL.revokeObjectURL(url); url = URL.createObjectURL(b); img.src = url; } }).catch(() => {}); }   // 판 -399 받은 사람은 원본으로
-    cap.textContent = `${all.length > 1 ? `${i + 1} / ${all.length} · ` : ''}${isVid(r) ? `동영상 ${fmtVidDur(r.dur)} · ` : ''}${fmtClock(r.ts)}`;
+    cap.textContent = `${all.length > 1 ? `${i + 1} / ${all.length} · ` : ''}${isVid(r) ? `동영상 ${fmtVidDur(r.dur)} · ` : ''}${r.ts != null && r.ts !== '' && isFinite(+r.ts) ? fmtClock(+r.ts) : (r.cap || '')}`;
     drawMemo(); mmShow(r);
     if (GV && isVid(r) && !url && !r._vs) memo.textContent = '이 동영상은 아직 올라오지 않았어요 · 보낸 사람 휴대폰이 와이파이에 연결되면 올라가요';   // 판 -535
     if (GV && GV.want) GV.want([r, all[(i + 1) % all.length], all[(i - 1 + all.length) % all.length], all[(i + 2) % all.length]].filter(q => q && !isVid(q)).map(q => q.id));   // 판 -535 받은 링크: 지금 사진과 앞뒤를 먼저 받아요
@@ -3130,12 +3152,13 @@ function showPhoto(p, list, cover) {
   const zoomAt = (x, y, ns, s0 = sc, tx0 = tx, ty0 = ty) => { const [cx, cy] = mid(); ns = Math.max(1, Math.min(5, ns));
     tx = x - cx - (x - cx - tx0) * ns / s0; ty = y - cy - (y - cy - ty0) * ns / s0; sc = ns; if (sc <= 1.01) { sc = 1; tx = ty = 0; } else clampXY(); };
   const toggleZoom = (x, y) => { if (isVid(all[i])) return; if (sc > 1.01) { sc = 1; tx = ty = 0; } else zoomAt(x, y, 2.5); apply(true); };
-  const bg = el('div', { class: 'sheet-bg', style: 'z-index:4000;align-items:center;background:rgba(0,0,0,.9);touch-action:none;overflow:hidden', onclick: e => {
+  const bg = el('div', { class: 'sheet-bg', style: `z-index:${opt && opt.z || 4000};align-items:center;background:rgba(0,0,0,.9);touch-action:none;overflow:hidden`, onclick: e => {
     if (moved) { moved = false; return; }
     const now = Date.now();
     if (now - lastTap < 320) { clearTimeout(tapT); lastTap = 0; toggleZoom(e.clientX, e.clientY); return; }
-    lastTap = now; clearTimeout(tapT); tapT = setTimeout(() => { if (sc === 1) close(); }, 320);
-  } }, img, vid, memo, cap, mm, bar, all.length > 1 ? [arrow('left', -1), arrow('right', 1)] : null);
+    lastTap = now; clearTimeout(tapT); tapT = setTimeout(() => { if (sc === 1 && !(opt && opt.x)) close(); }, 320);   // 판 -556 opt.x(남에게 보여 주는 확인서): 톡 건드려도 안 닫히고 ✕로만
+  } }, img, vid, memo, cap, mm, bar, all.length > 1 ? [arrow('left', -1), arrow('right', 1)] : null,
+    opt && opt.x ? el('button', { class: 'ph-x', 'aria-label': '닫기', text: '✕', style: 'position:absolute;top:calc(10px + env(safe-area-inset-top,0px));left:10px;width:44px;height:44px;border:none;border-radius:22px;background:rgba(255,255,255,.18);color:#fff;font-size:22px;line-height:1', onclick: e => { e.stopPropagation(); close(); } }) : null);
   const pt = (t, k) => [t[k].clientX, t[k].clientY];
   bg.addEventListener('touchstart', e => {
     const T = e.touches; if (isVid(all[i])) { g = { x0: T[0].clientX, y0: T[0].clientY, tx0: 0, ty0: 0, vid: 1 }; return; }
@@ -4778,9 +4801,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.12.11-555-gcap';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.12.11-556-pdfopen';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "여행 동안 구글 장소 찾기를 하루 300번까지 할 수 있어요 · 안 됐어요 창에 같은 안내가 두 번 나오던 것을 고쳤어요 · 하루 한도에 걸리면 자정 뒤 다시 하라고 바르게 알려요";
+const UI_NOTES = "여행 계획 예약 창에서 확인서 그림을 누르면 화면 가득 크게 보이고 두 손가락으로 벌리거나 두 번 누르면 확대돼요 (체크인할 때 프런트에 보여 주기) / 원본 PDF 열기를 누르면 앱 안에서 PDF 모든 쪽을 넘기며 크게 볼 수 있어요 (예전엔 앱에서 눌러도 아무 일이 없었음) / 보여 주는 동안 화면을 건드려도 닫히지 않고 왼쪽 위 닫기로 닫혀요 / 열지 못하면 까닭과 할 일을 창으로 알려 줘요 / 사진 크게 볼 때 아래 줄에 이상한 글자(null)가 보이던 것을 고쳤어요";
 // 판 -531: 쓰는 사람에게 띄울 큰 변화 한 줄(새 기능·화면이 크게 바뀜일 때만). 비우면 새 판 창을 안 띄움 — 작은 고침·개발 이야기는 여기 쓰지 말 것
 const UI_BIG = '';
 window.MPD_VER = UI_VER;
@@ -17003,6 +17026,17 @@ async function planBookApply(p, R, docId, say) {   // 읽은 예약을 일정에
 // 판 -532 (사용자 '입력한 숙소 예약정보. 항공권이 안보여. 위치도 안 좋아'): 예약 캡처가 넣은 기기 IndexedDB에만 있어 앱·웹·다른 휴대폰에서 '다른 휴대폰에서 넣은 사진'으로만 보였고,
 //   PDF는 그림(img)으로 못 그려 깨져 보였음 → 로그인했으면 내 계정 클라우드(users/{uid}/x/pd_…, 1600px JPEG)로 내 기기끼리 맞추고, PDF는 첫 장을 그림으로(pdf.js), 비행·숙소 칸 '예약 보기'에서 바로 열기
 var PDF_LIB = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs';
+// 판 -556 (점검자: 아고다·부킹 확인서는 2쪽인 때가 많은데 첫 장만 보였음): PDF 모든 쪽(12쪽까지) → JPEG blob 목록. 앱 안에서 넘기며 확대해 보게(공유 창은 PDF를 '여는' 게 아니라 보내기라)
+async function pdfPages(b, max) {
+  try { const L = await import(PDF_LIB); L.GlobalWorkerOptions.workerSrc = PDF_LIB.replace('pdf.min.mjs', 'pdf.worker.min.mjs');
+    const doc = await L.getDocument({ data: new Uint8Array(await b.arrayBuffer()) }).promise, out = [];
+    for (let i = 1; i <= Math.min(doc.numPages, max || 12); i++) { const pg = await doc.getPage(i), v0 = pg.getViewport({ scale: 1 }), v = pg.getViewport({ scale: Math.min(3, 1800 / v0.width) });
+      const c = document.createElement('canvas'); c.width = Math.round(v.width); c.height = Math.round(v.height); const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+      await pg.render({ canvasContext: g, viewport: v }).promise; out.push(await new Promise(r => c.toBlob(r, 'image/jpeg', 0.88))); }
+    return out.filter(Boolean).length ? out.filter(Boolean) : null; } catch (e) { try { window.mpdErr && window.mpdErr('PDF 쪽: ' + String(e && e.message || e).slice(0, 100)); } catch {} return null; } }
+async function pdocPages(p, dc) {   // 예약 PDF 쪽 그림(기억 ':pgs' → 없으면 그림 → 기억). 못 그리면 null
+  const k = planDocKey(p, dc.id); let a = await trGet(k + ':pgs'); if (Array.isArray(a) && a.length) return a;
+  const b = await trGet(k); if (!b || !/pdf/i.test(b.type || '')) return null; a = await pdfPages(b); if (a) await trSet(k + ':pgs', a); return a; }
 async function pdfFirst(b) {   // PDF 첫 장 → JPEG blob (못 하면 null)
   try { const L = await import(PDF_LIB); L.GlobalWorkerOptions.workerSrc = PDF_LIB.replace('pdf.min.mjs', 'pdf.worker.min.mjs');
     const doc = await L.getDocument({ data: new Uint8Array(await b.arrayBuffer()) }).promise, pg = await doc.getPage(1), v0 = pg.getViewport({ scale: 1 }), k = Math.min(2.5, 1400 / v0.width), v = pg.getViewport({ scale: k });
@@ -17053,22 +17087,30 @@ function planDocSheet(p, redraw, focus) {
   const list = el('div', { class: 'bdk-list' }), st = el('div', { class: 'stack', style: 'gap:6px' });
   const urls = []; const fin = () => urls.forEach(u => URL.revokeObjectURL(u));
   const del = async dc => { if (!confirm('이 예약 사진을 지울까요? (일정에 넣은 비행기·숙소는 그대로예요)')) return false;
-    p.docs = p.docs.filter(y => y !== dc); await trSet(planDocKey(p, dc.id), undefined); await trSet(planDocKey(p, dc.id) + ':jpg', undefined);
+    p.docs = p.docs.filter(y => y !== dc); await trSet(planDocKey(p, dc.id), undefined); await trSet(planDocKey(p, dc.id) + ':jpg', undefined); await trSet(planDocKey(p, dc.id) + ':pgs', undefined);
     if (cloudUser) cPut(pdocCk(p, dc), JSON.stringify({ v: '', at: Date.now() })).catch(() => {}); planSave(p); paint(); redraw && redraw(); return true; };
-  const open = (dc, u, b0, isPdf, ri) => {   // 사진이 없어도 창은 열어 까닭·원본 PDF·지우기에 닿게
+  const open = (dc, u, b0, isPdf, ri, b) => {   // 사진이 없어도 창은 열어 까닭·원본 PDF·지우기에 닿게
     const R = planDocRows(p, dc), me = R[ri || 0] || R[0], rest = R.filter(r => r !== me);
     const why = u ? null : b0 ? 'PDF를 그림으로 바꾸지 못했어요 · 인터넷을 켜고 다시 열거나 원본 PDF를 열어 보세요' : cloudUser ? '다른 기기에서 넣은 사진이라 아직 이 기기로 안 넘어왔어요 · 그 기기에서 MPD를 한 번 열면 여기에도 보여요' : '넣은 기기에만 있어요 · 같은 계정으로 로그인하면 내 휴대폰·컴퓨터 어디서나 보여요';
     const sub = [me.s, ...rest.map(r => r.t + (r.s ? ' · ' + r.s : ''))].filter(Boolean).join('\n');
+    // 판 -556 누르거나 두 손가락을 대면 화면 가득·확대(사진 크게 보기와 같은 것). PDF면 모든 쪽을 넘겨 보기(쪽 그림은 열 때 미리 그려 기억 → 인터넷 없어도)
+    let pgs = null; const pgsP = isPdf ? pdocPages(p, dc).then(a => (pgs = a)).catch(() => null) : null;
+    const view = list => { if (document.querySelector('.sheet-bg.pdoc-big')) return; const L = list.map((x, k) => ({ id: 'pdoc_' + dc.id + '_' + k, blob: x, cap: me.t }));
+      showPhoto(L[0], L, null, { z: 4300, x: 1 }); const v = [...document.querySelectorAll('.sheet-bg')].pop(); if (v) v.classList.add('pdoc-big'); };
+    const big = () => { if (pgs && pgs.length) view(pgs); else if (b) view([b]); };
+    const openPdf = async () => { if (!pgs && pgsP) { toast('PDF 여는 중…', true, 1500); await pgsP; }
+      if (pgs && pgs.length) return view(pgs);
+      fileOpen(b0, (String(me.t || '예약').replace(/[^\w가-힣ぁ-んァ-ヿ一-龥 .-]/g, '').trim().slice(0, 40) || '예약') + '.pdf', '예약 PDF'); };   // 쪽을 못 그리면(인터넷 없음·처음 여는 PDF) 휴대폰 다른 앱으로
     const vb = labSheet(me.t, sub ? el('div', { class: 'sub', text: sub, style: 'font-size:13.5px;line-height:1.6;margin-top:-6px;white-space:pre-line' }) : null,
-      u ? el('img', { src: u, style: 'width:100%;border-radius:10px;display:block', alt: '' }) : el('div', { style: 'background:#F5F6F8;border-radius:12px;padding:14px;font-size:13.5px;line-height:1.6;color:#4E5968', text: '예약 사진을 이 기기에서 못 열었어요 · ' + why }),
-      isPdf ? el('button', { class: 'btn line full', text: '원본 PDF 열기', onclick: () => window.open(URL.createObjectURL(b0), '_blank') }) : null,
+      u ? el('img', { src: u, style: 'width:100%;border-radius:10px;display:block;cursor:zoom-in', alt: '예약 확인서 · 누르면 크게', onclick: () => big(), ontouchstart: e => { if (e.touches.length > 1) { e.preventDefault(); big(); } } }) : el('div', { style: 'background:#F5F6F8;border-radius:12px;padding:14px;font-size:13.5px;line-height:1.6;color:#4E5968', text: '예약 사진을 이 기기에서 못 열었어요 · ' + why }),
+      isPdf ? el('button', { class: 'btn line full', text: '원본 PDF 열기', onclick: () => openPdf() }) : null,
       el('button', { class: 'bdk-del', text: '이 예약 지우기', onclick: async () => { if (await del(dc)) vb.remove(); } }));
   };
   const paint = async () => {
     const kids = [];
     for (const dc of p.docs) {
       const b0 = await trGet(planDocKey(p, dc.id)), b = b0 ? await pdocImg(p, dc) : null, u = b ? URL.createObjectURL(b) : null, isPdf = !!(b0 && /pdf/i.test(b0.type || '')); if (u) urls.push(u);
-      planDocRows(p, dc).forEach((r, i) => kids.push(el('button', { class: 'bdk-row', 'data-doc': i ? null : dc.id, onclick: () => open(dc, u, b0, isPdf, i) },
+      planDocRows(p, dc).forEach((r, i) => kids.push(el('button', { class: 'bdk-row', 'data-doc': i ? null : dc.id, onclick: () => open(dc, u, b0, isPdf, i, b) },
         (() => { const ic = el('span', { class: 'bdk-ic ' + r.k }); ic.innerHTML = BDK_IC[r.k] || BDK_IC.d; return ic; })(),
         el('span', { class: 'bdk-t' }, el('b', { text: r.t }), r.s ? el('span', { text: r.s }) : null),
         u ? el('span', { class: 'bdk-th' }, el('img', { src: u, alt: '' })) : null)));
