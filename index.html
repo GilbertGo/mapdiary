@@ -16654,9 +16654,11 @@ async function gLinkInfo(u) {
     return R; } catch { return null; }
 }
 // 판 -551 (사용자 타마타마 공유 → 찾기 창에 '타마타마 白ビル 1階 2 Chome-7-11 … 일본' → '원인분석해' → '해'): 구글 링크 속 이름에 주소가 붙어 오면 주소를 떼고 가게 이름만
-function gNameClean(n) { n = String(n || '').trim(); if (!/(chome|丁目|〒|\d{3}-\d{4}|\bward\b|[区市町]\b|일본|japan|\d+-\d+)/i.test(n)) return n;
-  const T = n.split(',')[0].trim().split(/\s+/), out = []; for (const w of T) { if (/\d|丁目|chome|ビル|ビルディング|階|빌딩|〒|일본|japan/i.test(w)) break; out.push(w); }
-  return out.length ? out.join(' ') : n; }
+function gNameClean(n) { n = String(n || '').trim(); if (!/(chome|丁目|〒|\d{3}-\d{4}|\bward\b|일본|japan|日本)/i.test(n)) return n;   // 주소가 붙은 게 분명할 때만(점검자 3)
+  const c = n.split(',')[0].trim(), T = c.split(/\s+/), out = [];
+  for (let k = 0; k < T.length; k++) { const w = T[k]; if (k && /(ビル|ビルディング|빌딩|bldg\.?|building)$|階$|^\d+f$|chome|丁目|^\d+-\d+(-\d+)?$|〒|^\d{3}-\d{4}$/i.test(w)) break; out.push(w); }
+  while (out.length > 1 && /^\d+$/.test(out[out.length - 1])) out.pop();   // '551蓬莱 本店 3 Chome…' → 끝의 번지 숫자 뺌(점검자 2)
+  const r = out.join(' '); return r.length >= 2 ? r : c; }
 async function wishQuick(p, t, redraw) {
   const fr = wishSrcOf(t); let N = wishShareNames(t), at = null;
   const gl = gLinkOf(t); let gI = null; if (gl) { if (planHttp()) toast('구글 지도 링크를 여는 중…'); gI = await gLinkInfo(gl); if (gI) { if (Number.isFinite(gI.lat)) at = { lat: gI.lat, lng: gI.lng }; if (gI.n) N = [gNameClean(gI.n)]; } }
@@ -16672,10 +16674,10 @@ async function wishQuick(p, t, redraw) {
   const g = at ? (L.filter(x => dist(at.lat, at.lng, x.lat, x.lng) < 300).sort((x, y) => dist(at.lat, at.lng, x.lat, x.lng) - dist(at.lat, at.lng, y.lat, y.lng))[0] || L.find(x => gNameOk(N[0], x.n)))   // 링크 속 자리 300m 안이 그 가게
     : L.length === 1 ? L[0] : L.find(x => gNameOk(N[0], x.n));
   if (g) { g.fr = fr; const r = wishAdd(p, g, 'share'); if (r === 1) toast(`☆ 가볼 곳에 담았어요 · ${g.n}${fr ? ` (${fr}에서)` : ''}`); else if (r === 2) toast(`이미 가볼 곳에 있어요 · ${g.n}`); redraw && redraw(); return; }
-  if (at) {   // 판 -551: 이름으로 못 찾았지만 링크 속 자리를 알면 그 자리 60m 안 가장 가까운 가게
+  if (at) {   // 판 -551: 이름으로 못 찾았지만 링크 속 자리 60m 안에서 이름이 맞는 가게(이름이 안 맞으면 담지 않고 고르기 창 — 점검자 1)
     let L2 = []; try { L2 = await gFind({ maxResultCount: 5, rankPreference: 'DISTANCE', languageCode: 'ko', locationRestriction: { circle: { center: { latitude: at.lat, longitude: at.lng }, radius: 60 } } }, true); } catch {}
-    const g2 = L2.find(x => gNameOk(N[0], x.n)) || L2[0]; if (g2) { g2.fr = fr; const r = wishAdd(p, g2, 'share'); if (r === 1) toast(`☆ 가볼 곳에 담았어요 · ${g2.n}`); else if (r === 2) toast(`이미 가볼 곳에 있어요 · ${g2.n}`); redraw && redraw(); return; } }
-  window.mpdErr && window.mpdErr('공유 받음 못 고름: ' + String(t).replace(/\s+/g, ' ').slice(0, 240) + (gI ? ' → 링크 ' + (gI.n || '') + ' ' + (Number.isFinite(gI.lat) ? gI.lat.toFixed(4) + ',' + gI.lng.toFixed(4) : '자리 없음') : ''));   // 다음에 원문을 보고 고칠 수 있게
+    const g2 = L2.find(x => gNameOk(N[0], x.n)); if (g2) { g2.fr = fr; const r = wishAdd(p, g2, 'share'); if (r === 1) toast(`☆ 가볼 곳에 담았어요 · ${g2.n}`); else if (r === 2) toast(`이미 가볼 곳에 있어요 · ${g2.n}`); redraw && redraw(); return; } }
+  window.mpdErr && window.mpdErr('공유 받음 못 고름: ' + [fr || '-', gl ? gl.split('?')[0] : '링크 없음', N.join('/').slice(0, 80)].join(' · ') + (gI ? ' → 링크 ' + (gI.n || '') + ' ' + (Number.isFinite(gI.lat) ? gI.lat.toFixed(4) + ',' + gI.lng.toFixed(4) : '자리 없음') : ''));   // 다음에 원문을 보고 고칠 수 있게
   planFindSheet(p, -1, redraw, null, q);   // 애매하면 찾은 곳을 보여 주고 ☆로 고르기
 }
 function wishPasteSheet(p, done) {

@@ -5329,8 +5329,8 @@ await test('가볼 곳 · 동네 이름이 가게 이름 안에 있어도 같은
 
 await test('구글 링크 속 이름에 붙은 주소 떼기 (판 -551)', async page => {
   await page.goto(BASE); await page.waitForFunction(() => window.__T && __T.gNameClean, null, { timeout: 15000 });
-  const r = await page.evaluate(() => ['타마타마 白ビル 1階 2 Chome-7-11 Higashishinsaibashi, Chuo Ward, Osaka, 542-0083 일본', '551 호라이 본점', '이치란 도톤보리점', 'Ichiran Dotonbori, 1 Chome-4-16 Dotonbori'].map(__T.gNameClean));
-  ok(JSON.stringify(r) === JSON.stringify(['타마타마', '551 호라이 본점', '이치란 도톤보리점', 'Ichiran Dotonbori']), '이름만: ' + JSON.stringify(r));
+  const r = await page.evaluate(() => ['타마타마 白ビル 1階 2 Chome-7-11 Higashishinsaibashi, Chuo Ward, Osaka, 542-0083 일본', '551 호라이 본점', '이치란 도톤보리점', 'Ichiran Dotonbori, 1 Chome-4-16 Dotonbori', '551 Horai Honten, 3 Chome-6-3 Namba, Chuo Ward, Osaka, 542-0076, Japan', '551蓬莱 本店 3 Chome-6-3 Namba', 'Hotel 1-2-3 Tokyo', 'Cafe 85°C 1-2'].map(__T.gNameClean));
+  ok(JSON.stringify(r) === JSON.stringify(['타마타마', '551 호라이 본점', '이치란 도톤보리점', 'Ichiran Dotonbori', '551 Horai Honten', '551蓬莱 本店', 'Hotel 1-2-3 Tokyo', 'Cafe 85°C 1-2']), '이름만: ' + JSON.stringify(r));
 });
 
 await browser.close();
