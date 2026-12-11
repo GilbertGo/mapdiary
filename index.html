@@ -4778,9 +4778,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.12.11-552-rdkeep';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.12.11-553-nextspot';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "여행지 읽을거리·볼거리를 새로 받다가 인터넷이 약하면 저장해 둔 글을 지우지 않고 그대로 둬요 (못 받은 곳은 인터넷이 될 때 저절로 다시 받음) / 날씨·나라도 인터넷이 안 되면 받아 둔 것으로 보여요";
+const UI_NOTES = "여행 중 다음 갈 곳은 마지막으로 다녀온 곳 바로 다음 차례로 골라요 (시각이 없거나 지난 곳을 건너뛰지 않아요)";
 // 판 -531: 쓰는 사람에게 띄울 큰 변화 한 줄(새 기능·화면이 크게 바뀜일 때만). 비우면 새 판 창을 안 띄움 — 작은 고침·개발 이야기는 여기 쓰지 말 것
 const UI_BIG = '';
 window.MPD_VER = UI_VER;
@@ -10932,6 +10932,7 @@ function planPast(p, d, x, now = new Date()) {
   const k = planToday(p); if (k != null && k >= p.nd && planDone(p)) return !!x && !x.ok && !planSeenT(p, x) && x.k !== 'stay';   // 판 -408: 끝난 여행은 안 간 곳만 회색(간 곳·숙소는 그날 색)
   if (k == null || k < 0 || k >= p.nd) return false;
   if (d !== k) return d < k; if (x.ok) return true;
+  try { const its = planItems(p, d), ni = planNextIdx(its, now), j = its.findIndex(y => y === x || (x.id && y.id === x.id)); if (ni >= 0 && j >= 0) return j < ni; } catch {}   // 판 -553: '다음 갈 곳'과 같은 기준(그 앞 차례만 지난 곳, 뒤는 시각이 지났어도 아직)
   if (!x.t || !/^\d{1,2}:\d{2}/.test(x.t)) return false;
   const [h, m] = x.t.split(':').map(Number); return h * 60 + m < now.getHours() * 60 + now.getMinutes();
 }
@@ -16147,10 +16148,18 @@ function planCur() {   // 여행 중인 계획, 없으면 30일 안에 떠나는
   if (on) return on;
   return a.filter(p => { const k = planToday(p); return k != null && k < 0 && k >= -30; }).sort((x, y) => String(x.start).localeCompare(String(y.start)))[0] || null;
 }
-function planNext(p, d) {
-  const its = planItems(p, d), now = new Date(), hm = now.getHours() * 60 + now.getMinutes();
-  let i = its.findIndex(x => !x.ok && x.t && (+x.t.split(':')[0] * 60 + +x.t.split(':')[1]) >= hm); if (i < 0) i = its.findIndex(x => !x.ok); return i;
+// 판 -553 (사용자 오사카 캡처 '다음 갈곳 지정 오류' — 3:18 숙소 ✓ 뒤 6 타마타마(시각 없음)·7 돈키호테(14:45)를 건너뛰고 8 미츠키(17:30)가 '다음 갈 곳'):
+//   예전엔 '아직 안 간 곳 중 시각이 지금 뒤인 첫 곳'이라 시각 없는 곳·시각이 지난 곳을 건너뛰었음 → 다녀온(✓) 곳이 있으면 마지막 ✓ 바로 뒤 차례, 없을 때만 시각으로
+//   (지금 시각이 지난 마지막 칸 다음 차례 — 시각 없는 칸도 건너뛰지 않음). 다음 갈 곳을 고르는 곳은 이 함수 하나로(오늘 칸·일정·첫 화면·길 안내·AI)
+function planNextIdx(its, now = new Date()) {
+  const hm = now.getHours() * 60 + now.getMinutes(), tm = x => x.t && /^\d{1,2}:\d{2}/.test(x.t) ? +x.t.split(':')[0] * 60 + +x.t.split(':')[1] : null;
+  const last = its.reduce((a, x, j) => x.ok ? j : a, -1);
+  if (last >= 0) return its.findIndex((x, j) => j > last && !x.ok);   // 마지막으로 다녀온 곳 다음 차례(그 뒤가 없으면 남은 곳 없음)
+  if (!its.some(x => tm(x) != null)) return -1;   // 시각도 ✓도 없으면 앱이 짐작하지 않아요(판 -135)
+  const past = its.reduce((a, x, j) => tm(x) != null && tm(x) < hm ? j : a, -1);   // 시각이 지난 마지막 칸
+  const i = its.findIndex((x, j) => j > past && !x.ok); return i >= 0 ? i : its.findIndex(x => !x.ok);
 }
+function planNext(p, d) { return planNextIdx(planItems(p, d)); }
 // 판 -189 (사용자 '여행계획을 만들고 그 안에 장가계·오사카 넣어야지' → '고쳐'): 첫 화면 '여행 계획' 칸 하나에 다가오는·여행 중인 계획을 모두 한 줄씩
 function planHomeSection(skip, lead) {   // lead: 판 -423 첫 화면의 떠날 여행 큰 카드를 '여행 계획' 묶음 맨 위에   // skip: 지도 첫 화면 위 여행 카드에 이미 나온 계획(되풀이 안 함, 판 -362)
   const all = planAll(), up = all.filter(p => { const k = planToday(p); return p.id !== skip && (k == null || k < p.nd); })
@@ -17954,10 +17963,7 @@ function viewPlanOne(id) {
     const a = p.it.indexOf(x), b = p.it.indexOf(y); [p.it[a], p.it[b]] = [p.it[b], p.it[a]]; planMeMark(p, [x, y]); planSave(p); drawAll();
   }
   function nextIdx(d) {   // 여행 중 오늘: 지금 시각 다음 곳 · 판 -135: 시각도 ✓도 없으면 앱이 짐작하지 않아요(-1)
-    if (td !== d) return -1; const now = new Date(), hm = now.getHours() * 60 + now.getMinutes(), its = planItems(p, d);
-    let i = its.findIndex(x => !x.ok && x.t && (+x.t.split(':')[0] * 60 + +x.t.split(':')[1]) >= hm);
-    if (i < 0 && (its.some(x => x.ok) || its.some(x => x.t))) { const last = its.reduce((a, x, j) => x.ok ? j : a, -1); i = its.findIndex((x, j) => !x.ok && j > last); }
-    return i;
+    if (td !== d) return -1; return planNextIdx(planItems(p, d));   // 판 -553: planNext와 같은 함수 하나로
   }
   // 판 -135 (개선 지시서 7번): 오늘이면 일정 위에 '오늘' 칸 — 다음 갈 곳 · 출발 미팅(첫날) · 오늘 숙소 · 가이드 연락처 (등록된 것만, 없으면 없다고)
   function todayCard(d) {
