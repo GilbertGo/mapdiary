@@ -5647,12 +5647,12 @@ await test('추천 목록 · 붙여 넣은 이름 한꺼번에·중복·못 찾�
   await page.evaluate(() => { const b = [...document.querySelectorAll('.sheet-bg')].find(b => /추천 목록 가져오기/.test(b.textContent)); b.querySelector('details').open = true; const I = b.querySelectorAll('input[type=text]'), ta = b.querySelector('textarea');
     const set = (e, v) => { e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); };
     set(I[0], 'https://example.com/list'); set(I[1], '26 Osaka'); set(I[2], '민준'); set(ta, '이치란 도톤보리점\n구로몬 시장\nIchiran Dotonbori\n카페 시험\n교토 우동\n없는 가게 이름\n구로몬 시장'); });
-  const gt = await page.evaluate(() => [...document.querySelectorAll('.sheet-bg')].find(b => /추천 목록 가져오기/.test(b.textContent)).querySelector('.btn.primary').textContent);
+  const gt = await page.evaluate(() => [...document.querySelectorAll('.sheet-bg')].find(b => /추천 목록 가져오기/.test(b.textContent)).querySelector('.wl-go').textContent);
   ok(gt === '구글에서 찾아 6곳 담기', '같은 이름은 한 번만 셈: ' + gt);
-  await page.evaluate(() => [...document.querySelectorAll('.sheet-bg')].find(b => /추천 목록 가져오기/.test(b.textContent)).querySelector('.btn.primary').click()); await sleep(400);
+  await page.evaluate(() => [...document.querySelectorAll('.sheet-bg')].find(b => /추천 목록 가져오기/.test(b.textContent)).querySelector('.wl-go').click()); await sleep(400);
   ok(await page.evaluate(() => /구글 지도 목록 링크가 아니에요/.test(document.body.innerText) && !(__T.planAll()[0].wl || []).length), '구글 지도 링크가 아니면 안 됐어요 창 · 아무것도 안 바뀜');
   await page.evaluate(() => { [...document.querySelectorAll('.sheet-bg')].filter(b => /링크를 남기지 못했어요/.test(b.textContent)).forEach(b => b.remove());
-    const b = [...document.querySelectorAll('.sheet-bg')].find(b => /추천 목록 가져오기/.test(b.textContent)), I = b.querySelectorAll('input[type=text]'); I[0].value = 'https://maps.app.goo.gl/TestList1'; b.querySelector('.btn.primary').click(); });
+    const b = [...document.querySelectorAll('.sheet-bg')].find(b => /추천 목록 가져오기/.test(b.textContent)), I = b.querySelectorAll('input[type=text]'); I[0].value = 'https://maps.app.goo.gl/TestList1'; b.querySelector('.wl-go').click(); });
   await sleep(2200);
   const D = await page.evaluate(() => { const p = __T.planAll()[0], l = (p.wl || [])[0] || {}; return { l: [l.n, l.by, l.url, (l.miss || []).join('/'), l.rd], W: __T.wishAll(p).map(w => w.gid + ':' + (w.wl === l.id) + ':' + w.src).sort(), fail: /1곳은 못 담았어요/.test(document.body.innerText) && /이미 가볼 곳에 1곳/.test(document.body.innerText),
     nL: JSON.parse(localStorage.getItem('gListN') || '{}').n, nF: JSON.parse(localStorage.getItem('gFindN') || '{}').n || 0 }; });
@@ -5730,14 +5730,16 @@ await test('추천 목록 · 구글 저장 컬렉션 공유 링크 바로 읽기
   ok(JSON.stringify(P) === JSON.stringify({ t: '26 Osaka', cnt: 6, by: '민준', dup: 1, n: ['이치란 도톤보리점:111', '구로몬 시장:222', 'PIN', '카페 시험:333', 'Momo:444'], col: [true, false] }), '공유 페이지 읽기(이름·가게 번호·찍은 자리·만든 사람·항목 수): ' + JSON.stringify(P));
   await page.evaluate(() => { const b = [...document.querySelectorAll('.pn-days button')].find(x => /가볼 곳/.test(x.textContent)); b && b.click(); }); await sleep(600);
   await page.evaluate(() => document.querySelector('.wl-imp').click()); await sleep(300);
-  await page.evaluate(() => { const b = [...document.querySelectorAll('.sheet-bg')].find(b => /추천 목록 가져오기/.test(b.textContent)), I = b.querySelector('input[type=text]'); I.value = 'https://www.google.com/collections/s/list/srAbc/xyz'; [...b.querySelectorAll('button')].find(x => x.textContent === '링크에서 가져오기').click(); });
+  await page.evaluate(() => { const b = [...document.querySelectorAll('.sheet-bg')].find(b => /추천 목록 가져오기/.test(b.textContent)), I = b.querySelector('input[type=text]'); I.value = 'https://www.google.com/collections/s/list/srAbc/xyz'; [...b.querySelectorAll('button')].find(x => x.textContent === '링크에서 장소 읽기').click(); });
   await sleep(900);
-  const S = await page.evaluate(() => { const b = [...document.querySelectorAll('.sheet-bg')].find(b => /추천 목록 가져오기/.test(b.textContent)); const I = b.querySelectorAll('input[type=text]'); return { cnt: (b.querySelector('.wl-cnt') || {}).textContent, chips: b.querySelectorAll('.wl-chip').length, dup: /두 번 찍은 1곳/.test(b.textContent), warn: !!b.querySelector('.wl-warn'), nm: I[1].value, by: I[2].value, go: b.querySelector('.btn.primary').textContent }; });
-  ok(/목록에 적힌 장소 6곳/.test(S.cnt) && /공유 페이지에서 읽은 곳 5곳/.test(S.cnt) && S.chips === 5 && S.dup && !S.warn && S.nm === '26 Osaka' && S.by === '민준' && S.go === '구글에서 찾아 5곳 담기', '링크 붙여 넣고 읽기: ' + JSON.stringify(S));
-  await page.evaluate(() => [...document.querySelectorAll('.sheet-bg')].find(b => /추천 목록 가져오기/.test(b.textContent)).querySelector('.btn.primary').click()); await sleep(1800);
+  const S = await page.evaluate(() => { const b = [...document.querySelectorAll('.sheet-bg')].find(b => /추천 목록 가져오기/.test(b.textContent)); const I = b.querySelectorAll('input[type=text]'); return { cnt: (b.querySelector('.wl-cnt') || {}).textContent, chips: b.querySelectorAll('.wl-chip').length, dup: /두 번 찍은 1곳/.test(b.textContent), warn: !!b.querySelector('.wl-nms .wl-warn'), nm: I[1].value, by: I[2].value, go: [...b.querySelectorAll('.btn.primary')].find(x => /담기/.test(x.textContent)).textContent, lb: [...b.querySelectorAll('.btn.primary')].find(x => /장소 읽기/.test(x.textContent)).style.display }; });
+  ok(/목록에 적힌 장소 6곳/.test(S.cnt) && /공유 페이지에서 읽은 곳 5곳/.test(S.cnt) && S.chips === 5 && S.dup && !S.warn && S.nm === '26 Osaka' && S.by === '민준' && S.go === '구글에서 찾아 5곳 담기' && S.lb === 'none', '링크 붙여 넣고 읽기: ' + JSON.stringify(S));
+  await page.evaluate(() => [...[...document.querySelectorAll('.sheet-bg')].find(b => /추천 목록 가져오기/.test(b.textContent)).querySelectorAll('.btn.primary')].find(x => /담기/.test(x.textContent)).click()); await sleep(1800);
   const D = await page.evaluate(() => { const p = __T.planAll()[0], l = (p.wl || [])[0] || {}; return { W: __T.wishAll(p).map(w => (w.gid || 'pin') + ':' + (w.cid || '') + ':' + (w.wl === l.id)).sort(), l: [l.n, l.by, l.url, (l.miss || []).length, (l.chk || []).length], fail: /못 담았어요/.test(document.body.innerText), nL: JSON.parse(localStorage.getItem('gListN') || '{}').n }; });
   ok(D.W.join() === 'GA:111:true,GB:222:true,GC:333:true,GM:444:true,pin::true' && !D.fail, '가게 번호가 같은 지점만 담음(카페는 둘째 후보·Momo는 둘째 판) · 찍은 자리 한 곳: ' + JSON.stringify(D));
   ok(JSON.stringify(D.l) === JSON.stringify(['26 Osaka', '민준', 'https://www.google.com/collections/s/list/srAbc/xyz', 0, 0]) && n2 === 1 && D.nL === 5, '목록·확인할 곳 없음·둘째 판 한 번·찾기 5번: ' + JSON.stringify([D.l, n2, D.nL]));
+  const Q = await page.evaluate(() => { const c = __T.wlColParse('<meta property="og:title" content="Jisu&#39;s C++ list"><a href="/maps/place/McDonald&#39;s+Namba/data=!4m2!3m1!1s0x1:0xa">x</a><a href="/maps/place/Kura\\u0027s+Sushi/data=!4m2!3m1!1s0x1:0xb">y</a>'); return [c.title, ...c.places.map(q => q.n + ':' + q.cid)]; });
+  ok(JSON.stringify(Q) === JSON.stringify(["Jisu's C++ list", "McDonald's Namba:10", "Kura's Sushi:11"]), '작은따옴표 든 이름·제목도 읽음: ' + JSON.stringify(Q));
   noErr(page, '컬렉션 링크');
 });
 

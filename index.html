@@ -16800,6 +16800,8 @@ function gNameClean(n) { n = String(n || '').trim(); if (!/(chome|丁目|〒|\d{
   const r = out.join(' '); return r.length >= 2 ? r : c; }
 async function wishQuick(p, t, redraw) {
   const fr = wishSrcOf(t); let N = wishShareNames(t), at = null;
+  const col = (String(t || '').match(/https:\/\/(?:www\.)?google\.[a-z.]+\/collections\/s\/list\/[^\s"'<>]+/i) || [])[0];   // 판 -563 점검자: 구글 저장 컬렉션을 '공유 → MPD' 하면 바로 추천 목록 가져오기로
+  if (col) return wlSheet(p, redraw, { url: col, n: wlNameFromShare(t) });
   const gl = gLinkOf(t); let gI = null;
   if (gl && wlIsList(gl, t)) return wlSheet(p, redraw, { url: gl, n: wlNameFromShare(t) });   // 판 -563: 구글 지도 '목록'을 공유했으면 추천 목록 가져오기로
   if (gl) { if (planHttp()) toast('구글 지도 링크를 여는 중…'); gI = await gLinkInfo(gl); if (gI && wlIsList(gI.u)) return wlSheet(p, redraw, { url: gl, n: wlNameFromShare(t) }); if (gI) { if (Number.isFinite(gI.lat)) at = { lat: gI.lat, lng: gI.lng }; if (gI.n) N = [gNameClean(gI.n)]; } }
@@ -16849,7 +16851,7 @@ function wlFind(p, url, n) { const u = String(url || '').trim(), m = n && n !== 
 var WL_DEF = '추천 목록';
 function wlMembers(p, l) {   // 목록에 든 곳 → [{ s: 'wish'|'plan'|'done', w?, x? }] — 가볼 곳(w.wl) · 일정(x.wl 또는 그 목록이 담았던 구글 장소 번호)
   const out = [], G = new Set(l.g || []), seen = new Set();
-  const okG = new Map((p.it || []).filter(x => x.ok && x.gid).map(x => [x.gid, x.okT || 1]));   // 점검자 10: 보기만 하는 일행이 '나만' 일정으로 다녀왔으면 후보 대신 다녀옴으로 — 다녀온 뒤 다시 담은 곳(판 -554 '또 가기')은 후보 그대로
+  const okG = new Map((p.it || []).filter(x => x.ok && x.gid).map(x => [x.gid, x.okT || Infinity]));   // 점검자 10: 보기만 하는 일행이 '나만' 일정으로 다녀왔으면 후보 대신 다녀옴으로 — 다녀온 뒤 다시 담은 곳(판 -554 '또 가기')은 후보 그대로
   wishAll(p).forEach(w => { if (w.wl === l.id && !(w.gid && okG.get(w.gid) > (w.u || 0))) { out.push({ s: 'wish', w }); if (w.gid) seen.add(w.gid); } });
   (p.it || []).forEach(x => { if ((x.wl === l.id || (x.gid && G.has(x.gid))) && !(x.gid && seen.has(x.gid))) { out.push({ s: x.ok ? 'done' : 'plan', x }); if (x.gid) seen.add(x.gid); } });
   return out; }
@@ -16881,9 +16883,9 @@ async function wlReadShots(files, prog) {   // 목록 캡처 → { title, by, cn
 function wlIsCol(u) { return /^https:\/\/(www\.)?google\.[a-z.]+\/collections\/s\/list\//i.test(String(u || '').trim()) || /^https:\/\/(share\.google|g\.co)\//i.test(String(u || '').trim()); }
 function wlCid(hex) { try { return /^0x[0-9a-f]+$/i.test(hex || '') ? BigInt(hex).toString() : ''; } catch { return ''; } }
 function wlColParse(html) {   // 공유 페이지 글 → { title, cnt, places:[{n, cid, lat?, lng?}] } (페이지에 적힌 것만)
-  const h = String(html || '').replace(/\\u003d/gi, '=').replace(/\\u0026/gi, '&').replace(/\\u002f/gi, '/').replace(/\\\//g, '/').replace(/&amp;/g, '&');
+  const h = String(html || '').replace(/\\u003d/gi, '=').replace(/\\u0026/gi, '&').replace(/\\u002f/gi, '/').replace(/\\\//g, '/').replace(/&amp;/g, '&').replace(/&#0?39;|&#x27;|\\u0027/gi, "'");
   const dec = s => { try { return decodeURIComponent(String(s).replace(/\+/g, ' ')); } catch { return String(s).replace(/\+/g, ' '); } };
-  let dup = 0; const out = [], seen = new Set(), re = /(?:https?:\/\/(?:www\.)?google\.[a-z.]+)?\/maps\/(place|search)\/([^\/"'\s<>?#\\]+)(?:\/([^"'\s<>\\]*))?/g; let m;
+  let dup = 0; const out = [], seen = new Set(), re = /(?:https?:\/\/(?:www\.)?google\.[a-z.]+)?\/maps\/(place|search)\/([^\/"\s<>?#\\]+)(?:\/([^"'\s<>\\]*))?/g; let m;
   while ((m = re.exec(h))) {
     if (m[1] === 'place') { const d = m[3] || '', cm = /!1s(0x[0-9a-f]+):(0x[0-9a-f]+)/i.exec(d); if (!cm) continue;
       const cid = wlCid(cm[2]), n = dec(m[2]).replace(/\s+/g, ' ').trim().slice(0, 100); if (!cid || !n || seen.has('c' + cid)) continue; seen.add('c' + cid);
@@ -16892,11 +16894,11 @@ function wlColParse(html) {   // 공유 페이지 글 → { title, cnt, places:[
       if (a) { lat = +a[1]; lng = +a[2]; } else { const b = /(\d+)°\s*(\d+)'\s*([\d.]+)"\s*([NS])\s*(\d+)°\s*(\d+)'\s*([\d.]+)"\s*([EW])/i.exec(s); if (b) { lat = (+b[1] + b[2] / 60 + b[3] / 3600) * (/s/i.test(b[4]) ? -1 : 1); lng = (+b[5] + b[6] / 60 + b[7] / 3600) * (/w/i.test(b[8]) ? -1 : 1); } }
       if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) continue; const k = 'p' + lat.toFixed(6) + ',' + lng.toFixed(6); if (seen.has(k)) continue; seen.add(k); if (out.some(z => z.pin && dist(z.lat, z.lng, lat, lng) < 30)) { dup++; continue; }   // 같은 자리를 두 번 찍은 칸은 한 곳(26 Osaka: 교토역 앞 1m 차이 두 칸)
       out.push({ n: '', lat: +lat.toFixed(6), lng: +lng.toFixed(6), pin: 1 }); } }
-  const tm = /<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)["']/i.exec(h) || /<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:title["']/i.exec(h) || /<title>([^<]*)<\/title>/i.exec(h);
-  const title = tm ? dec(tm[1]).replace(/\s*[-–|·]\s*Google.*$/i, '').replace(/&#39;|&quot;/g, '').trim().slice(0, 60) : '';
+  const tm0 = /<meta[^>]+property=["']og:title["'][^>]+content=(?:"([^"]+)"|'([^']+)')/i.exec(h) || /<meta[^>]+content=(?:"([^"]+)"|'([^']+)')[^>]+property=["']og:title["']/i.exec(h), tt = /<title>([^<]*)<\/title>/i.exec(h), tm = tm0 ? [0, tm0[1] || tm0[2]] : tt;
+  const hd = t => String(t).replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#(\d+);/g, (_, d) => String.fromCharCode(+d)), title = tm ? hd(tm[1]).replace(/\s*[-–|·]\s*Google.*$/i, '').trim().slice(0, 60) : '';
   const cm = /(?:항목|장소)\s*(\d{1,4})\s*개/.exec(h) || /(\d{1,4})\s*(?:items?|places?)\s*(?:·|•|&middot;|<)/i.exec(h);   // '항목 90개 · 3개월 전'(한국어 페이지)·'90 items · …'
   const oa = /<div[^>]+role=["']img["'][^>]+aria-label=["']([^"'<>]{1,60})["']/i.exec(h), om = oa && (/^(.{1,30}?)\s*님과\s*공유됨$/.exec(oa[1]) || /^shared with\s+(.{1,30})$/i.exec(oa[1]));   // 만든 사람: 얼굴 그림 이름 'zisu님과 공유됨'·'Shared with …'일 때만 — 못 찾으면 비움
-  return { title: /^(google|구글|collections?|컬렉션|저장됨|saved)$/i.test(title) ? '' : title, cnt: cm ? +cm[1] : 0, by: om ? dec(om[1]).trim() : '', dup, places: out }; }
+  return { title: /^(google|구글|collections?|컬렉션|저장됨|saved)$/i.test(title) ? '' : title, cnt: cm ? +cm[1] : 0, by: om ? hd(om[1]).trim() : '', dup, places: out }; }
 async function wlColRead(u) {   // 공유 링크 → 페이지 받기(앱: 휴대폰이 직접 · 웹: 바로 → 글 읽어 주는 곳) → wlColParse
   let r = null; try { r = await planGetHtml(u); } catch (e) { const er = new Error('get'); er.why = navigator.onLine ? '구글 공유 페이지를 받지 못했어요' : '인터넷이 끊겨 있어요'; throw er; }
   const P = wlColParse(r.html); P.via = r.via; return P; }
@@ -16906,15 +16908,15 @@ async function wlLinkCheck(u) {   // 앱이면 링크를 열어 봄 → true(구
     if (!r || r.status >= 400) return false; return /google\.[a-z.]+\/maps|maps\.google\./i.test(String(r.url || u)); } catch { return navigator.onLine ? false : null; } }
 async function wlImport(p, l, P, prog, line) {   // 읽은 이름들 → 구글에서 하나씩(여행지 근처) → 담을 것 모으기(저장은 wlSave가 한 번에)
   const c = wishCenter(p), G = p.wishGone || {}, add = [], have = [], inP = [], gone = [], miss = [], tag = [], chk = []; let why = '', err = '';
-  let ok = 0; const again = [], hit = [];   // ok = 링크 속 가게 번호(CID)와 같은 가게로 확인한 수 · again = 둘째 판(체인점: 담은 곳들 가운데 15km 안 20곳까지 다시)
+  let ok = 0, pinN = wishAll(p).filter(w => /^wp_/.test(w.id)).length; const again = [], hit = [];   // ok = 링크 속 가게 번호(CID)와 같은 가게로 확인한 수 · again = 둘째 판(체인점: 담은 곳들 가운데 15km 안 20곳까지 다시)
   P = P.slice();
   for (let i = 0; ; i++) {
     if (i >= P.length && again.length && !why) { const H = hit.length ? hit : [c].filter(Boolean);   // 둘째 판: 첫 판에서 번호로 확인한 곳들의 가운데(중앙값) 15km 안 20곳까지 — 판 -563: 26 Osaka 88곳 중 84곳은 첫 판, Momo·미도리·꼼데가르송·하브스(체인점)는 둘째 판에서 찾았음
-      if (H.length) { const sl = H.map(z => z.lat).sort((a, b) => a - b), sn = H.map(z => z.lng).sort((a, b) => a - b); again.forEach(z => P.push(Object.assign({}, z, { re: 1, lat: sl[sl.length >> 1], lng: sn[sn.length >> 1], near: 1 }))); } else miss.push(...again.map(z => z.n)); again.length = 0; }
+      if (H.length) { const sl = H.map(z => z.lat).sort((a, b) => a - b), sn = H.map(z => z.lng).sort((a, b) => a - b); again.forEach(z => P.push(Object.assign({}, z, { re: 1, near: 1 }, Number.isFinite(z.lat) ? {} : { lat: sl[sl.length >> 1], lng: sn[sn.length >> 1] }))); } else miss.push(...again.map(z => z.n)); again.length = 0; }   // 링크에 그 가게 자리가 있으면 그 자리 둘레
     if (i >= P.length) break; const q = P[i]; prog && prog(i + 1, P.length); let L = [];
     if (q.pin) {   // 판 -563: 이름 없이 지도에 찍은 자리(목록의 좌표 칸) — 구글 찾기 없이 그 자리 그대로
       const id = 'wp_' + q.lat.toFixed(5) + '_' + q.lng.toFixed(5); if (G[id]) { gone.push('찍은 자리'); continue; } if (wishAll(p).some(w => w.id === id) || add.some(w => w.id === id)) { have.push('찍은 자리'); continue; }
-      add.push({ id, n: '목록에 찍힌 자리', lat: q.lat, lng: q.lng, k: 'spot', tn: '지도에 찍은 자리', src: 'list', fr: '구글 공유 목록', u: Date.now(), by: String(trName() || '').trim() || '', wl: l.id, wln: String(l.n || '').slice(0, 40), ...(l.by ? { wlb: String(l.by).slice(0, 20) } : {}) }); line && line(`☆ 찍은 자리 ${q.lat.toFixed(4)}, ${q.lng.toFixed(4)}`); continue; }
+      add.push({ id, n: `목록에 찍힌 자리 ${++pinN}`, lat: q.lat, lng: q.lng, k: 'spot', tn: '지도에 찍은 자리', src: 'list', fr: '구글 공유 목록', u: Date.now(), by: String(trName() || '').trim() || '', wl: l.id, wln: String(l.n || '').slice(0, 40), ...(l.by ? { wlb: String(l.by).slice(0, 20) } : {}) }); line && line(`☆ 찍은 자리 ${q.lat.toFixed(4)}, ${q.lng.toFixed(4)}`); continue; }
     const bc = Number.isFinite(q.lat) ? { lat: q.lat, lng: q.lng } : c;
     try { const b = { textQuery: q.n + (bc ? '' : ' ' + (planDestName(p) || '')), languageCode: 'ko', pageSize: q.re ? 20 : q.cid ? 5 : 3 }; if (bc) b.locationBias = { circle: { center: { latitude: bc.lat, longitude: bc.lng }, radius: q.near ? 15000 : q.lat ? 2000 : 50000 } }; L = await gFind(b, false, ['gListN', WL_DAY]); }
     catch (e) { const rest = P.slice(i).map(z => z.n || '찍은 자리'); why = e && e.message === 'cap' ? 'cap' : !navigator.onLine ? 'net' : 'err'; err = String(e && e.message || e).slice(0, 120); miss.push(...rest); break; }   // 점검자 6: 열쇠 거부 같은 오류는 첫 번에 멈추고 까닭을 그대로
@@ -16938,7 +16940,7 @@ function wlSave(p, l, ws, tag) {   // 목록 + 담을 곳을 한 번에 저장 �
   planSave(p); const q = planGet(p.id); if (q && wlOf(q, l.id) && ws.every(w => wishAll(q).some(z => z.id === w.id))) { Object.assign(p, q); return true; }
   [p.wish, p.wishGone, p.wl] = JSON.parse(b4); return false; }
 function wlReport(p, l, r, n) {   // 가져오기 결과 알림(못 찾은 이름·확인할 곳)
-  const parts = [r.add.length ? `새로 ${r.add.length}곳` : '', r.have.length ? `이미 가볼 곳에 ${r.have.length}곳` : '', r.inP.length ? `이미 일정에 ${r.inP.length}곳` : '', r.gone.length ? `전에 뺀 ${r.gone.length}곳은 다시 안 담음` : '', r.ok ? `가게 번호로 확인 ${r.ok}곳` : ''].filter(Boolean).join(' · ');
+  const parts = [r.add.length ? `새로 ${r.add.length}곳` : '', r.have.length ? `이미 가볼 곳에 ${r.have.length}곳` : '', r.inP.length ? `이미 일정에 ${r.inP.length}곳` : '', r.gone.length ? `전에 뺀 ${r.gone.length}곳은 다시 안 담음` : '', r.ok ? `정확히 같은 가게 ${r.ok}곳` : ''].filter(Boolean).join(' · ');
   if (r.miss.length) return failSheet(`${r.miss.length}곳은 못 담았어요${parts ? ` (${parts})` : ''}`, r.why === 'cap' ? `오늘 목록 가져오기로 찾을 수 있는 수(${WL_DAY}번)를 다 썼어요` : r.why === 'net' ? '인터넷이 끊겨 있어요' : r.why === 'err' ? `구글 장소 찾기가 거절했어요: ${r.err}` : `구글에서 여행지 근처로 찾지 못했어요: ${r.miss.slice(0, 6).join(', ')}${r.miss.length > 6 ? ' …' : ''}`,
     r.why ? [`가볼 곳 › '${l.n}' 줄의 '못 찾은 이름 › 다시 찾기'로 남은 이름만 다시 찾아요${r.why === 'cap' ? ' (내일)' : ''}`, '그래도 안 되면 알려 주세요 (오류 기록은 저절로 보내요)'] : ['가볼 곳 › 목록 줄의 \'못 찾은 이름\'에서 이름을 고쳐 다시 찾을 수 있어요', '구글 지도 앱에서 그 장소를 열고 공유 → MPD로 하나씩 넣을 수도 있어요']);
   toast(n ? `📥 '${l.n}' · ${parts || '담을 새 곳이 없었어요'}${r.chk.length ? ` · 이름이 달라 확인할 곳 ${r.chk.length}` : ''}` : `📥 '${l.n}' 목록 링크를 남겼어요`); }
@@ -16966,10 +16968,12 @@ function wlSheet(p, done, pre) {   // 📥 추천 목록 가져오기 (pre = { u
   const url = inp('구글 지도 목록 링크 (있으면 붙여 넣기)', (pre && pre.url) || (l0 && l0.url) || ''), nm = inp('목록 이름 (예: 26 Osaka)', (l0 && l0.n) || (pre && pre.n) || ''), by = inp('누가 추천했나요 (예: 민준)', (l0 && l0.by) || '');
   const file = el('input', { type: 'file', accept: 'image/*', multiple: true, style: 'display:none' }), st = el('div', { class: 'wl-st' }), names = el('div', { class: 'wl-nms' }), out = el('div', { class: 'gf-list' });
   const ta = el('textarea', { rows: 5, placeholder: '캡처 대신 이름을 한 줄에 하나씩 붙여 넣어도 돼요', style: 'width:100%;box-sizing:border-box;font:inherit;font-size:15px;border:1px solid #D1D6DB;border-radius:12px;padding:10px' });
-  let R = null, busy = 0; const P = () => { const A = R ? R.places.slice() : [], pc = wlColParse(ta.value).places; (pc.length ? pc : wlPasteList(ta.value)).forEach(q => { if (!A.some(z => (q.cid && z.cid === q.cid) || (q.pin ? z.pin && z.lat === q.lat && z.lng === q.lng : !z.pin && gNm(z.n) === gNm(q.n)))) A.push(q); }); return A; };   // 판 -563: 붙여 넣은 글에 구글 지도 링크가 있으면 링크로
-  const go = el('button', { class: 'btn primary full', style: 'height:52px;font-size:16.5px', text: '구글에서 찾아 담기' });
+  let R = null, busy = 0, more = null; const P = () => { const A = R ? R.places.slice() : [], pc = wlColParse(ta.value).places; (pc.length ? pc : wlPasteList(ta.value)).forEach(q => { if (!A.some(z => (q.cid && z.cid === q.cid) || (q.pin ? z.pin && z.lat === q.lat && z.lng === q.lng : !z.pin && gNm(z.n) === gNm(q.n)))) A.push(q); }); return A; };   // 판 -563: 붙여 넣은 글에 구글 지도 링크가 있으면 링크로
+  const go = el('button', { class: 'btn primary full wl-go', style: 'height:52px;font-size:16.5px', text: '구글에서 찾아 담기' });
   const shotB = el('button', { class: 'btn line full', style: 'height:50px', text: '📷 목록 화면 캡처 고르기', onclick: () => file.click() });
-  const paintNames = () => { const L = P(); go.textContent = L.length ? `구글에서 찾아 ${L.length}곳 담기` : '목록 링크만 남기기'; go.style.display = L.length || url.value.trim() ? '' : 'none';
+  const paintNames = () => { const L = P(), u0 = url.value.trim(); linkB.style.display = wlIsCol(u0) && !(R && R.col && R.u === u0) ? '' : 'none';
+    note.textContent = u0 && wlUrlOk(u0) && !wlIsCol(u0) ? '구글 지도 앱의 목록 링크는 장소를 바로 못 읽어요 · 아래 캡처로 가져와요 (링크는 목록에 남겨요)' : ''; note.style.display = note.textContent ? '' : 'none';
+    go.textContent = L.length ? `구글에서 찾아 ${L.length}곳 담기` : '목록 링크만 남기기'; go.style.display = L.length || url.value.trim() ? '' : 'none';
     if (!R) return names.replaceChildren();
     const src = R.col ? '공유 페이지에서 읽은 곳' : '캡처에서 읽은 이름';
     names.replaceChildren(...[el('div', { class: 'wl-cnt' }, R.cnt ? `목록에 적힌 장소 ${R.cnt}곳 · ` : '', `${src} ${R.places.length}곳`),
@@ -16977,14 +16981,14 @@ function wlSheet(p, done, pre) {   // 📥 추천 목록 가져오기 (pre = { u
       R.cnt && R.cnt > R.places.length + (R.dup || 0) ? el('div', { class: 'wl-warn', text: R.col ? `${R.cnt - R.places.length - (R.dup || 0)}곳은 공유 페이지에 안 보였어요 · 목록 화면 캡처로 더할 수 있어요` : `${R.cnt - R.places.length}곳은 캡처에서 못 읽었어요 · 목록을 끝까지 내려 캡처했는지 봐 주세요 (겹쳐 찍어도 돼요)` }) : null,
       R.bad ? el('div', { class: 'wl-warn', text: `열리지 않는 캡처 ${R.bad}장은 뺐어요` }) : null,
       el('div', { class: 'wl-chips' }, ...R.places.map((q, i) => el('button', { class: 'wl-chip', title: '누르면 빼요', onclick: () => { R.places.splice(i, 1); paintNames(); } }, q.pin ? '📍 찍은 자리' : q.n, el('i', { text: '✕' })))),
-      el('div', { class: 'gf-how', text: R.col ? '뺄 곳은 눌러서 빼요 · 위치·종류는 구글 장소 찾기로 받고, 링크 속 가게 번호와 같은 가게만 담아요' : '잘못 읽은 이름은 눌러서 빼요 · 화면에 적힌 것만 읽어요(지어내지 않아요)' })].filter(Boolean)); };
-  const colRead = async () => { const u = url.value.trim(); if (!u || busy || (R && R.col && R.u === u)) return; if (!wlUrlOk(u)) return paintNames(); busy = 1; linkB.disabled = true; linkB.textContent = '공유 페이지 읽는 중…';   // 판 -563: 링크를 붙여 넣으면 바로 읽음
+      el('div', { class: 'gf-how', text: R.col ? '뺄 곳은 눌러서 빼요 · 위치·종류는 구글에서 받고, 링크와 정확히 같은 가게만 담아요' : '잘못 읽은 이름은 눌러서 빼요 · 화면에 적힌 것만 읽어요(지어내지 않아요)' })].filter(Boolean)); };
+  const colRead = async () => { const u = url.value.trim(); if (!u || busy || (R && R.col && R.u === u)) return; if (!wlIsCol(u)) { more.open = true; return paintNames(); } busy = 1; linkB.disabled = true; linkB.textContent = '공유 페이지 읽는 중…';   // 판 -563: 링크를 붙여 넣으면 바로 읽음 · 구글 지도 앱 목록 링크는 못 읽음 → 창 대신 한 줄 안내 + 캡처 칸 열기
     try { const c = await wlColRead(u);
       if (!c.places.length) failSheet('이 링크에서 장소를 못 읽었어요', c.via === 'app' || c.via === 'web' ? '구글 지도 앱의 목록 링크는 장소가 페이지에 안 실려 와요 (구글 저장 컬렉션 링크만 읽혀요)' : '구글 공유 페이지를 이 휴대폰에서 바로 열지 못했어요', ['구글 저장 컬렉션(google.com/collections/…) 링크면 MPD 앱에서 다시 해 주세요', '아래 \'목록 화면 캡처\'로 가져올 수 있어요']);
       else { R = { col: 1, u, title: c.title, cnt: c.cnt, by: c.by, dup: c.dup, bad: 0, places: c.places }; if (!nm.value.trim() && c.title) nm.value = c.title; if (!by.value.trim() && c.by) by.value = c.by; } }
     catch (e) { failSheet('공유 링크를 읽지 못했어요', (e && e.why) || '구글 공유 페이지를 받지 못했어요', ['링크가 끝까지 복사됐는지 봐 주세요', '아래 \'목록 화면 캡처\'로 가져올 수 있어요', '그래도 안 되면 알려 주세요 (오류 기록은 저절로 보내요)']); window.mpdErr && window.mpdErr('공유 목록 못 읽음: ' + String(u).split('?')[0].slice(0, 90)); }
-    busy = 0; linkB.disabled = false; linkB.textContent = '링크에서 가져오기'; paintNames(); };
-  const linkB = el('button', { class: 'btn line', style: 'flex:none;height:46px;padding:0 14px', text: '링크에서 가져오기', onclick: colRead });
+    busy = 0; linkB.disabled = false; linkB.textContent = '링크에서 장소 읽기'; paintNames(); };
+  const linkB = el('button', { class: 'btn primary full', style: 'height:48px', text: '링크에서 장소 읽기', onclick: colRead }), note = el('div', { class: 'wl-warn', style: 'display:none' });
   file.onchange = async () => { const F = [...file.files]; file.value = ''; if (!F.length || busy) return; busy = 1; shotB.disabled = true;
     try { const r = await wlReadShots(F, (i, n) => { shotB.textContent = `캡처 읽는 중 ${i}/${n}…`; });
       if (!r.places.length) failSheet('캡처에서 장소 이름을 못 읽었어요', r.bad === F.length ? '고른 사진을 열 수 없었어요' : '구글 지도 목록 화면이 아니거나 글자가 잘 안 보여요', ['구글 지도 앱에서 목록을 열고, 장소 이름이 보이게 캡처해 주세요', '이름을 아래 칸에 붙여 넣어도 돼요']);
@@ -16997,7 +17001,7 @@ function wlSheet(p, done, pre) {   // 📥 추천 목록 가져오기 (pre = { u
     if (!n && !L.length) return toast('목록 링크나 캡처·이름을 넣어 주세요');
     if (u && !wlUrlOk(u)) return failSheet('목록 링크를 남기지 못했어요', '구글 지도 목록 링크가 아니에요 (https://maps.app.goo.gl/… 같은 주소)', ['구글 지도 앱에서 목록을 열고 공유 → 링크 복사로 받은 주소를 붙여 넣어 주세요', '링크 없이 캡처만 넣어도 돼요']);
     busy = 1; go.disabled = true;
-    if (u && !(R && R.col && R.u === u)) { go.textContent = '목록 링크 확인하는 중…'; const ok = await wlLinkCheck(u); if (ok === false) { busy = 0; go.disabled = false; paintNames(); return failSheet('목록 링크를 열 수 없어요', '목록이 지워졌거나, 만든 사람이 공유를 껐거나, 링크가 잘렸을 수 있어요', ['추천한 분께 링크를 다시 받아 주세요', '링크 칸을 비우고 캡처만으로 가져올 수도 있어요']); } }
+    if (u && !wlIsCol(u) && !(R && R.col && R.u === u)) { go.textContent = '목록 링크 확인하는 중…'; const ok = await wlLinkCheck(u); if (ok === false) { busy = 0; go.disabled = false; paintNames(); return failSheet('목록 링크를 열 수 없어요', '목록이 지워졌거나, 만든 사람이 공유를 껐거나, 링크가 잘렸을 수 있어요', ['추천한 분께 링크를 다시 받아 주세요', '링크 칸을 비우고 캡처만으로 가져올 수도 있어요']); } }
     const l = Object.assign({ id: 'wl' + Date.now().toString(36), at: Date.now(), g: [] }, JSON.parse(JSON.stringify(wlFind(p, u, n) || {}))); l.n = n.slice(0, 60);   // 점검자 8: 복사본을 고침(저장이 안 되면 그대로)
     l.by = by.value.trim().slice(0, 30); if (u) l.url = u; l.g = (l.g || []).slice(); if (R && R.cnt) l.cnt = R.cnt; if (L.length) l.rd = (l.rd || 0) + L.length; out.replaceChildren();
     const r = await wlRun(p, l, L, (i, k) => { go.textContent = `찾는 중 ${i}/${k}…`; }, t => out.prepend(el('div', { class: 'gf-s', text: t })));
@@ -17006,12 +17010,12 @@ function wlSheet(p, done, pre) {   // 📥 추천 목록 가져오기 (pre = { u
   url.placeholder = '구글 공유 목록 링크 붙여 넣기'; nm.placeholder = '목록 이름 (예: 26 Osaka)'; by.placeholder = '누가 추천했나요 (예: 민준)';
   const bg = labSheet('추천 목록 가져오기',
     el('div', { class: 'sub', style: 'font-size:13.5px;line-height:1.55', text: '지인이 보낸 구글 목록 링크를 붙여 넣으면 장소를 한꺼번에 가볼 곳에 담아요.' }),
-    el('div', { class: 'row', style: 'gap:8px;align-items:center' }, url, linkB), names,
-    el('details', { class: 'wl-more' }, el('summary', { text: '링크가 안 읽히면 · 캡처·이름 붙여 넣기' }),
+    url, linkB, note, names,
+    more = el('details', { class: 'wl-more' }, el('summary', { text: '링크가 안 읽히면 · 캡처·이름 붙여 넣기' }),
       el('ol', { class: 'wl-how' }, el('li', { text: '구글 지도 앱에서 받은 목록을 열어요' }), el('li', { text: '목록을 끝까지 내리며 캡처해요 (겹쳐도 돼요)' }), el('li', { text: '캡처를 한꺼번에 골라요' })), shotB, file, ta),
     el('div', { class: 'wl-who' }, nm, by),
     go, out, el('div', { class: 'row', style: 'justify-content:flex-end' }, el('span', { class: 'g-txt', text: 'Google Maps' })));
-  if (pre && pre.url && wlUrlOk(pre.url)) setTimeout(colRead, 30);
+  if (pre && pre.url && wlIsCol(pre.url)) setTimeout(colRead, 30);
   paintNames(); return bg; }
 function wlPasteList(t) { const S = new Set(); return String(t || '').replace(/https?:\/\/\S+/g, '\n').split('\n').map(s => s.replace(/^\s*(?:\d{1,3}[.)]\s*|[-•*▶■◆●☆★✔✓·]\s*)+/, '').replace(/\s+/g, ' ').trim())
   .filter(s => s.length >= 2 && s.length <= 60 && !S.has(gNm(s)) && S.add(gNm(s))).slice(0, 300).map(n => ({ n, t: '', note: '' })); }
@@ -17092,7 +17096,7 @@ function planWishView(p, o) {   // o: { redraw(), focus(w), canEdit }
   const td = planToday(p), inTrip = wishInTrip(p), LS = wlAll(p);
   // 판 -563: 목록에서 일정에 넣은 곳·다녀온 곳도 같이(상태 셋: 가볼 곳 후보 / n일차 일정 / ✓ 다녀옴) · 일정에 넣으면 그 칸에 목록 이름(x.wl)
   const listed = []; { const seen = new Set(); LS.forEach(l => wlMembers(p, l).forEach(it => { if (it.s !== 'wish' && !seen.has(it.x.id) && Number.isFinite(it.x.lat)) { seen.add(it.x.id); listed.push(it); } })); }
-  const okG = new Map((p.it || []).filter(x => x.ok && x.gid).map(x => [x.gid, x.okT || 1])), ALL = L0.filter(w => !(w.gid && okG.get(w.gid) > (w.u || 0))).map(w => ({ s: 'wish', w })).concat(listed);
+  const okG = new Map((p.it || []).filter(x => x.ok && x.gid).map(x => [x.gid, x.okT || Infinity])), ALL = L0.filter(w => !(w.gid && okG.get(w.gid) > (w.u || 0))).map(w => ({ s: 'wish', w })).concat(listed);
   if (WU.mode == null && ALL.length) WU.mode = inTrip ? 'near' : 'day'; if (WU.rg == null) WU.rg = 0; if (WU.cat == null) WU.cat = 'all'; if (WU.nd == null) WU.nd = 1;   // 보기는 담긴 곳이 생긴 뒤에 정함(여행 중이면 내 둘레)
   const near = WU.mode === 'near', of = it => it.w || it.x;
   const row = (it, base) => { const z = of(it), w = it.w, nb = w ? wishNear(p, w) : null, th = el('div', { class: 'gf-th pw-th' }), m = base ? dist(base.lat, base.lng, z.lat, z.lng) : null;
