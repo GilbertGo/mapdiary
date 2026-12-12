@@ -2845,10 +2845,11 @@ await test('여행 중 일정 칸에 실제 기록 · 다녀옴 시각 · 계획
   ok(r.ex && r.ex.length === 1 && Math.abs(r.ex[0][0] - 34.6668) < 0.001, '계획에 없던 곳 하나(숙소·지나간 곳 빼고): ' + JSON.stringify(r.ex));
   ok(r.past && !r.pastE && !r.e, '지도 회색은 다녀온 곳만 · 옆을 지나가기만 한 곳은 아님: ' + JSON.stringify([r.past, r.pastE, r.e]));
   await page.goto(BASE + '?plan=1&p=pl_act'); await sleep(2500);
-  const v = await page.evaluate(() => ({ legBefore: (() => { const ex = document.querySelector('.tv-tl > .tv-ex'); const pv = ex && ex.previousElementSibling; return pv ? pv.className : ''; })(), done: [...document.querySelectorAll('.tv-it:not(.tv-ex) .tv-done')].map(e => e.textContent), ex: [...document.querySelectorAll('.tv-ex')].map(e => e.textContent), act: (document.querySelector('.tv-act') || {}).textContent || '',
+  const v = await page.evaluate(() => ({ legBefore: (() => { const ex = document.querySelector('.tv-tl > .tv-ex'); const pv = ex && ex.previousElementSibling; return pv ? pv.className : ''; })(), legAfter: (() => { const ex = document.querySelector('.tv-tl > .tv-ex'); const nx = ex && ex.nextElementSibling; return nx ? nx.className + '|' + (nx.nextElementSibling ? nx.nextElementSibling.textContent.slice(0, 60) : '') : ''; })(), done: [...document.querySelectorAll('.tv-it:not(.tv-ex) .tv-done')].map(e => e.textContent), ex: [...document.querySelectorAll('.tv-ex')].map(e => e.textContent), act: (document.querySelector('.tv-act') || {}).textContent || '',
     order: [...document.querySelectorAll('.tv-tl > .tv-it, .tv-tl > .tv-ex')].map(e => e.classList.contains('tv-ex') ? 'EX' : (e.querySelector('.tv-n') || {}).textContent), plan: (document.body.innerText.match(/계획 07:15/) || [])[0] || '' }));
   ok(v.done.length === 2 && /07:41/.test(v.done[0]) && /11:48 ~ 12:34/.test(v.done[1]), '일정 칸에 다녀옴 시각 둘: ' + JSON.stringify(v.done));
   ok(v.ex.length === 1 && /이름 남기기/.test(v.ex[0]) && /다녀옴 09:05/.test(v.ex[0]) && !/계획에 없던/.test(v.ex[0]), '들른 곳 칸은 다른 칸과 같은 모양(판 -566): ' + JSON.stringify(v.ex));
+  ok(/tv-it/.test(v.legBefore) && !/tv-it/.test(v.legAfter.split('|')[0]) && /신파치/.test(v.legAfter), '들른 곳은 앞 일정 칸 바로 뒤, 길 줄은 다음 계획 장소 바로 위(판 -566): ' + v.legBefore + ' / ' + v.legAfter);
   ok(JSON.stringify(v.order.slice(0, 3)) === JSON.stringify(['이치란 도톤보리점 별관', 'EX', '신파치 식당 센니치마에']), '계획에 없던 곳은 시각 차례(이치란 뒤): ' + JSON.stringify(v.order));
   ok(/다녀온 곳 3/.test(v.act) && !/계획에 없던/.test(v.act) && v.plan, '맨 위 한 줄(들른 곳도 다녀온 곳으로 셈, 판 -566)·계획 시각: ' + JSON.stringify(v));
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT, fullPage: true });
