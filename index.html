@@ -736,6 +736,11 @@ html.tv-page .tv-hin h1{color:#fff}
 .tv-it.on .tv-tm{color:#1D9EC0}
 .tv-it .tv-nx{display:inline-block;font-size:11px;font-weight:800;color:#fff;background:#1D9EC0;border-radius:10px;padding:1px 8px;margin-bottom:3px}
 .tv-it.ok{opacity:.55}
+.tv-done{display:inline-block;margin-top:6px;padding:3px 10px;border-radius:12px;background:#E8F7EE;color:#0E8A4A;font-weight:700;font-size:13px}
+.tv-it.seen .tv-pn span{background:#AEB8C2!important}
+.tv-ex{position:relative;display:flex;gap:6px;margin:4px 0}.tv-ex .tv-pn{width:34px;flex:none;display:flex;justify-content:center;padding-top:14px;position:relative;z-index:1}.tv-ex .tv-pn span{min-width:24px;height:24px;border-radius:12px;background:#fff;border:2px dashed #1D9EC0;color:#1D9EC0;font:800 14px/20px Pretendard,sans-serif;display:inline-flex;align-items:center;justify-content:center;box-shadow:0 0 0 3px #F5F6F8}
+.tv-exb{flex:1;min-width:0;border:2px dashed #1D9EC0;background:#F0F9FC;border-radius:16px;padding:12px 14px}.tv-exb b{font-size:15px;color:#0B6E88}
+.pl-exp{width:26px;height:26px;border-radius:50%;background:#fff;border:2px dashed #1D9EC0;color:#1D9EC0;font:800 15px/22px Pretendard,sans-serif;text-align:center;box-shadow:0 1px 4px rgba(0,0,0,.3)}
 .tv-it .tv-n{display:block;width:100%;text-align:left;background:none;border:none;padding:0;color:#191F28;font:600 15.5px/1.4 Pretendard,sans-serif;letter-spacing:-.2px;cursor:pointer}
 .tv-it .tv-m{font-size:12.5px;color:#6B7684;margin-top:2px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-wrap}
 .tv-it .tv-x{font-size:12px;color:#147FA0;font-weight:700;margin-top:3px}
@@ -4850,9 +4855,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.12.12-564-nomovesum';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.12.12-565-planactual';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "여행 계획 하루 요약 줄에서 이동 시간 합을 뺐어요 · 구간마다 이동 시간은 그대로 보여요";
+const UI_NOTES = "여행 중 일정 칸에 실제 기록이 붙어요 (다녀옴 시각) · 계획에 없이 머문 곳이 시각 차례에 보여요 · 이름은 구글 목록에서 고를 때만 · 지도에 실제 다닌 길과 계획에 없던 곳";
 // 판 -531: 쓰는 사람에게 띄울 큰 변화 한 줄(새 기능·화면이 크게 바뀜일 때만). 비우면 새 판 창을 안 띄움 — 작은 고침·개발 이야기는 여기 쓰지 말 것
 const UI_BIG = '';
 window.MPD_VER = UI_VER;
@@ -10937,7 +10942,8 @@ function planOfRec(id) {
   return null;
 }
 function planRealSegs(p, d) {
-  const aid = ls.get('planAlbum:' + p.id, ''), a = aid && albumGet(aid); if (!a) return [];
+  const aid = ls.get('planAlbum:' + p.id, ''), a0 = aid && albumGet(aid), ds = a0 ? [...(a0.days || [])] : []; if (planOn(p, d)) planActRecs(p, d).forEach(id => { if (!ds.includes(id)) ds.push(id); });   // 판 -565: 여행 중엔 아직 여행에 안 붙은 지금 기록도
+  const a = ds.length ? { days: ds } : null; if (!a) return [];
   const s = planDate(p, d); if (!s) return []; const t0 = +s, t1 = t0 + 864e5, out = [];
   a.days.forEach(id => { const tr = ls.get('track:' + id, []); if (!Array.isArray(tr)) return; let sg = [];
     tr.forEach(q => { if (q[2] >= t0 && q[2] < t1) { if (q[5] === 1 && sg.length > 1) { out.push(sg); sg = []; } sg.push([q[0], q[1]]); } });
@@ -10980,6 +10986,68 @@ function planRealRecs(p, d) {
   const a = albumGet(ls.get('planAlbum:' + p.id, '')) || albumsLoad().find(x => { try { const q = albumPlan(x); return q && q.id === p.id; } catch { return false; } });
   return a ? (a.days || []).filter(id => !isGone(id) && recPlanDay(id, p) === d) : [];
 }
+// 판 -565 (사용자 '여행 계획을 여행일정으로 업데이트 왜 잘 안되? · 구글 맵 자료로만' → 시안 '해봐'): 여행 중(오늘·지난 날) 계획 칸에 실제 기록을 붙여 보여 주기만
+//   — 기록 길이 그 장소 둘레에 5분 넘게 머물렀으면 '✓ 다녀옴 시각~시각'(계획 자료는 안 바꿈, 저장되는 ✓는 손으로만), 계획에 없이 10분 넘게 머문 곳은 시각 차례에 '계획에 없던 곳' 칸
+//   이름·사진은 계획에 넣은 구글 장소 그대로, 계획에 없던 곳 이름은 짐작하지 않고 사람이 구글 목록에서 고를 때만(판 -524·-559)
+function planOn(p, d) { const k = p ? planToday(p) : null; return !GV && k != null && k >= 0 && k < (p.nd || 1) && d <= k; }
+function planActRecs(p, d) {
+  const ids = planRealRecs(p, d), k = planToday(p);
+  if (d === k) { const w = ls.get('walkNow', null); if (w && !isGone(w) && !ids.includes(w)) { const q = planOfRec(w); if (q && q.id === p.id && [k, null, undefined].includes(recPlanDay(w, p))) ids.push(w); } }
+  return ids;
+}
+var PLAN_ACT = {}, PLAN_ACT_MIN = 5 * 60000, PLAN_ACT_EX = 10 * 60000;
+function planActR(x) { return x.k === 'fly' ? 2000 : x.k === 'move' ? 500 : x.ap || x.near ? 500 : 200; }
+function planAct(p, d) {
+  if (!p || !planOn(p, d)) return null;
+  { const c0 = PLAN_ACT[p.id + ':' + d]; if (c0 && Date.now() - c0.at < 3000 && c0.u === (p.u || 0)) return c0.v; }   // 한 번 그릴 때 여러 번 불려서 3초 기억
+  const ids = planActRecs(p, d), s = planDate(p, d); if (!ids.length || !s) return { ids, seen: new Map(), ex: [], pts: 0 };
+  const key = p.id + ':' + d, sig = ids.map(id => id + '=' + String(localStorage.getItem('track:' + id) || '').length + '/' + String(localStorage.getItem('walkSpots:' + id) || '').length).join(',') + ':' + (p.u || 0) + ':' + ls.get('stayPlanAsk:' + p.id, []).length, c = PLAN_ACT[key];
+  if (c && c.sig === sig) { c.at = Date.now(); c.u = p.u || 0; return c.v; }   // 길·들른 곳이 그대로면 다시 안 셈(길을 풀기 전에 글자 수로 견줌)
+  const t0 = +s, t1 = t0 + 864e5, P = [], spots = [], span = {};
+  for (const id of ids) { const tr = trackLoad(id); if (tr.length) span[id] = [tr[0][2], tr[tr.length - 1][2]];
+    tr.forEach(q => { if (q && Number.isFinite(q[0]) && q[2] >= t0 && q[2] < t1 && !q[6]) P.push(q); });
+    (ls.get('walkSpots:' + id, []) || []).forEach(sp => { if (sp && sp.k === 'stay' && Number.isFinite(+sp.lat) && sp.ts >= t0 - 36e5 && sp.ts < t1) spots.push(Object.assign({ w: id }, sp, { lat: +sp.lat, lng: +sp.lng, te: sp.te || sp.ts })); }); }
+  P.sort((a, b) => a[2] - b[2]);
+  // 머문 곳 = 80m 안에 이어진 점(점 사이 시간은 안 봄 — 기록은 15m 안이면 점을 안 남겨 오래 머물러도 점이 둘뿐일 수 있음, 지나가기만 하면 80m를 금방 벗어남)
+  const W = [];
+  { let i = 0; while (i < P.length) { let la = P[i][0], ln = P[i][1], n = 1, j = i + 1;
+      while (j < P.length && dist(la, ln, P[j][0], P[j][1]) <= 80) { la = (la * n + P[j][0]) / (n + 1); ln = (ln * n + P[j][1]) / (n + 1); n++; j++; }
+      if (P[j - 1][2] - P[i][2] >= PLAN_ACT_MIN) { const ts = P[i][2], w = ids.find(id => span[id] && span[id][0] <= ts && span[id][1] >= ts) || ids[0];
+        W.push({ lat: +la.toFixed(6), lng: +ln.toFixed(6), ts, te: P[j - 1][2], w, n: '' }); i = j; } else i++; } }
+  spots.filter(z => z.te - z.ts >= PLAN_ACT_MIN).forEach(z => W.push({ lat: z.lat, lng: z.lng, ts: z.ts, te: z.te, w: z.w, n: z.un ? z.n : '', sp: 1 }));
+  const its = planItems(p, d).filter(x => Number.isFinite(x.lat) && Number.isFinite(x.lng) && x.k !== 'stay'), seen = new Map();
+  for (const x of its) { const R = planActR(x); let best = null;
+    for (const z of W) if (dist(z.lat, z.lng, x.lat, x.lng) <= R && (!best || z.te - z.ts > best.te - best.ts)) best = z;
+    if (best) seen.set(planSeenK(x), { ts: best.ts, te: best.te }); }
+  // 계획에 없던 곳: 10분 넘게 머문 곳 중 계획 장소(어느 날이든) 둘레·숙소·아침 숙소 자리·'아니요' 한 곳 빼고
+  const C = [], put = z => { const o = C.find(c => dist(c.lat, c.lng, z.lat, z.lng) < 150 && Math.abs(c.ts - z.ts) < 3 * 3600e3); if (!o) C.push(Object.assign({}, z)); else if (z.n && !o.n) o.n = z.n; };
+  W.filter(z => z.te - z.ts >= PLAN_ACT_EX && z.ts >= t0).sort((a, b) => (b.sp || 0) - (a.sp || 0)).forEach(put);
+  const all = (p.it || []).filter(x => Number.isFinite(x.lat) && Number.isFinite(x.lng)), stays = all.filter(x => x.k === 'stay'), done = ls.get('stayPlanAsk:' + p.id, []);
+  const stayNoLL = (p.it || []).some(x => x.k === 'stay' && (x.lat == null || x.ap || x.near)), home = P.length ? P[0] : null;
+  const night = z => { const a = new Date(z.ts).getHours(), b = new Date(z.te).getHours(); return a >= 22 || a < 7 || b < 7 || z.te - z.ts > 3 * 3600e3; };
+  const ex = C.filter(z => !all.some(x => x.k !== 'stay' && dist(x.lat, x.lng, z.lat, z.lng) <= Math.max(planActR(x), 200)))
+    .filter(z => !stays.some(x => dist(x.lat, x.lng, z.lat, z.lng) < 300))
+    .filter(z => z.n || !(home && night(z) && dist(home[0], home[1], z.lat, z.lng) < 300))   // 아침에 나선 숙소 자리
+    .filter(z => z.n || !(stayNoLL && night(z)))
+    .filter(z => z.n || !done.some(q => dist(q.lat, q.lng, z.lat, z.lng) < 150 && (!q.ts || Math.abs(q.ts - z.ts) < 6 * 3600e3)))   // '아니요'라고 한 곳
+    .map(z => Object.assign(z, { n: z.n || (spots.find(q => q.un && dist(q.lat, q.lng, z.lat, z.lng) < 150 && Math.abs(q.ts - z.ts) < 3 * 3600e3) || {}).n || '' }))
+    .sort((a, b) => a.ts - b.ts);
+  const v = { ids, seen, ex, pts: P.length, t0: P.length ? P[0][2] : 0, t1: P.length ? P[P.length - 1][2] : 0 };
+  PLAN_ACT[key] = { sig, v, at: Date.now(), u: p.u || 0 }; return v;
+}
+function planActSeen(p, d, x) { const A = planAct(p, d); return A ? A.seen.get(planSeenK(x)) || null : null; }
+function planActMiss(p, d, x) {   // 기록으로 안 들른 곳: 지난 날(그날 기록이 있으면)이거나, 오늘 그 뒤 차례 곳에 다녀온 기록이 있을 때만
+  if (!Number.isFinite(x.lat) || ['stay', 'move', 'fly'].includes(x.k)) return false; const A = planAct(p, d); if (!A || !A.pts) return false;
+  if (d < planToday(p)) return true; const its = planItems(p, d), i = its.indexOf(x); return i >= 0 && its.slice(i + 1).some(y => A.seen.has(planSeenK(y)));
+}
+function planExCard(p, d, z, redraw) {   // 계획에 없던 곳 한 칸
+  const min = Math.round((z.te - z.ts) / 60000), canName = !z.n && z.w;
+  return el('div', { class: 'tv-ex' }, el('div', { class: 'tv-pn' }, el('span', { text: '+' })),
+    el('div', { class: 'tv-exb' }, el('b', { text: z.n || '계획에 없던 곳' }), el('div', { class: 'sub', text: `${z.n ? '계획에 없던 곳 · ' : ''}${fmtClock(z.ts)} ~ ${fmtClock(z.te)} · ${min}분 머묾` }),
+      canName ? el('div', { class: 'row', style: 'gap:8px;margin-top:8px' },
+        el('button', { class: 'btn primary small', text: '이름 남기기', onclick: () => planFindSheet(null, -1, null, null, '', { lat: z.lat, lng: z.lng, n: '머문 곳', pick: g => { const ok = recNameAt(z.w, z, g); delete PLAN_ACT[p.id + ':' + d]; redraw && redraw(); return ok; } }) }),
+        el('button', { class: 'btn line small', text: '아니요', onclick: () => { const L = ls.get('stayPlanAsk:' + p.id, []); L.push({ lat: z.lat, lng: z.lng, ts: z.ts }); ls.set('stayPlanAsk:' + p.id, L.slice(-300)); delete PLAN_ACT[p.id + ':' + d]; redraw && redraw(); } })) : null));
+}
 function planRealDay(p, d) {
   if (GV) return null;
   const k = planToday(p), on = k != null && k >= 0 && k < (p.nd || 1), today = on && d === k;   // 판 -562 (사용자 '안 맞아' → '해'): 여행 중에도 오늘·지난 날은 실제로 다닌 곳을 맨 위에
@@ -10987,6 +11055,15 @@ function planRealDay(p, d) {
   const ids = planRealRecs(p, d), box = el('div', { class: 'card stack', style: 'gap:10px;padding:14px 16px' });
   if (today) { const w = ls.get('walkNow', null); if (w && !isGone(w) && !ids.includes(w)) { const q = planOfRec(w); if (q && q.id === p.id && [k, null, undefined].includes(recPlanDay(w, p))) ids.push(w); } }   // 아직 여행에 안 붙은 지금 기록도
   if (!ids.length) return el('div', { class: 'sub', style: 'font-size:14px;padding:2px 4px', text: today ? '오늘은 아직 MPD 기록이 없어요 · 기록을 켜면 다닌 곳이 여기 보여요' : '이날은 MPD 기록이 없어요 · 아래는 계획이에요' });
+  if (!planDone(p)) {   // 판 -565: 여행 중엔 한 줄 — 실제는 아래 일정 칸마다 붙어요(✓ 다녀옴·계획에 없던 곳)
+    const A = planAct(p, d) || { seen: new Map(), ex: [] }; let km = 0, a0 = 0, a1 = 0;
+    for (const id of ids) { const tr = trackLoad(id); if (tr.length > 1) { try { km += (trackStats(tr, modeOfT(id).car).d || 0); } catch {} a0 = a0 ? Math.min(a0, tr[0][2]) : tr[0][2]; a1 = Math.max(a1, tr[tr.length - 1][2]); } }
+    const live = today && ids.includes(ls.get('walkNow', null));
+    return el('a', { class: 'card tv-act', href: './?my=1&t=' + encodeURIComponent(ids[ids.length - 1]), style: 'display:flex;align-items:center;gap:10px;padding:12px 16px;text-decoration:none;color:inherit' },
+      el('div', { style: 'flex:1;min-width:0' }, el('div', { style: 'font-size:14.5px' }, `${today ? '오늘' : '그날'} 기록 `, el('b', { text: a0 ? `${fmtClock(a0)} ~ ${live ? '지금' : fmtClock(a1)}` : '' }), km ? ` · ${fmtDist(km)}` : ''),
+        el('div', { class: 'sub', style: 'font-size:13px', text: [A.seen.size ? `다녀온 곳 ${A.seen.size}` : '', A.ex.length ? `계획에 없던 곳 ${A.ex.length}` : ''].filter(Boolean).join(' · ') || '계획한 곳 둘레에 머문 기록이 아직 없어요' })),
+      el('span', { style: 'color:#1D9EC0;font-size:14px;flex:none', text: '기록 보기 ›' }));
+  }
   box.append(el('b', { style: 'font-size:17px', text: today ? '오늘 실제로 다닌 곳' : '실제로 다닌 곳' }));
   for (const id of ids) {
     const tr = trackLoad(id), st = tr.length > 1 ? trackStats(tr, modeOfT(id).car) : null, sp = (ls.get('walkSpots:' + id, []) || []).filter(s => s && s.n).sort((a, b) => (a.ts || 0) - (b.ts || 0));
@@ -11007,7 +11084,7 @@ function planPast(p, d, x, now = new Date()) {
   const k = planToday(p); if (k != null && k >= p.nd && planDone(p)) return !!x && !x.ok && !planSeenT(p, x) && x.k !== 'stay';   // 판 -408: 끝난 여행은 안 간 곳만 회색(간 곳·숙소는 그날 색)
   if (k == null || k < 0 || k >= p.nd) return false;
   if (d !== k) return d < k;
-  return !!(x && x.ok);   // 판 -561 (사용자 '추천대로해'): 오늘은 '다녀왔어요'(✓)를 누른 곳만 회색 — 시각·차례로 짐작하지 않음(다음 갈 곳을 끈 까닭과 같음)
+  return !!(x && (x.ok || (x.k !== 'stay' && planActSeen(p, d, x))));   // 판 -565: 기록으로 머문 곳도(보여 주기만) · 판 -561 (사용자 '추천대로해'): 오늘은 '다녀왔어요'(✓)를 누른 곳만 회색 — 시각·차례로 짐작하지 않음(다음 갈 곳을 끈 까닭과 같음)
 }
 function planLegLine(layer, a, b, p, col, w) {
   const k = planLegMode(a, b, p), R = planLegR(a, b, p); if (k === 'none') return; w = w || 5;
@@ -18396,7 +18473,8 @@ function viewPlanOne(id) {
   function row(x, i, d, nx, legged) {   // ✈ 일정 한 칸 (새 디자인 tvItem) · legged = 바로 위 구간 줄에 길찾기가 있음
     const hasLoc = Number.isFinite(x.lat), isNx = i === nx, EN = planEN(p), fr = planFrTxt(p, x), mine = planVis(p, x);
     const mt = x.k === 'move' ? `${x.n || ''} ${x.m || ''}` : '', mic = !mt ? '' : PLAN_RX.R.test(mt) ? '🚆' : PLAN_RX.C.test(mt) ? (/택시|taxi/i.test(mt) ? '🚕' : /버스|bus|셔틀|리무진/i.test(mt) ? '🚌' : '🚗') : PLAN_RX.F.test(mt) ? '⛴' : PLAN_RX.W.test(mt) ? '👣' : '';   // 판 -161: 이동 칸 그림을 가는 방법대로
-    const it = tvItem({ mine: planShared(p) && x.mine ? (String(trName() || (EN ? 'Me' : '나')).trim().slice(0, 1) || true) : false, mineTag: EN ? 'Only me' : '나만', ic: mic, k: x.k, t: x.k === 'fly' && x.t ? x.t + (/도착(\s|$)/.test(x.n || '') && !/출발/.test(x.n || '') ? ' 도착' : ' 출발') : x.t, no: rowNo && rowNo.has(x) ? String(rowNo.get(x)) : '', meta: [x.eb && x.ebt && Date.now() - x.ebt < 14 * 864e5 ? `${planWhoTxt(x.ebk, x.eb, '', EN)} · ${trAgo(x.ebt)}` : ''].concat([x.k === 'fly' && planFlyT(x).arr ? `${planFlyT(x).arr} 도착` : x.ai ? '✨ AI 추천' : x.opt ? (x.opt === 2 ? '선택관광 · 스페셜포함' : '선택관광') : x.k === 'stay' && x.url ? `${x.bkSite || bookSite(x.url)} 예약` : x.k === 'stay' && Array.isArray(x.cands) && x.cands.length > 1 && !x.hfix ? `확정 전 · 후보 ${x.cands.length}곳` : '']).filter(Boolean).join(' · '), thumb: planThumb(x, p), big: ['spot', 'show', 'peak'].includes(x.k) && !/마사지|안마|스파/.test(x.n || ''), ds: ['spot', 'show', 'peak'].includes(x.k) ? String((EN ? x.enm : '') || (x.ai ? '' : x.m) || x.x || '').replace(/[■◆●▶]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120) : '', n: EN && x.en ? x.en : x.n, on: isNx, ok: x.ok, nx: isNx ? (EN ? 'Next' : '다음 갈 곳') : '', onName: () => viewItem(x),
+    const AS = !x.ok && x.k !== 'stay' && !planEN(p) ? planActSeen(p, d, x) : null, AN = !AS && !x.ok && !planEN(p) && planActMiss(p, d, x);   // 판 -565: 기록으로 본 실제
+    const it = tvItem({ mine: planShared(p) && x.mine ? (String(trName() || (EN ? 'Me' : '나')).trim().slice(0, 1) || true) : false, mineTag: EN ? 'Only me' : '나만', ic: mic, k: x.k, t: x.k === 'fly' && x.t ? x.t + (/도착(\s|$)/.test(x.n || '') && !/출발/.test(x.n || '') ? ' 도착' : ' 출발') : AS && x.t && x.k !== 'fly' ? `계획 ${x.t}` : x.t, no: rowNo && rowNo.has(x) ? String(rowNo.get(x)) : '', meta: [x.eb && x.ebt && Date.now() - x.ebt < 14 * 864e5 ? `${planWhoTxt(x.ebk, x.eb, '', EN)} · ${trAgo(x.ebt)}` : ''].concat([x.k === 'fly' && planFlyT(x).arr ? `${planFlyT(x).arr} 도착` : x.ai ? '✨ AI 추천' : x.opt ? (x.opt === 2 ? '선택관광 · 스페셜포함' : '선택관광') : x.k === 'stay' && x.url ? `${x.bkSite || bookSite(x.url)} 예약` : x.k === 'stay' && Array.isArray(x.cands) && x.cands.length > 1 && !x.hfix ? `확정 전 · 후보 ${x.cands.length}곳` : '']).filter(Boolean).join(' · '), thumb: planThumb(x, p), big: ['spot', 'show', 'peak'].includes(x.k) && !/마사지|안마|스파/.test(x.n || ''), ds: ['spot', 'show', 'peak'].includes(x.k) ? String((EN ? x.enm : '') || (x.ai ? '' : x.m) || x.x || '').replace(/[■◆●▶]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120) : '', n: EN && x.en ? x.en : x.n, on: isNx, ok: x.ok, nx: isNx ? (EN ? 'Next' : '다음 갈 곳') : '', onName: () => viewItem(x),
       extra: [
         EN && x.enm ? el('div', { class: 'tv-m', text: x.enm }) : null,
         x.hg ? el('div', { class: 'tv-m', style: 'color:#C2410C;font-weight:800', text: '⚠ 하나투어 일정에서 빠졌어요 · 여행사에 확인해 보세요' }) : null,
@@ -18413,11 +18491,14 @@ function viewPlanOne(id) {
         x.gfx ? el('button', { class: 'tv-gfx', onclick: e => { e.stopPropagation(); const q = planGet(p.id), y = q && (q.it || []).find(z => z.id === x.id); if (!y || !gFixUndo(q, y)) return;   // 판 -520: 구글에서 찾은 자리 · 되돌리기
           planSave(q); const ok = planGet(p.id), z = ok && (ok.it || []).find(w => w.id === x.id); if (!z || z.gfx) return failSheet('예전 자리로 되돌리지 못했어요', '휴대폰 저장 칸이 가득 찼거나 저장이 막혔어요', ['계획을 다시 열어 한 번 더 눌러 보세요', '그래도 안 되면 알려 주세요(오류 기록은 저절로 보냄)']);
           Object.assign(p, ok); drawAll(); toast(`'${x.n}'을(를) 예전(대략) 자리로 되돌렸어요`); } }, `📍 구글에서 찾은 자리${x.gnm ? ` (${x.gnm})` : ''} · 되돌리기`) : null,
+        AS ? el('div', { class: 'tv-done', text: `✓ 다녀옴 ${fmtClock(AS.ts)} ~ ${fmtClock(AS.te)}` }) : null,
+        AN ? el('div', { class: 'tv-m', style: 'color:#B0B8C1', text: '기록으로는 안 들렀어요' }) : null,
         x.ok && x.okT ? el('div', { class: 'tv-m', text: `✓ ${new Date(x.okT).toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' })} 다녀옴${x.okA ? ' · 기록한 길로 확인' : ''}` }) : null,
         !x.ok && planSeenT(p, x) ? el('div', { class: 'tv-m', text: (k => `✓ ${k !== d && k >= 0 ? `${k + 1}일차 ` : ''}${new Date(planSeenT(p, x)).toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' })} 다녀옴 · 기록한 길로 확인`)(planDayOfTs(p, planSeenT(p, x))) }) : null],   // 판 -409: 다른 날 갔으면 그날   // 판 -408: 끝난 여행은 보여 주기만
       btns: td === d || x.ok || x.k === 'stay' || (x.bk && x.bk.doc) ? [(x.k === 'stay' || x.k === 'fly') && x.bk && x.bk.doc && !x.url ? el('button', { text: '🎫 예약 보기', onclick: () => planDocSheet(p, () => { Object.assign(p, planGet(p.id) || {}); drawAll(); }, x.bk.doc) }) : null,   // 판 -532: 예약이 붙은 숙소는 예약 보기 하나(예전엔 '예약 앱에서 찾기·예약 링크 붙이기'가 늘 두 줄)
         x.k === 'stay' && !(x.bk && x.bk.doc && !x.url) ? el('button', { text: x.url ? `${x.bkSite || bookSite(x.url)}에서 보기 ↗` : '예약 앱에서 찾기', onclick: () => x.url ? bookOpen(x) : bookSearch(x, p) }) : null, x.k === 'stay' && !x.url && !(x.bk && x.bk.doc) ? el('button', { text: '예약 링크 붙이기', onclick: () => planStayLinkAsk(p, x, drawAll) }) : null, 
         td === d || x.ok ? el('button', { text: x.ok ? '✓ 다녀옴' : '○ 다녀왔어요', onclick: () => { x.ok = !x.ok; if (x.ok) { x.okT = Date.now(); x.okA = 0; x.okNo = 0; } else { x.okT = 0; x.okA = 0; x.okNo = 1; } planSave(p); drawList(); } }) : null] : [] });
+    if (AS) it.classList.add('seen');
     it.dataset.pid = x.id || '';   // 판 -522: 돌아올 때 보던 칸 찾기
     return it;
   }
@@ -18448,7 +18529,7 @@ function viewPlanOne(id) {
           out.push(el('div', { style: 'display:flex;gap:6px' }, ...[['all', EN ? 'Everyone' : '모든 일정'], ['me', EN ? 'Mine + group' : '내 일정 + 함께']].map(([k, t]) => el('button', { class: 'btn small ' + (v === k ? 'dark' : 'line'), text: t, onclick: () => { if (k === 'me' && !me) { toast('👥 함께 가는 사람에서 \'이 휴대폰은 ○○\'을 먼저 골라 주세요'); return planMemSheet(p, drawAll); } ls.set('planView:' + p.id, k); drawList(); drawMap(); } })))); } }
       if (SH && d === day && p.it.some(x => x.mine)) { const EN = planEN(p);   // 판 -208 (사용자 '개인 일정과 단체 일정을 어떻게 구분?' → 추천안 '해봐'): 전체 · 함께만 · 내 것만
         out.push(el('div', { class: 'tv-flt' }, ...[['all', EN ? 'All' : '전체'], ['grp', EN ? 'Group' : '👥 함께만'], ['mine', EN ? 'Only me' : '내 것만']].map(([k, t]) => el('button', { class: fl === k ? 'on' : '', text: t, onclick: () => { ls.set('planShow:' + p.id, k); drawList(); drawMap(); } })))); }
-      { const rd = planRealDay(p, d); if (rd) { out.push(rd); if (rd.classList.contains('card')) out.push(el('div', { class: 'tv-dln', style: 'margin-top:6px', text: '계획했던 일정' })); } }   // 기록 없다는 한 줄만이면 '계획했던 일정' 줄은 안 붙임(같은 말 두 번)
+      { const rd = planRealDay(p, d); if (rd) { out.push(rd); if (rd.classList.contains('card') && !rd.classList.contains('tv-act')) out.push(el('div', { class: 'tv-dln', style: 'margin-top:6px', text: '계획했던 일정' })); } }   // 기록 없다는 한 줄만이면 '계획했던 일정' 줄은 안 붙임(같은 말 두 번)
       { const DP = planStayDups(p), U = ls.get('stayDupUndo:' + p.id, null), no = ls.get('stayDupNo:' + p.id, '');   // 판 -529: 같은 숙소가 두 칸 → 누를 때만 합치기 · 되돌리기
         const canW = !planShared(p) || permCanW(p), fail = () => failSheet('같은 숙소를 합치지 못했어요', '휴대폰 저장 칸이 가득 찼거나 저장이 막혔어요 · 계획은 그대로예요', ['계획을 다시 열어 한 번 더 눌러 보세요', '그래도 안 되면 알려 주세요(오류 기록은 저절로 보냄)']);
         if (DP.length && canW && no !== DP.map(z => z[1].id).sort().join(',')) out.push(el('div', { class: 'tv-dup' }, el('span', { text: `같은 숙소가 두 칸에 들어가 있어요 (${DP[0][0].n}${DP.length > 1 ? ` 외 ${DP.length - 1}칸` : ''})` }),
@@ -18471,6 +18552,9 @@ function viewPlanOne(id) {
         go ? el('button', { class: 'tv-lgo', text: '길찾기', onclick: go }) : null));
       planLegGo.city = (p.dest && p.dest.n) || planDestName(p) || '';
       let pc = fromStay;   // 판 -223: 바로 앞 칸(위치가 없어도) — 모든 칸 사이에 길찾기 줄
+      const ACT = planAct(p, d), exAt = new Map(), exTop = [];   // 판 -565: 계획에 없던 곳은 그 시각 바로 앞에 다녀온 칸 뒤에
+      if (ACT && ACT.ex.length && !planEN(p)) ACT.ex.forEach(z => { let best = null, bt = -1; its.forEach(y => { const v = ACT.seen.get(planSeenK(y)); if (v && v.ts <= z.ts && v.ts > bt) { bt = v.ts; best = y; } }); if (best) { if (!exAt.has(best)) exAt.set(best, []); exAt.get(best).push(z); } else exTop.push(z); });
+      exTop.forEach(z => tl.append(planExCard(p, d, z, drawList)));
       its.forEach((x, i) => {
         if (x.k === 'move' && !pos(x) && pv && !x.x) { hold.push(x); return; }   // 판 -183: 여행사 안내(x 있음)는 줄 글로 숨기지 않고 칸으로
         if (x.k !== 'move' && x.k !== 'fly' && pc && (!pos(x) || !pos(pc))) {   // 판 -223: 이 칸이나 바로 앞 칸에 위치가 없으면 이름으로 길찾기
@@ -18489,7 +18573,7 @@ function viewPlanOne(id) {
         // 판 -235 (사용자 '여기서모여 기능제거'): 모이는 곳·각자 일정 줄 뺌
         if (x.k !== 'move') pM = !!x.mine;
         if (x.k !== 'move' || pos(x)) pc = x;
-        tl.append(planIid(row(x, i, d, nx, true), x)); });
+        tl.append(planIid(row(x, i, d, nx, true), x)); (exAt.get(x) || []).forEach(z => tl.append(planExCard(p, d, z, drawList))); });
       hold.forEach(z => tl.append(planIid(row(z, its.indexOf(z), d, nx), z)));
       const dragOn = !planEN(p) && !GV && !(planShared(p) && permIsV(p)) && fl === 'all' && its.length === all.filter(x => planVis(p, x)).length && its.length > 1;
       if (dragOn) planDragWire(tl, p, d, drawAll);
@@ -18501,9 +18585,9 @@ function viewPlanOne(id) {
     }
     list.replaceChildren(...out);
   }
-  let realOn = 0;
+  let realOn = 0, exOn = 0;
   function drawMap() {
-    if (!map) return; if (layer) layer.remove(); layer = L.layerGroup().addTo(map); realOn = 0;
+    if (!map) return; if (layer) layer.remove(); layer = L.layerGroup().addTo(map); realOn = 0; exOn = 0;
     const pts = [], realPts = [];
     for (let d = 0; d < p.nd; d++) {
       if (day !== -1 && day !== d && day !== -2) continue;
@@ -18514,13 +18598,14 @@ function viewPlanOne(id) {
       { const L2 = its.filter(x => Number.isFinite(x.lat));   // 사이마다: 받아 둔 실제 길은 굵은 실선, 없으면 직선 점선
         for (let i = 1; i < L2.length; i++) planLegLine(layer, L2[i - 1], L2[i], p, planPast(p, d, L2[i]) ? PLAN_PAST : SHm && (L2[i].mine || L2[i - 1].mine) ? '#FF6B4A' : col0, 5); }   // 판 -370: 도착한 곳이 지났으면 그 길도 회색
       planRealSegs(p, d).forEach(sg => { L.polyline(sg, { color: '#fff', weight: 9, opacity: .95, interactive: false }).addTo(layer); L.polyline(sg, { color: PLAN_REAL, weight: 5, opacity: 1 }).bindTooltip(planEN(p) ? 'Where I actually went' : '실제 다닌 길').addTo(layer); realOn = 1; if (planDone(p)) realPts.push(...sg); });   // 판 -374
+      { const A = planAct(p, d); if (A && !planEN(p)) A.ex.forEach(z => { exOn = 1; L.marker([z.lat, z.lng], { zIndexOffset: 700, icon: L.divIcon({ className: '', iconSize: [26, 26], iconAnchor: [13, 13], html: '<div class="pl-exp">+</div>' }) }).bindTooltip(el('span', { text: z.n || `계획에 없던 곳 · ${fmtClock(z.ts)}` }), { direction: 'top', offset: [0, -12] }).addTo(layer); }); }   // 판 -565
       if (planDone(p)) planDayPhotos(p, d, layer);   // 판 -408: 끝난 여행은 그날 찍은 사진도 지도에
       { const tr = ls.get('navTrail:' + p.id + ':' + d, null); if (tr && tr.c && tr.c.length > 1) { L.polyline(tr.c, { color: '#fff', weight: 9, opacity: .9 }).addTo(layer); L.polyline(tr.c, { color: '#FF6B4A', weight: 5, opacity: .95 }).bindTooltip('길 안내로 실제 지나온 길').addTo(layer); } }   // 판 -121
     }
     { const EN = planEN(p), mineOn = planShared(p) && p.it.some(x => x.mine), pastOn = (k => k != null && k >= 0 && k < p.nd)(planToday(p)) && (p.it || []).some(x => Number.isFinite(x.lat) && planPast(p, x.d, x)); const doneOn = planDone(p) && (p.it || []).some(x => Number.isFinite(x.lat) && x.k !== 'stay' && !x.ok && !planSeenT(p, x));   // 판 -408   // 판 -209: 지도는 기호만, 뜻은 지도 아래 한 줄(범례) · 핀을 누르면 이름
       const KI = (...a) => el('b', {}, ...a); sumEl.replaceChildren(el('div', { class: 'pl-key', style: 'margin:0 2px 8px' }, ...(EN ? [KI(el('i', { class: 'n', text: '1' }), 'Stop order'), KI(el('i', { class: 'h' }, cSvg('home', 11, '#fff')), 'Hotel'), KI('👣 Walk'), KI('🚗 Car'), KI('🚆 Train'), KI('✈ Flight'), mineOn ? KI(el('i', { class: 'm' }), 'Only me') : null, pastOn ? KI(el('i', { class: 'n', style: 'background:' + PLAN_PAST, text: '✓' }), 'Done') : null, doneOn ? KI(el('i', { class: 'n', style: 'background:' + PLAN_PAST, text: '·' }), 'Skipped') : null, realOn ? KI(el('i', { style: 'display:inline-block;width:16px;height:4px;border-radius:2px;background:' + PLAN_REAL + ';vertical-align:middle' }), 'Actual route') : null, el('span', { text: 'Tap a pin for its name' })]
         : [   // 판 -532: 번호·집·걷기·차 같은 늘 같은 표시는 빼고(지도 보고 알 수 있음) 그때만 생기는 표시만
-          mineOn ? KI(el('i', { class: 'm' }), '내 일정') : null, pastOn ? KI(el('i', { class: 'n', style: 'background:' + PLAN_PAST, text: '✓' }), '지난 길') : null, doneOn ? KI(el('i', { class: 'n', style: 'background:' + PLAN_PAST, text: '·' }), '안 간 곳') : null, realOn ? KI(el('i', { style: 'display:inline-block;width:16px;height:4px;border-radius:2px;background:' + PLAN_REAL + ';vertical-align:middle' }), '실제 다닌 길') : null, ...memKey()]).filter(Boolean))); if (!sumEl.firstChild.children.length) sumEl.replaceChildren(); }
+          mineOn ? KI(el('i', { class: 'm' }), '내 일정') : null, pastOn ? KI(el('i', { class: 'n', style: 'background:' + PLAN_PAST, text: '✓' }), '다녀온 곳') : null, exOn && !EN ? KI(el('i', { class: 'n', style: 'background:#fff;border:2px dashed #1D9EC0;color:#1D9EC0', text: '+' }), '계획에 없던 곳') : null, doneOn ? KI(el('i', { class: 'n', style: 'background:' + PLAN_PAST, text: '·' }), '안 간 곳') : null, realOn ? KI(el('i', { style: 'display:inline-block;width:16px;height:4px;border-radius:2px;background:' + PLAN_REAL + ';vertical-align:middle' }), '실제 다닌 길') : null, ...memKey()]).filter(Boolean))); if (!sumEl.firstChild.children.length) sumEl.replaceChildren(); }
     if (0) sumEl.replaceChildren();   // 판 -171 (사용자 장가계 캡처 '이부분을 모두 빼봐'): 지도 아래 이동 요약 칸은 안 보임 · 구간마다 줄(도보 10분 · 670m)이 대신 · 길 안내는 ⋯ 더보기
     if (!drawMap.busy) { drawMap.busy = 1; (async () => { let any = 0, eh = 0; try { for (let d = 0; d < p.nd; d++) if (await planRoutes(p, d)) any = 1; } finally { drawMap.busy = 0; } if (any) { drawMap(); drawList(); } })(); }
     if (PG.ok === true && !GV && !planEN(p)) {   // 판 -534: 가볼 곳 ☆ 핀(구글 장소라 구글 지도일 때만) · 날 화면엔 그날 근처 것만 작게 · 누르면 그날에 넣기
