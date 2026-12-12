@@ -4853,9 +4853,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.12.12-566-explain';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.12.12-567-actfix';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "여행 중 계획에 없이 들른 곳도 다른 일정 칸과 같은 모양으로 보여요 (회색 체크와 다녀옴 시각)";
+const UI_NOTES = "여행 중 일정에서 같은 집이 두 칸이면 한 칸만 다녀옴으로 보여요 · 숲 공원 역 신사처럼 넓은 곳은 둘레를 넓게 봐서 다녀온 걸 알아봐요 · 일본 중국의 먼 구간은 택시 대신 기차 전철로 추천해요";
 // 판 -531: 쓰는 사람에게 띄울 큰 변화 한 줄(새 기능·화면이 크게 바뀜일 때만). 비우면 새 판 창을 안 띄움 — 작은 고침·개발 이야기는 여기 쓰지 말 것
 const UI_BIG = '';
 window.MPD_VER = UI_VER;
@@ -10867,13 +10867,14 @@ function planLmBind(p) {   // 예전에 고른 방법(lmf 없음)은 순서를 �
 //   거리·시간 하나로 자르는 건 '별로' → 실제로 견줘 고르기): 가는 방법이 정해지지 않은 1.5km 넘는 구간(planLegBase 'auto')은
 //   대중교통 길(planTransit: 구글 Routes → 안 되면(일본·중국) OSM 철도 한 노선)을 받아 걷기와 견줌 — 대중교통이 8분 넘게 빠르거나 걷기가 40분 넘으면 전철,
 //   아니면 걷기(40분 안)·택시. 자료는 안 바꿈(보여 줄 때만), 구간 줄 '추천'을 눌러 바꿈(고른 것은 그대로)
+function planNoGTr(lat, lng) { return lat > 24 && lat < 46 && lng > 128.9 && lng < 146 && !famKr(lat, lng); }   // 판 -567 (사용자 '택시 1시간 38분' 캡처): 일본·중국은 구글이 대중교통을 안 줘서 '없음'이 대중교통이 없다는 뜻이 아님 — 다른 길(OSM)도 못 받았을 때 택시로 떨어졌음
 function planLegMode(a, b, p) { const k = planLegBase(a, b, p); return k === 'auto' ? planLegAutoK(a, b, p) : k; }
 function planLegAuto(a, b, p) { return planLegBase(a, b, p) === 'auto'; }
 function planTrGet(a, b) { const c = planRtGet.c || (planRtGet.c = ls.get('planRt', {}) || {}), T = c['tr:' + planRtKey(a, b)]; return T && Date.now() - (T.at || 0) < (T.s === 'g' ? 25 : 30) * 864e5 ? T : null; }   // 구글 결과는 25일까지만(구글 규칙) · 지나면 다시 받음
 function planLegAutoK(a, b, p) {
   const st = dist(a.lat, a.lng, b.lat, b.lng), T = planTrGet(a, b), W = planRtGet(a, b), wm = (W ? W.m : st * 1.3) / 4000 * 60;
   if (T && !T.none && T.mn && (T.mn + 8 < wm || wm > 40)) return 'rail';
-  if (st > 15000 && geoidOff(a.lat, a.lng) == null && !(T && T.none && T.s === 'g') && !(a.lat < 27.5 && a.lng > 122.5 && a.lng < 131.5)) return 'rail';   // 점검자: 구글이 대중교통을 주는 나라에서 '없음'이면(괌·다낭 렌터카 길)·오키나와는 택시·차 그대로   // 외국 15km 넘는 도시 사이(교토→스이타·히로시마)는 택시가 아니라 전철·기차 짐작(곧은 선 · 노선 아님) — 판 -547 (예전 60km라 42km가 '택시 1시간 12분')
+  if (st > 15000 && !famKr(a.lat, a.lng) && !(T && T.none && T.s === 'g' && !planNoGTr(a.lat, a.lng)) && !(a.lat < 27.5 && a.lng > 122.5 && a.lng < 131.5)) return 'rail';   // 점검자: 구글이 대중교통을 주는 나라에서 '없음'이면(괌·다낭 렌터카 길)·오키나와는 택시·차 그대로   // 외국 15km 넘는 도시 사이(교토→스이타·히로시마)는 택시가 아니라 전철·기차 짐작(곧은 선 · 노선 아님) — 판 -547 (예전 60km라 42km가 '택시 1시간 12분')
   return wm <= 40 ? 'walk' : 'car';
 }
 function planLegBase(a, b, p) {
@@ -10994,7 +10995,10 @@ function planActRecs(p, d) {
   return ids;
 }
 var PLAN_ACT = {}, PLAN_ACT_MIN = 5 * 60000, PLAN_ACT_EX = 10 * 60000;
-function planActR(x) { return x.k === 'fly' ? 2000 : x.k === 'move' ? 500 : x.ap || x.near ? 500 : 200; }
+var PLAN_AREA_RX = /숲|공원|정원|거리|골목|시장|해변|강변|호수|폭포|계곡|신사|사원|사찰|성곽|성$|궁$|역$|산$|봉$|\bTrail\b|\bPark\b|\bGardens?\b|\bGrove\b|\bForest\b|\bMarket\b|\bStreet\b|\bShrine\b|\bTemple\b|\bCastle\b|\bStation\b|\bBeach\b|竹林|公園|庭園|市場|通り|神社|寺|城|駅/i;
+function planActArea(x) { return x.k === 'peak' || ((x.k === 'spot' || x.k === 'show') && (PLAN_AREA_RX.test(String(x.n || '').trim()) || PLAN_AREA_RX.test(String(x.en || '').trim()))); }   // 점검자: 식당 이름(먹거리·駅前店·Garden)은 넓은 곳 아님 — 볼거리 칸만
+function planActR(x, base) { const area = !base && planActArea(x);   // 판 -567 (사용자 대나무숲 '다 틀리고'): 숲·공원·역·신사처럼 넓은 곳은 600m(대략 위치면 800m)
+  return x.k === 'fly' ? 2000 : x.k === 'move' ? 500 : x.ap || x.near ? (area ? 800 : 500) : area ? 600 : 200; }
 function planAct(p, d) {
   if (!p || !planOn(p, d)) return null;
   { const c0 = PLAN_ACT[p.id + ':' + d]; if (c0 && Date.now() - c0.at < 3000 && c0.u === (p.u || 0)) return c0.v; }   // 한 번 그릴 때 여러 번 불려서 3초 기억
@@ -11014,16 +11018,23 @@ function planAct(p, d) {
         W.push({ lat: +la.toFixed(6), lng: +ln.toFixed(6), ts, te: P[j - 1][2], w, n: '' }); i = j; } else i++; } }
   spots.filter(z => z.te - z.ts >= PLAN_ACT_MIN).forEach(z => W.push({ lat: z.lat, lng: z.lng, ts: z.ts, te: z.te, w: z.w, n: z.un ? z.n : '', sp: 1 }));
   const its = planItems(p, d).filter(x => Number.isFinite(x.lat) && Number.isFinite(x.lng) && x.k !== 'stay'), seen = new Map();
+  // 판 -567: 같은 곳이 두 칸(같은 구글 장소·같은 이름, 또는 같은 머문 곳에 같은 종류의 대략 위치 칸)이면 한 칸만 다녀옴 — 시장과 그 안 가게처럼 종류가 다르면 둘 다
+  const hit = new Map();
   for (const x of its) { const R = planActR(x); let best = null;
-    for (const z of W) if (dist(z.lat, z.lng, x.lat, x.lng) <= R && (!best || z.te - z.ts > best.te - best.ts)) best = z;
-    if (best) seen.set(planSeenK(x), { ts: best.ts, te: best.te }); }
+    let bs = 1e9; for (const z of W) { const m = dist(z.lat, z.lng, x.lat, x.lng); if (m > R) continue; const sc = m - Math.min(100, (z.te - z.ts) / 60000 * 2); if (sc < bs) { bs = sc; best = z; } }   // 가까운 머문 곳(오래 머물수록 조금 덤) — 예전엔 둘레 안에서 가장 오래 머문 곳이라 대략 위치 칸이 옆 가게 머묾을 가져갔음
+    if (best) { best._u = 1; hit.set(x, best); } }
+  const exa = x => !(x.ap || x.near), nmk = x => String(x.n || '').replace(/\s+/g, '').toLowerCase();
+  for (const [x] of hit) if (planActArea(x)) { const R = planActR(x); W.forEach(z => { if (dist(z.lat, z.lng, x.lat, x.lng) <= R) z._u = 1; }); }   // 점검자: 넓은 곳(대나무숲 길)에서 여러 번 멈춰도 '계획에 없던 곳'이 여러 개 생기지 않게
+  const beats = (y, x) => exa(y) !== exa(x) ? exa(y) : its.indexOf(y) < its.indexOf(x);
+  for (const [x, z] of hit) { if ([...hit].some(([y, zy]) => y !== x && zy === z && y.k === x.k && ((x.gid && x.gid === y.gid) || (nmk(x) && nmk(x) === nmk(y)) || exa(x) !== exa(y)) && beats(y, x))) continue;
+    seen.set(planSeenK(x), { ts: z.ts, te: z.te }); }
   // 계획에 없던 곳: 10분 넘게 머문 곳 중 계획 장소(어느 날이든) 둘레·숙소·아침 숙소 자리·'아니요' 한 곳 빼고
   const C = [], put = z => { const o = C.find(c => dist(c.lat, c.lng, z.lat, z.lng) < 150 && Math.abs(c.ts - z.ts) < 3 * 3600e3); if (!o) C.push(Object.assign({}, z)); else if (z.n && !o.n) o.n = z.n; };
-  W.filter(z => z.te - z.ts >= PLAN_ACT_EX && z.ts >= t0).sort((a, b) => (b.sp || 0) - (a.sp || 0)).forEach(put);
+  W.filter(z => z.te - z.ts >= PLAN_ACT_EX && z.ts >= t0 && !z._u).sort((a, b) => (b.sp || 0) - (a.sp || 0)).forEach(put);
   const all = (p.it || []).filter(x => Number.isFinite(x.lat) && Number.isFinite(x.lng)), stays = all.filter(x => x.k === 'stay'), done = ls.get('stayPlanAsk:' + p.id, []);
   const stayNoLL = (p.it || []).some(x => x.k === 'stay' && (x.lat == null || x.ap || x.near)), home = P.length ? P[0] : null;
   const night = z => { const a = new Date(z.ts).getHours(), b = new Date(z.te).getHours(); return a >= 22 || a < 7 || b < 7 || z.te - z.ts > 3 * 3600e3; };
-  const ex = C.filter(z => !all.some(x => x.k !== 'stay' && dist(x.lat, x.lng, z.lat, z.lng) <= Math.max(planActR(x), 200)))
+  const ex = C.filter(z => !all.some(x => x.k !== 'stay' && dist(x.lat, x.lng, z.lat, z.lng) <= Math.max(planActR(x, 1), 200)))   // 넓은 곳 반지름으로 빼면 그 둘레의 계획에 없던 가게가 사라져서 예전 반지름으로
     .filter(z => !stays.some(x => dist(x.lat, x.lng, z.lat, z.lng) < 300))
     .filter(z => z.n || !(home && night(z) && dist(home[0], home[1], z.lat, z.lng) < 300))   // 아침에 나선 숙소 자리
     .filter(z => z.n || !(stayNoLL && night(z)))
@@ -18551,7 +18562,7 @@ function viewPlanOne(id) {
       planLegGo.city = (p.dest && p.dest.n) || planDestName(p) || '';
       let pc = fromStay;   // 판 -223: 바로 앞 칸(위치가 없어도) — 모든 칸 사이에 길찾기 줄
       const ACT = planAct(p, d), exAt = new Map(), exTop = [];   // 판 -565: 계획에 없던 곳은 그 시각 바로 앞에 다녀온 칸 뒤에
-      if (ACT && ACT.ex.length && !planEN(p)) ACT.ex.forEach(z => { let best = null, bt = -1; its.forEach(y => { const v = ACT.seen.get(planSeenK(y)); if (v && v.ts <= z.ts && v.ts > bt) { bt = v.ts; best = y; } }); if (best) { if (!exAt.has(best)) exAt.set(best, []); exAt.get(best).push(z); } else exTop.push(z); });
+      if (ACT && ACT.ex.length && !planEN(p)) ACT.ex.forEach(z => { let best = null, bt = -1; its.forEach(y => { const v = ACT.seen.get(planSeenK(y)); if (v && v.ts <= z.ts && v.ts >= bt) { bt = v.ts; best = y; } }); if (best) { if (!exAt.has(best)) exAt.set(best, []); exAt.get(best).push(z); } else exTop.push(z); });
       exTop.forEach(z => tl.append(planExCard(p, d, z, drawList)));
       its.forEach((x, i) => {
         if (x.k === 'move' && !pos(x) && pv && !x.x) { hold.push(x); return; }   // 판 -183: 여행사 안내(x 있음)는 줄 글로 숨기지 않고 칸으로
