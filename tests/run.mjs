@@ -2810,7 +2810,7 @@ await test('여행 중에도 오늘·지난 날 실제로 다닌 곳이 맨 위�
   ok(/그날 기록/.test(r.y || '') && /기록 보기/.test(r.y), '여행 중 지난 날도 그날 기록 한 줄(판 -565): ' + r.y);
   ok(/오늘은 아직 MPD 기록이 없어요/.test(r.t || ''), '오늘 기록이 없으면 그렇다고: ' + r.t);
   ok(r.f === null, '앞날엔 실제 칸이 없어야: ' + r.f);
-  ok(/오늘 기록/.test(r.t2 || '') && /계획에 없던 곳 1/.test(r.t2), '여행에 안 붙은 지금 기록도 오늘 줄에(판 -565): ' + r.t2);
+  ok(/오늘 기록/.test(r.t2 || '') && /다녀온 곳 1/.test(r.t2) && !/계획에 없던/.test(r.t2), '여행에 안 붙은 지금 기록도 오늘 줄에(판 -565): ' + r.t2);
   noErr(page, '여행 중 실제');
 });
 
@@ -2845,16 +2845,16 @@ await test('여행 중 일정 칸에 실제 기록 · 다녀옴 시각 · 계획
   ok(r.ex && r.ex.length === 1 && Math.abs(r.ex[0][0] - 34.6668) < 0.001, '계획에 없던 곳 하나(숙소·지나간 곳 빼고): ' + JSON.stringify(r.ex));
   ok(r.past && !r.pastE && !r.e, '지도 회색은 다녀온 곳만 · 옆을 지나가기만 한 곳은 아님: ' + JSON.stringify([r.past, r.pastE, r.e]));
   await page.goto(BASE + '?plan=1&p=pl_act'); await sleep(2500);
-  const v = await page.evaluate(() => ({ done: [...document.querySelectorAll('.tv-done')].map(e => e.textContent), ex: [...document.querySelectorAll('.tv-ex')].map(e => e.textContent), act: (document.querySelector('.tv-act') || {}).textContent || '',
+  const v = await page.evaluate(() => ({ legBefore: (() => { const ex = document.querySelector('.tv-tl > .tv-ex'); const pv = ex && ex.previousElementSibling; return pv ? pv.className : ''; })(), done: [...document.querySelectorAll('.tv-it:not(.tv-ex) .tv-done')].map(e => e.textContent), ex: [...document.querySelectorAll('.tv-ex')].map(e => e.textContent), act: (document.querySelector('.tv-act') || {}).textContent || '',
     order: [...document.querySelectorAll('.tv-tl > .tv-it, .tv-tl > .tv-ex')].map(e => e.classList.contains('tv-ex') ? 'EX' : (e.querySelector('.tv-n') || {}).textContent), plan: (document.body.innerText.match(/계획 07:15/) || [])[0] || '' }));
   ok(v.done.length === 2 && /07:41/.test(v.done[0]) && /11:48 ~ 12:34/.test(v.done[1]), '일정 칸에 다녀옴 시각 둘: ' + JSON.stringify(v.done));
-  ok(v.ex.length === 1 && /이름 남기기/.test(v.ex[0]) && /09:05/.test(v.ex[0]), '계획에 없던 곳 칸: ' + JSON.stringify(v.ex));
+  ok(v.ex.length === 1 && /이름 남기기/.test(v.ex[0]) && /다녀옴 09:05/.test(v.ex[0]) && !/계획에 없던/.test(v.ex[0]), '들른 곳 칸은 다른 칸과 같은 모양(판 -566): ' + JSON.stringify(v.ex));
   ok(JSON.stringify(v.order.slice(0, 3)) === JSON.stringify(['이치란 도톤보리점 별관', 'EX', '신파치 식당 센니치마에']), '계획에 없던 곳은 시각 차례(이치란 뒤): ' + JSON.stringify(v.order));
-  ok(/다녀온 곳 2/.test(v.act) && /계획에 없던 곳 1/.test(v.act) && v.plan, '맨 위 한 줄·계획 시각: ' + JSON.stringify(v));
+  ok(/다녀온 곳 3/.test(v.act) && !/계획에 없던/.test(v.act) && v.plan, '맨 위 한 줄(들른 곳도 다녀온 곳으로 셈, 판 -566)·계획 시각: ' + JSON.stringify(v));
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT, fullPage: true });
-  await page.evaluate(() => { const b = [...document.querySelectorAll('.tv-ex button')].find(x => x.textContent === '아니요'); b && b.click(); }); await sleep(400);
+  await page.evaluate(() => { const b = [...document.querySelectorAll('.tv-ex button')].find(x => x.textContent === '빼기'); b && b.click(); }); await sleep(400);
   const after = await page.evaluate(() => ({ ex: document.querySelectorAll('.tv-ex').length, ok: __T.planAll().find(x => x.id === 'pl_act').it.filter(x => x.ok).length }));
-  ok(after.ex === 0 && after.ok === 0, '아니요면 칸이 사라지고, 계획 자료엔 ✓가 저장되지 않음: ' + JSON.stringify(after));
+  ok(after.ex === 0 && after.ok === 0, '빼기면 칸이 사라지고, 계획 자료엔 ✓가 저장되지 않음: ' + JSON.stringify(after));
   await page.evaluate(() => localStorage.removeItem('walkNow'));
   noErr(page, '여행 중 실제 일정');
 });
