@@ -4839,9 +4839,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.12.12-561-graypast';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.12.12-562-realtoday';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "여행 중 지도 회색은 다녀왔어요를 누른 곳과 지난 날에만 · 시각으로 짐작해 칠하지 않아요";
+const UI_NOTES = "여행 중에도 계획 화면 맨 위에 오늘 실제로 다닌 곳이 보여요 · 지난 날도 그날 다닌 곳이 먼저 보여요";
 // 판 -531: 쓰는 사람에게 띄울 큰 변화 한 줄(새 기능·화면이 크게 바뀜일 때만). 비우면 새 판 창을 안 띄움 — 작은 고침·개발 이야기는 여기 쓰지 말 것
 const UI_BIG = '';
 window.MPD_VER = UI_VER;
@@ -10970,15 +10970,18 @@ function planRealRecs(p, d) {
   return a ? (a.days || []).filter(id => !isGone(id) && recPlanDay(id, p) === d) : [];
 }
 function planRealDay(p, d) {
-  if (!planDone(p) || GV) return null;
+  if (GV) return null;
+  const k = planToday(p), on = k != null && k >= 0 && k < (p.nd || 1), today = on && d === k;   // 판 -562 (사용자 '안 맞아' → '해'): 여행 중에도 오늘·지난 날은 실제로 다닌 곳을 맨 위에
+  if (!planDone(p) && !(on && d <= k)) return null;
   const ids = planRealRecs(p, d), box = el('div', { class: 'card stack', style: 'gap:10px;padding:14px 16px' });
-  if (!ids.length) return el('div', { class: 'sub', style: 'font-size:14px;padding:2px 4px', text: '이날은 MPD 기록이 없어요 · 아래는 계획이에요' });
-  box.append(el('b', { style: 'font-size:17px', text: '실제로 다닌 곳' }));
+  if (today) { const w = ls.get('walkNow', null); if (w && !isGone(w) && !ids.includes(w)) { const q = planOfRec(w); if (q && q.id === p.id && [k, null, undefined].includes(recPlanDay(w, p))) ids.push(w); } }   // 아직 여행에 안 붙은 지금 기록도
+  if (!ids.length) return el('div', { class: 'sub', style: 'font-size:14px;padding:2px 4px', text: today ? '오늘은 아직 MPD 기록이 없어요 · 기록을 켜면 다닌 곳이 여기 보여요' : '이날은 MPD 기록이 없어요 · 아래는 계획이에요' });
+  box.append(el('b', { style: 'font-size:17px', text: today ? '오늘 실제로 다닌 곳' : '실제로 다닌 곳' }));
   for (const id of ids) {
     const tr = trackLoad(id), st = tr.length > 1 ? trackStats(tr, modeOfT(id).car) : null, sp = (ls.get('walkSpots:' + id, []) || []).filter(s => s && s.n).sort((a, b) => (a.ts || 0) - (b.ts || 0));
     const strip = el('div', { style: 'display:flex;gap:6px;overflow-x:auto' });
     const fill = (again) => photoList(id).then(async ps => { ps = ps.filter(x => x.thumb).sort((a, b) => a.ts - b.ts);
-      if (!ps.length && !again && window.mdNativePhotos && !(planRealDay.tried = planRealDay.tried || new Set()).has(id)) { planRealDay.tried.add(id); strip.replaceChildren(el('span', { class: 'sub', style: 'font-size:13px', text: '그날 휴대폰으로 찍은 사진을 찾는 중…' }));
+      if (!ps.length && !again && tr.length > 1 && window.mdNativePhotos && !(planRealDay.tried = planRealDay.tried || new Set()).has(id)) { planRealDay.tried.add(id); strip.replaceChildren(el('span', { class: 'sub', style: 'font-size:13px', text: '그날 휴대폰으로 찍은 사진을 찾는 중…' }));
         try { await galleryOffer([id]); delete PLAN_OWN[p.id]; } catch {} return fill(true); }   // 판 -411: 기록에 사진이 없으면 그 시간 사진첩 사진을 저절로
       strip.replaceChildren(...ps.slice(0, 12).map(x => el('img', { src: x.thumb, alt: '', style: 'width:64px;height:64px;border-radius:10px;object-fit:cover;flex:none' })));
       if (ps.length > 12) strip.append(el('span', { class: 'sub', style: 'align-self:center;flex:none;font-size:13px', text: `+${ps.length - 12}` })); }).catch(() => {});
@@ -18140,7 +18143,7 @@ function viewPlanOne(id) {
           out.push(el('div', { style: 'display:flex;gap:6px' }, ...[['all', EN ? 'Everyone' : '모든 일정'], ['me', EN ? 'Mine + group' : '내 일정 + 함께']].map(([k, t]) => el('button', { class: 'btn small ' + (v === k ? 'dark' : 'line'), text: t, onclick: () => { if (k === 'me' && !me) { toast('👥 함께 가는 사람에서 \'이 휴대폰은 ○○\'을 먼저 골라 주세요'); return planMemSheet(p, drawAll); } ls.set('planView:' + p.id, k); drawList(); drawMap(); } })))); } }
       if (SH && d === day && p.it.some(x => x.mine)) { const EN = planEN(p);   // 판 -208 (사용자 '개인 일정과 단체 일정을 어떻게 구분?' → 추천안 '해봐'): 전체 · 함께만 · 내 것만
         out.push(el('div', { class: 'tv-flt' }, ...[['all', EN ? 'All' : '전체'], ['grp', EN ? 'Group' : '👥 함께만'], ['mine', EN ? 'Only me' : '내 것만']].map(([k, t]) => el('button', { class: fl === k ? 'on' : '', text: t, onclick: () => { ls.set('planShow:' + p.id, k); drawList(); drawMap(); } })))); }
-      { const rd = planRealDay(p, d); if (rd) out.push(rd, el('div', { class: 'tv-dln', style: 'margin-top:6px', text: '계획했던 일정' })); }
+      { const rd = planRealDay(p, d); if (rd) { out.push(rd); if (rd.classList.contains('card')) out.push(el('div', { class: 'tv-dln', style: 'margin-top:6px', text: '계획했던 일정' })); } }   // 기록 없다는 한 줄만이면 '계획했던 일정' 줄은 안 붙임(같은 말 두 번)
       { const DP = planStayDups(p), U = ls.get('stayDupUndo:' + p.id, null), no = ls.get('stayDupNo:' + p.id, '');   // 판 -529: 같은 숙소가 두 칸 → 누를 때만 합치기 · 되돌리기
         const canW = !planShared(p) || permCanW(p), fail = () => failSheet('같은 숙소를 합치지 못했어요', '휴대폰 저장 칸이 가득 찼거나 저장이 막혔어요 · 계획은 그대로예요', ['계획을 다시 열어 한 번 더 눌러 보세요', '그래도 안 되면 알려 주세요(오류 기록은 저절로 보냄)']);
         if (DP.length && canW && no !== DP.map(z => z[1].id).sort().join(',')) out.push(el('div', { class: 'tv-dup' }, el('span', { text: `같은 숙소가 두 칸에 들어가 있어요 (${DP[0][0].n}${DP.length > 1 ? ` 외 ${DP.length - 1}칸` : ''})` }),

@@ -2791,6 +2791,29 @@ await test('끝난 여행 · 맨 위 큰 사진은 내 대표 사진 · 일정 �
 });
 
 // ─── 판 -410: 끝난 여행은 날마다 그날 실제 다닌 곳이 먼저 (사용자 장가계 5일차 캡처 '실제로 여행한 일정과 안 맞아') ───
+await test('여행 중에도 오늘·지난 날 실제로 다닌 곳이 맨 위에 · 지금 기록도 · 앞날은 없음 (판 -562)', async page => {
+  await page.goto(BASE + '?my=1'); await sleep(600);
+  const r = await page.evaluate(() => {
+    const D = 864e5, d0 = new Date(Date.now() - D); d0.setHours(0, 0, 0, 0);
+    const ymd = `${d0.getFullYear()}-${String(d0.getMonth() + 1).padStart(2, '0')}-${String(d0.getDate()).padStart(2, '0')}`, t0 = +d0 + 9 * 3600e3, now = Date.now();
+    __T.planSave({ id: 'pl_on562', name: '오사카 시험', start: ymd, nd: 3, it: [{ id: 'a', d: 1, t: '10:00', n: '계획한 곳', k: 'spot', lat: 34.66, lng: 135.5 }] });
+    localStorage.setItem('track:walk_y562', JSON.stringify([[34.66, 135.5, t0], [34.661, 135.501, t0 + 600e3]]));
+    localStorage.setItem('walkAlbum:walk_y562', JSON.stringify('album_562')); localStorage.setItem('planAlbum:pl_on562', JSON.stringify('album_562'));
+    localStorage.setItem('albums', JSON.stringify([{ id: 'album_562', name: '오사카 시험', days: ['walk_y562'], last: t0 }]));
+    const P = () => __T.planAll().find(x => x.id === 'pl_on562'), tx = e => e ? e.textContent : null;
+    const a = { y: tx(__T.planRealDay(P(), 0)), t: tx(__T.planRealDay(P(), 1)), f: tx(__T.planRealDay(P(), 2)) };
+    localStorage.setItem('track:walk_n562', JSON.stringify([[34.67, 135.5, now - 3600e3], [34.671, 135.501, now - 60e3]]));
+    localStorage.setItem('trackName:walk_n562', JSON.stringify('오사카 시험 2일차'));
+    localStorage.setItem('walkSpots:walk_n562', JSON.stringify([{ k: 'stay', un: 1, n: '쿠시카츠 다루마', lat: 34.67, lng: 135.5, ts: now - 3000e3, te: now - 1800e3 }]));
+    localStorage.setItem('walkNow', JSON.stringify('walk_n562'));
+    a.t2 = tx(__T.planRealDay(P(), 1)); localStorage.removeItem('walkNow'); return a; });
+  ok(/실제로 다닌 곳/.test(r.y || '') && /그날 기록 보기/.test(r.y), '여행 중 지난 날도 실제로 다닌 곳: ' + r.y);
+  ok(/오늘은 아직 MPD 기록이 없어요/.test(r.t || ''), '오늘 기록이 없으면 그렇다고: ' + r.t);
+  ok(r.f === null, '앞날엔 실제 칸이 없어야: ' + r.f);
+  ok(/오늘 실제로 다닌 곳/.test(r.t2 || '') && /쿠시카츠 다루마/.test(r.t2), '여행에 안 붙은 지금 기록도 오늘 칸에: ' + r.t2);
+  noErr(page, '여행 중 실제');
+});
+
 await test('끝난 여행 · 날마다 맨 위에 실제로 다닌 곳(들른 곳·그날 기록) · 다른 날 간 곳은 그날로 (판 -410)', async page => {
   await page.goto(BASE + '?my=1'); await sleep(600);
   await page.evaluate(() => {
