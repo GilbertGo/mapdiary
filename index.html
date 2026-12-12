@@ -4850,9 +4850,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.12.12-563-reclist';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.12.12-564-nomovesum';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "가볼 곳에 추천 목록 가져오기 (구글 공유 목록 링크를 붙여 넣으면 한꺼번에 담아요) · 가볼 곳 내 둘레 보기 (지금 위치에서 가까운 순, 500m 1km 3km, 맛집 카페 볼거리 쇼핑) · 가볼 곳에서 바로 구글 지도 길찾기와 다녀왔어요 (시각과 소감이 그날 일정에 남아요)";
+const UI_NOTES = "여행 계획 하루 요약 줄에서 이동 시간 합을 뺐어요 · 구간마다 이동 시간은 그대로 보여요";
 // 판 -531: 쓰는 사람에게 띄울 큰 변화 한 줄(새 기능·화면이 크게 바뀜일 때만). 비우면 새 판 창을 안 띄움 — 작은 고침·개발 이야기는 여기 쓰지 말 것
 const UI_BIG = '';
 window.MPD_VER = UI_VER;
@@ -17182,17 +17182,13 @@ function planUnitSwap(p, d, i, j) { const noW = () => planShared(p) && !permCanW
     U[i] = B; U[j] = A; planMeMark(p, A.all.concat(B.all)); const flat = U.flatMap(u => u.all), slots = planItems(p, d).map(x => p.it.indexOf(x)); slots.forEach((sI, k) => { p.it[sI] = flat[k]; }); return true; }
 function planMoveUnit(p, d, from, to) { if (planLmBind(p)) planSave(p); const b4 = JSON.stringify(p.it); let n = 0, i = from;   // 점검자 1: 중간에 막히면(권한) 반만 옮기지 않고 처음 모습으로
   while (i !== to) { const j = i < to ? i + 1 : i - 1; if (!planUnitSwap(p, d, Math.min(i, j), Math.max(i, j))) { p.it = JSON.parse(b4); return 0; } i = j; n++; } if (n) planSave(p); return n; }
-// 판 -533 (사용자 '넿어' — Wanderlog처럼 하루 요약 줄): '6곳 · 이동 약 2시간 10분' (비행은 빼고, 구간 줄과 같은 셈 planLegInfo)
+// 판 -533 (사용자 '넿어' — Wanderlog처럼 하루 요약 줄): '6곳(판 -564부터 이동 시간 합 없음)' (비행은 빼고, 구간 줄과 같은 셈 planLegInfo)
 function planIid(e, x) { if (e && e.dataset && e.classList && e.classList.contains('tv-it')) e.dataset.iid = x.id; return e; }
 function planDaySum(p, d, vis) {   // vis = 화면에 보이는 칸(거르기·같은 곳 묶기 뒤) — 점검자 2
-  const ok = x => Number.isFinite(x.lat) && Number.isFinite(x.lng), its = vis || planItems(p, d);
+  const its = vis || planItems(p, d);   // 판 -564 (사용자 '빼'): 이동 시간 합은 뺌 — 후보 칸·대략 위치까지 다 도는 셈이라 실제와 안 맞음, 구간마다 시간은 구간 줄에
   const names = new Set(its.filter(x => !['move', 'fly'].includes(x.k)).map(x => String(x.n || '').replace(/\s/g, '')).filter(Boolean));
-  let pv = null, mn = 0, legs = 0; if (d > 0) { const h = planItems(p, d - 1).filter(ok).pop(); if (h && h.k === 'stay') pv = h; }
-  for (const x of its) { if (!ok(x)) { if (x.k !== 'move') pv = null; continue; } if (pv) {   // 점검자 3: 위치 없는 장소 뒤 구간은 구간 줄처럼 '거리 모름'(안 셈)
-    const LI = planLegInfo(pv, x, p); if (LI && LI.k !== 'fly' && Number.isFinite(LI.mn)) { mn += LI.mn; legs++; } } pv = x; }
   if (!names.size || its.every(x => ['stay', 'move', 'fly'].includes(x.k))) return '';   // 점검자 8: 숙소만 있는 날은 요약 없음
-  const fm = m => m >= 60 ? `${Math.floor(m / 60)}시간${m % 60 ? ' ' + (m % 60) + '분' : ''}` : `${m}분`;
-  return [`${names.size}곳`, legs ? `이동 약 ${fm(Math.round(mn / 5) * 5 || mn)}` : ''].filter(Boolean).join(' · ');
+  return `${names.size}곳`;
 }
 // 판 -533 (사용자 '넿어' — 끌어서 순서 바꾸기): 일정 칸을 꾹 누르고(0.45초) 끌어 놓으면 그 자리로 · 짧게 누르면 예전처럼 열기 · 밀면 화면이 넘어감
 function planDragWire(tl, p, d, done) {

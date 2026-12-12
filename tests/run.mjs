@@ -3113,7 +3113,7 @@ await test('계획 하루 요약 줄 · 꾹 눌러 끌어 순서 바꾸기 (판 
     { id: 'c', d: 0, t: '13:00', n: '이치란 라멘', k: 'food', lat: 34.6690, lng: 135.5020 }] }])));
   await page.goto(BASE + '?plan=1&p=pdg'); await sleep(1800);
   const sm = await page.evaluate(() => (document.querySelector('.tv-dsum') || document.querySelector('.tv-day small') || {}).textContent || '');
-  ok(/3곳/.test(sm) && /이동 약/.test(sm), '하루 요약: ' + sm);
+  ok(/3곳/.test(sm) && !/이동 약/.test(sm), '하루 요약은 곳 수만(판 -564 이동 시간 합 뺌): ' + sm);
   ok(await page.evaluate(() => /꾹 누른 채 끌면/.test((document.querySelector('.tv-tip') || {}).textContent || '')), '판 -542 꾹 눌러 끌기를 한 번 알려 줌');
   await page.evaluate(() => document.querySelector('.tv-tip button').click()); await sleep(200);
   ok(await page.evaluate(() => !document.querySelector('.tv-tip') && JSON.parse(localStorage.getItem('dragTip')) === 1), '✕를 누르면 사라지고 다시 안 보임');
