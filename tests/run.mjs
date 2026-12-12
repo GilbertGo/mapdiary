@@ -10,7 +10,7 @@ import { chromium } from 'playwright';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const LEAF = path.join(ROOT, 'tests/node_modules/leaflet/dist');
-const EXPOSE = ['recNameAt', 'stayPlanTick', 'stayPlanFind', 'photoPlanAdd', 'photoWhere', 'fileOpen', 'gfDay', 'gDetDay', 'gCapDay', 'G_CAP_TILL', 'failSheet', 'acctDel', 'cloudVids', 'locOk', 'acctDelSheet', 'playMoveSheet', 'backupWrite', 'planPrepSheet', 'planDocSheet', 'planDocRows', 'planKml', 'planKmlSheet', 'planMakeSheet', 'planGuideSheet', 'planPrepList', 'GV', 'vidLive', 'uiNewCheck', 'bigNear', 'areaName', 'phStayed', 'cityShort', 'regionOf', 'cityKey', 'tsOwnName', 'momentPick', 'aiPickFor', 'recUpdate', 'sdPairs', 'sdDo', 'sdUndo', 'koHzWrap', 'planWhoTxt', 'planMeMark', 'planBookApply', 'planStayDups', 'PG', 'gShareQuery', 'gKind', 'gDay', 'planPkg', 'planAutoVisit', 'wishInPlan', 'planDayWin', 'planVisitScan', 'planSeenK', 'gPrice', 'pdocSync', 'planMoveUnit', 'planDaySum', 'wishAll', 'wishBack', 'wishPasteNames', 'wishAdd', 'wishShareNames', 'wishSrcOf', 'phMoving', 'vidAuto', 'gvVidUp', 'gvVidUrl', 'vidShrink', 'recapAi', 'revPick', 'askCfg', 'askOpen', 'askReady', 'planAgencyOf', 'planTextStart', 'planBasicParse', 'planImportSheet', 'recvSus', 'galTime', 'tsFixFind', 'tsFixUndo', 'carLike', 'bindFind', 'bindMake', 'bindUndo', 'recDaysSet', 'recapSel', 'recapPlan', 'recapOpen', 'photoBook', 'toast', 'phStarSet', 'phGoneTsOf', 'phBest', 'phPrep', 'phFeat', 'tsFixLine', 'phPickList', 'kanaKo', 'jaRead', 'stayKo', 'famKr', 'postRevName', 'backupSave', 'backupWrite', 'heroFit', 'phEdge', 'phEdgeMake', 'phPreUndo', 'satWire', 'jsAll', 'jsSugs', 'pastTrips', 'albumHeal', 'tsGet', 'tsLoad', 'albumJoin', 'albumJoinUndo', 'joinCands', 'filmAutoSec', 'pfOpen', 'albSugs', 'sugAll', 'tripScanRun', 'pfAlb', 'albumSplitUndo', 'tripFind', 'albumsMergeIn', 'tsLegKind', 'updNote', 'ptSimplify', 'lsRoom', 'trackModesCalc', 'ls', 'lsUse', 'tripGeoThin', 'pfRead', 'pfFind', 'tripHome', 'planNameNear', 'famPick', 'tsDayData', 'addPhotos', 'phDedupe', 'tsSame', 'tripPhotoPick', 'photoDayOf', 'photoAddFiles', 'cloudSync', 'recSig', 'recPack', 'planOwnNear', 'planOwnHero', 'planRealDay', 'planDayOfTs', 'planSeenT', 'planDone', 'tripLocEnd', 'photoReplace', 'photoPlace', 'modeGrid', 'crewGet', 'photoLive', 'icoSvg', 'mateAdd', 'mateList', 'mateDel', 'mateBig', 'origFind', 'origGet', 'origCfg', 'sealRaw', 'openRaw', 'albumDayN', 'dayNameFix', 'albumPlan', 'spotMarkers', 'nmDeclutter', 'gapFill', 'gapUndo', 'trackGaps', 'hzKind', 'planRealSegs', 'tripAutoEnsure', 'albumRoll', 'planPast', 'mapHzArgs', 'destFx', 'cardDistStats', 'trackStats', 'recApply', 'permSheet', 'koNameInfo', 'koPlaceCC', 'koHanjaLoad', 'expWho', 'planAskName', 'permOf', 'permIsV', 'trSet', 'planPhotos', 'filmTripRange', 'filmInset', 'filmAutoStyle', 'photoPut', 'photoDel', 'photoList', 'planSave', 'planDel', 'planAll', 'planMerge', 'errSheet', 'trackAdd', 'trackLoad', 'trackModes', 'flyFlags', 'planCopy', 'planPack', 'planUnpack', 'backupMake', 'backupLoad', 'goneMark', 'recMerge', 'trRoom', 'autoFix', 'autoSt', 'expCalc', 'expGuess', 'decoSync', 'planHeroAll', 'planHeroTake', 'tripMeSync', 'trLocOne', 'trLoginNeed', 'permIsV0', 'ptMake', 'ptOpen', 'ptWallTs', 'ptRoute', 'cRecordSheet', 'filmSplitSel', 'filmSplitAt', 'filmDirector', 'filmPhotoPlace', 'filmAt', 'FILM_STYLES', 'filmAiHero', 'vtGet', 'koHanjaWire', 'filmPath', 'filmCoverG', 'stepDayFeed', 'guestLink', 'guestDrop', 'shrinkImage', 'mapTiles', 'showPhoto', 'galleryOffer', 'stepSample', 'stepShake', 'gapAuto', 'photoPtsFill', 'ptFixDays', 'permAskW', 'destSightPts', 'planLegMode', 'planLegInfo', 'planLegAuto', 'planGTrParse', 'planOsmRailFrom', 'planRtGet', 'planTrGet', 'planRtKey', 'gPlaceView', 'gLinkParse', 'gLinkOf', 'wishInPlan', 'gNameClean', 'trGet', 'planWeather', 'planNextIdx', 'wlAll', 'wishCat', 'wlIsList', 'wlNameFromShare', 'wlPasteList', 'wishGoUrl', 'wishInTrip', 'wlColParse', 'wlIsCol'];
+const EXPOSE = ['planAct', 'planActSeen', 'planActMiss', 'recNameAt', 'stayPlanTick', 'stayPlanFind', 'photoPlanAdd', 'photoWhere', 'fileOpen', 'gfDay', 'gDetDay', 'gCapDay', 'G_CAP_TILL', 'failSheet', 'acctDel', 'cloudVids', 'locOk', 'acctDelSheet', 'playMoveSheet', 'backupWrite', 'planPrepSheet', 'planDocSheet', 'planDocRows', 'planKml', 'planKmlSheet', 'planMakeSheet', 'planGuideSheet', 'planPrepList', 'GV', 'vidLive', 'uiNewCheck', 'bigNear', 'areaName', 'phStayed', 'cityShort', 'regionOf', 'cityKey', 'tsOwnName', 'momentPick', 'aiPickFor', 'recUpdate', 'sdPairs', 'sdDo', 'sdUndo', 'koHzWrap', 'planWhoTxt', 'planMeMark', 'planBookApply', 'planStayDups', 'PG', 'gShareQuery', 'gKind', 'gDay', 'planPkg', 'planAutoVisit', 'wishInPlan', 'planDayWin', 'planVisitScan', 'planSeenK', 'gPrice', 'pdocSync', 'planMoveUnit', 'planDaySum', 'wishAll', 'wishBack', 'wishPasteNames', 'wishAdd', 'wishShareNames', 'wishSrcOf', 'phMoving', 'vidAuto', 'gvVidUp', 'gvVidUrl', 'vidShrink', 'recapAi', 'revPick', 'askCfg', 'askOpen', 'askReady', 'planAgencyOf', 'planTextStart', 'planBasicParse', 'planImportSheet', 'recvSus', 'galTime', 'tsFixFind', 'tsFixUndo', 'carLike', 'bindFind', 'bindMake', 'bindUndo', 'recDaysSet', 'recapSel', 'recapPlan', 'recapOpen', 'photoBook', 'toast', 'phStarSet', 'phGoneTsOf', 'phBest', 'phPrep', 'phFeat', 'tsFixLine', 'phPickList', 'kanaKo', 'jaRead', 'stayKo', 'famKr', 'postRevName', 'backupSave', 'backupWrite', 'heroFit', 'phEdge', 'phEdgeMake', 'phPreUndo', 'satWire', 'jsAll', 'jsSugs', 'pastTrips', 'albumHeal', 'tsGet', 'tsLoad', 'albumJoin', 'albumJoinUndo', 'joinCands', 'filmAutoSec', 'pfOpen', 'albSugs', 'sugAll', 'tripScanRun', 'pfAlb', 'albumSplitUndo', 'tripFind', 'albumsMergeIn', 'tsLegKind', 'updNote', 'ptSimplify', 'lsRoom', 'trackModesCalc', 'ls', 'lsUse', 'tripGeoThin', 'pfRead', 'pfFind', 'tripHome', 'planNameNear', 'famPick', 'tsDayData', 'addPhotos', 'phDedupe', 'tsSame', 'tripPhotoPick', 'photoDayOf', 'photoAddFiles', 'cloudSync', 'recSig', 'recPack', 'planOwnNear', 'planOwnHero', 'planRealDay', 'planDayOfTs', 'planSeenT', 'planDone', 'tripLocEnd', 'photoReplace', 'photoPlace', 'modeGrid', 'crewGet', 'photoLive', 'icoSvg', 'mateAdd', 'mateList', 'mateDel', 'mateBig', 'origFind', 'origGet', 'origCfg', 'sealRaw', 'openRaw', 'albumDayN', 'dayNameFix', 'albumPlan', 'spotMarkers', 'nmDeclutter', 'gapFill', 'gapUndo', 'trackGaps', 'hzKind', 'planRealSegs', 'tripAutoEnsure', 'albumRoll', 'planPast', 'mapHzArgs', 'destFx', 'cardDistStats', 'trackStats', 'recApply', 'permSheet', 'koNameInfo', 'koPlaceCC', 'koHanjaLoad', 'expWho', 'planAskName', 'permOf', 'permIsV', 'trSet', 'planPhotos', 'filmTripRange', 'filmInset', 'filmAutoStyle', 'photoPut', 'photoDel', 'photoList', 'planSave', 'planDel', 'planAll', 'planMerge', 'errSheet', 'trackAdd', 'trackLoad', 'trackModes', 'flyFlags', 'planCopy', 'planPack', 'planUnpack', 'backupMake', 'backupLoad', 'goneMark', 'recMerge', 'trRoom', 'autoFix', 'autoSt', 'expCalc', 'expGuess', 'decoSync', 'planHeroAll', 'planHeroTake', 'tripMeSync', 'trLocOne', 'trLoginNeed', 'permIsV0', 'ptMake', 'ptOpen', 'ptWallTs', 'ptRoute', 'cRecordSheet', 'filmSplitSel', 'filmSplitAt', 'filmDirector', 'filmPhotoPlace', 'filmAt', 'FILM_STYLES', 'filmAiHero', 'vtGet', 'koHanjaWire', 'filmPath', 'filmCoverG', 'stepDayFeed', 'guestLink', 'guestDrop', 'shrinkImage', 'mapTiles', 'showPhoto', 'galleryOffer', 'stepSample', 'stepShake', 'gapAuto', 'photoPtsFill', 'ptFixDays', 'permAskW', 'destSightPts', 'planLegMode', 'planLegInfo', 'planLegAuto', 'planGTrParse', 'planOsmRailFrom', 'planRtGet', 'planTrGet', 'planRtKey', 'gPlaceView', 'gLinkParse', 'gLinkOf', 'wishInPlan', 'gNameClean', 'trGet', 'planWeather', 'planNextIdx', 'wlAll', 'wishCat', 'wlIsList', 'wlNameFromShare', 'wlPasteList', 'wishGoUrl', 'wishInTrip', 'wlColParse', 'wlIsCol'];
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.json': 'application/json', '.webmanifest': 'application/json', '.txt': 'text/plain; charset=utf-8' };
 
 // 저장소를 /mapdiary/ 주소로 띄움 (GitHub Pages와 같은 모양)
@@ -2300,8 +2300,8 @@ await test('지도 범례 지난 길은 ✓ 누른 곳이 있을 때만 (판 -56
     await page.goto(BASE + '?plan=1&p=pk561'); await sleep(2500);
     return page.evaluate(() => [...document.querySelectorAll('.pl-key')].map(e => e.textContent).join('|')); };
   const a = await key(false), b = await key(true);
-  ok(!/지난 길/.test(a), '✓ 없고 첫날이면 지난 길 범례 없어야(시각이 지나도): ' + a);
-  ok(/지난 길/.test(b), '✓ 누른 곳이 있으면 지난 길 범례: ' + b);
+  ok(!/다녀온 곳/.test(a), '✓ 없고 첫날이면 다녀온 곳 범례 없어야(시각이 지나도): ' + a);
+  ok(/다녀온 곳/.test(b), '✓ 누른 곳이 있으면 다녀온 곳 범례(판 -565 글자 바뀜): ' + b);
   noErr(page, '범례 561');
 });
 
@@ -2807,11 +2807,56 @@ await test('여행 중에도 오늘·지난 날 실제로 다닌 곳이 맨 위�
     localStorage.setItem('walkSpots:walk_n562', JSON.stringify([{ k: 'stay', un: 1, n: '쿠시카츠 다루마', lat: 34.67, lng: 135.5, ts: now - 3000e3, te: now - 1800e3 }]));
     localStorage.setItem('walkNow', JSON.stringify('walk_n562'));
     a.t2 = tx(__T.planRealDay(P(), 1)); localStorage.removeItem('walkNow'); return a; });
-  ok(/실제로 다닌 곳/.test(r.y || '') && /그날 기록 보기/.test(r.y), '여행 중 지난 날도 실제로 다닌 곳: ' + r.y);
+  ok(/그날 기록/.test(r.y || '') && /기록 보기/.test(r.y), '여행 중 지난 날도 그날 기록 한 줄(판 -565): ' + r.y);
   ok(/오늘은 아직 MPD 기록이 없어요/.test(r.t || ''), '오늘 기록이 없으면 그렇다고: ' + r.t);
   ok(r.f === null, '앞날엔 실제 칸이 없어야: ' + r.f);
-  ok(/오늘 실제로 다닌 곳/.test(r.t2 || '') && /쿠시카츠 다루마/.test(r.t2), '여행에 안 붙은 지금 기록도 오늘 칸에: ' + r.t2);
+  ok(/오늘 기록/.test(r.t2 || '') && /계획에 없던 곳 1/.test(r.t2), '여행에 안 붙은 지금 기록도 오늘 줄에(판 -565): ' + r.t2);
   noErr(page, '여행 중 실제');
+});
+
+await test('여행 중 일정 칸에 실제 기록 · 다녀옴 시각 · 계획에 없던 곳 · 계획 자료는 그대로 (판 -565)', async page => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(BASE + '?my=1'); await sleep(600);
+  const r = await page.evaluate(() => {
+    const D = 864e5, y = new Date(Date.now() - D); y.setHours(0, 0, 0, 0); const t = new Date(); t.setHours(0, 0, 0, 0); const T = (h, m) => +t + (h * 60 + m) * 60000;
+    const ymd = `${y.getFullYear()}-${String(y.getMonth() + 1).padStart(2, '0')}-${String(y.getDate()).padStart(2, '0')}`;
+    __T.planSave({ id: 'pl_act', name: '오사카 실제', start: ymd, nd: 3, u: 1, it: [
+      { id: 'h', d: 0, t: '', n: '아크 호텔', k: 'stay', lat: 34.6745, lng: 135.4990 },
+      { id: 'a', d: 1, t: '07:15', n: '이치란 도톤보리점 별관', k: 'food', lat: 34.6687, lng: 135.5030 },
+      { id: 'b', d: 1, t: '', n: '신파치 식당 센니치마에', k: 'food', lat: 34.6655, lng: 135.5045 },
+      { id: 'c', d: 1, t: '11:30', n: 'Unagiya Hanamichi Namba', k: 'food', lat: 34.6625, lng: 135.5010 },
+      { id: 'e', d: 1, t: '15:00', n: '오사카성', k: 'spot', lat: 34.6873, lng: 135.5262 }] });
+    const tr = [], add = (la, ln, h, m, n, st) => { for (let i = 0; i < n; i++) tr.push([la + (i % 3) * 0.00005, ln, T(h, m) + i * st * 60000]); };
+    add(34.6745, 135.4990, 7, 20, 2, 2); add(34.6715, 135.5010, 7, 30, 1, 1);
+    add(34.6687, 135.5030, 7, 41, 21, 2);            // 이치란 07:41~08:21
+    add(34.6680, 135.5060, 8, 45, 1, 1);
+    add(34.6668, 135.5085, 9, 5, 24, 2);             // 계획에 없던 곳 09:05~09:51
+    add(34.6640, 135.5040, 11, 20, 1, 1);
+    add(34.6625, 135.5010, 11, 48, 2, 46);           // 장어집 11:48~12:34 (한자리에 있으면 앱은 점을 거의 안 남김 — 점 둘)
+    add(34.6700, 135.5100, 13, 10, 2, 3);
+    for (let i = 0; i < 12; i++) tr.push([34.6845 + i * 0.0003, 135.5262, T(14, 0) + i * 60000]);   // 오사카성 옆을 걸어서 지나가기만
+    localStorage.setItem('track:walk_act', JSON.stringify(tr)); localStorage.setItem('trackName:walk_act', JSON.stringify('오사카 실제 2일차'));
+    localStorage.setItem('walkMode:walk_act', JSON.stringify('travel')); localStorage.setItem('walkNow', JSON.stringify('walk_act'));
+    const P = __T.planAll().find(x => x.id === 'pl_act'), A = __T.planAct(P, 1), it = id => P.it.find(x => x.id === id);
+    return { a: A && A.seen.get('a'), c: A && A.seen.get('c'), b: A && A.seen.get('b'), ex: A && A.ex.map(z => [z.lat, z.lng]), missB: __T.planActMiss(P, 1, it('b')), missE: __T.planActMiss(P, 1, it('e')),
+      past: __T.planPast(P, 1, it('c')), pastE: __T.planPast(P, 1, it('e')), e: A && A.seen.get('e'), Ta: T(7, 41), Tc: T(11, 48) }; });
+  ok(r.a && Math.abs(r.a.ts - r.Ta) < 60000 && r.c && Math.abs(r.c.ts - r.Tc) < 60000, '머문 곳 둘은 다녀옴: ' + JSON.stringify([r.a, r.c]));
+  ok(!r.b && r.missB && !r.missE, '안 들른 곳은 그 뒤 곳에 다녀왔을 때만 \'안 들렀어요\' · 뒤 일정은 아직: ' + JSON.stringify([r.b, r.missB, r.missE]));
+  ok(r.ex && r.ex.length === 1 && Math.abs(r.ex[0][0] - 34.6668) < 0.001, '계획에 없던 곳 하나(숙소·지나간 곳 빼고): ' + JSON.stringify(r.ex));
+  ok(r.past && !r.pastE && !r.e, '지도 회색은 다녀온 곳만 · 옆을 지나가기만 한 곳은 아님: ' + JSON.stringify([r.past, r.pastE, r.e]));
+  await page.goto(BASE + '?plan=1&p=pl_act'); await sleep(2500);
+  const v = await page.evaluate(() => ({ done: [...document.querySelectorAll('.tv-done')].map(e => e.textContent), ex: [...document.querySelectorAll('.tv-ex')].map(e => e.textContent), act: (document.querySelector('.tv-act') || {}).textContent || '',
+    order: [...document.querySelectorAll('.tv-tl > .tv-it, .tv-tl > .tv-ex')].map(e => e.classList.contains('tv-ex') ? 'EX' : (e.querySelector('.tv-n') || {}).textContent), plan: (document.body.innerText.match(/계획 07:15/) || [])[0] || '' }));
+  ok(v.done.length === 2 && /07:41/.test(v.done[0]) && /11:48 ~ 12:34/.test(v.done[1]), '일정 칸에 다녀옴 시각 둘: ' + JSON.stringify(v.done));
+  ok(v.ex.length === 1 && /이름 남기기/.test(v.ex[0]) && /09:05/.test(v.ex[0]), '계획에 없던 곳 칸: ' + JSON.stringify(v.ex));
+  ok(JSON.stringify(v.order.slice(0, 3)) === JSON.stringify(['이치란 도톤보리점 별관', 'EX', '신파치 식당 센니치마에']), '계획에 없던 곳은 시각 차례(이치란 뒤): ' + JSON.stringify(v.order));
+  ok(/다녀온 곳 2/.test(v.act) && /계획에 없던 곳 1/.test(v.act) && v.plan, '맨 위 한 줄·계획 시각: ' + JSON.stringify(v));
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT, fullPage: true });
+  await page.evaluate(() => { const b = [...document.querySelectorAll('.tv-ex button')].find(x => x.textContent === '아니요'); b && b.click(); }); await sleep(400);
+  const after = await page.evaluate(() => ({ ex: document.querySelectorAll('.tv-ex').length, ok: __T.planAll().find(x => x.id === 'pl_act').it.filter(x => x.ok).length }));
+  ok(after.ex === 0 && after.ok === 0, '아니요면 칸이 사라지고, 계획 자료엔 ✓가 저장되지 않음: ' + JSON.stringify(after));
+  await page.evaluate(() => localStorage.removeItem('walkNow'));
+  noErr(page, '여행 중 실제 일정');
 });
 
 await test('끝난 여행 · 날마다 맨 위에 실제로 다닌 곳(들른 곳·그날 기록) · 다른 날 간 곳은 그날로 (판 -410)', async page => {
