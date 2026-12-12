@@ -4839,9 +4839,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.12.12-559-recname';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.12.12-560-nonext';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "여행 중 머문 곳을 물을 때 여행 계획이 아니라 여행 기록에 그 곳 이름을 남겨요 · 사진 위치 지도의 이름 남기기도 여행 기록에 남겨요 · 남긴 이름은 여행 결과와 포토북에 보이고 되돌릴 수 있어요";
+const UI_NOTES = "여행 중 일정에서 다음 갈 곳을 앱이 골라 보이지 않아요 · 오늘 칸의 다음 갈 곳 줄도 뺐어요";
 // 판 -531: 쓰는 사람에게 띄울 큰 변화 한 줄(새 기능·화면이 크게 바뀜일 때만). 비우면 새 판 창을 안 띄움 — 작은 고침·개발 이야기는 여기 쓰지 말 것
 const UI_BIG = '';
 window.MPD_VER = UI_VER;
@@ -16223,7 +16223,10 @@ function planNextIdx(its, now = new Date()) {
   const past = its.reduce((a, x, j) => tm(x) != null && tm(x) < hm ? j : a, -1);   // 시각이 지난 마지막 칸
   const i = its.findIndex((x, j) => j > past && !x.ok); return i >= 0 ? i : its.findIndex(x => !x.ok);
 }
-function planNext(p, d) { return planNextIdx(planItems(p, d)); }
+// 판 -560 (사용자 오사카 2일차 캡처 '다음갈곳 표시하지마. 정확도 넘 떨어져'): 앱이 '다음 갈 곳'을 골라 보이지 않음(일정 칸 강조·오늘 칸 줄·첫 화면·AI 도우미 모두).
+//   지난 길 회색(planPast)은 planNextIdx를 그대로 씀. 다시 켜려면 NEXT_OFF = false
+var NEXT_OFF = true;
+function planNext(p, d) { return NEXT_OFF ? -1 : planNextIdx(planItems(p, d)); }
 // 판 -189 (사용자 '여행계획을 만들고 그 안에 장가계·오사카 넣어야지' → '고쳐'): 첫 화면 '여행 계획' 칸 하나에 다가오는·여행 중인 계획을 모두 한 줄씩
 function planHomeSection(skip, lead) {   // lead: 판 -423 첫 화면의 떠날 여행 큰 카드를 '여행 계획' 묶음 맨 위에   // skip: 지도 첫 화면 위 여행 카드에 이미 나온 계획(되풀이 안 함, 판 -362)
   const all = planAll(), up = all.filter(p => { const k = planToday(p); return p.id !== skip && (k == null || k < p.nd); })
@@ -18062,7 +18065,7 @@ function viewPlanOne(id) {
     const a = p.it.indexOf(x), b = p.it.indexOf(y); [p.it[a], p.it[b]] = [p.it[b], p.it[a]]; planMeMark(p, [x, y]); planSave(p); drawAll();
   }
   function nextIdx(d) {   // 여행 중 오늘: 지금 시각 다음 곳 · 판 -135: 시각도 ✓도 없으면 앱이 짐작하지 않아요(-1)
-    if (td !== d) return -1; return planNextIdx(planItems(p, d));   // 판 -553: planNext와 같은 함수 하나로
+    if (td !== d) return -1; return planNext(p, d);   // 판 -553: planNext와 같은 함수 하나로 · 판 -560 NEXT_OFF면 -1
   }
   // 판 -135 (개선 지시서 7번): 오늘이면 일정 위에 '오늘' 칸 — 다음 갈 곳 · 출발 미팅(첫날) · 오늘 숙소 · 가이드 연락처 (등록된 것만, 없으면 없다고)
   function todayCard(d) {
@@ -18075,7 +18078,7 @@ function viewPlanOne(id) {
     return el('div', { style: 'background:#fff;border-radius:18px;padding:12px 14px;margin:4px 0 8px;border:2px solid #FF8A6B' },
       el('div', {}, el('div', { style: 'font:800 17px Pretendard,sans-serif;white-space:nowrap', text: `오늘 · ${d + 1}일차` }), el('div', { class: 'dt', text: `${planDayLabel(p, d)} · 지금 ${now.toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' })} (휴대폰 시계)` })),
       // 판 -383: 기록 줄은 여행 화면 맨 위 알약(planRecPill)으로 옮김(같은 내용 두 번 안 보이게)
-      row('다음 갈 곳', x ? `${xno}. ${x.n}` : untimed ? '앱이 짐작하지 않아요' : its.length && its.every(y => y.ok) ? '오늘 일정을 다 다녀왔어요' : left ? `안 간 곳 ${left}곳이 남아 있어요` : '남은 일정이 없어요',
+      NEXT_OFF ? null : row('다음 갈 곳', x ? `${xno}. ${x.n}` : untimed ? '앱이 짐작하지 않아요' : its.length && its.every(y => y.ok) ? '오늘 일정을 다 다녀왔어요' : left ? `안 간 곳 ${left}곳이 남아 있어요` : '남은 일정이 없어요',
         x ? [x.t ? x.t + ' 예정' : '시각 없음', Number.isFinite(x.lat) ? '' : '지도 위치 없음'].filter(Boolean).join(' · ') : untimed ? '시각이 없는 일정이라 지금 어디쯤인지 몰라요 · 다녀온 곳을 ✓로 표시하면 다음 곳을 보여 줘요' : '',
         x ? el('div', { style: 'display:flex;flex-direction:column;gap:4px' }, Number.isFinite(x.lat) ? el('button', { class: 'btn primary small', text: '길찾기', onclick: () => planGo(x) }) : null, el('button', { class: 'btn line small', text: '✓ 다녀옴', onclick: () => { x.ok = true; x.okT = Date.now(); x.okA = 0; x.okNo = 0; planSave(p); drawAll(); } })) : null),
       d === 0 && planPkg(p) ? row('출발 미팅', p.meet ? [p.meet.t, p.meet.n].filter(Boolean).join(' · ') : '등록된 자료 없음', p.meet ? '여행사 안내 그대로' : '항공편 시각은 미팅 시각이 아니에요 · 여행사 확정 안내로 확인해 주세요') : null,

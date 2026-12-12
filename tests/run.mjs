@@ -3215,7 +3215,8 @@ await test('오늘 칸 · 자유여행엔 출발 미팅·가이드 줄 없음 ·
   const rows = () => page.evaluate(() => { const c = [...document.querySelectorAll('div')].filter(e => /^오늘 · 1일차/.test(e.textContent) && /오늘 숙소/.test(e.textContent)).pop(); return c ? c.textContent : ''; });
   await put({}); const a = await rows();
   if (process.env.SHOT) { await page.evaluate(() => [...document.querySelectorAll('div')].filter(e => /^오늘 · 1일차/.test(e.textContent) && /오늘 숙소/.test(e.textContent)).pop().scrollIntoView({ block: 'center' })); await sleep(400); await page.screenshot({ path: process.env.SHOT }); }
-  ok(a && /다음 갈 곳/.test(a) && /오늘 숙소/.test(a) && !/출발 미팅/.test(a) && !/가이드/.test(a), '자유여행: 미팅·가이드 줄 없음: ' + a.slice(0, 160));
+  ok(a && !/다음 갈 곳/.test(a) && /오늘 숙소/.test(a) && !/출발 미팅/.test(a) && !/가이드/.test(a), '자유여행: 미팅·가이드 줄 없음 · 다음 갈 곳 줄 없음(판 -560): ' + a.slice(0, 160));
+  ok(await page.evaluate(() => !document.querySelector('.tv-nx, .on.tv-item') && ![...document.querySelectorAll('span,div')].some(e => e.childElementCount === 0 && e.textContent === '다음 갈 곳')), '일정 칸에 다음 갈 곳 표시 없음 (판 -560)');
   await put({ src: 'hanatour' }); const b = await rows();
   ok(/출발 미팅/.test(b) && /가이드/.test(b), '하나투어 계획: 둘 다 그대로: ' + b.slice(0, 160));
   await put({ guide: { n: '민준', tel: '010-0000-0000' } }); const c = await rows();
