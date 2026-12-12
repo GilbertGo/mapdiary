@@ -4839,9 +4839,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.12.12-560-nonext';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.12.12-561-graypast';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "여행 중 일정에서 다음 갈 곳을 앱이 골라 보이지 않아요 · 오늘 칸의 다음 갈 곳 줄도 뺐어요";
+const UI_NOTES = "여행 중 지도 회색은 다녀왔어요를 누른 곳과 지난 날에만 · 시각으로 짐작해 칠하지 않아요";
 // 판 -531: 쓰는 사람에게 띄울 큰 변화 한 줄(새 기능·화면이 크게 바뀜일 때만). 비우면 새 판 창을 안 띄움 — 작은 고침·개발 이야기는 여기 쓰지 말 것
 const UI_BIG = '';
 window.MPD_VER = UI_VER;
@@ -10992,10 +10992,8 @@ function planRealDay(p, d) {
 function planPast(p, d, x, now = new Date()) {
   const k = planToday(p); if (k != null && k >= p.nd && planDone(p)) return !!x && !x.ok && !planSeenT(p, x) && x.k !== 'stay';   // 판 -408: 끝난 여행은 안 간 곳만 회색(간 곳·숙소는 그날 색)
   if (k == null || k < 0 || k >= p.nd) return false;
-  if (d !== k) return d < k; if (x.ok) return true;
-  try { const its = planItems(p, d), ni = planNextIdx(its, now), j = its.findIndex(y => y === x || (x.id && y.id === x.id)); if (ni >= 0 && j >= 0) return j < ni; } catch {}   // 판 -553: '다음 갈 곳'과 같은 기준(그 앞 차례만 지난 곳, 뒤는 시각이 지났어도 아직)
-  if (!x.t || !/^\d{1,2}:\d{2}/.test(x.t)) return false;
-  const [h, m] = x.t.split(':').map(Number); return h * 60 + m < now.getHours() * 60 + now.getMinutes();
+  if (d !== k) return d < k;
+  return !!(x && x.ok);   // 판 -561 (사용자 '추천대로해'): 오늘은 '다녀왔어요'(✓)를 누른 곳만 회색 — 시각·차례로 짐작하지 않음(다음 갈 곳을 끈 까닭과 같음)
 }
 function planLegLine(layer, a, b, p, col, w) {
   const k = planLegMode(a, b, p), R = planLegR(a, b, p); if (k === 'none') return; w = w || 5;
@@ -16224,7 +16222,7 @@ function planNextIdx(its, now = new Date()) {
   const i = its.findIndex((x, j) => j > past && !x.ok); return i >= 0 ? i : its.findIndex(x => !x.ok);
 }
 // 판 -560 (사용자 오사카 2일차 캡처 '다음갈곳 표시하지마. 정확도 넘 떨어져'): 앱이 '다음 갈 곳'을 골라 보이지 않음(일정 칸 강조·오늘 칸 줄·첫 화면·AI 도우미 모두).
-//   지난 길 회색(planPast)은 planNextIdx를 그대로 씀. 다시 켜려면 NEXT_OFF = false
+//   지난 길 회색(planPast)은 판 -561부터 ✓·지난 날만(시각 짐작 안 함). 다시 켜려면 NEXT_OFF = false
 var NEXT_OFF = true;
 function planNext(p, d) { return NEXT_OFF ? -1 : planNextIdx(planItems(p, d)); }
 // 판 -189 (사용자 '여행계획을 만들고 그 안에 장가계·오사카 넣어야지' → '고쳐'): 첫 화면 '여행 계획' 칸 하나에 다가오는·여행 중인 계획을 모두 한 줄씩
@@ -18211,7 +18209,7 @@ function viewPlanOne(id) {
       if (planDone(p)) planDayPhotos(p, d, layer);   // 판 -408: 끝난 여행은 그날 찍은 사진도 지도에
       { const tr = ls.get('navTrail:' + p.id + ':' + d, null); if (tr && tr.c && tr.c.length > 1) { L.polyline(tr.c, { color: '#fff', weight: 9, opacity: .9 }).addTo(layer); L.polyline(tr.c, { color: '#FF6B4A', weight: 5, opacity: .95 }).bindTooltip('길 안내로 실제 지나온 길').addTo(layer); } }   // 판 -121
     }
-    { const EN = planEN(p), mineOn = planShared(p) && p.it.some(x => x.mine), pastOn = (k => k != null && k >= 0 && k < p.nd)(planToday(p)); const doneOn = planDone(p) && (p.it || []).some(x => Number.isFinite(x.lat) && x.k !== 'stay' && !x.ok && !planSeenT(p, x));   // 판 -408   // 판 -209: 지도는 기호만, 뜻은 지도 아래 한 줄(범례) · 핀을 누르면 이름
+    { const EN = planEN(p), mineOn = planShared(p) && p.it.some(x => x.mine), pastOn = (k => k != null && k >= 0 && k < p.nd)(planToday(p)) && (p.it || []).some(x => Number.isFinite(x.lat) && planPast(p, x.d, x)); const doneOn = planDone(p) && (p.it || []).some(x => Number.isFinite(x.lat) && x.k !== 'stay' && !x.ok && !planSeenT(p, x));   // 판 -408   // 판 -209: 지도는 기호만, 뜻은 지도 아래 한 줄(범례) · 핀을 누르면 이름
       const KI = (...a) => el('b', {}, ...a); sumEl.replaceChildren(el('div', { class: 'pl-key', style: 'margin:0 2px 8px' }, ...(EN ? [KI(el('i', { class: 'n', text: '1' }), 'Stop order'), KI(el('i', { class: 'h' }, cSvg('home', 11, '#fff')), 'Hotel'), KI('👣 Walk'), KI('🚗 Car'), KI('🚆 Train'), KI('✈ Flight'), mineOn ? KI(el('i', { class: 'm' }), 'Only me') : null, pastOn ? KI(el('i', { class: 'n', style: 'background:' + PLAN_PAST, text: '✓' }), 'Done') : null, doneOn ? KI(el('i', { class: 'n', style: 'background:' + PLAN_PAST, text: '·' }), 'Skipped') : null, realOn ? KI(el('i', { style: 'display:inline-block;width:16px;height:4px;border-radius:2px;background:' + PLAN_REAL + ';vertical-align:middle' }), 'Actual route') : null, el('span', { text: 'Tap a pin for its name' })]
         : [   // 판 -532: 번호·집·걷기·차 같은 늘 같은 표시는 빼고(지도 보고 알 수 있음) 그때만 생기는 표시만
           mineOn ? KI(el('i', { class: 'm' }), '내 일정') : null, pastOn ? KI(el('i', { class: 'n', style: 'background:' + PLAN_PAST, text: '✓' }), '지난 길') : null, doneOn ? KI(el('i', { class: 'n', style: 'background:' + PLAN_PAST, text: '·' }), '안 간 곳') : null, realOn ? KI(el('i', { style: 'display:inline-block;width:16px;height:4px;border-radius:2px;background:' + PLAN_REAL + ';vertical-align:middle' }), '실제 다닌 길') : null, ...memKey()]).filter(Boolean))); if (!sumEl.firstChild.children.length) sumEl.replaceChildren(); }

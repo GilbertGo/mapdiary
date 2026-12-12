@@ -2279,18 +2279,30 @@ await test('다음 갈 곳 · 마지막 ✓ 다음 차례 · 시각 없는 곳·
   ok(r[2] === -1 && r[3] === -1, '다 다녀왔거나 시각도 ✓도 없으면 -1: ' + r[2] + ',' + r[3]);
   ok(r[4] === 0 && r[5] === 0, '시각이 다 앞이면 첫 칸 · 다 지났으면 남은 첫 칸: ' + r[4] + ',' + r[5]);
   ok(r[6] === 3, '✓를 잊고 다녀도 2시간 넘게 지난 칸은 지난 것으로(15:21이면 저녁 칸): ' + r[6]);
-  ok(JSON.stringify(r[7]) === JSON.stringify([true, true, true, true, true, false, false, false, false]), '지난 길 회색 = 다음 갈 곳 앞 차례만(14:45 돈키호테는 아직): ' + JSON.stringify(r[7]));
+  ok(JSON.stringify(r[7]) === JSON.stringify([true, true, true, false, true, false, false, false, false]), '지난 길 회색 = 오늘은 ✓ 누른 곳만(판 -561, 시장·돈키호테는 아직): ' + JSON.stringify(r[7]));
   noErr(page, '다음 갈 곳');
 });
 
-await test('지난 길 · 여행 중에만 지난 날·다녀온 곳·지난 시각은 지난 것', async page => {
+await test('지난 길 · 여행 중에만 지난 날·다녀온 곳만 지난 것 · 시각으로 짐작 안 함 (판 -561)', async page => {
   await page.goto(BASE + '?my=1'); await sleep(800);
   const r = await page.evaluate(() => { const d = new Date(), ymd = x => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
     const y = new Date(d); y.setDate(d.getDate() - 1); const now = new Date(d); now.setHours(12, 0, 0, 0);
     const on = { id: 'a', start: ymd(y), nd: 3 }, before = { id: 'b', start: ymd(new Date(d.getTime() + 5 * 864e5)), nd: 3 };
     const P = __T.planPast;
     return [P(on, 0, {}, now), P(on, 1, { t: '09:00' }, now), P(on, 1, { t: '15:00' }, now), P(on, 1, { t: '15:00', ok: 1 }, now), P(on, 2, { t: '08:00' }, now), P(before, 0, { t: '01:00' }, now)]; });
-  ok(JSON.stringify(r) === JSON.stringify([true, true, false, true, false, false]), '지난 것 가르기가 틀려요: ' + JSON.stringify(r));
+  ok(JSON.stringify(r) === JSON.stringify([true, false, false, true, false, false]), '지난 것 가르기가 틀려요(시각이 지났어도 ✓ 없으면 아직): ' + JSON.stringify(r));
+});
+
+await test('지도 범례 지난 길은 ✓ 누른 곳이 있을 때만 (판 -561)', async page => {
+  await page.goto(BASE + '?my=1'); await sleep(600);
+  const key = async ok1 => { await page.evaluate(ok1 => { const y = new Date(); y.setDate(y.getDate() - 0); const ymd = `${y.getFullYear()}-${String(y.getMonth() + 1).padStart(2, '0')}-${String(y.getDate()).padStart(2, '0')}`;
+    localStorage.setItem('tripPlans', JSON.stringify([{ id: 'pk561', name: '범례 시험', start: ymd, nd: 2, at: 1, u: 1, it: [{ id: 'a', d: 0, k: 'spot', n: 'A', t: '06:00', lat: 34.66, lng: 135.5, ok: ok1 ? 1 : 0 }, { id: 'b', d: 0, k: 'spot', n: 'B', t: '07:00', lat: 34.67, lng: 135.51 }] }])); }, ok1);
+    await page.goto(BASE + '?plan=1&p=pk561'); await sleep(2500);
+    return page.evaluate(() => [...document.querySelectorAll('.pl-key')].map(e => e.textContent).join('|')); };
+  const a = await key(false), b = await key(true);
+  ok(!/지난 길/.test(a), '✓ 없고 첫날이면 지난 길 범례 없어야(시각이 지나도): ' + a);
+  ok(/지난 길/.test(b), '✓ 누른 곳이 있으면 지난 길 범례: ' + b);
+  noErr(page, '범례 561');
 });
 
 await test('여행 계획 오늘 칸에서 기록 시작 · 둘째 날은 같은 여행에 (판 -371)', async page => {
