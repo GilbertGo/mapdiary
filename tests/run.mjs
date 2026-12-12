@@ -10,7 +10,7 @@ import { chromium } from 'playwright';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const LEAF = path.join(ROOT, 'tests/node_modules/leaflet/dist');
-const EXPOSE = ['recNameAt', 'stayPlanTick', 'stayPlanFind', 'photoPlanAdd', 'photoWhere', 'fileOpen', 'gfDay', 'gDetDay', 'gCapDay', 'G_CAP_TILL', 'failSheet', 'acctDel', 'cloudVids', 'locOk', 'acctDelSheet', 'playMoveSheet', 'backupWrite', 'planPrepSheet', 'planDocSheet', 'planDocRows', 'planKml', 'planKmlSheet', 'planMakeSheet', 'planGuideSheet', 'planPrepList', 'GV', 'vidLive', 'uiNewCheck', 'bigNear', 'areaName', 'phStayed', 'cityShort', 'regionOf', 'cityKey', 'tsOwnName', 'momentPick', 'aiPickFor', 'recUpdate', 'sdPairs', 'sdDo', 'sdUndo', 'koHzWrap', 'planWhoTxt', 'planMeMark', 'planBookApply', 'planStayDups', 'PG', 'gShareQuery', 'gKind', 'gDay', 'planPkg', 'planAutoVisit', 'wishInPlan', 'planDayWin', 'planVisitScan', 'planSeenK', 'gPrice', 'pdocSync', 'planMoveUnit', 'planDaySum', 'wishAll', 'wishBack', 'wishPasteNames', 'wishAdd', 'wishShareNames', 'wishSrcOf', 'phMoving', 'vidAuto', 'gvVidUp', 'gvVidUrl', 'vidShrink', 'recapAi', 'revPick', 'askCfg', 'askOpen', 'askReady', 'planAgencyOf', 'planTextStart', 'planBasicParse', 'planImportSheet', 'recvSus', 'galTime', 'tsFixFind', 'tsFixUndo', 'carLike', 'bindFind', 'bindMake', 'bindUndo', 'recDaysSet', 'recapSel', 'recapPlan', 'recapOpen', 'photoBook', 'toast', 'phStarSet', 'phGoneTsOf', 'phBest', 'phPrep', 'phFeat', 'tsFixLine', 'phPickList', 'kanaKo', 'jaRead', 'stayKo', 'famKr', 'postRevName', 'backupSave', 'backupWrite', 'heroFit', 'phEdge', 'phEdgeMake', 'phPreUndo', 'satWire', 'jsAll', 'jsSugs', 'pastTrips', 'albumHeal', 'tsGet', 'tsLoad', 'albumJoin', 'albumJoinUndo', 'joinCands', 'filmAutoSec', 'pfOpen', 'albSugs', 'sugAll', 'tripScanRun', 'pfAlb', 'albumSplitUndo', 'tripFind', 'albumsMergeIn', 'tsLegKind', 'updNote', 'ptSimplify', 'lsRoom', 'trackModesCalc', 'ls', 'lsUse', 'tripGeoThin', 'pfRead', 'pfFind', 'tripHome', 'planNameNear', 'famPick', 'tsDayData', 'addPhotos', 'phDedupe', 'tsSame', 'tripPhotoPick', 'photoDayOf', 'photoAddFiles', 'cloudSync', 'recSig', 'recPack', 'planOwnNear', 'planOwnHero', 'planRealDay', 'planDayOfTs', 'planSeenT', 'planDone', 'tripLocEnd', 'photoReplace', 'photoPlace', 'modeGrid', 'crewGet', 'photoLive', 'icoSvg', 'mateAdd', 'mateList', 'mateDel', 'mateBig', 'origFind', 'origGet', 'origCfg', 'sealRaw', 'openRaw', 'albumDayN', 'dayNameFix', 'albumPlan', 'spotMarkers', 'nmDeclutter', 'gapFill', 'gapUndo', 'trackGaps', 'hzKind', 'planRealSegs', 'tripAutoEnsure', 'albumRoll', 'planPast', 'mapHzArgs', 'destFx', 'cardDistStats', 'trackStats', 'recApply', 'permSheet', 'koNameInfo', 'koPlaceCC', 'koHanjaLoad', 'expWho', 'planAskName', 'permOf', 'permIsV', 'trSet', 'planPhotos', 'filmTripRange', 'filmInset', 'filmAutoStyle', 'photoPut', 'photoDel', 'photoList', 'planSave', 'planDel', 'planAll', 'planMerge', 'errSheet', 'trackAdd', 'trackLoad', 'trackModes', 'flyFlags', 'planCopy', 'planPack', 'planUnpack', 'backupMake', 'backupLoad', 'goneMark', 'recMerge', 'trRoom', 'autoFix', 'autoSt', 'expCalc', 'expGuess', 'decoSync', 'planHeroAll', 'planHeroTake', 'tripMeSync', 'trLocOne', 'trLoginNeed', 'permIsV0', 'ptMake', 'ptOpen', 'ptWallTs', 'ptRoute', 'cRecordSheet', 'filmSplitSel', 'filmSplitAt', 'filmDirector', 'filmPhotoPlace', 'filmAt', 'FILM_STYLES', 'filmAiHero', 'vtGet', 'koHanjaWire', 'filmPath', 'filmCoverG', 'stepDayFeed', 'guestLink', 'guestDrop', 'shrinkImage', 'mapTiles', 'showPhoto', 'galleryOffer', 'stepSample', 'stepShake', 'gapAuto', 'photoPtsFill', 'ptFixDays', 'permAskW', 'destSightPts', 'planLegMode', 'planLegInfo', 'planLegAuto', 'planGTrParse', 'planOsmRailFrom', 'planRtGet', 'planTrGet', 'planRtKey', 'gPlaceView', 'gLinkParse', 'gLinkOf', 'wishInPlan', 'gNameClean', 'trGet', 'planWeather', 'planNextIdx'];
+const EXPOSE = ['recNameAt', 'stayPlanTick', 'stayPlanFind', 'photoPlanAdd', 'photoWhere', 'fileOpen', 'gfDay', 'gDetDay', 'gCapDay', 'G_CAP_TILL', 'failSheet', 'acctDel', 'cloudVids', 'locOk', 'acctDelSheet', 'playMoveSheet', 'backupWrite', 'planPrepSheet', 'planDocSheet', 'planDocRows', 'planKml', 'planKmlSheet', 'planMakeSheet', 'planGuideSheet', 'planPrepList', 'GV', 'vidLive', 'uiNewCheck', 'bigNear', 'areaName', 'phStayed', 'cityShort', 'regionOf', 'cityKey', 'tsOwnName', 'momentPick', 'aiPickFor', 'recUpdate', 'sdPairs', 'sdDo', 'sdUndo', 'koHzWrap', 'planWhoTxt', 'planMeMark', 'planBookApply', 'planStayDups', 'PG', 'gShareQuery', 'gKind', 'gDay', 'planPkg', 'planAutoVisit', 'wishInPlan', 'planDayWin', 'planVisitScan', 'planSeenK', 'gPrice', 'pdocSync', 'planMoveUnit', 'planDaySum', 'wishAll', 'wishBack', 'wishPasteNames', 'wishAdd', 'wishShareNames', 'wishSrcOf', 'phMoving', 'vidAuto', 'gvVidUp', 'gvVidUrl', 'vidShrink', 'recapAi', 'revPick', 'askCfg', 'askOpen', 'askReady', 'planAgencyOf', 'planTextStart', 'planBasicParse', 'planImportSheet', 'recvSus', 'galTime', 'tsFixFind', 'tsFixUndo', 'carLike', 'bindFind', 'bindMake', 'bindUndo', 'recDaysSet', 'recapSel', 'recapPlan', 'recapOpen', 'photoBook', 'toast', 'phStarSet', 'phGoneTsOf', 'phBest', 'phPrep', 'phFeat', 'tsFixLine', 'phPickList', 'kanaKo', 'jaRead', 'stayKo', 'famKr', 'postRevName', 'backupSave', 'backupWrite', 'heroFit', 'phEdge', 'phEdgeMake', 'phPreUndo', 'satWire', 'jsAll', 'jsSugs', 'pastTrips', 'albumHeal', 'tsGet', 'tsLoad', 'albumJoin', 'albumJoinUndo', 'joinCands', 'filmAutoSec', 'pfOpen', 'albSugs', 'sugAll', 'tripScanRun', 'pfAlb', 'albumSplitUndo', 'tripFind', 'albumsMergeIn', 'tsLegKind', 'updNote', 'ptSimplify', 'lsRoom', 'trackModesCalc', 'ls', 'lsUse', 'tripGeoThin', 'pfRead', 'pfFind', 'tripHome', 'planNameNear', 'famPick', 'tsDayData', 'addPhotos', 'phDedupe', 'tsSame', 'tripPhotoPick', 'photoDayOf', 'photoAddFiles', 'cloudSync', 'recSig', 'recPack', 'planOwnNear', 'planOwnHero', 'planRealDay', 'planDayOfTs', 'planSeenT', 'planDone', 'tripLocEnd', 'photoReplace', 'photoPlace', 'modeGrid', 'crewGet', 'photoLive', 'icoSvg', 'mateAdd', 'mateList', 'mateDel', 'mateBig', 'origFind', 'origGet', 'origCfg', 'sealRaw', 'openRaw', 'albumDayN', 'dayNameFix', 'albumPlan', 'spotMarkers', 'nmDeclutter', 'gapFill', 'gapUndo', 'trackGaps', 'hzKind', 'planRealSegs', 'tripAutoEnsure', 'albumRoll', 'planPast', 'mapHzArgs', 'destFx', 'cardDistStats', 'trackStats', 'recApply', 'permSheet', 'koNameInfo', 'koPlaceCC', 'koHanjaLoad', 'expWho', 'planAskName', 'permOf', 'permIsV', 'trSet', 'planPhotos', 'filmTripRange', 'filmInset', 'filmAutoStyle', 'photoPut', 'photoDel', 'photoList', 'planSave', 'planDel', 'planAll', 'planMerge', 'errSheet', 'trackAdd', 'trackLoad', 'trackModes', 'flyFlags', 'planCopy', 'planPack', 'planUnpack', 'backupMake', 'backupLoad', 'goneMark', 'recMerge', 'trRoom', 'autoFix', 'autoSt', 'expCalc', 'expGuess', 'decoSync', 'planHeroAll', 'planHeroTake', 'tripMeSync', 'trLocOne', 'trLoginNeed', 'permIsV0', 'ptMake', 'ptOpen', 'ptWallTs', 'ptRoute', 'cRecordSheet', 'filmSplitSel', 'filmSplitAt', 'filmDirector', 'filmPhotoPlace', 'filmAt', 'FILM_STYLES', 'filmAiHero', 'vtGet', 'koHanjaWire', 'filmPath', 'filmCoverG', 'stepDayFeed', 'guestLink', 'guestDrop', 'shrinkImage', 'mapTiles', 'showPhoto', 'galleryOffer', 'stepSample', 'stepShake', 'gapAuto', 'photoPtsFill', 'ptFixDays', 'permAskW', 'destSightPts', 'planLegMode', 'planLegInfo', 'planLegAuto', 'planGTrParse', 'planOsmRailFrom', 'planRtGet', 'planTrGet', 'planRtKey', 'gPlaceView', 'gLinkParse', 'gLinkOf', 'wishInPlan', 'gNameClean', 'trGet', 'planWeather', 'planNextIdx', 'wlAll', 'wishCat', 'wlIsList', 'wlNameFromShare', 'wlPasteList', 'wishGoUrl', 'wishInTrip', 'wlColParse', 'wlIsCol'];
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.json': 'application/json', '.webmanifest': 'application/json', '.txt': 'text/plain; charset=utf-8' };
 
 // 저장소를 /mapdiary/ 주소로 띄움 (GitHub Pages와 같은 모양)
@@ -5420,7 +5420,7 @@ await test('계정 지우기: 계정 단계가 막혀도 로그아웃해서 지�
 await test('개인정보 처리방침이 실제와 맞음 (판 -540)', async page => {
   await page.goto(BASE + 'privacy.html');
   const t = await page.evaluate(() => document.body.innerText);
-  for (const w of ['Google 지도', '카카오톡 공유', '가족 앨범', 'Claude 열쇠', '사진첩 훑기', '파일 창고', '계정과 클라우드 자료 지우기', 'acct=del', 'Google Maps Platform', 'Delete your account', '대중교통 길찾기', 'transit directions']) ok(t.includes(w), '처리방침에 빠짐: ' + w);
+  for (const w of ['Google 지도', '카카오톡 공유', '가족 앨범', 'Claude 열쇠', '사진첩 훑기', '파일 창고', '계정과 클라우드 자료 지우기', 'acct=del', 'Google Maps Platform', 'Delete your account', '대중교통 길찾기', 'transit directions', '추천 목록 가져오기', 'importing a recommended list']) ok(t.includes(w), '처리방침에 빠짐: ' + w);
   ok(!/파크골프|Park Golf/.test(t), '없어진 파크골프 앱이 아직 적혀 있어요');
 });
 
@@ -5613,6 +5613,134 @@ await test('여행 중 계획에 없는 곳에 머물면 기록에 이름 남길
   ok(JSON.stringify(r.sp) === JSON.stringify(['쿠시카츠 가게:1']), '고른 이름이 기록 들른 곳으로: ' + JSON.stringify(r.sp));
   ok(body && Math.abs(body.locationRestriction.circle.center.latitude - 34.6801) < 0.001, '머문 자리 둘레로 찾음');
   ok(!r.again && !r.again2, '답한 곳(옆자리 포함)은 다시 안 물음: ' + r.again + r.again2);
+});
+// ─── 판 -563: 추천 목록(구글 지도 목록) · 내 둘레 · 다녀왔어요 ───
+const P554 = async (page, tiles, wish) => {
+  const PLC = { '이치란 도톤보리점': ['GA', '이치란 도톤보리점', 34.6688, 135.5026, ['ramen_restaurant', 'restaurant'], '라멘 전문점'], '구로몬 시장': ['GB', '구로몬 시장', 34.6652, 135.5068, ['market'], '시장'],
+    'Ichiran Dotonbori': ['GA', '이치란 도톤보리점', 34.6688, 135.5026, ['ramen_restaurant', 'restaurant'], '라멘 전문점'], '카페 시험': ['GC', '카페 시험', 34.6700, 135.5010, ['cafe'], '카페'], '교토 우동': ['GD', '교토 우동', 35.0040, 135.7680, ['restaurant'], '우동 전문점'] };
+  await page.route(/places\.googleapis\.com\/v1\/places:searchText/, r => { const q = (JSON.parse(r.request().postData() || '{}').textQuery || ''), k = Object.keys(PLC).find(n => q.startsWith(n)), v = k && PLC[k];
+    page.__lq = (page.__lq || 0) + 1; return r.fulfill({ contentType: 'application/json', body: JSON.stringify({ places: v ? [{ id: v[0], displayName: { text: v[1] }, location: { latitude: v[2], longitude: v[3] }, types: v[4], primaryTypeDisplayName: { text: v[5] }, rating: 4.3 }] : [] }) }); });
+  await page.route(/places\.googleapis\.com\/v1\/places:searchNearby/, r => r.fulfill({ contentType: 'application/json', body: '{"places":[]}' }));
+  await page.route(/places\.googleapis\.com\/v1\/places\/G/, r => r.fulfill({ contentType: 'application/json', body: '{"displayName":{"text":"x"},"rating":4.3}' }));
+  if (tiles) { await page.route(/tile\.googleapis\.com\/v1\/createSession/, r => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ session: 'S1', expiry: String(Math.floor(Date.now() / 1000) + 864000) }) }));
+    await page.route(/tile\.googleapis\.com\/v1\/2dtiles/, r => r.fulfill({ contentType: 'image/png', body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64') }));
+    await page.route(/tile\.googleapis\.com\/tile\/v1\/viewport/, r => r.fulfill({ contentType: 'application/json', body: '{"copyright":"Map data ©2026 Google"}' })); }
+  await page.goto(BASE + '?my=1'); await sleep(400);
+  await page.evaluate(wish => { const d = new Date(), t = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    localStorage.removeItem('gTileSess'); localStorage.removeItem('gFindN'); localStorage.removeItem('gListN');
+    localStorage.setItem('tripPlans', JSON.stringify([{ id: 'pr', name: '오사카 교토', start: t, nd: 3, at: 1, u: 1, wish: wish || [], it: [
+      { id: 'a1', d: 0, t: '', n: '오사카성', k: 'spot', lat: 34.6873, lng: 135.5262, m: '' }, { id: 'a2', d: 0, t: '', n: '도톤보리', k: 'spot', lat: 34.6687, lng: 135.5013, m: '' },
+      { id: 'a3', d: 1, t: '', n: '교토역', k: 'spot', lat: 34.9858, lng: 135.7588, m: '' }] }])); }, wish);
+  await page.goto(BASE + '?plan=1&p=pr'); await sleep(1300);
+  await page.evaluate(() => { window.open = u => { window.__op = u; return null; }; const b = [...document.querySelectorAll('.pn-days button')].find(x => /가볼 곳/.test(x.textContent)); b && b.click(); }); await sleep(700);
+};
+await test('추천 목록 · 붙여 넣은 이름 한꺼번에·중복·못 찾은 이름·링크 확인 · 내 둘레 가까운 순·범위·종류 · 길찾기 · 다녀왔어요 소감 (판 -563)', async page => {
+  await page.addInitScript(() => { try { navigator.geolocation.getCurrentPosition = ok => setTimeout(() => ok({ coords: { latitude: 34.6690, longitude: 135.5020, accuracy: 15 } }), 30); } catch {} });
+  await P554(page, false);
+  const f = await page.evaluate(() => [__T.wlIsList('https://www.google.com/maps/@34.6,135.5,12z/data=!4m3!11m2!2sAbC!3e3'), __T.wlIsList('https://maps.app.goo.gl/x', 'Google 지도에서 이 목록 보기: 26 Osaka https://maps.app.goo.gl/x'), __T.wlIsList('https://maps.app.goo.gl/y', 'List Coffee 리스트 커피\nhttps://maps.app.goo.gl/y'), __T.wishInTrip({ nd: 2 }), __T.wlIsList('https://www.google.com/maps/place/Ichiran/@34.6,135.5,17z'),
+    __T.wlNameFromShare('Google 지도에서 이 목록 보기: 26 Osaka https://maps.app.goo.gl/x'), __T.wishCat({ k: 'food', tn: '카페' }), __T.wishCat({ k: 'food', tn: '라멘 전문점' }), __T.wishCat({ k: 'spot', tn: '시장' }), __T.wishCat({ k: 'spot', tn: '성' }),
+    __T.wlPasteList('1. 이치란\n- 이치란\n구로몬 시장').map(q => q.n)]);
+  ok(JSON.stringify(f) === JSON.stringify([true, true, false, false, false, '26 Osaka', 'cafe', 'food', 'shop', 'sight', ['이치란', '구로몬 시장']]), '목록 링크 알아보기·이름·종류: ' + JSON.stringify(f));
+  ok(await page.evaluate(() => !!document.querySelector('.wl-imp') && /추천 목록 가져오기/.test(document.querySelector('.pw-empty').textContent)), '빈 가볼 곳에 추천 목록 가져오기');
+  await page.evaluate(() => document.querySelector('.wl-imp').click()); await sleep(300);
+  const sh = () => [...document.querySelectorAll('.sheet-bg')].find(b => /추천 목록 가져오기/.test(b.textContent));
+  await page.evaluate(() => { const b = [...document.querySelectorAll('.sheet-bg')].find(b => /추천 목록 가져오기/.test(b.textContent)); b.querySelector('details').open = true; const I = b.querySelectorAll('input[type=text]'), ta = b.querySelector('textarea');
+    const set = (e, v) => { e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); };
+    set(I[0], 'https://example.com/list'); set(I[1], '26 Osaka'); set(I[2], '민준'); set(ta, '이치란 도톤보리점\n구로몬 시장\nIchiran Dotonbori\n카페 시험\n교토 우동\n없는 가게 이름\n구로몬 시장'); });
+  const gt = await page.evaluate(() => [...document.querySelectorAll('.sheet-bg')].find(b => /추천 목록 가져오기/.test(b.textContent)).querySelector('.wl-go').textContent);
+  ok(gt === '구글에서 찾아 6곳 담기', '같은 이름은 한 번만 셈: ' + gt);
+  await page.evaluate(() => [...document.querySelectorAll('.sheet-bg')].find(b => /추천 목록 가져오기/.test(b.textContent)).querySelector('.wl-go').click()); await sleep(400);
+  ok(await page.evaluate(() => /구글 지도 목록 링크가 아니에요/.test(document.body.innerText) && !(__T.planAll()[0].wl || []).length), '구글 지도 링크가 아니면 안 됐어요 창 · 아무것도 안 바뀜');
+  await page.evaluate(() => { [...document.querySelectorAll('.sheet-bg')].filter(b => /링크를 남기지 못했어요/.test(b.textContent)).forEach(b => b.remove());
+    const b = [...document.querySelectorAll('.sheet-bg')].find(b => /추천 목록 가져오기/.test(b.textContent)), I = b.querySelectorAll('input[type=text]'); I[0].value = 'https://maps.app.goo.gl/TestList1'; b.querySelector('.wl-go').click(); });
+  await sleep(2200);
+  const D = await page.evaluate(() => { const p = __T.planAll()[0], l = (p.wl || [])[0] || {}; return { l: [l.n, l.by, l.url, (l.miss || []).join('/'), l.rd], W: __T.wishAll(p).map(w => w.gid + ':' + (w.wl === l.id) + ':' + w.src).sort(), fail: /1곳은 못 담았어요/.test(document.body.innerText) && /이미 가볼 곳에 1곳/.test(document.body.innerText),
+    nL: JSON.parse(localStorage.getItem('gListN') || '{}').n, nF: JSON.parse(localStorage.getItem('gFindN') || '{}').n || 0 }; });
+  ok(JSON.stringify(D.l) === JSON.stringify(['26 Osaka', '민준', 'https://maps.app.goo.gl/TestList1', '없는 가게 이름', 6]), '목록 이름·추천한 사람·원본 링크·못 찾은 이름: ' + JSON.stringify(D.l));
+  ok(D.W.join() === 'GA:true:list,GB:true:list,GC:true:list,GD:true:list', '같은 가게(다른 이름) 한 번만·목록 표시: ' + D.W.join());
+  ok(D.fail, '못 찾은 이름은 안 됐어요 창에 · 이미 있는 곳은 따로 셈');
+  ok(D.nL === 6 && D.nF <= 2, '목록 가져오기는 근처 추천 한도와 따로 셈(근처 추천만 gFindN): ' + JSON.stringify(D));
+  await page.evaluate(() => document.querySelectorAll('.sheet-bg').forEach(b => b.remove())); await sleep(300);
+  const V = await page.evaluate(() => ({ row: (document.querySelector('.wl-row') || {}).textContent, mode: (document.querySelector('.wl-mode .on') || {}).textContent, base: (document.querySelector('.wl-base-l') || {}).textContent,
+    names: [...document.querySelectorAll('.pw-row .gf-nm')].map(e => e.textContent), d0: (document.querySelector('.wl-m') || {}).textContent, go: (document.querySelector('.pw-row .pw-go') || {}).textContent }));
+  ok(/26 Osaka/.test(V.row) && /민준 추천/.test(V.row) && /4곳 담음/.test(V.row) && /원본 목록 열기/.test(V.row) && /못 찾은 이름 1/.test(V.row), '목록 줄: ' + V.row);
+  ok(/내 둘레/.test(V.mode) && /지금 내 위치/.test(V.base), '여행 중이면 내 둘레 · 내 위치 기준: ' + JSON.stringify(V));
+  ok(V.names.slice(0, 4).join() === '이치란 도톤보리점,카페 시험,구로몬 시장,교토 우동' && /^직선 \d+m$/.test(V.d0) && V.go === '길찾기', '가까운 순·직선 거리·길찾기: ' + JSON.stringify(V));
+  const chip = t => page.evaluate(t => [...document.querySelectorAll('.gf-chip')].find(b => b.textContent === t).click(), t);
+  const rows = () => page.evaluate(() => [...document.querySelectorAll('.pw-row .gf-nm')].map(e => e.textContent).join());
+  await chip('500m'); await sleep(200); const r500 = await rows(); await chip('카페'); await sleep(200); const rCafe = await rows(); await chip('3km'); await chip('맛집'); await sleep(200); const rFood = await rows(); await chip('전체 거리'); await chip('전체'); await sleep(200);
+  ok(r500 === '이치란 도톤보리점,카페 시험' && rCafe === '카페 시험' && rFood === '이치란 도톤보리점', '범위·종류: ' + JSON.stringify([r500, rCafe, rFood]));
+  await page.evaluate(() => document.querySelector('.pw-row .pw-go').click()); await sleep(100);
+  const op = await page.evaluate(() => window.__op || '');
+  ok(/maps\/dir\/\?api=1&destination=34\.668800,135\.502600&destination_place_id=GA&travelmode=walking/.test(op), '길찾기 = 구글 지도 걷기 길: ' + op);
+  await page.evaluate(() => document.querySelector('.pw-row .pw-main').click()); await sleep(500);
+  const S1 = await page.evaluate(() => { const b = [...document.querySelectorAll('.sheet-bg')].pop(); return b ? b.textContent : ''; });
+  ok(/직선 \d+m/.test(S1) && /지금 내 위치에서/.test(S1) && /길찾기/.test(S1) && /다녀왔어요/.test(S1) && /26 Osaka · 민준 추천/.test(S1), '한 곳 창: ' + S1.slice(0, 200));
+  await page.evaluate(() => [...[...document.querySelectorAll('.sheet-bg')].pop().querySelectorAll('button')].find(b => /다녀왔어요/.test(b.textContent)).click()); await sleep(300);
+  await page.evaluate(() => { const b = [...document.querySelectorAll('.sheet-bg')].pop(); b.querySelector('textarea').value = '국물이 진해요'; [...b.querySelectorAll('button')].find(x => /다녀왔어요/.test(x.textContent)).click(); }); await sleep(600);
+  const Dn = await page.evaluate(() => { const p = __T.planAll()[0], x = p.it.find(y => y.gid === 'GA'); return { x: x && [x.d, x.ok, x.rv, !!x.wl, x.okT > 0], W: __T.wishAll(p).map(w => w.gid).sort().join(), gone: !!(p.wishGone || {}).w_GA }; });
+  ok(JSON.stringify(Dn.x) === JSON.stringify([0, true, '국물이 진해요', true, true]) && Dn.W === 'GB,GC,GD' && Dn.gone, '다녀왔어요 → 오늘 일정에 ✓·소감·목록 · 가볼 곳에선 빠짐: ' + JSON.stringify(Dn));
+  const hid = await rows(); await page.evaluate(() => document.querySelector('.wl-nd input').click()); await sleep(200); const shown = await page.evaluate(() => [...document.querySelectorAll('.pw-row')].map(r => r.querySelector('.gf-nm').textContent + ((r.querySelector('.wl-badge') || {}).textContent || '')).join('|'));
+  ok(!/이치란/.test(hid) && /이치란 도톤보리점✓ 다녀옴 · 💬 국물이 진해요/.test(shown), '다녀온 곳 빼기 끄면 ✓ 다녀옴으로 보임: ' + JSON.stringify([hid, shown]));
+  ok(/목록 4곳 중|4곳 담음/.test(await page.evaluate(() => document.querySelector('.wl-row').textContent)) && /다녀옴 1/.test(await page.evaluate(() => document.querySelector('.wl-row').textContent)), '목록 줄에 다녀옴 수');
+  await page.evaluate(() => [...document.querySelectorAll('.wl-row button')].find(b => /못 찾은 이름 1/.test(b.textContent)).click()); await sleep(300);
+  await page.evaluate(() => { const b = [...document.querySelectorAll('.sheet-bg')].pop(); b.querySelector('textarea').value = '교토 우동'; [...b.querySelectorAll('button')].find(x => x.textContent === '다시 찾기').click(); }); await sleep(900);
+  const mi = await page.evaluate(() => ({ miss: (__T.planAll()[0].wl[0].miss || []).length, row: /못 찾은 이름/.test(document.querySelector('.wl-row').textContent) }));
+  ok(mi.miss === 0 && !mi.row, '못 찾은 이름 → 고쳐서 다시 찾기: ' + JSON.stringify(mi));
+  await page.evaluate(() => [...document.querySelectorAll('.pn-days button')].find(b => /^오늘/.test(b.textContent)).click()); await sleep(400);
+  const card = await page.evaluate(() => document.body.innerText);
+  ok(/💬 국물이 진해요/.test(card) && /📥 26 Osaka · 민준 추천/.test(card), '일정 칸에 소감·추천 목록');
+  noErr(page, '추천 목록');
+});
+await test('추천 목록 · 위치를 못 받으면 오늘 일정 기준 · 많으면 지도에 작은 점 (판 -563)', async page => {
+  await page.addInitScript(() => { try { navigator.geolocation.getCurrentPosition = (ok, err) => setTimeout(() => err && err({ code: 1 }), 30); } catch {} });
+  const W = Array.from({ length: 95 }, (_, i) => ({ id: 'w' + i, n: '가게 ' + i, lat: 34.62 + i * 0.001, lng: 135.48 + (i % 5) * 0.002, k: 'food', src: 'list', wl: 'wlT', wln: '26 Osaka', u: 1 }));
+  await P554(page, true, W);
+  for (let i = 0; i < 40 && await page.evaluate(() => __T.PG.ok == null); i++) await sleep(150);
+  await sleep(600);
+  const r = await page.evaluate(() => ({ base: (document.querySelector('.wl-base-l') || {}).textContent, rows: document.querySelectorAll('.pw-row .wl-m').length, more: document.body.innerText.match(/가까운 \d+곳만[^\n]*/)?.[0], xs: document.querySelectorAll('.pw-pin.xs').length, ok: __T.PG.ok }));
+  ok(/위치를 못 받아 '오사카성' 기준/.test(r.base) && r.rows === 60 && /가까운 60곳만/.test(r.more || ''), '위치 없으면 오늘 일정 기준·직선 거리: ' + JSON.stringify(r));
+  ok(r.ok === true && r.xs === 95, '가볼 곳 30곳 넘으면(95곳) 멀리 볼 땐 작은 점: ' + JSON.stringify(r));
+  await page.evaluate(() => [...document.querySelectorAll('.wl-base-l button')].find(b => /기준 바꾸기/.test(b.textContent)).click()); await sleep(300);
+  await page.evaluate(() => [...document.querySelectorAll('.wl-base')].find(b => /교토역/.test(b.textContent)).click()); await sleep(300);
+  const b2 = await page.evaluate(() => (document.querySelector('.wl-base-l') || {}).textContent);
+  ok(/교토역 둘레/.test(b2), '기준 바꾸기 → 일정 장소: ' + b2);
+  noErr(page, '추천 목록 위치 없음');
+});
+
+await test('추천 목록 · 구글 저장 컬렉션 공유 링크 바로 읽기 · 가게 번호로 확인 · 체인점은 둘째 판 · 같은 자리 두 번 찍은 칸은 한 곳 (판 -563)', async page => {
+  const hx = n => '0x' + BigInt(n).toString(16), A = (nm, cid) => `<a href="https://www.google.com/maps/place/${encodeURIComponent(nm).replace(/%20/g, '+')}/data=!4m2!3m1!1s0x6001090024055c41:${hx(cid)}">${nm}</a>`;
+  const HTML = `<html><head><meta property="og:title" content="26 Osaka"><title>26 Osaka - 저장됨</title></head><body><div role="img" aria-label="민준님과 공유됨" class="x"></div><div>항목 6개 · 3개월 전</div>
+    ${A('이치란 도톤보리점', '111')}${A('이치란 도톤보리점', '111')}${A('구로몬 시장', '222')}<a href="/maps/search/34.982982,135.751007">p</a><a href="/maps/search/34.982982,135.751007">p</a>${A('카페 시험', '333')}
+    <div role="img" aria-label="별 5개 중 5개"></div><a href="https://www.google.com/maps/search/34.9829722,135.751">p</a>${A('Momo', '444')}<a href="https://www.google.com/maps/about">x</a></body></html>`;
+  await page.route(/www\.google\.com\/collections\/s\/list\//, r => r.fulfill({ contentType: 'text/html; charset=utf-8', headers: { 'Access-Control-Allow-Origin': '*' }, body: HTML }));
+  await page.addInitScript(() => { try { navigator.geolocation.getCurrentPosition = ok => setTimeout(() => ok({ coords: { latitude: 34.6690, longitude: 135.5020, accuracy: 15 } }), 30); } catch {} });
+  const PL = { '이치란 도톤보리점': [['GA', 34.6688, 135.5026, '111']], '구로몬 시장': [['GB', 34.6652, 135.5068, '222']], '카페 시험': [['GZ', 34.70, 135.50, '999'], ['GC', 34.6700, 135.5010, '333']], 'Momo': [['GX', 34.8, 135.6, '555'], ['GY', 34.81, 135.6, '556']] };
+  let n2 = 0;
+  await page.route(/places\.googleapis\.com\/v1\/places:searchText/, r => { const b = JSON.parse(r.request().postData() || '{}'), q = b.textQuery || ''; let v = PL[Object.keys(PL).find(k => q.startsWith(k))] || [];
+    if (q.startsWith('Momo') && b.pageSize >= 20) { n2++; v = v.concat([['GM', 34.6705, 135.5015, '444']]); }   // 체인점: 둘째 판(20곳)에서만 그 지점이 나옴
+    return r.fulfill({ contentType: 'application/json', body: JSON.stringify({ places: v.map(x => ({ id: x[0], displayName: { text: q.startsWith('Momo') ? 'Momo' : q }, location: { latitude: x[1], longitude: x[2] }, types: ['restaurant'], googleMapsUri: 'https://maps.google.com/?cid=' + x[3] })) }) }); });
+  await page.route(/places\.googleapis\.com\/v1\/places:searchNearby/, r => r.fulfill({ contentType: 'application/json', body: '{"places":[]}' }));
+  await page.route(/places\.googleapis\.com\/v1\/places\/G/, r => r.fulfill({ contentType: 'application/json', body: '{"displayName":{"text":"x"}}' }));
+  await page.goto(BASE + '?my=1'); await sleep(400);
+  await page.evaluate(() => { const d = new Date(), t = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); localStorage.removeItem('gListN');
+    localStorage.setItem('tripPlans', JSON.stringify([{ id: 'pr', name: '오사카 교토', start: t, nd: 3, at: 1, u: 1, wish: [], it: [{ id: 'a2', d: 0, t: '', n: '도톤보리', k: 'spot', lat: 34.6687, lng: 135.5013, m: '' }] }])); });
+  await page.goto(BASE + '?plan=1&p=pr'); await sleep(1300);
+  const P = await page.evaluate(h => { const c = __T.wlColParse(h); return { t: c.title, cnt: c.cnt, by: c.by, dup: c.dup, n: c.places.map(q => q.pin ? 'PIN' : q.n + ':' + q.cid), col: [__T.wlIsCol('https://www.google.com/collections/s/list/abc/def'), __T.wlIsCol('https://www.google.com/maps/place/x')] }; }, HTML);
+  ok(JSON.stringify(P) === JSON.stringify({ t: '26 Osaka', cnt: 6, by: '민준', dup: 1, n: ['이치란 도톤보리점:111', '구로몬 시장:222', 'PIN', '카페 시험:333', 'Momo:444'], col: [true, false] }), '공유 페이지 읽기(이름·가게 번호·찍은 자리·만든 사람·항목 수): ' + JSON.stringify(P));
+  await page.evaluate(() => { const b = [...document.querySelectorAll('.pn-days button')].find(x => /가볼 곳/.test(x.textContent)); b && b.click(); }); await sleep(600);
+  await page.evaluate(() => document.querySelector('.wl-imp').click()); await sleep(300);
+  await page.evaluate(() => { const b = [...document.querySelectorAll('.sheet-bg')].find(b => /추천 목록 가져오기/.test(b.textContent)), I = b.querySelector('input[type=text]'); I.value = 'https://www.google.com/collections/s/list/srAbc/xyz'; [...b.querySelectorAll('button')].find(x => x.textContent === '링크에서 장소 읽기').click(); });
+  await sleep(900);
+  const S = await page.evaluate(() => { const b = [...document.querySelectorAll('.sheet-bg')].find(b => /추천 목록 가져오기/.test(b.textContent)); const I = b.querySelectorAll('input[type=text]'); return { cnt: (b.querySelector('.wl-cnt') || {}).textContent, chips: b.querySelectorAll('.wl-chip').length, dup: /두 번 찍은 1곳/.test(b.textContent), warn: !!b.querySelector('.wl-nms .wl-warn'), nm: I[1].value, by: I[2].value, go: [...b.querySelectorAll('.btn.primary')].find(x => /담기/.test(x.textContent)).textContent, lb: [...b.querySelectorAll('.btn.primary')].find(x => /장소 읽기/.test(x.textContent)).style.display }; });
+  ok(/목록에 적힌 장소 6곳/.test(S.cnt) && /공유 페이지에서 읽은 곳 5곳/.test(S.cnt) && S.chips === 5 && S.dup && !S.warn && S.nm === '26 Osaka' && S.by === '민준' && S.go === '구글에서 찾아 5곳 담기' && S.lb === 'none', '링크 붙여 넣고 읽기: ' + JSON.stringify(S));
+  await page.evaluate(() => [...[...document.querySelectorAll('.sheet-bg')].find(b => /추천 목록 가져오기/.test(b.textContent)).querySelectorAll('.btn.primary')].find(x => /담기/.test(x.textContent)).click()); await sleep(1800);
+  const D = await page.evaluate(() => { const p = __T.planAll()[0], l = (p.wl || [])[0] || {}; return { W: __T.wishAll(p).map(w => (w.gid || 'pin') + ':' + (w.cid || '') + ':' + (w.wl === l.id)).sort(), l: [l.n, l.by, l.url, (l.miss || []).length, (l.chk || []).length], fail: /못 담았어요/.test(document.body.innerText), nL: JSON.parse(localStorage.getItem('gListN') || '{}').n }; });
+  ok(D.W.join() === 'GA:111:true,GB:222:true,GC:333:true,GM:444:true,pin::true' && !D.fail, '가게 번호가 같은 지점만 담음(카페는 둘째 후보·Momo는 둘째 판) · 찍은 자리 한 곳: ' + JSON.stringify(D));
+  ok(JSON.stringify(D.l) === JSON.stringify(['26 Osaka', '민준', 'https://www.google.com/collections/s/list/srAbc/xyz', 0, 0]) && n2 === 1 && D.nL === 5, '목록·확인할 곳 없음·둘째 판 한 번·찾기 5번: ' + JSON.stringify([D.l, n2, D.nL]));
+  const Q = await page.evaluate(() => { const c = __T.wlColParse('<meta property="og:title" content="Jisu&#39;s C++ list"><a href="/maps/place/McDonald&#39;s+Namba/data=!4m2!3m1!1s0x1:0xa">x</a><a href="/maps/place/Kura\\u0027s+Sushi/data=!4m2!3m1!1s0x1:0xb">y</a>'); return [c.title, ...c.places.map(q => q.n + ':' + q.cid)]; });
+  ok(JSON.stringify(Q) === JSON.stringify(["Jisu's C++ list", "McDonald's Namba:10", "Kura's Sushi:11"]), '작은따옴표 든 이름·제목도 읽음: ' + JSON.stringify(Q));
+  noErr(page, '컬렉션 링크');
 });
 
 await browser.close();
