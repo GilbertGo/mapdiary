@@ -3105,7 +3105,7 @@ await test('대략 위치는 구글로 정확한 자리 · 표시·되돌리기 
   const tx = await page.evaluate(() => document.querySelector('.tv-tl').textContent);
   ok(/구글에서 찾은 자리 · 되돌리기/.test(tx) && !/대략 위치 · 고치기/.test(tx.split('이치란')[0].split('아크 호텔')[1] || ''), '카드에 구글 자리 표시, 호텔 경고는 사라짐');
   const L = await LEGS520(page), last = L.find(x => x.d === '34.6687,135.503');
-  ok(last && last.o === '34.6765,135.5005' && !/대략 위치/.test(last.t), '라멘집 구간은 호텔 진짜 자리에서: ' + JSON.stringify(last));
+  ok(last && last.o === '아크 호텔 오사카 신사이바시' && !/대략 위치/.test(last.t), '라멘집 구간은 호텔 진짜 자리(판 -568부터 구글 장소 번호가 있으면 가게 이름 + 번호)에서: ' + JSON.stringify(last));
   await page.evaluate(() => [...document.querySelectorAll('.tv-gfx')][0].click()); await sleep(500);
   const h2 = await page.evaluate(() => __T.planAll()[0].it.find(x => x.id === 'g2'));
   ok(h2.lat === 34.66 && h2.ap === 1 && h2.gno === 1 && !h2.gfx, '되돌리기 → 예전 대략 자리, 다시 안 바꿈: ' + JSON.stringify(h2));
@@ -5838,7 +5838,7 @@ await test('외국 길찾기 = 구글 지도 · 오늘은 지금 위치에서 ·
   const g0 = q(r[0]); ok(/google\.com\/maps\/dir/.test(r[0]) && !g0.has('origin') && g0.get('destination') === '이치란 도톤보리점' && g0.get('destination_place_id') === 'ChIJichiran', '일본 장소 길찾기는 구글 · 지금 위치에서 · 가게 이름+장소 번호: ' + r[0]);
   const g1 = q(r[1]); ok(!g1.has('origin') && g1.get('travelmode') === 'walking' && g1.get('destination_place_id') === 'ChIJichiran', '여행 중 오늘 구간은 출발 = 지금 위치: ' + r[1]);
   const g2 = q(r[2]); ok(g2.get('origin') === '호텔 닛코 오사카' && g2.get('origin_place_id') === 'ChIJhotel' && g2.get('travelmode') === 'transit', '다른 날 구간은 앞 장소에서 · 이름+장소 번호: ' + r[2]);
-  ok(q(r[3]).get('destination') === '34.670000,135.500000', '장소 번호가 없으면 좌표: ' + r[3]);
+  ok(q(r[3]).get('destination') === '34.67,135.5', '장소 번호가 없으면 좌표: ' + r[3]);
   ok(/google\.com\/maps\/dir/.test(r[4]) && /google\.com\/maps\/dir/.test(r[5]), '후쿠오카도 구글(예전엔 우리나라로 봐 네이버): ' + r[4] + ' ' + r[5]);
   ok(/google\.com\/maps\/dir/.test(r[6]), '네이버 길찾기 단추도 외국이면 구글: ' + r[6]);
   ok(/map\.naver\.com/.test(r[7]) && /map\.naver\.com/.test(r[8]), '우리나라는 그대로 네이버: ' + r[7] + ' ' + r[8]);
