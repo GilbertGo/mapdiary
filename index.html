@@ -2512,7 +2512,7 @@ function againBox(t, opt = {}) {
   return el('div', { class: 'card ag-box' + (opt.light ? ' light' : '') },
     el('b', { class: 'ag-h', text: '다시 가기' }),
     canGo ? el('button', { class: 'ag-row', onclick: go }, el('span', { class: 'sp' }, `이 길 그대로 다시 ${M.k === 'run' ? '달리기' : M.k === 'bike' ? '타기' : '가기'}`, el('small', { text: `${fmtDist(pathLen(tr))} · 지도에 길을 깔고 시작` })), el('span', { class: 'chv', text: '›' })) : null,
-    dests.length ? el('div', { class: 'sub ag-s', style: 'margin-top:4px', text: '지금 있는 곳에서 길찾기 · 네이버지도' }) : null,
+    dests.length ? el('div', { class: 'sub ag-s', style: 'margin-top:4px', text: '지금 있는 곳에서 길찾기 · ' + (dests.every(d => !Number.isFinite(d.lat) || famKr(d.lat, d.lng)) ? '네이버지도' : dests.some(d => Number.isFinite(d.lat) && famKr(d.lat, d.lng)) ? '지도 앱' : '구글 지도') }) : null,
     dests.length ? el('div', { class: 'ag-chips' }, ...dests.map(d => el('button', { type: 'button', class: 'ag-chip', onclick: () => naverOpen(d) }, d.n))) : null);
 }
 // 따라가는 길 위 어디쯤인지: 가장 가까운 구간, 벗어난 거리(m), 남은 거리(m)
@@ -4853,9 +4853,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.12.12-567-actfix';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.12.13-568-gdir';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "여행 중 일정에서 같은 집이 두 칸이면 한 칸만 다녀옴으로 보여요 · 숲 공원 역 신사처럼 넓은 곳은 둘레를 넓게 봐서 다녀온 걸 알아봐요 · 일본 중국의 먼 구간은 택시 대신 기차 전철로 추천해요";
+const UI_NOTES = "외국 여행 길찾기는 구글 지도로 열려요(일본에서 네이버 지도가 열리던 것) · 여행 중 오늘 일정의 길찾기는 지금 있는 곳에서 출발해요 · 구글 지도에 좌표 숫자 대신 가게 이름이 바로 떠요";
 // 판 -531: 쓰는 사람에게 띄울 큰 변화 한 줄(새 기능·화면이 크게 바뀜일 때만). 비우면 새 판 창을 안 띄움 — 작은 고침·개발 이야기는 여기 쓰지 말 것
 const UI_BIG = '';
 window.MPD_VER = UI_VER;
@@ -5916,7 +5916,7 @@ function viewBragLink(given, feed) {
   const kakaoBtn = el('button', { class: 'btn primary full', text: '네이버지도 길찾기', onclick: () => { if (curDest) naverGo(curDest); else toast('지도에서 가고 싶은 곳을 눌러 주세요'); } });
   function setDest(d, fromMap) {
     if (!d) return; curDest = d;
-    kakaoBtn.textContent = `네이버지도로 '${d.n}' 길찾기`;
+    kakaoBtn.textContent = `${Number.isFinite(d.lat) && !famKr(d.lat, d.lng) ? '구글 지도' : '네이버지도'}로 '${d.n}' 길찾기`;   // 판 -568: 외국은 naverOpen이 구글 지도를 열어요
     destBar.replaceChildren(...[...dests.map(x => el('button', { class: 'btn small ' + (x === curDest ? 'dark' : 'line'), onclick: () => setDest(x) },
       x.k === 'spot' ? ico(x.stay ? 'pin' : 'star', 16, '#F4A259') : null,
       x.k === 'spot' ? x.n : x.k === 'start' ? (x.n === '출발 지점' ? x.n : '출발 · ' + x.n) : (x.n === '도착 지점' || x.n === '마지막 위치' ? '마지막 위치' : '도착 · ' + x.n))),
@@ -6689,6 +6689,9 @@ const IS_IOS = /iPhone|iPad|iPod/i.test(navigator.userAgent);
 // 네이버지도 길찾기: 휴대폰은 네이버지도 앱을 열어 지금 있는 곳 → 그곳 (대중교통, 앱에서 자동차·도보로 바꿀 수 있어요)
 // 앱이 없으면 네이버지도 웹에서 그곳을 보여줘요 (거기서 '길찾기')
 function naverOpen(d) {
+  if (Number.isFinite(d.lat) && Number.isFinite(d.lng) && !famKr(d.lat, d.lng)) {   // 판 -568: 우리나라 밖은 네이버 대신 구글 지도(중국은 가오더)
+    if (planInChina(d.lat, d.lng)) return void window.open(`https://uri.amap.com/marker?position=${d.lng},${d.lat}&name=${encodeURIComponent(d.n || '')}&coordinate=wgs84&callnative=1`, '_blank', 'noopener');
+    window.open(gDirUrl(null, d), '_blank', 'noopener'); return; }
   const web = `https://map.naver.com/p?title=${encodeURIComponent(d.n)}&lat=${d.lat}&lng=${d.lng}`;
   const q = `?dlat=${d.lat}&dlng=${d.lng}&dname=${encodeURIComponent(d.n)}&appname=${encodeURIComponent(location.hostname || 'mapdiary')}`;
   if (/Android/i.test(navigator.userAgent)) { location.href = `intent://route/public${q}#Intent;scheme=nmap;action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;package=com.nhn.android.nmap;S.browser_fallback_url=${encodeURIComponent(web)};end`; return; }
@@ -10731,7 +10734,15 @@ function planInChina(lat, lng) { return lat > 18 && lat < 54 && lng > 73 && lng 
 function planGo(x) {   // 길찾기: 중국은 네이버지도가 안 돼서 가오더(Amap) 지도로
   if (!Number.isFinite(x.lat)) return toast('이 장소는 아직 위치가 없어요 · 눌러서 위치를 정해 주세요');
   if (planInChina(x.lat, x.lng)) { window.open(`https://uri.amap.com/marker?position=${x.lng},${x.lat}&name=${encodeURIComponent(x.n)}&coordinate=wgs84&callnative=1`, '_blank', 'noopener'); return; }
+  if (!famKr(x.lat, x.lng)) { window.open(gDirUrl(null, x), '_blank', 'noopener'); return; }   // 판 -568 (사용자 일본 '구글맵으로 길찾기하는데 불편하네'): 우리나라 밖은 구글 지도 · 지금 위치에서 · 가게 이름으로(예전엔 일본에서도 네이버 지도)
   naverOpen({ lat: x.lat, lng: x.lng, n: x.n });
+}
+// 판 -568: 구글 지도 길찾기 주소 하나로 — a가 없으면 출발 = 지금 위치(구글이 알아서), 구글 장소 번호(gid)가 있으면 좌표 대신 가게 이름 + 장소 번호(구글 지도에 그 가게가 바로 떠요)
+function gDirUrl(a, b, tm) {
+  const ok = z => z && Number.isFinite(z.lat) && Number.isFinite(z.lng), nm = z => String((z && (z.q || z.n)) || '').trim();
+  const end = (k, z) => z.gid ? `&${k}=${encodeURIComponent(nm(z) || `${z.lat},${z.lng}`)}&${k}_place_id=${encodeURIComponent(z.gid)}`
+    : ok(z) ? `&${k}=${+z.lat},${+z.lng}` : `&${k}=${encodeURIComponent(nm(z) + (planLegGo.city ? ' ' + planLegGo.city : ''))}`;
+  return `https://www.google.com/maps/dir/?api=1${a ? end('origin', a) : ''}${end('destination', b)}${tm ? '&travelmode=' + tm : ''}`;
 }
 // 🗺 경로 크게 보고 고치기 (2026-11-15 사용자 '현재 경로를 지도로 크게 보고 수정할 수 있게 해봐')
 //   화면 가득 지도 · 번호 핀을 끌어 옮기기 · '+ 장소 넣기'를 누르고 지도를 누르면 가장 알맞은 차례에 끼움 · 핀을 누르면 이름·차례·빼기·이 앞 구간 직선(x.st)
@@ -11529,29 +11540,28 @@ function planMoveFix(p) {
     if (m && m[1].length <= 30) { x.n = m[1].trim(); if (m[2]) x.m = [m[2].trim(), x.m].filter(Boolean).join(' · '); x.k = 'spot'; x.mvf = 1; n++; } });
   return n;
 }
-function planLegGo(a, b, k) {   // 구간 길찾기: 출발 = 앞 장소, 도착 = 이 장소 · 한국은 네이버, 중국은 가오더, 그 밖은 구글 지도(일본 전철도 나와요)
+function planLegGo(a, b, k, now) {   // 구간 길찾기: 출발 = 앞 장소, 도착 = 이 장소 · 한국은 네이버, 중국은 가오더, 그 밖은 구글 지도(일본 전철도 나와요)
+  // 판 -568 (사용자 일본 '구글맵으로 길찾기하는데 불편하네'): 구글 지도는 여행 중 오늘(now)이면 출발 = 지금 위치 · 도착은 가게 이름 + 구글 장소 번호(gDirUrl) · 우리나라 판단은 famKr(예전 geoidOff는 후쿠오카도 우리나라로 봐 네이버를 열었음)
   // 판 -223 (사용자 '장소추가와 관계없이 길찾기는 항상 있어야해'): 위치가 없는 곳은 이름(+여행지)으로 길찾기
   const okP = z => z && Number.isFinite(z.lat) && Number.isFinite(z.lng);
   if (!okP(a) || !okP(b)) { const ref = okP(b) ? b : okP(a) ? a : null, nm = z => (z && (z.q || z.n)) || '';
-    const dn = encodeURIComponent(nm(b) + (okP(b) || !planLegGo.city ? '' : ' ' + planLegGo.city)), on = a ? encodeURIComponent(nm(a) + (okP(a) || !planLegGo.city ? '' : ' ' + planLegGo.city)) : '';
+    const dn = encodeURIComponent(nm(b) + (okP(b) || !planLegGo.city ? '' : ' ' + planLegGo.city));
     if (ref && planInChina(ref.lat, ref.lng)) { window.open(`https://uri.amap.com/search?keyword=${dn}&callnative=1`, '_blank', 'noopener'); return; }
-    if (ref && geoidOff(ref.lat, ref.lng) != null) { window.open(`https://map.naver.com/p/search/${dn}`, '_blank', 'noopener'); return; }
-    const tm = k === 'walk' ? 'walking' : k === 'car' ? 'driving' : 'transit';
-    const o = !a ? '' : okP(a) ? `&origin=${a.lat},${a.lng}` : `&origin=${on}`, de = okP(b) ? `${b.lat},${b.lng}` : dn;
-    window.open(`https://www.google.com/maps/dir/?api=1${o}&destination=${de}&travelmode=${tm}`, '_blank', 'noopener'); return; }
+    if (ref && famKr(ref.lat, ref.lng)) { window.open(`https://map.naver.com/p/search/${dn}`, '_blank', 'noopener'); return; }
+    window.open(gDirUrl(now ? null : a, b, planLegTm(k)), '_blank', 'noopener'); return; }
   if (planInChina(b.lat, b.lng)) {   // 중국: 가오더 지도 길찾기 (앞 장소 → 이 장소)
     const md = k === 'walk' ? 'walk' : k === 'rail' ? 'bus' : 'car';
     window.open(`https://uri.amap.com/navigation?from=${a.lng},${a.lat},${encodeURIComponent(a.n)}&to=${b.lng},${b.lat},${encodeURIComponent(b.n)}&mode=${md}&coordinate=wgs84&callnative=1`, '_blank', 'noopener'); return; }
-  if (geoidOff(b.lat, b.lng) != null && geoidOff(a.lat, a.lng) != null) {
+  if (famKr(b.lat, b.lng) && famKr(a.lat, a.lng)) {
     const ty = k === 'walk' ? 'walk' : k === 'car' ? 'car' : 'public', q = `?slat=${a.lat}&slng=${a.lng}&sname=${encodeURIComponent(a.n)}&dlat=${b.lat}&dlng=${b.lng}&dname=${encodeURIComponent(b.n)}&appname=${encodeURIComponent(location.hostname || 'mapdiary')}`;
     const web = `https://map.naver.com/p/directions/${a.lng},${a.lat},${encodeURIComponent(a.n)}/${b.lng},${b.lat},${encodeURIComponent(b.n)}/-/${ty === 'public' ? 'transit' : ty}`;
     if (/Android/i.test(navigator.userAgent)) { location.href = `intent://route/${ty}${q}#Intent;scheme=nmap;action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;package=com.nhn.android.nmap;S.browser_fallback_url=${encodeURIComponent(web)};end`; return; }
     if (IS_IOS) { location.href = `nmap://route/${ty}${q}`; return; }
     window.open(web, '_blank', 'noopener'); return;
   }
-  const tm = k === 'walk' ? 'walking' : k === 'car' ? 'driving' : 'transit';
-  window.open(`https://www.google.com/maps/dir/?api=1&origin=${a.lat},${a.lng}&destination=${b.lat},${b.lng}&travelmode=${tm}`, '_blank', 'noopener');
+  window.open(gDirUrl(now ? null : a, b, planLegTm(k)), '_blank', 'noopener');
 }
+function planLegTm(k) { return k === 'walk' ? 'walking' : k === 'car' ? 'driving' : k ? 'transit' : ''; }   // 판 -568: 가는 방법을 모르면('') 구글이 고름
 // 판 -166: 일정 번호 = 위치 없는 이동 칸(구간 줄 글로 들어감)을 빼고 차례대로 — 일정 칸과 지도 핀이 같은 번호
 // 판 -169 (사용자 '지도에서 숙소는 색깔을 눈에 띄게 해'): 숙소 핀은 날 색 동그라미 대신 짙은 알약 + 흰 집 그림 + 이름(어느 날 색과도 안 겹치고 모양도 달라서 바로 보임)
 var PLAN_STAY_COL = '#191F28';
@@ -18568,14 +18578,14 @@ function viewPlanOne(id) {
         if (x.k === 'move' && !pos(x) && pv && !x.x) { hold.push(x); return; }   // 판 -183: 여행사 안내(x 있음)는 줄 글로 숨기지 않고 칸으로
         if (x.k !== 'move' && x.k !== 'fly' && pc && (!pos(x) || !pos(pc))) {   // 판 -223: 이 칸이나 바로 앞 칸에 위치가 없으면 이름으로 길찾기
           const how = [!pos(pc) ? `${pc.n}에서` : '', ...hold.map(z => z.n)].filter(Boolean).join(' · ');
-          const from = pc; legLine('route', !pos(x) ? '거리 모름 · 위치 없음' : '거리 모름 · 앞 장소 위치 없음', how, () => planLegGo(from, x, 'car'), 'ap');
+          const from = pc; legLine('route', !pos(x) ? '거리 모름 · 위치 없음' : '거리 모름 · 앞 장소 위치 없음', how, () => planLegGo(from, x, '', td === d), 'ap');
           if (pos(x)) { if (exact(x)) lastEx = x; pv = x; fromStay = null; } hold = []; }
-        else if (x.k !== 'move' && x.k !== 'fly' && !pc && !pos(x)) legLine('locate', td === d ? '지금 있는 곳에서' : '첫 장소', '', () => planLegGo(null, x, 'car'), 'ap');
+        else if (x.k !== 'move' && x.k !== 'fly' && !pc && !pos(x)) legLine('locate', td === d ? '지금 있는 곳에서' : '첫 장소', '', () => planLegGo(null, x, ''), 'ap');
         else if (pos(x)) { const a0 = pv, mv = hold.slice(), how = [a0 && a0 === fromStay ? `${a0.n}에서` : '', ...mv.map(z => z.n + (z.m && !z.ai ? ' · ' + z.m : '')), planLtOk(mv.length ? null : a0, x)].filter(Boolean).join(' · ');
           if (!a0) legLine('locate', td === d ? '지금 있는 곳에서' : '첫 장소', how, () => planGo(x));
           else { const b0 = a0, LI = planLegInfo(b0, x, p), how2 = [how, !exact(a0) || !exact(x) ? '대략 위치' : ''].filter(Boolean).join(' · ');   // 판 -520 (사용자 호텔 아래 '간사이 국제공항에서' 캡처): 대략 위치라도 바로 앞 장소에서 세고 '대략 위치'만 붙임 — 예전엔 마지막 정확한 곳(공항)으로 되돌아가 셌음
-            if (!LI || LI.m < 40) legLine('walk', '바로 옆', how2, () => planLegGo(b0, x, 'walk'), 'w');
-            else legLine(LI.svg || 'route', `${LI.t || LI.s}${LI.note ? ' · ' + LI.note : ''}`, how2, LI.k === 'fly' ? null : () => planLegGo(b0, x, LI.auto && LI.k === 'car' ? 'rail' : LI.k), LI.k === 'walk' ? 'w' : '', () => planLegPick(p, b0, x, drawAll, mv, viewItem), b0 === a0 ? planLegTight(a0, x, LI) : ''); }
+            if (!LI || LI.m < 40) legLine('walk', '바로 옆', how2, () => planLegGo(b0, x, 'walk', td === d), 'w');
+            else legLine(LI.svg || 'route', `${LI.t || LI.s}${LI.note ? ' · ' + LI.note : ''}`, how2, LI.k === 'fly' ? null : () => planLegGo(b0, x, LI.auto && LI.k === 'car' ? 'rail' : LI.k, td === d), LI.k === 'walk' ? 'w' : '', () => planLegPick(p, b0, x, drawAll, mv, viewItem), b0 === a0 ? planLegTight(a0, x, LI) : ''); }
           if (exact(x)) lastEx = x;
           hold = []; pv = x; fromStay = null; }
         if (hold.length) { hold.forEach(z => tl.append(row(z, its.indexOf(z), d, nx))); hold = []; }   // 구간 줄에 못 붙인 이동 칸은 예전처럼 카드로
@@ -21066,7 +21076,7 @@ function foodSheet(p, photos) {
           (nm => nm && nm !== `${new Date(v.ts).getMonth() + 1}월 ${new Date(v.ts).getDate()}일 ${v.mode}` ? el('div', { class: 'dt', text: nm }) : null)(ls.get('trackName:' + v.t, ''))),
         el('span', { class: 'chip', style: 'background:var(--forest-soft);color:var(--forest-ink)', text: '그날 MPD 보기' })))) : null,
     p.visits ? el('div', { class: 'sub', text: '별점·메뉴는 그날 MPD의 들른 곳·별표 ✎ 고치기에서 바꿔요.' }) : null,
-    el('button', { class: 'btn primary full', text: '네이버지도 길찾기', onclick: () => naverOpen({ n: p.n, lat: p.lat, lng: p.lng }) }),
+    el('button', { class: 'btn primary full', text: famKr(p.lat, p.lng) ? '네이버지도 길찾기' : '구글 지도 길찾기', onclick: () => naverOpen({ n: p.n, lat: p.lat, lng: p.lng }) }),
     el('button', { class: 'btn line small', text: '닫기', onclick: () => sb.remove() })));
   document.body.append(sb);
 }
