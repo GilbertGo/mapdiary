@@ -3237,14 +3237,15 @@ await test('가볼 곳 · 날 탭 줄엔 없고 지도 단추로 켜고 끔 · �
   await page.evaluate(() => document.querySelector('.pw-mapbtn').click()); await sleep(700);
   const b = await page.evaluate(() => ({ on: document.querySelector('.pw-mapbtn').classList.contains('on'), t: document.querySelector('.pw-mapbtn').textContent, list: !!document.querySelector('.pw-wrap'), dayOn: !!document.querySelector('.pn-days button.on') }));
   if (process.env.SHOT) await page.screenshot({ path: '/tmp/s570b.png' });
-  ok(b.on && /가볼 곳 1/.test(b.t) && b.list && !b.dayOn, '판 -570 단추를 누르면 가볼 곳 목록: ' + JSON.stringify(b));
+  ok(b.on && /^✕ 가볼 곳 1/.test(b.t) && b.list && !b.dayOn, '판 -570 단추를 누르면 가볼 곳 목록: ' + JSON.stringify(b));
   await page.evaluate(() => document.querySelector('.pw-mapbtn').click()); await sleep(600);
   const c = await page.evaluate(() => ({ on: document.querySelector('.pw-mapbtn').classList.contains('on'), dayOn: !!document.querySelector('.pn-days button.on'), list: !!document.querySelector('.pw-wrap') }));
   ok(!c.on && c.dayOn && !c.list, '판 -570 한 번 더 누르면 일정으로: ' + JSON.stringify(c));
-  const d = await page.evaluate(() => { const p = __T.planAll()[0]; document.querySelector('.gf-sheet') && document.querySelector('.gf-sheet').remove(); return 1; });
   const e = await page.evaluate(async () => { const b = [...document.querySelectorAll('button')].find(x => /장소 넣기/.test(x.textContent)); if (!b) return 'nobtn'; b.click(); await new Promise(r => setTimeout(r, 800)); const w = document.querySelector('.gf-sheet .gf-wish'); return w ? w.textContent : 'nowish'; });
   if (process.env.SHOT) await page.screenshot({ path: '/tmp/s570c.png' });
   ok(/가볼 곳에서 고르기/.test(e) && /가볼 라멘/.test(e), '판 -570 장소 넣기 창 맨 위 가볼 곳: ' + e);
+  const f = await page.evaluate(async () => { document.querySelector('.gf-sheet .gf-wc').click(); await new Promise(r => setTimeout(r, 700)); const g = [...document.querySelectorAll('.gf-sheet button.primary')].find(x => /일차에 넣기/.test(x.textContent)); if (!g) return 'nogo'; g.click(); await new Promise(r => setTimeout(r, 900)); const p = __T.planAll()[0]; return { w: __T.wishAll(p).length, it: p.it.some(x => x.n === '가볼 라멘'), btn: document.querySelector('.pw-mapbtn').textContent }; });
+  ok(f.w === 0 && f.it && !/\d/.test(f.btn), '판 -570 가볼 곳 줄에서 넣으면 일정으로·후보에서 빠짐: ' + JSON.stringify(f));
   noErr(page, '가볼 곳 지도 단추');
 });
 // ─── 판 -534: ☆ 가볼 곳(날짜 안 정한 후보 목록) ───
