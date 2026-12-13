@@ -5856,8 +5856,8 @@ await test('외국 가게 창 = 그 나라 말 이름·주소 · 누르면 크�
     ? r.fulfill({ contentType: 'application/json', body: JSON.stringify({ displayName: { text: '丸萬' }, formattedAddress: '日本、〒605-0074 京都府京都市東山区祇園町南側' }) })
     : r.fulfill({ contentType: 'application/json', body: JSON.stringify(GP547) }));
   await page.goto(BASE + '?my=1'); await sleep(400);
-  const L = await page.evaluate(() => [__T.gLocLang(35.0045, 135.7699), __T.gLocLang(33.59, 130.42), __T.gLocLang(37.55, 126.97), __T.gLocLang(35.1, 129.04), __T.gLocLang(25.03, 121.56), __T.gLocLang(22.28, 114.16), __T.gLocLang(29.05, 110.48), __T.gLocLang(16.05, 108.2), __T.gLocLang(13.75, 100.5)]);
-  ok(JSON.stringify(L) === JSON.stringify(['ja', 'ja', '', '', 'zh-TW', 'zh-HK', 'zh-CN', 'vi', 'th']), '나라 말 고르기(교토·후쿠오카 일본어, 서울·부산 없음, 대만·홍콩·중국·다낭·방콕): ' + JSON.stringify(L));
+  const L = await page.evaluate(() => [__T.gLocLang(35.0045, 135.7699), __T.gLocLang(33.59, 130.42), __T.gLocLang(37.55, 126.97), __T.gLocLang(35.1, 129.04), __T.gLocLang(25.03, 121.56), __T.gLocLang(22.28, 114.16), __T.gLocLang(29.05, 110.48), __T.gLocLang(16.05, 108.2), __T.gLocLang(13.75, 100.5), __T.gLocLang(31.6, 130.56), __T.gLocLang(26.21, 127.68), __T.gLocLang(34.39, 132.46), __T.gLocLang(32.75, 129.87), __T.gLocLang(34.2, 129.29), __T.gLocLang(45.75, 126.65), __T.gLocLang(41.8, 123.4), __T.gLocLang(37.24, 131.87), __T.gLocLang(43.06, 141.35), __T.gLocLang(31.23, 121.47)]);
+  ok(JSON.stringify(L) === JSON.stringify(['ja', 'ja', '', '', 'zh-TW', 'zh-HK', 'zh-CN', 'vi', 'th', 'ja', 'ja', 'ja', 'ja', 'ja', 'zh-CN', 'zh-CN', '', 'ja', 'zh-CN']), '나라 말 고르기(교토·후쿠오카·가고시마·나하·히로시마·나가사키·쓰시마·삿포로 일본어, 서울·부산·독도 없음, 하얼빈·선양·상하이 중국어, 대만·홍콩·다낭·방콕): ' + JSON.stringify(L));
   await page.evaluate(() => localStorage.setItem('tripPlans', JSON.stringify([{ id: 'pgm', name: '교토 시험', start: '2027-03-02', nd: 1, at: 1, u: 1, it: [
     { id: 'a1', d: 0, t: '12:00', n: '기온', k: 'spot', lat: 35.0037, lng: 135.7750, m: '' }, { id: 'a2', d: 0, t: '', n: '마루만', k: 'food', lat: 35.0045, lng: 135.7699, m: '', gid: 'GM1', gat: Date.now() }] }])));
   await page.goto(BASE + '?plan=1&p=pgm'); await sleep(1500);
