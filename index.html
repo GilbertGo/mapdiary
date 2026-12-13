@@ -821,7 +821,8 @@ html.tv-page .tv-hin h1{color:#fff}
 .pw-x{border:none;background:none;color:#A3ABB5;font-size:15px;padding:2px 6px;cursor:pointer}
 .pw-rec{display:flex;flex-direction:column;gap:8px;margin-top:14px;padding-top:12px;border-top:1px solid #E5E8EB}.pw-rh{font:800 15px Pretendard,sans-serif;color:#191F28}
 .pw-dch{margin:0}.pw-find{flex:1;margin:6px 0 0!important;white-space:nowrap;padding:10px 6px}
-.tv-chips button.pw-tab{color:#B07A00}.tv-chips button.pw-tab.on{background:#E8A400;color:#fff}
+.fs-btn.pw-mapbtn{display:block;margin-top:8px;color:#B07A00}.fs-btn.pw-mapbtn.on{background:#E8A400;color:#fff}
+.gf-wish{margin:2px 0 10px}.gf-wish>b{display:block;font-size:13.5px;color:#B07A00;margin:0 2px 6px}.gf-wsc{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}.gf-wsc::-webkit-scrollbar{display:none}.gf-wc{flex:none;width:96px;border:none;background:none;padding:0;text-align:left;cursor:pointer;font:inherit}.gf-wc .gf-th{width:96px;height:72px;border-radius:10px}.gf-wc span{display:block;font-size:12.5px;font-weight:600;color:var(--ink);margin-top:4px;line-height:1.3;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .pw-pin{width:28px;height:28px;border-radius:50%;background:#FFC83D;color:#7A4E00;font:800 15px/28px Pretendard,sans-serif;text-align:center;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.35)}.pw-pin.sm{width:22px;height:22px;font-size:12px;line-height:22px;opacity:.9}
 .pw-pin.xs{width:12px;height:12px;font-size:0;line-height:0;border-width:2px;opacity:.95}.pw-pin.dn{background:#B0B8C1;color:#fff}
 .wl-row{background:#fff;border-radius:16px;padding:12px 14px;display:flex;flex-direction:column;gap:4px}.wl-h{font:500 14.5px Pretendard,sans-serif;color:#4E5968}.wl-h b{color:#191F28;font-weight:800}
@@ -4854,9 +4855,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.12.13-569-locname';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.12.13-570-wishbtn';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "외국 가게 창에 그 나라 말 이름과 주소가 같이 나와요(일본은 일본어) · 누르면 크게 보여 택시 기사나 점원에게 보여 줄 수 있어요";
+const UI_NOTES = "가볼 곳은 날짜 탭 줄에서 빠지고 지도 오른쪽 위 단추로 옮겼어요 · 장소 넣기 창 맨 위에서 가볼 곳을 바로 골라 넣어요";
 // 판 -531: 쓰는 사람에게 띄울 큰 변화 한 줄(새 기능·화면이 크게 바뀜일 때만). 비우면 새 판 창을 안 띄움 — 작은 고침·개발 이야기는 여기 쓰지 말 것
 const UI_BIG = '';
 window.MPD_VER = UI_VER;
@@ -16715,7 +16716,13 @@ function planFindSheet(p, d, done, manual, preQ, at) {   // at: 판 -557 사진 
   const paintChips = () => chips.replaceChildren(...GF_CH.map(([n], i) => el('button', { class: 'gf-chip' + (i === chip && !q.value.trim() ? ' on' : ''), text: n, onclick: () => { q.value = ''; chip = i; near(); } })));
   q.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); q.blur(); find(); } });
   q.addEventListener('input', () => paintChips());
+  // 판 -570: 그날 '+ 장소 넣기'(d ≥ 0)일 때만, 담아 둔 가볼 곳을 맨 위에(그날 일정 가운데에서 가까운 차례) — 누르면 넣기 창, 넣으면 후보에서 빠짐
+  const WL = PK || !p || d < 0 ? [] : wishAll(p).filter(w => Number.isFinite(w.lat) && Number.isFinite(w.lng)).sort((a, b) => c0 ? dist(c0.lat, c0.lng, a.lat, a.lng) - dist(c0.lat, c0.lng, b.lat, b.lng) : 0).slice(0, 20);
+  const wishStrip = WL.length ? el('div', { class: 'gf-wish' }, el('b', { text: `☆ 가볼 곳에서 고르기 · ${WL.length}곳` }),
+    el('div', { class: 'gf-wsc' }, ...WL.map(w => { const th = el('div', { class: 'gf-th' }); wishThumbLazy(th, w.ph, w.k);
+      return el('button', { class: 'gf-wc', onclick: () => planPickSheet(p, d, wishG(w), () => { bg.remove(); done && done(); }) }, th, el('span', { text: w.n })); }))) : null;
   const bg = labSheet(PK ? (at.title || '여행 기록에 이름 남기기') : d >= 0 ? `${d + 1}일차에 넣기` : `${p.name || '여행 계획'}에 넣기`,
+    wishStrip,
     el('div', { class: 'gf-q' }, el('span', { 'aria-hidden': 'true', class: 'gf-ic', text: '⌕' }), q, el('button', { class: 'btn small primary', text: '찾기', onclick: find })),
     chips, head, box,
     el('button', { class: 'gf-more', onclick: () => {   // 판 -533 (사용자 '찾는곳이 없으면 구글검색 연결해'): 쓴 말(없으면 고른 칸)로 구글 지도 검색을 그 둘레에서 엶
@@ -18278,7 +18285,7 @@ function viewPlanOne(id) {
   if (day == null || (day < 0 && day !== -2) || day >= p.nd || (day === -2 && (GV || planEN(p)))) day = 0;   // 점검자 8: 영어 보기엔 가볼 곳 칸이 없음   // 판 -534: -2 = 가볼 곳   // 판 -127 (사용자 '이게 아직 보이네'): '전체' 칸을 빼서 늘 하루씩, 처음엔 1일차
   const mapEl = el('div', { class: 'mapbox', style: 'height:42vh;min-height:260px' })   /* 판 -129: 그날 일정이 더 빨리 보이게 */, sumEl = el('div');
   document.documentElement.classList.add('tv-page');   // ✈ B안 '여행 매거진'
-  const tabs = el('div', { class: 'tv-chips pn-days' }), list = el('div', { class: 'stack', style: 'gap:2px' });
+  const tabs = el('div', { class: 'tv-chips pn-days' }), list = el('div', { class: 'stack', style: 'gap:2px' }); let wishBtn = null, wishPrev = null;   // 판 -570: 지도 위 '☆ 가볼 곳' 단추
   let map = null, layer = null, base = null, wx = ls.get('planWx:' + id, null);
   const hero = tvHero(p, {});
   const head = el('div', { class: 'stack', style: 'gap:4px' });
@@ -18553,9 +18560,14 @@ function viewPlanOne(id) {
   function drawTabs() {
     const t = (d, label) => el('button', { class: day === d ? 'on' : '', text: label, onclick: () => { const stuck = tabs.getBoundingClientRect().top < 2; day = d; ls.set('planDay:' + id, d); drawTabs(); drawList(); drawMap();
       if (stuck) scrollBy(0, list.getBoundingClientRect().top - tabs.offsetHeight - 6); } });   // 판 -173: 내려 본 채로 다른 날을 누르면 그날 일정 처음으로
-    tabs.replaceChildren(...Array.from({ length: p.nd }, (_, d) => t(d, `${td === d ? '오늘' : `${d + 1}일`}${p.start ? ' ' + (planDate(p, d).getMonth() + 1) + '/' + planDate(p, d).getDate() : ''}`)),
-      ...(GV || planEN(p) ? [] : [(b => { b.classList.add('pw-tab'); return b; })(t(-2, `☆ 가볼 곳${wishAll(p).length ? ' ' + wishAll(p).length : ''}`))]));   // 판 -534
+    tabs.replaceChildren(...Array.from({ length: p.nd }, (_, d) => t(d, `${td === d ? '오늘' : `${d + 1}일`}${p.start ? ' ' + (planDate(p, d).getMonth() + 1) + '/' + planDate(p, d).getDate() : ''}`)));
+    wishBtnPaint();   // 판 -570 (사용자 '가볼곳 탭이 여기 있는게 좀 불편한데'): 날 탭 줄에서 빼고 지도 오른쪽 위 단추로
   }
+  function wishBtnPaint() { if (!wishBtn) return; const n = wishAll(p).length; wishBtn.textContent = `${day === -2 ? '✕' : '☆'} 가볼 곳${n ? ' ' + n : ''}`; wishBtn.setAttribute('aria-label', day === -2 ? '가볼 곳 닫고 일정 보기' : '가볼 곳 보기'); /* 점검자 2: 켜져 있으면 ✕(누르면 일정으로) */ wishBtn.classList.toggle('on', day === -2); wishBtn.setAttribute('aria-pressed', day === -2 ? 'true' : 'false'); }
+  function wishToggle() { if (typeof fsActive !== 'undefined' && fsActive && fsActive.box === mapEl) toggleFull(fsActive.map, fsActive.box, fsActive.b);   // 점검자 3: 크게 보기 중이면 닫고 목록을 보이게
+    const stuck = tabs.getBoundingClientRect().top < 2;
+    if (day === -2) day = wishPrev != null ? wishPrev : (td >= 0 && td < p.nd ? td : 0); else { wishPrev = day; day = -2; } ls.set('planDay:' + id, day); drawTabs(); drawList(); drawMap();
+    if (stuck) scrollBy(0, list.getBoundingClientRect().top - tabs.offsetHeight - 6); }
   function drawList() {
     if (day === -2) { list.replaceChildren(planWishView(p, { canEdit: !(planShared(p) && permIsV(p)), redraw: () => { Object.assign(p, planGet(p.id) || {}); drawTabs(); drawList(); drawMap(); },   // 판 -534: 가볼 곳
       focus: w => { if (map && PG.ok === true) { mapEl.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); map.flyTo([w.lat, w.lng], 16, { duration: .5 }); } } })); return; }
@@ -18773,6 +18785,7 @@ function viewPlanOne(id) {
       whenG(); }
     memStart();   // 판 -252: 일행 위치
     addFullBtn(map, mapEl);   // 판 -255 (사용자 '지도 전체화면보기 넣고. 수정은 별도로 해'): 지도는 크게 보기만, 경로 고치기는 ⋯ 더보기로
+    if (!GV && !planEN(p) && L.Control) { const WC = L.Control.extend({ options: { position: 'topright' }, onAdd() { const b = wishBtn = L.DomUtil.create('button', 'fs-btn pw-mapbtn'); b.type = 'button'; L.DomEvent.disableClickPropagation(b); b.onclick = () => wishToggle(); wishBtnPaint(); return b; } }); new WC().addTo(map); }   // 판 -570: '⤢ 크게 보기' 아래
     map.on('zoomend moveend', () => trBubFix(map));
   }, 30);
   // 나라 밖이면 지도 이름을 한글로 (판 -138: 장소가 없을 땐 계획 이름으로 찾은 여행지로 판단)
