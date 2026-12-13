@@ -2814,6 +2814,45 @@ await test('여행 중에도 오늘·지난 날 실제로 다닌 곳이 맨 위�
   noErr(page, '여행 중 실제');
 });
 
+await test('여행 중 일정 = 다닌 곳 | 계획 · 다닌 곳은 머문 차례로 · 안 간 곳 접기 · 이름 없는 곳 고르기 (판 -571)', async page => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(BASE + '?my=1'); await sleep(600);
+  await page.evaluate(() => {
+    const D = 864e5, y = new Date(Date.now() - D); y.setHours(0, 0, 0, 0); const t = new Date(); t.setHours(0, 0, 0, 0); const T = (h, m) => +t + (h * 60 + m) * 60000;
+    const ymd = `${y.getFullYear()}-${String(y.getMonth() + 1).padStart(2, '0')}-${String(y.getDate()).padStart(2, '0')}`;
+    __T.planSave({ id: 'pl_av', name: '오사카 다닌 곳', start: ymd, nd: 3, u: 1, it: [
+      { id: 'h', d: 0, n: '호텔', k: 'stay', lat: 34.6745, lng: 135.4990 },
+      { id: 'a', d: 1, t: '07:15', n: '이치란 별관', k: 'food', lat: 34.6687, lng: 135.5030 },
+      { id: 'b', d: 1, t: '10:00', n: '신파치 식당', k: 'food', lat: 34.6656, lng: 135.5047 },
+      { id: 'c', d: 1, t: '13:00', n: '우나기 히로카와', k: 'food', lat: 34.6625, lng: 135.5010 },
+      { id: 'e', d: 1, t: '20:00', n: '기온', k: 'spot', lat: 34.7000, lng: 135.5400 }] });
+    const tr = [], add = (la, ln, h, m, n, st) => { for (let i = 0; i < n; i++) tr.push([la + (i % 3) * 0.00005, ln, T(h, m) + i * st * 60000]); };
+    add(34.6656, 135.5047, 1, 7, 26, 2);             // 신파치 01:07~01:57
+    add(34.6668, 135.5115, 2, 30, 20, 2);            // 이름 없는 곳 02:30~
+    add(34.6625, 135.5010, 3, 40, 2, 30);            // 장어집 03:40~04:10
+    localStorage.setItem('track:walk_av', JSON.stringify(tr)); localStorage.setItem('trackName:walk_av', JSON.stringify('오사카 다닌 곳 2일차'));
+    localStorage.setItem('walkMode:walk_av', JSON.stringify('travel')); localStorage.setItem('walkNow', JSON.stringify('walk_av'));
+  });
+  await page.goto(BASE + '?plan=1&p=pl_av'); await sleep(2500);
+  const r = await page.evaluate(() => ({ seg: [...document.querySelectorAll('.av-seg b')].map(b => b.textContent + (b.classList.contains('on') ? '*' : '')),
+    rows: [...document.querySelectorAll('.av .av-cd')].map(c => c.textContent), fold: [...document.querySelectorAll('.av-fold')].map(b => b.textContent), tl: !!document.querySelector('.tv-tl'),
+    pins: document.querySelectorAll('.av-pin').length, it: JSON.stringify(__T.planAll().find(x => x.id === 'pl_av').it.map(x => x.ok || 0)) }));
+  if (process.env.SHOT) { await page.evaluate(() => document.querySelector('.av-seg').scrollIntoView({ block: 'start' })); await page.evaluate(() => scrollBy(0, -60)); await sleep(300); await page.screenshot({ path: process.env.SHOT }); }
+  ok(JSON.stringify(r.seg) === JSON.stringify(['다닌 곳*', '계획']) && !r.tl, '처음엔 다닌 곳 보기: ' + JSON.stringify(r));
+  ok(r.rows.length === 4 && /신파치/.test(r.rows[0]) && /이름 없는 곳/.test(r.rows[1]) && /우나기/.test(r.rows[2]) && /지금 기록 중/.test(r.rows[3]), '머문 차례 · 지금 기록 중: ' + JSON.stringify(r.rows));
+  ok(r.fold.some(f => /안 간 곳 1곳/.test(f)) && r.fold.some(f => /아직 안 간 계획 1곳/.test(f)), '안 간 곳·남은 계획 접기: ' + JSON.stringify(r.fold));
+  ok(r.pins === 3 && r.it === '[0,0,0,0,0]', '지도는 머문 곳 번호만 · 계획 자료 그대로: ' + JSON.stringify([r.pins, r.it, page.errs]));
+  await page.evaluate(() => [...document.querySelectorAll('.av .av-cd')].find(c => /이름 없는 곳/.test(c.textContent)).click()); await sleep(300);
+  const sh = await page.evaluate(() => [...document.querySelectorAll('.av-sh')].map(b => b.textContent));
+  ok(sh.some(t => /계획의 장소와 같은 곳/.test(t)) && sh.some(t => /빼기/.test(t)), '이름 없는 곳 누르면 고르기: ' + JSON.stringify(sh));
+  await page.evaluate(() => [...document.querySelectorAll('.av-sh')].find(b => /계획의 장소와 같은 곳/.test(b.textContent)).click()); await sleep(200);
+  await page.evaluate(() => [...document.querySelectorAll('.av-sh')].find(b => /이치란/.test(b.textContent)).click()); await sleep(600);
+  const r2 = await page.evaluate(() => ({ rows: [...document.querySelectorAll('.av .av-cd')].map(c => c.textContent), ok: __T.planAll().find(x => x.id === 'pl_av').it.find(x => x.id === 'a').ok }));
+  ok(r2.ok && r2.rows.length === 4 && /이치란/.test(r2.rows[1]) && !r2.rows.some(t => /이름 없는 곳/.test(t)), '계획 장소로 고르면 그 칸 다녀옴 · 이름 없는 곳 사라짐: ' + JSON.stringify(r2));
+  await page.evaluate(() => [...document.querySelectorAll('.av-seg b')].find(b => b.textContent === '계획').click()); await sleep(800);
+  const r3 = await page.evaluate(() => ({ tl: !!document.querySelector('.tv-tl'), av: !!document.querySelector('.av .av-cd') }));
+  ok(r3.tl && !r3.av, '계획을 누르면 예전 일정: ' + JSON.stringify(r3));
+});
 await test('같은 집 두 칸은 한 칸만 다녀옴 · 넓은 곳은 둘레 넓게 · 일본 먼 구간은 택시 아님 (판 -567)', async page => {
   await page.goto(BASE + '?my=1'); await sleep(600);
   const r = await page.evaluate(() => {
@@ -2876,6 +2915,7 @@ await test('여행 중 일정 칸에 실제 기록 · 다녀옴 시각 · 계획
   ok(!r.b && r.missB && !r.missE, '안 들른 곳은 그 뒤 곳에 다녀왔을 때만 \'안 들렀어요\' · 뒤 일정은 아직: ' + JSON.stringify([r.b, r.missB, r.missE]));
   ok(r.ex && r.ex.length === 1 && Math.abs(r.ex[0][0] - 34.6668) < 0.001, '계획에 없던 곳 하나(숙소·지나간 곳 빼고): ' + JSON.stringify(r.ex));
   ok(r.past && !r.pastE && !r.e, '지도 회색은 다녀온 곳만 · 옆을 지나가기만 한 곳은 아님: ' + JSON.stringify([r.past, r.pastE, r.e]));
+  await page.evaluate(() => localStorage.setItem('planActV:pl_act', JSON.stringify('plan')));   // 판 -571: 계획 보기에서 칸마다 맞대기를 봄
   await page.goto(BASE + '?plan=1&p=pl_act'); await sleep(2500);
   const v = await page.evaluate(() => ({ legBefore: (() => { const ex = document.querySelector('.tv-tl > .tv-ex'); const pv = ex && ex.previousElementSibling; return pv ? pv.className : ''; })(), legAfter: (() => { const ex = document.querySelector('.tv-tl > .tv-ex'); const nx = ex && ex.nextElementSibling; return nx ? nx.className + '|' + (nx.nextElementSibling ? nx.nextElementSibling.textContent.slice(0, 60) : '') : ''; })(), done: [...document.querySelectorAll('.tv-it:not(.tv-ex) .tv-done')].map(e => e.textContent), ex: [...document.querySelectorAll('.tv-ex')].map(e => e.textContent), act: (document.querySelector('.tv-act') || {}).textContent || '',
     order: [...document.querySelectorAll('.tv-tl > .tv-it, .tv-tl > .tv-ex')].map(e => e.classList.contains('tv-ex') ? 'EX' : (e.querySelector('.tv-n') || {}).textContent), plan: (document.body.innerText.match(/계획 07:15/) || [])[0] || '' }));
@@ -2883,7 +2923,7 @@ await test('여행 중 일정 칸에 실제 기록 · 다녀옴 시각 · 계획
   ok(v.ex.length === 1 && /이름 남기기/.test(v.ex[0]) && /다녀옴 09:05/.test(v.ex[0]) && !/계획에 없던/.test(v.ex[0]), '들른 곳 칸은 다른 칸과 같은 모양(판 -566): ' + JSON.stringify(v.ex));
   ok(/tv-it/.test(v.legBefore) && !/tv-it/.test(v.legAfter.split('|')[0]) && /신파치/.test(v.legAfter), '들른 곳은 앞 일정 칸 바로 뒤, 길 줄은 다음 계획 장소 바로 위(판 -566): ' + v.legBefore + ' / ' + v.legAfter);
   ok(JSON.stringify(v.order.slice(0, 3)) === JSON.stringify(['이치란 도톤보리점 별관', 'EX', '신파치 식당 센니치마에']), '계획에 없던 곳은 시각 차례(이치란 뒤): ' + JSON.stringify(v.order));
-  ok(/다녀온 곳 3/.test(v.act) && !/계획에 없던/.test(v.act) && v.plan, '맨 위 한 줄(들른 곳도 다녀온 곳으로 셈, 판 -566)·계획 시각: ' + JSON.stringify(v));
+  ok(!v.act && v.plan, '계획 보기엔 기록 한 줄 없음(다닌 곳 | 계획 단추가 대신, 판 -571)·계획 시각: ' + JSON.stringify(v));
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT, fullPage: true });
   await page.evaluate(() => { const b = [...document.querySelectorAll('.tv-ex button')].find(x => x.textContent === '빼기'); b && b.click(); }); await sleep(400);
   const after = await page.evaluate(() => ({ ex: document.querySelectorAll('.tv-ex').length, ok: __T.planAll().find(x => x.id === 'pl_act').it.filter(x => x.ok).length }));
@@ -3228,7 +3268,7 @@ await test('계획 하루 요약 줄 · 꾹 눌러 끌어 순서 바꾸기 (판 
 });
 
 // ─── 판 -570: 가볼 곳 = 지도 단추(날 탭 줄엔 없음) · 장소 넣기 창 맨 위 가볼 곳 ───
-await test('가볼 곳 · 날 탭 줄엔 없고 지도 단추로 켜고 끔 · 장소 넣기 창 맨 위에서 고름 (판 -570)', async page => {
+await test('가볼 곳 · 날 탭 줄엔 없고 지도 단추로 켜고 끔 · 장소 넣기 창 맨 위에서 고름 (판 -571)', async page => {
   await G530(page, true);
   const a = await page.evaluate(() => ({ tab: [...document.querySelectorAll('.pn-days button')].some(x => /가볼 곳/.test(x.textContent)), btn: (document.querySelector('.pw-mapbtn') || {}).textContent || '' }));
   if (process.env.SHOT) { await page.setViewportSize({ width: 390, height: 844 }); await sleep(600); await page.screenshot({ path: '/tmp/s570a.png' }); }
