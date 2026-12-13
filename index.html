@@ -2512,7 +2512,7 @@ function againBox(t, opt = {}) {
   return el('div', { class: 'card ag-box' + (opt.light ? ' light' : '') },
     el('b', { class: 'ag-h', text: '다시 가기' }),
     canGo ? el('button', { class: 'ag-row', onclick: go }, el('span', { class: 'sp' }, `이 길 그대로 다시 ${M.k === 'run' ? '달리기' : M.k === 'bike' ? '타기' : '가기'}`, el('small', { text: `${fmtDist(pathLen(tr))} · 지도에 길을 깔고 시작` })), el('span', { class: 'chv', text: '›' })) : null,
-    dests.length ? el('div', { class: 'sub ag-s', style: 'margin-top:4px', text: '지금 있는 곳에서 길찾기 · ' + (dests.every(d => !Number.isFinite(d.lat) || famKr(d.lat, d.lng)) ? '네이버지도' : '구글 지도') }) : null,
+    dests.length ? el('div', { class: 'sub ag-s', style: 'margin-top:4px', text: '지금 있는 곳에서 길찾기 · ' + (dests.every(d => !Number.isFinite(d.lat) || famKr(d.lat, d.lng)) ? '네이버지도' : dests.some(d => Number.isFinite(d.lat) && famKr(d.lat, d.lng)) ? '지도 앱' : '구글 지도') }) : null,
     dests.length ? el('div', { class: 'ag-chips' }, ...dests.map(d => el('button', { type: 'button', class: 'ag-chip', onclick: () => naverOpen(d) }, d.n))) : null);
 }
 // 따라가는 길 위 어디쯤인지: 가장 가까운 구간, 벗어난 거리(m), 남은 거리(m)
@@ -6689,7 +6689,9 @@ const IS_IOS = /iPhone|iPad|iPod/i.test(navigator.userAgent);
 // 네이버지도 길찾기: 휴대폰은 네이버지도 앱을 열어 지금 있는 곳 → 그곳 (대중교통, 앱에서 자동차·도보로 바꿀 수 있어요)
 // 앱이 없으면 네이버지도 웹에서 그곳을 보여줘요 (거기서 '길찾기')
 function naverOpen(d) {
-  if (Number.isFinite(d.lat) && Number.isFinite(d.lng) && !famKr(d.lat, d.lng)) { window.open(gDirUrl(null, d), '_blank', 'noopener'); return; }   // 판 -568: 우리나라 밖(일본 등)은 네이버 대신 구글 지도
+  if (Number.isFinite(d.lat) && Number.isFinite(d.lng) && !famKr(d.lat, d.lng)) {   // 판 -568: 우리나라 밖은 네이버 대신 구글 지도(중국은 가오더)
+    if (planInChina(d.lat, d.lng)) return void window.open(`https://uri.amap.com/marker?position=${d.lng},${d.lat}&name=${encodeURIComponent(d.n || '')}&coordinate=wgs84&callnative=1`, '_blank', 'noopener');
+    window.open(gDirUrl(null, d), '_blank', 'noopener'); return; }
   const web = `https://map.naver.com/p?title=${encodeURIComponent(d.n)}&lat=${d.lat}&lng=${d.lng}`;
   const q = `?dlat=${d.lat}&dlng=${d.lng}&dname=${encodeURIComponent(d.n)}&appname=${encodeURIComponent(location.hostname || 'mapdiary')}`;
   if (/Android/i.test(navigator.userAgent)) { location.href = `intent://route/public${q}#Intent;scheme=nmap;action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;package=com.nhn.android.nmap;S.browser_fallback_url=${encodeURIComponent(web)};end`; return; }

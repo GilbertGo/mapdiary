@@ -5829,11 +5829,12 @@ await test('외국 길찾기 = 구글 지도 · 오늘은 지금 위치에서 ·
     const a = { n: '호텔 닛코 오사카', lat: 34.6745, lng: 135.4985, gid: 'ChIJhotel' }, b = { n: '이치란 도톤보리점', lat: 34.6687, lng: 135.5023, gid: 'ChIJichiran' }, c = { n: '이름만 있는 곳', lat: 34.67, lng: 135.5 };
     const fA = { n: '하카타역', lat: 33.5902, lng: 130.4207 }, fB = { n: '캐널시티', lat: 33.5897, lng: 130.4110 };
     const kA = { n: '서울역', lat: 37.5547, lng: 126.9707 }, kB = { n: '남산', lat: 37.5512, lng: 126.9882 };
-    __T.planGo(b); __T.planLegGo(a, b, 'walk', true); __T.planLegGo(a, b, 'rail', false); __T.planLegGo(a, c, 'car'); __T.planLegGo(fA, fB, 'walk'); __T.planGo(fB); __T.naverOpen({ n: '도톤보리', lat: 34.6687, lng: 135.5013 }); __T.planLegGo(kA, kB, 'walk'); __T.planGo(kB);
+    __T.planGo(b); __T.planLegGo(a, b, 'walk', true); __T.planLegGo(a, b, 'rail', false); __T.planLegGo(a, c, 'car'); __T.planLegGo(fA, fB, 'walk'); __T.planGo(fB); __T.naverOpen({ n: '도톤보리', lat: 34.6687, lng: 135.5013 }); __T.planLegGo(kA, kB, 'walk'); __T.planGo(kB); __T.naverOpen({ n: '천문산', lat: 29.05, lng: 110.48 });
     return U;
   });
   const q = u => new URL(u).searchParams;
-  ok(r.length === 9, '열린 주소 9개: ' + r.length);
+  ok(r.length === 10, '열린 주소 10개: ' + r.length);
+  ok(/amap\.com/.test(r[9]), '중국 장소는 가오더: ' + r[9]);
   const g0 = q(r[0]); ok(/google\.com\/maps\/dir/.test(r[0]) && !g0.has('origin') && g0.get('destination') === '이치란 도톤보리점' && g0.get('destination_place_id') === 'ChIJichiran', '일본 장소 길찾기는 구글 · 지금 위치에서 · 가게 이름+장소 번호: ' + r[0]);
   const g1 = q(r[1]); ok(!g1.has('origin') && g1.get('travelmode') === 'walking' && g1.get('destination_place_id') === 'ChIJichiran', '여행 중 오늘 구간은 출발 = 지금 위치: ' + r[1]);
   const g2 = q(r[2]); ok(g2.get('origin') === '호텔 닛코 오사카' && g2.get('origin_place_id') === 'ChIJhotel' && g2.get('travelmode') === 'transit', '다른 날 구간은 앞 장소에서 · 이름+장소 번호: ' + r[2]);
