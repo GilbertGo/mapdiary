@@ -5204,7 +5204,7 @@ await test('사진첩과 맞추기: 편집한 사진은 바꾸고 · 지운 사�
     let gal = { gm: 1, vid: true, items: [] };
     window.mdNativePhotos = { range: async () => gal, small: async () => blobOf('#d33'), blob: async () => blobOf('#d33') };
     const mk = (i, x) => Object.assign({ uri: 'content://g/' + i, ts: t0 + (i + 1) * 6e4, mod: t0 + (i + 1) * 6e4 + 2000 }, x || {});
-    // 판 -574: 처음 맞댈 때는 사진첩에서 본 사진을 적어만 둬요 · g8은 다른 기기·컴퓨터에서 온 사진이라 이 사진첩엔 처음부터 없음 · g1은 받은 원본(고친 때가 찍은 때보다 훨씬 뒤)
+    // 판 -575: 처음 맞댈 때는 사진첩에서 본 사진을 적어만 둬요 · g8은 다른 기기·컴퓨터에서 온 사진이라 이 사진첩엔 처음부터 없음 · g1은 받은 원본(고친 때가 찍은 때보다 훨씬 뒤)
     gal.items = [0, 1, 2, 3, 4, 5, 6, 7].map(i => mk(i, i === 1 ? { mod: t0 + 50 * 36e5 } : {}));
     const R0 = await __T.galSync([id], id, true);
     // 그 뒤 사진첩: g2·g5를 지움, g3은 편집함(고친 때가 새로), g4는 즐겨찾기 · g9는 MPD 카메라 사진, g8은 처음부터 없던 사진
@@ -5228,10 +5228,10 @@ await test('사진첩과 맞추기: 편집한 사진은 바꾸고 · 지운 사�
     return { first: R0 && R0.gone.length, ed0: R0 && R0.ed.length, again: R1 && R1.gone.length, gone: R.gone.slice().sort(), ed: R.ed, gm: g3.gm, col, fav: !!g4.fav, lines, sheetN, after, back, many: R2 && R2.many, part: R3 };
   });
   console.log(JSON.stringify(r));
-  ok(r.first === 0 && r.ed0 === 0, '처음 맞댈 때는 아무것도 지운 것·편집한 것으로 보지 않아요(판 -574): ' + JSON.stringify([r.first, r.ed0]));
-  ok(JSON.stringify(r.gone) === '["g2","g5"]', '사진첩에서 본 적 있는 사진이 사라진 것만 찾아요(MPD 카메라·다른 기기 사진 빼고, 판 -574): ' + JSON.stringify(r.gone));
-  ok(!r.ed.includes('g1'), '받은 원본(처음부터 고친 때가 늦음)은 편집으로 안 봐요(판 -574)');
-  ok(r.again === 0, '되살린 사진이 또 지운 사진으로 뜨지 않아요(판 -574): ' + r.again);
+  ok(r.first === 0 && r.ed0 === 0, '처음 맞댈 때는 아무것도 지운 것·편집한 것으로 보지 않아요(판 -575): ' + JSON.stringify([r.first, r.ed0]));
+  ok(JSON.stringify(r.gone) === '["g2","g5"]', '사진첩에서 본 적 있는 사진이 사라진 것만 찾아요(MPD 카메라·다른 기기 사진 빼고, 판 -575): ' + JSON.stringify(r.gone));
+  ok(!r.ed.includes('g1'), '받은 원본(처음부터 고친 때가 늦음)은 편집으로 안 봐요(판 -575)');
+  ok(r.again === 0, '되살린 사진이 또 지운 사진으로 뜨지 않아요(판 -575): ' + r.again);
   ok(r.ed.includes('g3') && r.gm > 0 && r.col[0] > 150 && r.col[1] < 120, '편집한 사진은 새 모습으로 바꿔요: ' + JSON.stringify([r.ed, r.col]));
   ok(r.fav, '사진첩 즐겨찾기를 알아요');
   ok(r.lines.some(t => /편집한 사진 1장/.test(t)) && r.lines.some(t => /지운 사진 2장/.test(t)), '맨 위 한 줄로 알려요: ' + JSON.stringify(r.lines));

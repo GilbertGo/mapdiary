@@ -303,7 +303,7 @@ public class MdAppPlugin extends Plugin {
         } catch (Exception e) { call.reject(String.valueOf(e.getMessage())); return; }
         // 판 -487 동영상(vid:true, 권한이 있을 때만): 찍은 시각·길이(dur ms)·크기(size)·위치(동영상 속 위치 글자 '+37.5665+126.9780/') · v:1
         boolean vidOk = call.getBoolean("vid", false) && (Build.VERSION.SDK_INT < 33 || getPermissionState("videos") == PermissionState.GRANTED);
-        boolean vcap = false;   // 판 -574 동영상 300개에서 끊었으면 맞대기에서 동영상을 빼게
+        boolean vcap = false;   // 판 -575 동영상 300개에서 끊었으면 맞대기에서 동영상을 빼게
         if (vidOk) {
             java.util.ArrayList<JSObject> all = new java.util.ArrayList<>();
             for (int i = 0; i < items.length(); i++) try { all.add(JSObject.fromJSONObject(items.getJSONObject(i))); } catch (Exception ignore) {}
