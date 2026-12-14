@@ -6861,6 +6861,31 @@ await test('여행 결과 · 가게 앞 줄 서기 사진과 안에서 먹은 �
   noErr(page, '가게 앞·안 한 카드');
 });
 
+await test('여행 결과 · 사진에서 남긴 이름은 그 사진 카드에 · 이동 줄 속 한자리 사진은 카드 · 흩어진 두 장은 카드 아님 (판 -594)', async page => {
+  await page.goto(BASE + '?my=1'); await sleep(400);
+  const r = await page.evaluate(async () => { const set = (k, v) => localStorage.setItem(k, JSON.stringify(v)), M = 6e4, t0 = new Date('2026-12-12T13:00:00+09:00').getTime(), id = 'rl593';
+    const A = [35.0177, 135.6743], B = [35.0188, 135.6762], H = [34.6749, 135.5067], G = [34.6733, 135.5033];   // 대나무 숲 · 그 옆 정원 · (밤) 호텔 앞 · 튀김집
+    const tr = []; for (let m = 0; m <= 600; m += 2) { const q = m < 70 ? (m < 30 ? A : [A[0] + (B[0] - A[0]) * (m - 30) / 40, A[1] + (B[1] - A[1]) * (m - 30) / 40]) : m < 90 ? B : m < 520 ? [35.0 - (m - 90) * 0.0008, 135.67 - (m - 90) * 0.0004] : m < 540 ? H : G; tr.push([q[0], q[1], t0 + m * M, 5]); }
+    set('track:' + id, tr); set('walkMode:' + id, 'travel');
+    set('walkSpots:' + id, [{ k: 'stay', lat: A[0], lng: A[1], ts: t0, te: t0 + 25 * M, n: 'Bamboo Trail', un: 1 },
+      { k: 'stay', lat: H[0], lng: H[1], ts: t0 + 527 * M, te: t0 + 527 * M, n: '아크 호텔', un: 1, ph: 1 }, { k: 'stay', lat: G[0], lng: G[1], ts: t0 + 545 * M, te: t0 + 545 * M, n: '튀김집', un: 1, ph: 1 }]);
+    const cv = document.createElement('canvas'); cv.width = 64; cv.height = 48; const x = cv.getContext('2d');
+    const add = async (n, m, q) => { x.fillStyle = '#' + ((n.charCodeAt(0) * 5701 + m * 7919) % 0xffffff).toString(16).padStart(6, '0'); x.fillRect(0, 0, 64, 48); const bl = await new Promise(z => cv.toBlob(z, 'image/jpeg'));
+      await __T.photoPut({ id: 'r593_' + n, t: id, ts: t0 + m * M, lat: q[0], lng: q[1], thumb: cv.toDataURL('image/jpeg'), blob: bl }); };
+    for (let i = 0; i < 6; i++) await add('a' + i, 2 + i * 3, A);
+    for (let i = 0; i < 6; i++) await add('b' + i, 72 + i * 3, [B[0] + (i % 2) * 0.0001, B[1]]);   // 정원 15분(기록은 이동 중이라 머묾 없음)
+    await add('h0', 527, H); await add('h1', 535, [34.6741, 135.5044]);   // 호텔 앞·걸어가며(230m 떨어짐)
+    for (let i = 0; i < 5; i++) await add('g' + i, 545 + i * 5, G);
+    const d = __T.tsTidy(__T.tsDayData(id, null, await __T.photoList(id))), card = n => d.sp.find(s => (s.ph || []).some(p => p.id === 'r593_' + n));
+    const nm = n => card(n) ? __T.tsOwnName(card(n)) : null, cnt = n => card(n) ? card(n).ph.length : 0;
+    const all = d.sp.flatMap(s => s.ph || []).length + d.legs.flatMap(l => l ? l.ph : []).length + d.rest.length + d.restB.length;
+    return { a: nm('a0'), b: cnt('b0'), sameAB: card('a0') === card('b0'), h: !!card('h0'), g: nm('g0'), gn: cnt('g0'), named: d.sp.filter(s => __T.tsOwnName(s) === '튀김집').length, all }; });
+  ok(r.b === 6 && !r.sameAB && r.a === 'Bamboo Trail', '이동 줄 속 한자리 15분 사진은 따로 카드: ' + JSON.stringify(r));
+  ok(!r.h && r.g === '튀김집' && r.gn === 5 && r.named === 1, '흩어진 두 장은 카드 아님, 사진에서 남긴 이름은 그 사진 카드에 한 번: ' + JSON.stringify(r));
+  ok(r.all === 19, '사진은 안 빠짐: ' + JSON.stringify(r));
+  noErr(page, '실제 오사카 고침');
+});
+
 await browser.close();
 server.close();
 console.log(`\n결과: 통과 ${pass} · 실패 ${fail}` + (fails.length ? '\n실패: ' + fails.join(', ') : ''));
