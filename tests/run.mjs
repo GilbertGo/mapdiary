@@ -4959,12 +4959,20 @@ await test('여행 결과 화면 · 지도를 누르면 경로 보기(화면 가
     const c2 = document.querySelectorAll('.rv-c')[2]; c2.click(); await w(1200);
     o.sel = c2.classList.contains('on'); o.cur = document.querySelectorAll('.ts-pin.cur').length; o.done = document.querySelectorAll('.leaflet-tsDone-pane path').length;
     document.querySelector('.rv-play').click(); await w(400); history.back(); await w(700); o.off = !document.documentElement.classList.contains('ts-route') && !mp.classList.contains('map-full') && !document.querySelector('.rv-bar');
-    mp.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 200, clientY: mp.getBoundingClientRect().top + 60 })); await w(700);
-    o.tapOpen = document.documentElement.classList.contains('ts-route'); const on0 = (document.querySelector('.rv-c.on') || {}).dataset; const k0 = on0 && on0.k; await w(4200);
+    o.lock = mp.style.touchAction === 'pan-y';
+    const tp = (t, x, y) => mp.dispatchEvent(new PointerEvent(t, { bubbles: true, clientX: x, clientY: y, pointerType: 'touch' })), ty = mp.getBoundingClientRect().top + 60;
+    tp('pointerdown', 200, ty); tp('pointerup', 230, ty); await w(500); o.dragNo = !document.documentElement.classList.contains('ts-route');   // 끌기(30px)는 안 열림
+    tp('pointerdown', 200, ty); tp('pointerup', 203, ty); await w(700); o.unlock = mp.style.touchAction === '';
+    o.tapOpen = document.documentElement.classList.contains('ts-route');
+    history.back(); await w(600); { const wr = document.querySelector('.ts-mapw'); for (let i = 1; i <= 10; i++) { scrollTo(0, 500 + i * 60); await w(40); } await w(450); o.band = wr.classList.contains('mm-on');
+      const fb = mp.querySelector('.fs-btn'); fb.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch' })); await w(60); o.btnStay = wr.classList.contains('mm-on'); fb.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerType: 'touch' })); fb.click(); await w(700);
+      o.bandBtn = document.documentElement.classList.contains('ts-route') && !wr.classList.contains('mm-on'); }   /* 판 -600 점검자: 띠 위 단추를 손가락으로 눌러도 열림 */ const on0 = (document.querySelector('.rv-c.on') || {}).dataset; const k0 = on0 && on0.k; await w(4200);
     o.noGhost = document.querySelectorAll('.rv-bar').length === 1 && ((document.querySelector('.rv-c.on') || {}).dataset || {}).k === k0 && document.querySelector('.rv-play').textContent.includes('따라가기'); return o; });
   ok(r.lab === '⤢ 경로 보기' && r.on && r.full && r.cards >= 3 && r.play, '경로 보기 = 화면 가득 지도 + 곳 카드 + 따라가기: ' + JSON.stringify(r));
   ok(r.sel && r.cur === 1 && r.done >= 2, '카드를 고르면 지도가 그 곳까지 길을 따라가요: ' + JSON.stringify(r));
   ok(r.off && r.tapOpen, '휴대폰 뒤로 닫히고, 지도를 누르면 다시 열려요: ' + JSON.stringify(r));
+  ok(r.lock && r.dragNo && r.unlock, '여행 결과 지도는 끌리지 않고(화면 넘김), 톡 누르면 경로 보기·그 안에서만 끌림(판 -600): ' + JSON.stringify(r));
+  ok(r.band && r.btnStay && r.bandBtn, '띠 위 경로 보기 단추를 눌러도 띠가 먼저 풀리지 않고 열려요(판 -600): ' + JSON.stringify(r));
   ok(r.noGhost, '따라가기 중에 닫았다 다시 열어도 예전 따라가기가 혼자 안 돌아요(점검자): ' + JSON.stringify(r));
   noErr(page, '경로 보기');
 });
