@@ -4881,9 +4881,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.12.14-582-pickclear';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.12.14-583-prewalk';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "사진 넣기 창은 새로 찾은 사진만 맨 위에 보여요 · 이미 들어 있는 사진은 한 줄로 접어 두고 빼고 싶을 때만 열어요 · 여행 앞뒤 날은 출발 전 집에서 찍은 날을 미리 고르지 않아요 · 단추 하나로 넣기와 날 더하기를 한 번에 해요";
+const UI_NOTES = "가게에 들어가기 직전이나 나와서 걸으며 찍은 거리 사진은 가게 카드가 아니라 이동 줄에 보여요 · 사진 넣기 창은 새로 찾은 사진만 맨 위에 보여요 · 이미 들어 있는 사진은 한 줄로 접어 두고 빼고 싶을 때만 열어요 · 여행 앞뒤 날은 출발 전 집에서 찍은 날을 미리 고르지 않아요 · 단추 하나로 넣기와 날 더하기를 한 번에 해요";
 // 판 -531: 쓰는 사람에게 띄울 큰 변화 한 줄(새 기능·화면이 크게 바뀜일 때만). 비우면 새 판 창을 안 띄움 — 작은 고침·개발 이야기는 여기 쓰지 말 것
 const UI_BIG = '';
 window.MPD_VER = UI_VER;
@@ -22395,7 +22395,10 @@ function tsDayData(id, z0, phs, trX, win) {
       A.te = e; sp.push(B); });   // 앞 조각 끝 = 그 곳에서 남은 마지막 자료(2차 점검자 3 — 끊은 자리를 끝으로 하면 이동이 '1분'이 됐음)
     sp.sort((p, q) => p.ts - q.ts); }
   const W = 15 * 60000, used = new Set(), real = p => Number.isFinite(p.lat) && Number.isFinite(p.lng) && !p.gs;
-  sp.forEach(s => { s.ph = ps.filter(p => !used.has(p.id) && !mvOf(p) && p.ts >= s.ts - W && p.ts <= s.te + W && (!real(p) || dist(p.lat, p.lng, s.lat, s.lng) < inR(p, s))); s.ph.forEach(p => used.add(p.id)); });
+  // 판 -583 (사용자 오사카 1일차 '사진을 시간 장소 헷갈리게 보여주네' — 판 -581 뒤에도 스키야키 가게 카드에 가게 가기 직전 도톤보리 거리 사진):
+  //   머물기 앞뒤 15분(머문 시간 밖)에 찍은 사진은 그 곳 150m 안일 때만 그 곳 카드 — 가는 길·나와서 걸으며 찍은 거리 사진은 이동 줄에
+  const PRE_R = 150, rOf = (p, s) => p.ts >= s.ts && p.ts <= s.te ? inR(p, s) : Math.min(PRE_R, inR(p, s));
+  sp.forEach(s => { s.ph = ps.filter(p => !used.has(p.id) && !mvOf(p) && p.ts >= s.ts - W && p.ts <= s.te + W && (!real(p) || dist(p.lat, p.lng, s.lat, s.lng) < rOf(p, s))); s.ph.forEach(p => used.add(p.id)); });
   // 판 -508 저절로 남은 곳(이름·메모 없음)인데 그 시간 사진이 다 움직이며 찍은 것이면(비행 중 기록이 잡은 '들른 곳') 곳에서 빼요
   sp = sp.filter(s => { if (s.k !== 'stay' || s.m || !STAY_DEF.test(String(s.n || '')) || s.ph.length) return true; return !ps.some(p => mvOf(p) && p.ts >= s.ts - 6e4 && p.ts <= s.te + 6e4); });
   const idxAt = ts => { let lo = 0, hi = tr.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (tr[m][2] < ts) lo = m + 1; else hi = m; } return lo; };
@@ -22415,9 +22418,11 @@ function tsDayData(id, z0, phs, trX, win) {
   //   판 -581: 1.5km는 그 곳 앞뒤 30분 안에 찍은 사진만(공항 안처럼), 그 곳 시간 안이면 300m, 30분 넘게 떨어진 사진은 사이에 다른 곳이 없고 300m 안일 때만(사이에 다른 곳을 들렀으면 다른 방문 — 호텔 둘레 식당 사진이 호텔로, 디저트 사진이 두 곳 앞 들른 곳으로 갔음), 걷는 줄에서 옮길 땐 15분 안만, 비행 줄은 예전처럼
   const near = (p, R = 1500, fly) => { if (!real(p) || mvOf(p)) return null; let b = null, bt = 1e15; for (const s of sp) { const g0 = p.ts < s.ts ? s.ts - p.ts : p.ts > s.te ? p.ts - s.te : 0; if ((R <= 200 && g0 > 15 * 60000) || dist(p.lat, p.lng, s.lat, s.lng) >= (fly ? R : g0 > 30 * 60000 ? (sp.some(o => o !== s && (p.ts < s.ts ? o.ts > p.ts && o.ts < s.ts : o.ts > s.te && o.ts < p.ts)) ? 0 : Math.min(R, SR)) : g0 ? R : Math.min(R, inR(p, s)))) continue;   /* 걷는 줄 사진은 그 곳 앞뒤 15분 안만 */ const g = p.ts < s.ts ? s.ts - p.ts : p.ts > s.te ? p.ts - s.te : 0; if (g < bt) { bt = g; b = s; } } return b; };   // 1.5km 안 곳 가운데 시각이 가장 가까운 곳(같은 자리에 두 번 들러도)
   // 비행 줄은 공항에서 찍은 것만 그 공항으로, 걷기·차 줄은 들른 곳 바로 옆(200m)만
-  legs.forEach(lg => { if (!lg) return; lg.ph = lg.ph.filter(p => { const s = near(p, lg.k === 'f' ? 1500 : 200, lg.k === 'f'); if (s) { s.ph.push(p); return false; } return true; }); });   // 판 -582 점검자 2: 비행 줄은 예전처럼 시간 상관없이 1.5km 안 공항으로
+  legs.forEach(lg => { if (!lg) return; lg.ph = lg.ph.filter(p => { const s = near(p, lg.k === 'f' ? 1500 : PRE_R, lg.k === 'f'); if (s) { s.ph.push(p); return false; } return true; }); });   // 판 -582 점검자 2: 비행 줄은 예전처럼 시간 상관없이 1.5km 안 공항으로
   legs.forEach((lg, i) => { if (lg && lg.fromPh && !lg.ph.length) legs[i] = null; });   // 사진으로만 만든 이동 줄인데 사진이 다 곳으로 갔으면 빈 줄 없이
-  let rest = ps.filter(p => !used.has(p.id)).filter(p => { const s = near(p); if (s) { s.ph.push(p); return false; } return true; });
+  // 판 -583 점검자 1: 그날 첫 곳 앞·마지막 곳 뒤 사진도 — 머물기 앞뒤 15분 안인데 그 곳 150m 밖이면(가게 가는 길·나온 뒤 거리) 곳 카드로 당기지 않음
+  const preOut = (p, s) => (p.ts < s.ts || p.ts > s.te) && p.ts >= s.ts - W && p.ts <= s.te + W && real(p) && dist(p.lat, p.lng, s.lat, s.lng) >= PRE_R;
+  let rest = ps.filter(p => !used.has(p.id)).filter(p => { const s = near(p); if (s && !preOut(p, s)) { s.ph.push(p); return false; } return true; });
   sp.forEach(s => s.ph.sort((p, q) => p.ts - q.ts));
   const restB = sp.length ? rest.filter(p => p.ts < sp[0].ts) : []; if (restB.length) rest = rest.filter(p => !restB.includes(p));
   const st = trackStats(tr, M.car);

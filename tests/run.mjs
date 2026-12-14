@@ -4441,8 +4441,8 @@ await test('여행 결과 화면 · 시간·자리가 떨어진 사진은 다른
     return { before: d0.sp.map(s => s.ph.length), after: d.sp.map(s => s.ph.length), legs: d.legs.map(l => l ? l.k : null), all, dbg: d.sp.map(s => [s.n, Math.round((s.ts - t0) / M), s.ph.map(p => p.id.slice(5)).join('')]), lg: d.legs.map(l => l ? l.ph.map(p => p.id.slice(5)).join('') : '-') };
   });
   ok(Math.max(...r.before) <= 2, '판 -581부터 tsDayData 단계에서도 한 곳에 몰리지 않음(예전엔 [1,0,6]): ' + JSON.stringify(r.before));
-  ok(r.dbg.some(c => c[2] === '45') && r.dbg.some(c => c[2] === '67') && !r.dbg.some(c => /[23]/.test(c[2]) && /[4-7]/.test(c[2])) && !r.dbg.some(c => /45|67/.test(c[2]) && c[2].length > 2) && r.dbg.length >= 4, '거리·디저트·저녁이 따로(판 -581부터 거리 사진은 카드 또는 이동 줄), 사진 없는 가운데 곳은 빠짐: ' + JSON.stringify(r));
-  ok(r.legs.length === 3 && r.legs[0], '첫 곳 → 거리 이동 줄은 하나로 다시 셈: ' + JSON.stringify(r.legs));
+  ok(r.dbg.some(c => c[2] === '45') && r.dbg.some(c => c[2] === '67') && !r.dbg.some(c => /[23]/.test(c[2]) && /[4-7]/.test(c[2])) && !r.dbg.some(c => /45|67/.test(c[2]) && c[2].length > 2) && (r.dbg.length >= 4 || r.lg.some(x => x === '23')), '거리·디저트·저녁이 따로(판 -583부터 머물기 뒤 150m 밖 거리 사진은 이동 줄)(판 -581부터 거리 사진은 카드 또는 이동 줄), 사진 없는 가운데 곳은 빠짐: ' + JSON.stringify(r));
+  ok(r.legs.length === r.dbg.length - 1 && r.legs[0], '첫 곳 → 거리 이동 줄은 하나로 다시 셈: ' + JSON.stringify(r.legs));
   ok(r.all.length === 7, '사진은 하나도 안 빠짐: ' + JSON.stringify(r.all));
   // 점검자 1·3: 이름 붙인 곳에 오래 머물며 여기저기서 찍은 사진은 한 카드 · 가운데 곳을 빼도 비행 줄은 비행
   const r2 = await page.evaluate(async () => { const set = (k, v) => localStorage.setItem(k, JSON.stringify(v)), M = 6e4, t0 = new Date('2026-12-12T10:00:00+09:00').getTime();
@@ -6322,6 +6322,43 @@ await test('다시 켜지 말 것·바꾸지 말 것 지킴이 (다음 갈 곳·
   ok(!/ls\.get\('hideEnds', false\)/.test(src) && (src.match(/ls\.get\('hideEnds', true\)/g) || []).length >= 3, '집 가리기는 기본으로 켜져 있어야 해요');
   const ks = crypto.createHash('sha256').update(fs.readFileSync(path.join(ROOT, 'runapp/debug.keystore'))).digest('hex');
   ok(ks === '54290b318338342bd91ff0bb0029b2c741432025bea9ddfddabe026653d0f55e', '앱 서명 열쇠(runapp/debug.keystore)가 바뀌면 예전 앱 위에 새 APK가 설치되지 않아요(일부러 바꿀 땐 사용자에게 묻고 이 해시도 같이)');
+});
+
+await test('여행 결과 · 가게 가는 길 거리 사진은 가게 카드에 안 섞임 (판 -583)', async page => {
+  await page.goto(BASE + '?my=1'); await sleep(400);
+  const r = await page.evaluate(async () => { const set = (k, v) => localStorage.setItem(k, JSON.stringify(v)), M = 6e4, t0 = new Date('2026-12-11T17:00:00+09:00').getTime(), id = 'osk581', tr = [];
+    const G = [34.6688, 135.5011], R = [34.6688, 135.5050];   // 글리코 앞 → 350m 동쪽 스키야키 가게
+    for (let i = 0; i <= 150; i++) { const f = Math.min(1, Math.max(0, (i - 30) / 70)); tr.push([G[0], G[1] + (R[1] - G[1]) * f, t0 + i * M, 5]); }
+    set('track:' + id, tr); set('walkMode:' + id, 'travel');
+    set('walkSpots:' + id, [{ k: 'stay', n: '글리코', lat: G[0], lng: G[1], ts: t0, te: t0 + 30 * M }, { k: 'stay', n: '스키야키', lat: R[0], lng: R[1], ts: t0 + 100 * M, te: t0 + 150 * M }]);
+    const cv = document.createElement('canvas'); cv.width = 64; cv.height = 48; const x = cv.getContext('2d');
+    const add = async (n, m, la, ln) => { x.fillStyle = '#' + ((n * 4321 + 7) % 0xffffff).toString(16).padStart(6, '0'); x.fillRect(0, 0, 64, 48); const bl = await new Promise(z => cv.toBlob(z, 'image/jpeg'));
+      await __T.photoPut({ id: 'o581_' + n, t: id, ts: t0 + m * M, lat: la, lng: ln, thumb: cv.toDataURL('image/jpeg'), blob: bl }); };
+    await add(1, 10, G[0], G[1]);                       // 글리코에서
+    await add(2, 88, R[0], R[1] - 0.0019); await add(3, 95, R[0], R[1] - 0.0018);   // 가게 15분 앞 · 두 곳 사이 거리(양쪽 160m 넘게)
+    await add(4, 110, R[0], R[1]); await add(5, 130, R[0] + 0.0004, R[1]);         // 가게 안(실내 GPS 조금 튐)
+    const d = __T.tsTidy(__T.tsDayData(id, null, await __T.photoList(id)));
+    const card = n => (d.sp.find(s => s.n === n) || { ph: [] }).ph.map(p => p.id.slice(5)).sort().join();
+    return { glico: card('글리코'), sukiyaki: card('스키야키'), leg: d.legs.flatMap(l => l ? l.ph.map(p => p.id.slice(5)) : []).sort().join() };
+  });
+  ok(r.sukiyaki === '4,5', '가게 카드엔 가게 안 사진만: ' + JSON.stringify(r));
+  ok(r.leg === '2,3' && r.glico === '1', '가는 길 거리 사진은 이동 줄에: ' + JSON.stringify(r));
+  // 점검자 1: 그날 마지막 곳(저녁 가게)을 나와 8·12분 뒤 200m 거리 사진 · 첫 곳 들어가기 10분 전 200m 사진도 곳 카드에 안 들어감
+  const r2 = await page.evaluate(async () => { const set = (k, v) => localStorage.setItem(k, JSON.stringify(v)), M = 6e4, t0 = new Date('2026-12-11T19:00:00+09:00').getTime(), id = 'osk583e', tr = [];
+    const R = [34.6688, 135.5050]; for (let i = 0; i <= 60; i++) tr.push([R[0], R[1], t0 + i * M, 5]);
+    set('track:' + id, tr); set('walkMode:' + id, 'travel'); set('walkSpots:' + id, [{ k: 'stay', n: '저녁', lat: R[0], lng: R[1], ts: t0 + 10 * M, te: t0 + 60 * M }]);
+    const cv = document.createElement('canvas'); cv.width = 64; cv.height = 48; const x = cv.getContext('2d');
+    const add = async (n, m, la, ln) => { x.fillStyle = '#' + ((n * 2711 + 3) % 0xffffff).toString(16).padStart(6, '0'); x.fillRect(0, 0, 64, 48); const bl = await new Promise(z => cv.toBlob(z, 'image/jpeg'));
+      await __T.photoPut({ id: 'e583_' + n, t: id, ts: t0 + m * M, lat: la, lng: ln, thumb: cv.toDataURL('image/jpeg'), blob: bl }); };
+    await add(1, 0, R[0], R[1] - 0.0022);                 // 들어가기 10분 전 200m
+    await add(2, 30, R[0], R[1]);                          // 가게 안
+    await add(3, 68, R[0], R[1] + 0.0022); await add(4, 72, R[0], R[1] + 0.0025);   // 나와서 8·12분 뒤 200~230m
+    const d = __T.tsTidy(__T.tsDayData(id, null, await __T.photoList(id)));
+    const all = d.sp.flatMap(s => s.ph).concat(d.legs.flatMap(l => l ? l.ph : []), d.rest, d.restB).map(p => p.id).length;
+    return { card: (d.sp.find(s => s.n === '저녁') || { ph: [] }).ph.map(p => p.id.slice(5)).join(), all };
+  });
+  ok(r2.card === '2' && r2.all === 4, '첫·마지막 곳도 가게 안 사진만, 사진은 안 빠짐: ' + JSON.stringify(r2));
+  noErr(page, '가게 카드 사진');
 });
 
 await browser.close();
