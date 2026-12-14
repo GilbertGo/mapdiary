@@ -5534,7 +5534,7 @@ async function guestDrop(t) {
 // 사진을 지우면 그 사진이 든 링크를 다시 올려요(본문의 작은 그림까지 빠지게)
 function guestPhGone(id) {
   const all = ls.get('guestLinks', {}) || {};
-  for (const [t, st] of Object.entries(all)) if (st && st.ph && st.ph[String(id)]) setTimeout(() => guestLink({ t, hide: st.hide, ph: st.phOn }).catch(() => {}), 800);
+  for (const [t, st] of Object.entries(all)) if (st && ((st.ph && st.ph[String(id)]) || (st.vd && st.vd[String(id)]))) setTimeout(() => guestLink({ t, hide: st.hide, ph: st.phOn }).catch(() => {}), 800);
 }
 function guestFail(msg) {
   app.replaceChildren(el('div', { class: 'stack' }, el('div', { class: 'banner info', style: 'margin-top:40px' }, el('b', { text: '열 수 없어요' }), el('div', { text: msg })),
@@ -19953,8 +19953,9 @@ var GAL_LOCK = { on: 0 };   // 판 -574: 사진첩 사진 넣기 둘(그 시간 
 async function galSync(days, key, force, back) {
   if (GV || !window.mdNativePhotos || !days || !days.length || !key || galSync.busy) return null;
   // 판 -589 (사용자 '폰 앱에서 동영상 편집했는데' — 고친 동영상이 MPD엔 예전 모습): 14일 안 여행은 10분마다(편집하고 바로 돌아와도 보이게), 오래된 여행은 예전대로 12시간
-  const S = ls.get('gsAt', {}) || {}, rg9 = phPickRange(days), gap = rg9 && Date.now() - rg9[1] < 14 * 864e5 ? 10 * 60e3 : 12 * 36e5;
-  if (!force && S[key] && Date.now() - S[key] < gap) return ls.get('gsRes:' + key, null);
+  const S = ls.get('gsAt', {}) || {};
+  if (!force && S[key] && Date.now() - S[key] < 10 * 60e3) return ls.get('gsRes:' + key, null);
+  if (!force && S[key] && Date.now() - S[key] < 12 * 36e5) { const rg9 = phPickRange(days); if (!(rg9 && Date.now() - rg9[1] < 14 * 864e5)) return ls.get('gsRes:' + key, null); }
   galSync.busy = true;
   const mark = () => { S[key] = Date.now(); const ks = Object.keys(S); if (ks.length > 300) ks.sort((a, b) => S[a] - S[b]).slice(0, ks.length - 300).forEach(k => delete S[k]); ls.set('gsAt', S); };
   try {
@@ -19977,17 +19978,19 @@ async function galSync(days, key, force, back) {
       if (s0 != null) was++;
       if (!M.length) { if (s0 != null) { gone.push(p.id); nx[p.id] = s0; } continue; }
       if (M.length > 1) { const cp = v ? gsVidCopy(p, M, s0) : null;   // 판 -589 동영상을 '사본으로 저장'했으면(같은 찍은 시각 둘) 크기가 그대로인 원본 말고 새로 고친 것
-        if (cp && !keep[p.id]) { edit.push([p.id, cp]); nx[p.id] = s0 != null ? s0 : -1; } else nx[p.id] = s0 != null ? s0 : -1; continue; }
+        if (cp && !keep[p.id] && !gsVidWait(p.id)) { edit.push([p.id, cp]); nx[p.id] = s0 != null ? s0 : -1; } else nx[p.id] = s0 != null ? s0 : -1; continue; }
       const x = M[0], md = +x.mod || 0; nx[p.id] = md;
       if (v) {   // 판 -589 편집한 동영상(자르기·돌리기 등): 예전엔 동영상은 아예 안 봤어요. 고친 때가 새것이거나, 파일 크기가 MPD에 든 것과 달라졌으면(처음 맞대 보는 동영상도) 바꿔요
-        const z0 = p.blob && p.blob.size, chg = !keep[p.id] && p.blob && md > (+p.gm || 0) + 1000 && md - x.ts > 36e5 && ((s0 != null && s0 >= 0 && md > s0 + 60000) || (+x.size > 0 && z0 > 0 && +x.size !== z0));
+        // 점검 1: 찍고 바로 고친 동영상도(찍은 때 + 길이 + 5분 뒤면 고친 것) · 점검 4: 바꾸기에 실패한 동영상은 하루 쉬었다 다시
+        const z0 = p.blob && p.blob.size, late = md - x.ts > (+x.dur || 0) + 5 * 60000, chg = !keep[p.id] && p.blob && !gsVidWait(p.id) && md > (+p.gm || 0) + 1000 && late && ((s0 != null && s0 >= 0 && md > s0 + 60000) || (+x.size > 0 && z0 > 0 && +x.size !== z0));
         if (chg) { edit.push([p.id, x]); nx[p.id] = s0 != null ? s0 : -1; } continue; }
       if (!!x.fav !== !!p.fav) fav.push([p.id, x.fav ? 1 : 0]);
       if (s0 != null && s0 >= 0 && md > s0 + 60000 && md - x.ts > 36e5 && md > (+p.gm || 0) + 1000 && !keep[p.id]) { edit.push([p.id, x]); nx[p.id] = s0; } }   // 판 -575 (점검자 3): 바꾸기에 성공해야 새 '고친 때'를 적어요
     for (const [id, f] of fav) { const o = await phGet(id); if (!o) continue; if (f) o.fav = 1; else delete o.fav; try { await photoPut(o); } catch {} }
     const ed = []; let edFail = 0, edV = 0;
     for (const [id, x] of edit.slice(0, 60)) try {
-      if (x.v) { const r9 = await gsVidSwap(id, x); if (r9 === 'fail') { edFail++; break; } if (r9) { ed.push({ id: r9 }); edV++; delete nx[id]; nx[r9] = +x.mod || 0; } continue; }
+      if (x.v) { let r9 = null; try { r9 = await gsVidSwap(id, x); } catch {} if (r9 === 'fail') { edFail++; break; }
+        if (r9) { ed.push({ id: r9 }); edV++; delete nx[id]; nx[r9] = +x.mod || 0; } else gsVidWait(id, 1); continue; }
       const b = await galSmall(x.uri, 1280); if (!b) continue; const bmp = await imgDecode(b, 1280), big = imgCanvas(bmp, 1280); try { bmp.close && bmp.close(); } catch {}
       const blob = await new Promise(z => big.toBlob(z, 'image/jpeg', 0.82)); if (!blob) continue; const o = await phGet(id); if (!o) continue;
       if (!(await trSetOk('gsEd:' + id, { blob: o.blob, thumb: o.thumb, gm: o.gm || 0, at: Date.now() }))) { edFail++; break; }   // 판 -575 되돌릴 모습을 사진마다 따로 남긴 뒤에만 바꿔요(못 남기면 안 바꿈)
@@ -19995,10 +19998,13 @@ async function galSync(days, key, force, back) {
     try { await trSet('gsSeen:' + key, nx); } catch {}
     const many = was > 0 && (gone.length === was || gone.length > was * 0.5);
     const prev = ls.get('gsRes:' + key, null) || {};
-    const res = { at: Date.now(), n: mine.length, gone, many: many ? 1 : 0, ed: ed.length ? ed.map(e => e.id) : (prev.ed || []), edV: ed.length ? edV : prev.edV || 0, edAt: ed.length ? Date.now() : prev.edAt || 0, edSeen: ed.length ? 0 : prev.edSeen || 0 };
+    // 점검 3b: 3일 안 아직 안 본 예전 바꾸기가 있으면 이어 붙이고, 아니면 예전 되돌리기 자료를 지워요(같이 쌓이지 않게)
+    const pOn = ed.length && prev.ed && prev.ed.length && !prev.edSeen && !prev.edGone && Date.now() - (prev.edAt || 0) < 3 * 864e5;
+    if (ed.length && prev.ed && prev.ed.length && !pOn && !prev.edGone) for (const q of prev.ed) try { await trDel('gsEd:' + q); } catch {}
+    const res = { at: Date.now(), n: mine.length, gone, many: many ? 1 : 0, ed: ed.length ? (pOn ? prev.ed : []).concat(ed.map(e => e.id)) : (prev.ed || []), edV: ed.length ? (pOn ? +prev.edV || 0 : 0) + edV : prev.edV || 0, edAt: ed.length ? Date.now() : prev.edAt || 0, edSeen: ed.length ? 0 : prev.edSeen || 0 };
     ls.set('gsRes:' + key, res);
     if ((ed.length || fav.length) && (!MD_TOUCHED || back)) dispatchEvent(new Event('photo-changed'));   // 판 -589 사진첩에서 고치고 돌아왔으면(back) 보던 화면도 새 모습으로
-    if (edFail) failSheet('사진첩에서 편집한 사진을 다 바꾸지 못했어요', '예전 모습을 휴대폰에 저장하지 못해서 그대로 두었어요(저장 칸이 가득 찼을 수 있어요)', ['휴대폰 저장 공간을 비운 뒤 이 여행을 다시 열어 주세요', '그래도 안 되면 알려 주세요(오류 기록은 저절로 보내요)']);
+    if (edFail) failSheet('사진첩에서 편집한 사진·동영상을 다 바꾸지 못했어요', '예전 모습을 휴대폰에 저장하지 못해서 그대로 두었어요(저장 칸이 가득 찼을 수 있어요)', ['휴대폰 저장 공간을 비운 뒤 이 여행을 다시 열어 주세요', '그래도 안 되면 알려 주세요(오류 기록은 저절로 보내요)']);
     return res;
   } finally { galSync.busy = false; }
 }
@@ -20006,10 +20012,19 @@ async function galSync(days, key, force, back) {
 function gsVidCopy(p, M, s0) { const z0 = p.blob && p.blob.size; if (!(z0 > 0) || M.length !== 2) return null;
   const o = M.filter(x => +x.size === z0), c = M.filter(x => +x.size > 0 && +x.size !== z0);
   if (o.length !== 1 || c.length !== 1) return null; const x = c[0], md = +x.mod || 0;
-  return md > (+o[0].mod || 0) + 60000 && md - x.ts > 36e5 && md > (+p.gm || 0) + 1000 && (s0 == null || s0 < 0 || md > s0 + 60000) ? x : null; }
+  return md > (+o[0].mod || 0) + 60000 && md - x.ts > (+x.dur || 0) + 5 * 60000 && md > (+p.gm || 0) + 1000 && (s0 == null || s0 < 0 || md > s0 + 60000) ? x : null; }
 // 판 -589 편집한 동영상으로 바꾸기: 새 번호로 넣고 예전 것은 지운 표시(묘비)로 → 클라우드·보낸 링크의 예전 동영상도 지워지고 새 것이 올라가요(같은 번호로 파일만 바꾸면 이미 올린 예전 것이 남음)
 //   예전 기록 통째(파일 포함)를 되돌리기용으로 먼저 남기고(못 남기면 안 바꿈 'fail'), 시각·위치·메모·별표·대표 사진은 그대로 따라가요
-function gsCoverMove(o, nid) { for (const k of [o.t, ls.get('walkAlbum:' + o.t, null)]) if (k && ls.get('walkCover:' + k, null) === o.id) ls.set('walkCover:' + k, nid); }
+// 점검 2: 사진 번호에 붙은 사용자 손질(대표 사진·사진 차례·옮긴 자리·포토북 뺀 것·표지·모음·저절로 넣은 표시)도 새 번호로 따라가요
+function gsCoverMove(o, nid) { const a = String(o.id), b = String(nid), sw = v => String(v) === a ? b : v;
+  for (const k of [o.t, ls.get('walkAlbum:' + o.t, null)]) { if (!k) continue;
+    if (ls.get('walkCover:' + k, null) === o.id) ls.set('walkCover:' + k, nid);
+    const O = ls.get('walkPhOrder:' + k, null); if (Array.isArray(O) && O.some(x => String(x) === a)) ls.set('walkPhOrder:' + k, O.map(sw));
+    const H = ls.get('pbHide:' + k, null); if (Array.isArray(H) && H.some(x => String(x) === a)) ls.set('pbHide:' + k, H.map(sw));
+    const B = ls.get('pbBook:' + k, null); if (B && typeof B === 'object') { const B2 = { ...B }; let c = 0; if (String(B.cv) === a) { B2.cv = b; c = 1; } if (Array.isArray(B.mc)) { B2.mc = B.mc.map(L => Array.isArray(L) ? L.map(x => { if (String(x) === a) { c = 1; return b; } return x; }) : L); } if (c) ls.set('pbBook:' + k, B2); }
+    const M = ls.get('tsMv:' + k, null); if (M && typeof M === 'object') { const M2 = {}; let c = 0; for (const [q, v] of Object.entries(M)) { const q2 = q === a ? (c = 1, b) : q, v2 = v === 'with:' + a ? (c = 1, 'with:' + b) : v; M2[q2] = v2; } if (c) ls.set('tsMv:' + k, M2); }
+    const V = ls.get('vidAdded:' + k, null); if (V && Array.isArray(V.ids) && V.ids.some(x => Array.isArray(x) && String(x[0]) === a)) ls.set('vidAdded:' + k, { ...V, ids: V.ids.map(x => Array.isArray(x) && String(x[0]) === a ? [nid, x[1]] : x) }); } }
+function gsVidWait(id, set) { const W = ls.get('gsVidTry', {}) || {}; if (set) { W[String(id)] = Date.now(); const ks = Object.keys(W); if (ks.length > 200) ks.sort((p, q) => W[p] - W[q]).slice(0, ks.length - 200).forEach(k => delete W[k]); ls.set('gsVidTry', W); return true; } return Date.now() - (+W[String(id)] || 0) < 864e5; }
 async function gsTsFree(id) { const ts = phGoneTsAll(); if (String(id) in ts) { delete ts[String(id)]; ls.set('phGoneTs', ts); } }   // 같은 시각의 새 동영상이 '그 시간 사진 넣기'에 막히지 않게(번호 묘비는 남김)
 async function gsVidSwap(id, x) {
   const o = await phGet(id); if (!o || !o.blob) return null;
@@ -20019,7 +20034,8 @@ async function gsVidSwap(id, x) {
   if (!(await trSetOk('gsEd:' + nid, { v: 1, old: o, at: Date.now() }))) return 'fail';
   const n = Object.assign({}, o, { id: nid, blob: f.type ? f : new Blob([f], { type: 'video/mp4' }), thumb: po.url || o.thumb, dur: Number.isFinite(po.dur) && po.dur > 0 ? Math.round(po.dur) : o.dur, gm: +x.mod || Date.now() });
   delete n._vs; delete n.z; delete n.vt;
-  await photoPut(n); gsCoverMove(o, nid); await photoDel(id); await gsTsFree(id);
+  try { await photoPut(n); } catch (e) { try { await trDel('gsEd:' + nid); } catch {} throw e; }   // 점검 3a: 못 넣으면 남겨 둔 예전 모습도 지워요(쌓이지 않게)
+  gsCoverMove(o, nid); await photoDel(id); await gsTsFree(id);
   return nid;
 }
 async function gsVidBack(nid, old) {
@@ -20033,11 +20049,12 @@ var GS_LAST = null, GS_HID = 0, GS_BACK = 0;
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { GS_HID = Date.now(); return; }
   const L = GS_LAST; if (!L || !L.mount || !L.mount.isConnected || !GS_HID || Date.now() - GS_HID < 10000 || Date.now() - GS_BACK < 60000) return;
+  if (L.href !== location.href || document.querySelector('.sheet-bg, .pbw-book')) return;   // 점검 5: 사진 크게 보기·포토북·창이 떠 있으면 건드리지 않아요(다음에 열 때)
   GS_BACK = Date.now(); galSync(L.days, L.key, true, true).catch(() => {});
 });
 async function galSyncLine(days, key, mount) {
   if (GV || !mount || !key || !window.mdNativePhotos) return;
-  GS_LAST = { days, key, mount };
+  GS_LAST = { days, key, mount, href: location.href };
   let R = null; try { R = await galSync(days, key); } catch {}
   if (!R || !mount.isConnected) return;
   const row = (txt, btn, onx) => { const r0 = el('div', { class: 'js-line' }, el('span', { text: txt }), btn,
@@ -20052,7 +20069,7 @@ async function galSyncLine(days, key, mount) {
         if (e.v && e.old) { try { const k2 = await gsVidBack(id, e.old); if (k2) { keep[k2] = 1; n++; await trDel('gsEd:' + id); } } catch {} continue; }   // 판 -589 동영상은 예전 파일로(새 번호)
         try { await photoPut(Object.assign({}, o, { blob: e.blob, thumb: e.thumb, gm: e.gm })); keep[id] = 1; n++; await trDel('gsEd:' + id); } catch {} }
       ls.set('gsKeep', keep); ls.set('gsRes:' + key, { ...R, edSeen: 1 }); dispatchEvent(new Event('photo-changed'));
-      if (n < want.size) failSheet('예전 모습으로 다 되돌리지 못했어요', `${want.size}장 중 ${want.size - n}장은 예전 모습이 남아 있지 않아요`, ['사진을 크게 열어 직접 지우고 다시 넣어 주세요', '그래도 안 되면 알려 주세요(오류 기록은 저절로 보내요)']);
+      if (n < want.size) failSheet('예전 모습으로 다 되돌리지 못했어요', `${want.size}개 중 ${want.size - n}개는 예전 모습이 남아 있지 않아요`, ['사진을 크게 열어 직접 지우고 다시 넣어 주세요', '그래도 안 되면 알려 주세요(오류 기록은 저절로 보내요)']);
       else { r0.replaceChildren(el('span', { text: '예전 모습으로 되돌렸어요 · 다시 바꾸지 않아요' })); setTimeout(() => r0.remove(), 4000); } } }), () => ls.set('gsRes:' + key, { ...R, edSeen: 1 })); }
   { const U = (await trGet('gsUndo:' + key)) || {};
     if (U.gone && U.gone.length) { if (U.goneSeen || Date.now() - (U.goneAt || 0) > 3 * 864e5) { delete U.gone; delete U.goneAt; delete U.goneSeen; await trSet('gsUndo:' + key, U); }
