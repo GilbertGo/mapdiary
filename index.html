@@ -4902,7 +4902,7 @@ const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
 const UI_VER = '2026.12.14-586-phtime';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "사진을 크게 보면 아래 글에 그 시각을 어떻게 정했는지 보여요(사진 속 찍은 시각인지, 받은 때인지, 짐작인지) · 여행 결과 화면에서 날과 날 사이에 묵은 숙소가 한 줄로 보여요(이름은 여행 계획에 넣은 숙소) · 가까운 가게 사이를 차로 간 것처럼 보이던 것은 걷기로 보여요 · 가게에 들어가기 직전이나 나와서 걸으며 찍은 거리 사진은 가게 카드가 아니라 이동 줄에 보여요 · 사진 넣기 창은 새로 찾은 사진만 맨 위에 보여요 · 이미 들어 있는 사진은 한 줄로 접어 두고 빼고 싶을 때만 열어요 · 여행 앞뒤 날은 출발 전 집에서 찍은 날을 미리 고르지 않아요 · 단추 하나로 넣기와 날 더하기를 한 번에 해요";
+const UI_NOTES = "사진을 크게 보면 아래 글에 그 시각을 어떻게 정했는지 보여요(사진 속 찍은 시각인지, 받은 때인지, 짐작인지) · 여행 결과에서 한 가게 사진이 여러 카드로 나뉘거나 가게 카드에 거리 사진이 몰리던 것을 사진 찍은 자리로 다시 묶어요 · 여행 결과 화면에서 날과 날 사이에 묵은 숙소가 한 줄로 보여요(이름은 여행 계획에 넣은 숙소) · 가까운 가게 사이를 차로 간 것처럼 보이던 것은 걷기로 보여요 · 가게에 들어가기 직전이나 나와서 걸으며 찍은 거리 사진은 가게 카드가 아니라 이동 줄에 보여요 · 사진 넣기 창은 새로 찾은 사진만 맨 위에 보여요 · 이미 들어 있는 사진은 한 줄로 접어 두고 빼고 싶을 때만 열어요 · 여행 앞뒤 날은 출발 전 집에서 찍은 날을 미리 고르지 않아요 · 단추 하나로 넣기와 날 더하기를 한 번에 해요";
 // 판 -531: 쓰는 사람에게 띄울 큰 변화 한 줄(새 기능·화면이 크게 바뀜일 때만). 비우면 새 판 창을 안 띄움 — 작은 고침·개발 이야기는 여기 쓰지 말 것
 const UI_BIG = '';
 window.MPD_VER = UI_VER;
@@ -22351,7 +22351,8 @@ function tsLegKind(tr, a, b, modes) {   // 두 곳 사이 이동: ✈ 비행 · 
   let k = dF > d * .3 || kmh > 150 ? 'f' : dC > d / 2 || kmh > 12 || slow ? 'c' : 'w', msW = 0;
   // 판 -584 (사용자 오사카 1일차 캡처 '카드 구분도 이상해' — 도톤보리 안 가게 사이가 '차로 6분'·'차로 29분'): 빌딩 사이 GPS가 튀어 빠르기만 높게 잡혔음
   //   → 빠르기 때문에만 차가 된 이동(센서 차 표시·사진 길 아님)이 두 곳 곧은 거리 800m 안이고 그 사이 모든 점이 두 곳 어느 쪽에서든 1km 안(멀리 갔다 온 차·버스는 아님)이면 걷기, 시간은 걷는 빠르기로
-  if (k === 'c' && !(dC > d / 2) && !slow) { const sd = dist(tr[a][0], tr[a][1], tr[b][0], tr[b][1]);
+  if (k === 'c' && !slow) {   // 판 -585: '차' 조각 표시(modes)도 시내에선 GPS 튐으로 매겨져(실제 오사카 '차로 3분'이 남았음) 센서 차라고 빼지 않아요 — 멀리 갔다 온 차(1km 밖 점)는 그대로 차
+    const sd = dist(tr[a][0], tr[a][1], tr[b][0], tr[b][1]);
     let far = 0; for (let i = a; i <= b && !far; i++) if (Math.min(dist(tr[i][0], tr[i][1], tr[a][0], tr[a][1]), dist(tr[i][0], tr[i][1], tr[b][0], tr[b][1])) > 1000) far = 1;
     if (sd < 800 && !far) { k = 'w'; msW = Math.max(60000, Math.min(ms, Math.round(sd * 1.3 / (4.5 / 3.6) * 1000))); } }
   return { k, d, ms: msW || (slow && kmh < 12 ? Math.round(d / (40 / 3.6)) : ms) };
@@ -22476,13 +22477,42 @@ function tsTidy(d) {
       if (g === own) sp.push(Object.assign({}, s, { ph: g.ph, ts: Math.min(s.ts, Math.max(t0, s.ts - W)), te: Math.max(s.te, Math.min(t1, s.te + W)), grp: s }));
       else sp.push({ k: 'stay', ts: t0, te: t1, lat: r ? r.lat : s.lat, lng: r ? r.lng : s.lng, ph: g.ph, grp: s }); }); }
   sp.sort((a, b) => a.ts - b.ts);   // 그날 첫 곳·마지막 곳은 남김(인천공항처럼 비행 줄의 출발·도착)
+  // 판 -585 (사용자 오사카 1일차 '사진.영상 묶음이 영 맘에 안드네 · 원인 분석해봐'): 시내에선 GPS로 짐작한 '머문 곳'이 틀려요 — 가게 안에선 GPS가 튀어 한 가게가 여러 카드(아게텐카 10:27·10:37),
+  //   가게 앞 거리를 걸은 시간까지 한 머묾으로 합쳐져 한 카드에 거리 사진이 몰림(스키야키 6:40~10:27). 그래서 카드를 사진이 찍힌 자리로 다시 봐요(화면에서만, 자료는 안 바꿈)
+  //   ① 이웃한 두 카드의 사진 자리(가운데)가 120m 안이고 사이가 25분 안이면 한 카드 ② 한 카드 사진 중 100m 안에 모인 무리(그 가게)가 뚜렷하면(3장·35% 넘음) 그 무리만 카드, 무리 앞·뒤에 찍은 먼 사진은 이동 줄로
+  //   사용자가 이름·별표·메모를 남긴 곳(stay 아님·이름·메모)은 건드리지 않아요
+  const own = x => !x || x.k !== 'stay' || x.m || tsOwnName(x), rph = x => (x.ph || []).filter(real);
+  const mid = L => { const a = L.map(p => p.lat).sort((x, y) => x - y), b = L.map(p => p.lng).sort((x, y) => x - y); return [a[a.length >> 1], b[b.length >> 1]]; };
+  for (let i = 0; i + 1 < sp.length; i++) { const a = sp[i], b = sp[i + 1], A = rph(a), B = rph(b);
+    if (own(a) || own(b) || !A.length || (!B.length && ((b.ph || []).length || i + 2 === sp.length))) continue;   // 점검자 6: 그날 마지막 사진 없는 곳(숙소일 수 있음)은 안 붙임
+    const ma = mid(A), mb = B.length ? mid(B) : [b.lat, b.lng], aEnd = Math.max(a.te, ...(a.ph || []).map(p => p.ts)), bBeg = Math.min(b.ts, ...(b.ph || []).map(p => p.ts));
+    if (dist(ma[0], ma[1], mb[0], mb[1]) < (B.length ? 60 : 250) && bBeg - aEnd < (B.length ? 15 : 25) * 60000) {   // 점검자 4: 사진끼리는 60m·15분(옆 디저트 가게는 따로) · 사진 없는 머묾은 실내 GPS 튐(200m 안팎)이라 250m
+      sp[i] = Object.assign({}, a, { ph: (a.ph || []).concat(b.ph || []).sort((x, y) => x.ts - y.ts), te: Math.max(a.te, b.te), grp: a.grp || a });
+      sp.splice(i + 1, 1); i--; cut = true; } }
+  const outPh = [];
+  for (let i = 0; i < sp.length; i++) { const s = sp[i], R = rph(s); if (own(s) || R.length < 4) continue;
+    let best = null, bn = 0; for (const c of R) { const n = R.filter(q => dist(c.lat, c.lng, q.lat, q.lng) < 100).length; if (n > bn) { bn = n; best = c; } }
+    if (!best || bn < 3 || bn < R.length * 0.35 || bn === R.length) continue;
+    const inC = p => real(p) && dist(best.lat, best.lng, p.lat, p.lng) < 100, C = s.ph.filter(inC), c0 = C[0].ts, c1 = C[C.length - 1].ts;
+    const keepMe = p => p.star || p.memo || p.fav || inC(p);   // 점검자 5: 별표·메모 사진은 카드에
+    // 점검자 1: 머문 시간 안 사진은 놀이공원·공항·큰 절처럼 넓은 곳일 수 있어 그대로 — 머문 시간 안 사진을 빼는 건 ① 머묾이 2시간 넘고 ② 무리가 머문 자리(GPS가 멈춘 곳) 80m 안이고
+    //   ③ 뺄 사진이 무리 앞이나 뒤 한쪽에만 몰려 있을 때(저녁 먹고 나와 거리를 걸은 것) — 넓은 곳은 무리 앞뒤에 고루 흩어져 이 셋을 못 넘어요
+    const outT = p => !keepMe(p) && real(p) && (p.ts < c0 || p.ts > c1), side = s.ph.filter(outT), inStay = p => p.ts >= s.ts && p.ts <= s.te;
+    const oneSide = !side.some(p => p.ts < c0) || !side.some(p => p.ts > c1), shop = s.te - s.ts > 2 * 3600e3 && dist(best.lat, best.lng, s.lat, s.lng) < 80 && oneSide;
+    const out = side.filter(p => !inStay(p) || shop);
+    if (!out.length) continue;
+    const ph = s.ph.filter(p => !out.includes(p)), m = mid(C), pre = out.filter(p => p.ts < c0), post = out.filter(p => p.ts > c1);
+    // 점검자 2: 카드 시각은 빼낸 앞 사진보다 뒤로(그래야 앞 사진이 앞 이동 줄로 감)
+    sp[i] = Object.assign({}, s, { ph, lat: m[0], lng: m[1], ts: Math.max(s.ts, pre.length ? pre[pre.length - 1].ts + 1 : s.ts, c0 - 30 * 60000), te: post.length ? Math.max(c1, ...ph.map(p => p.ts)) : s.te });
+    outPh.push(...out); cut = true; }
+  sp.sort((a, b) => a.ts - b.ts);
   const keep = sp.filter((s, i) => i === 0 || i === sp.length - 1 || (s.ph && s.ph.length) || s.k !== 'stay' || s.m || tsOwnName(s));
   if (!cut && keep.length === d.sp.length) return d;
   // 이동 줄 다시: 원래 이웃이던 두 곳이면 예전 줄 그대로, 한 곳에서 나뉜 것끼리는 줄 없음(점검자 4), 아니면 tsDayData와 같은 셈(legOf, 점검자 3)
   const old = new Map(); d.sp.forEach((s, i) => { if (i + 1 < d.sp.length) old.set(s, [d.sp[i + 1], d.legs[i]]); });
-  const lph = []; d.legs.forEach(l => l && l.ph && lph.push(...l.ph));
+  const lph = outPh.slice(); d.legs.forEach(l => l && l.ph && lph.push(...l.ph));   // 판 -585 카드에서 뺀 거리 사진도 이동 줄로
   const legs = []; for (let i = 0; i + 1 < keep.length; i++) { const a = keep[i], b = keep[i + 1], o = old.get(a);
-    if (o && o[0] === b) { legs.push(o[1]); continue; }
+    if (o && o[0] === b && !outPh.some(p => p.ts > a.ts && p.ts < b.ts)) { legs.push(o[1]); continue; }
     const ph = lph.filter(p => p.ts > a.ts && p.ts < b.ts);   // 판 -581 이동 줄 사진은 앞 곳 시작 뒤부터(tsDayData와 같게)
     if (a.grp && a.grp === b.grp) { legs.push(ph.length ? { k: 'w', d: 0, ms: Math.max(60000, b.ts - a.te), ph, same: 1 } : null); continue; }
     legs.push(d.legOf ? d.legOf(a, b, ph) : null); }
