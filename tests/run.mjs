@@ -4814,14 +4814,14 @@ await test('여행 결과 화면 · 사진 다른 곳으로 옮기기(앞·뒤 �
   await page.getByText('다른 곳으로 옮기기', { exact: true }).click(); await sleep(300);
   const opts = await page.locator('.sheet-bg').last().innerText();
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '_sheet.png' });
-  await page.getByText('따로 떼기', { exact: true }).click(); await sleep(1500);
+  await page.getByText('어디에도 안 맞아요', { exact: true }).click(); await sleep(1500);
   if (process.env.SHOT) { await page.keyboard.press('Escape'); await sleep(300); await page.screenshot({ path: process.env.SHOT + '_after.png', fullPage: true }); }
   const n1 = await page.locator('.ts-sc').count(), mv1 = await page.evaluate(() => localStorage.getItem('tsMv:album_585')), undo = await page.locator('.mv-undo').count();
   await page.locator('.mv-undo button').click(); await sleep(1500);
   const n2 = await page.locator('.ts-sc').count(), mv2 = await page.evaluate(() => localStorage.getItem('tsMv:album_585'));
   ok(n0 === 1 && n1 === 2 && n2 === 1, `카드 수 ${n0} → ${n1} → ${n2} · 창: ${opts.replace(/\n/g, ' / ')}`);
   ok(/"m3":"new"/.test(mv1) && undo === 1 && mv2 === '{}', '저장·되돌리기 줄: ' + mv1 + ' · ' + mv2);
-  ok(/앞 사진들|뒤 사진들/.test(opts) === false && /이 사진부터 뒤 사진까지 따로/.test(opts), '앞뒤 곳이 없으면 그 줄 없음 · 따로 떼기 하나: ' + opts);
+  ok(/지금 여기에 있어요/.test(opts) && /이 사진과 뒤에 찍은 사진을 따로/.test(opts), '지금 곳 표시 · 따로 두기: ' + opts);
   ok(!/여기부터 새 곳|이동 중 찍은 사진으로|곳 카드|이동 줄|보낸 링크에 같이/.test(opts), '판 -590 복잡하다던 말·설명 줄이 남아 있어요: ' + opts);
   // 받은 링크에도 옮긴 자리 그대로(받는 쪽 사진 아이디 gv_)
   const store = new Map(), FS = 'https://firestore.googleapis.com/v1/projects/map-photo-diary/databases/(default)/documents/';
@@ -6678,16 +6678,16 @@ await test('사진 ⋯ 여행 대표 사진 · 곳 사진 몇 장으로 셈하�
   await page.getByText('다른 곳으로 옮기기', { exact: true }).click(); await sleep(300);
   const sh = page.locator('.sheet-bg').last(), txt = await sh.innerText(), imgs = await sh.locator('.n-row img').count(), rows = await sh.locator('.n-row').count();
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '_587.png' });
-  ok(/앞 사진들과 같이/.test(txt) && imgs === 1 && rows === 2 && /이동 중 찍은 사진으로 빼요/.test(txt), '앞 묶음은 사진으로 · 첫 사진이면 이동 중 사진으로: ' + imgs + ' · ' + txt.replace(/\n/g, ' / '));
-  await page.getByText('앞 사진들과 같이', { exact: true }).click(); await sleep(1500);
+  ok(imgs === 4 && rows === 3 && /지금 여기에 있어요/.test(txt) && /어디에도 안 맞아요/.test(txt) && !/앞 사진들|따로 떼기/.test(txt), '그날 곳이 사진으로 · 지금 곳 표시: ' + imgs + ' · ' + txt.replace(/\n/g, ' / '));
+  await page.locator('.sheet-bg').last().getByText('성', { exact: true }).click(); await sleep(1500);
   const mv = await page.evaluate(() => localStorage.getItem('tsMv:album_587'));
-  ok(/"k4":"with:k/.test(mv), '앞 사진들과 같이를 눌러도 안 옮겨져요: ' + mv);
+  ok(/"k4":"with:k/.test(mv), '곳을 눌러도 안 옮겨져요: ' + mv);
   // 2차 점검자 1: 이미 옮긴 사진은 '따로 떼기' 없이 '처음대로'
   await page.evaluate(() => { document.querySelectorAll('.mv-undo').forEach(e => e.remove()); const im = document.querySelector('img[data-pid="k4"]'); im.scrollIntoView({ block: 'center' }); im.click(); }); await sleep(600);
   await page.locator('[aria-label="더보기"]').last().click(); await sleep(300);
   await page.getByText('다른 곳으로 옮기기', { exact: true }).click(); await sleep(300);
   const txt2 = await page.locator('.sheet-bg').last().innerText();
-  ok(!/따로 떼기/.test(txt2) && /처음대로/.test(txt2), '옮긴 사진 창: ' + txt2.replace(/\n/g, ' / '));
+  ok(!/어디에도 안 맞아요/.test(txt2) && /처음대로/.test(txt2), '옮긴 사진 창: ' + txt2.replace(/\n/g, ' / '));
   // 2차 점검자 3: 곳 첫 사진을 이동 중으로 빼면 그 곳 앞 이동 줄로
   const lg = await page.evaluate(() => { const P = (id, ts) => ({ id, ts, lat: 34.6, lng: 135.5 }), S = (ts, ph) => ({ k: 'stay', ts, te: ts + 9, lat: 34.6, lng: 135.5, ph });
     const L = [{ sp: [S(0, [P('a1', 1)]), S(100, [P('b1', 100), P('b2', 110)]), S(200, [P('c1', 200)])], legs: [{ k: 'w', ph: [] }, { k: 'w', ph: [] }], restB: [], rest: [] }];
