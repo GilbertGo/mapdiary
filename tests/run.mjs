@@ -4926,6 +4926,12 @@ await test('여행 결과 화면 · 아래로 넘기면 지도가 띠로 줄고,
     await step(1100); await w(450); o.on2 = wr.classList.contains('mm-on');
     mp.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); await w(450); o.tap = !wr.classList.contains('mm-on') && mp.offsetHeight >= o.big0 - 2;
     scrollTo(0, 0); await w(450); o.top = !wr.classList.contains('mm-on') && wr.style.height === ''; return o; });
+  // 점검자: 기록 보기(viewMyOne)도 같게
+  await page.goto(BASE + '?my=1&t=mm1'); await sleep(1800);
+  const v = await page.evaluate(async () => { const w = z => new Promise(y => setTimeout(y, z)), wr = document.querySelector('.vw-mapw'), mp = wr && wr.querySelector('.mapbox'); if (!wr || getComputedStyle(wr).position !== 'sticky') return { skip: 1 };
+    const h0 = mp.offsetHeight, top = wr.getBoundingClientRect().top + scrollY - 60; for (let i = 1; i <= 12; i++) { scrollTo(0, top + i * 40); await w(40); } await w(450);
+    return { on: wr.classList.contains('mm-on') && mp.offsetHeight < h0 * .6 && wr.offsetHeight >= h0 - 2, h0 }; });
+  ok(v.skip || v.on, '기록 보기 지도도 띠로: ' + JSON.stringify(v));
   ok(r.long > 1200, '시험 화면이 충분히 길어요: ' + JSON.stringify(r));
   ok(r.on && r.small < r.big0 * .6 && r.wrapKept, '아래로 넘기면 지도만 띠로 줄고 자리는 그대로: ' + JSON.stringify(r));
   ok(r.off && r.noJump, '위로 조금 올리면 다시 크게, 넘기던 카드는 넘긴 만큼만 움직여요: ' + JSON.stringify(r));

@@ -22835,12 +22835,14 @@ function tsNight(a, d, nx, home) {   // 판 -584 여행 결과 그날 끝 '○�
   return nm ? `${nm}에서 묵음` : '숙소에서 묵음';
 }
 // 판 -595 지도 접기: 지도가 위에 붙은 채 아래로 넘기면(40px) 얇은 띠로, 위로 넘기거나(40px) 띠를 누르면 다시 크게. 바깥 칸 높이는 그대로 둬서 넘기던 글이 안 튐
-function mapMini(wrap, mapEl, mapOf) {
-  if (!wrap || !mapEl) return; let lastY = scrollY, acc = 0, on = false, hold = 0, tm = 0;
-  const fit = () => { clearTimeout(tm); tm = setTimeout(() => { const m = mapOf && mapOf(); if (m && mapEl.isConnected) try { m.invalidateSize(); } catch {} if (!on) wrap.style.height = ''; }, 320); };
+function mapMini(wrap, mapEl, mapOf, onFit) {
+  if (!wrap || !mapEl) return; let lastY = scrollY, acc = 0, on = false, hold = 0, tm = 0, raf = 0;
+  const fit = () => { clearTimeout(tm); tm = setTimeout(() => { if (!mapEl.isConnected) return; const m = mapOf && mapOf(); if (m) try { m.invalidateSize({ pan: false }); onFit && onFit(); } catch {} if (!on) wrap.style.height = ''; }, 320); };   // 점검자: 새 크기로 지금 곳·전체 모습을 다시 맞춤
   const set = v => { if (v === on || (v && mapEl.classList.contains('map-full'))) return; on = v; if (v) wrap.style.height = wrap.offsetHeight + 'px'; wrap.classList.toggle('mm-on', v); fit(); };
   const stuck = () => { const cs = getComputedStyle(wrap); return cs.position === 'sticky' && Math.abs(wrap.getBoundingClientRect().top - (parseFloat(cs.top) || 0)) < 4; };
-  const onSc = () => { if (!wrap.isConnected) return removeEventListener('scroll', onSc); const y = scrollY, dy = y - lastY; lastY = y;
+  const onSc = () => { if (raf) return; raf = requestAnimationFrame(sc); };   // 점검자: 스크롤마다 배치 계산 안 하게
+  let vw0 = innerWidth; addEventListener('resize', function rz() { if (!wrap.isConnected) return removeEventListener('resize', rz); if (innerWidth === vw0) return; vw0 = innerWidth; on = true; set(false); }, { passive: true });   // 돌리면(폭이 바뀌면) 고정 높이를 풂 — 주소창이 숨을 때(높이만)는 그대로
+  const sc = () => { raf = 0; if (!wrap.isConnected) return removeEventListener('scroll', onSc); const y = scrollY, dy = y - lastY; lastY = y;
     if (!stuck() || mapEl.classList.contains('map-full')) { acc = 0; return set(false); }
     if (Date.now() < hold) return; acc = (dy > 0) === (acc > 0) ? acc + dy : dy;
     if (acc > 40) set(true); else if (acc < -40) set(false); };
@@ -23152,13 +23154,13 @@ async function viewTripStory(x) {
       for (const r of body.querySelectorAll('[data-k]')) { if (r.getBoundingClientRect().top < lim) k = r.dataset.k; else break; } go(k); };
     let raf = 0; const onSc = () => { if (raf) return; raf = requestAnimationFrame(() => { raf = 0; pick(); }); };
     addEventListener('scroll', onSc, { passive: true });
-    follow = { redo: () => { const k = cur; cur = null; tok++; if (k) { mark(k); paintDone(stopOf(k)); cur = k; } }, go, pick };
+    follow = { refit: () => { if (Date.now() - touchAt < 4000) return; const o = stopOf(cur); try { if (o) m.setView([o.s.lat, o.s.lng], m.getZoom(), { animate: false }); else if (m._tsAll && m._tsAll.length) m.fitBounds(m._tsAll, { padding: [36, 36], maxZoom: 15 }); } catch {} }, redo: () => { const k = cur; cur = null; tok++; if (k) { mark(k); paintDone(stopOf(k)); cur = k; } }, go, pick };
   }
   await phPrep(D.flatMap(d => d.sp.map(s => s.ph)));
   drawAll();
   setTimeout(() => { if (!mapEl.isConnected) return;
     m = L.map(mapEl, { zoomControl: false, attributionControl: true }); mdTileLayer({ keep: true, sat: true }).addTo(m);   // 판 -466 위성
-    drawMap(); followInit(); mapMini(mapEl.parentNode, mapEl, () => m); setTimeout(() => { if (mapEl.isConnected) { m.invalidateSize(); drawMap(); follow && follow.pick(); } }, 300); }, 0);
+    drawMap(); followInit(); mapMini(mapEl.parentNode, mapEl, () => m, () => follow && follow.refit()); setTimeout(() => { if (mapEl.isConnected) { m.invalidateSize(); drawMap(); follow && follow.pick(); } }, 300); }, 0);
   const re = async () => { if (!hero.isConnected) return removeEventListener('photo-changed', re); phs = rcvFix(await photoList(aid)); if (Object.keys(joinTo).length) phs = phs.map(p => joinTo[p.t] ? Object.assign({}, p, { t: joinTo[p.t] }) : p); D = dayNums(mvAp(one ? mkD() : ids.map(id => tsTidy(tsDayData(id, z0, phs, trackLoad(id).length < 2 ? dayTr(id) : trOf(id)))))); paintTop(); await phPrep(D.flatMap(d => d.sp.map(s => s.ph))); drawAll(); drawMap(); };
   addEventListener('photo-changed', re);
   const reN = () => { if (!hero.isConnected) return removeEventListener('rec-named', reN); re(); }; addEventListener('rec-named', reN);   // 판 -589 이름을 남기거나 되돌리면 곧바로 카드 제목에
