@@ -408,14 +408,14 @@ public class MdAppPlugin extends Plugin {
     // 받는 동안 'updProgress' {p} 를 알려 주고, 다 받으면 안드로이드 설치 확인 창(MdUpdateReceiver)을 띄워요. 같은 열쇠라 덮어 설치(기록 그대로)
     // 판 -530 (사용자 '맛집 찾아서 추가하기 편하려면' → 구글 지도 앱 '공유 → MPD'): 다른 앱이 보낸 글(가게 이름 + 구글 지도 링크)을 MainActivity가 받아 두면 화면이 가져가요
     static volatile String shareText = null; static volatile long shareAt = 0;
-    static volatile java.util.ArrayList<String> shareUris = null;   // 판 -576 카톡 등에서 '공유 → MPD'로 보낸 사진·동영상
+    static volatile java.util.ArrayList<String> shareUris = null;   // 판 -577 카톡 등에서 '공유 → MPD'로 보낸 사진·동영상
     @PluginMethod
     public void shareTake(PluginCall call) {
         JSObject r = new JSObject(); String t = shareText; r.put("t", t == null ? "" : t); r.put("at", shareAt); shareText = null;
         java.util.ArrayList<String> us = shareUris; shareUris = null; JSArray ua = new JSArray(); if (us != null) for (String x : us) ua.put(x); r.put("u", ua);
         call.resolve(r);
     }
-    // 판 -576 공유로 받은 사진 한 장의 이름·크기·사진 속 찍은 시각·위치(EXIF). 받은 쪽 앱이 지웠으면 빈 값
+    // 판 -577 공유로 받은 사진 한 장의 이름·크기·사진 속 찍은 시각·위치(EXIF). 받은 쪽 앱이 지웠으면 빈 값
     @PluginMethod
     public void uriInfo(PluginCall call) {
         JSObject o = new JSObject(); String us = call.getString("uri", "");
@@ -614,7 +614,7 @@ public class MainActivity extends BridgeActivity {
         try {
             if (it == null) return;
             String act = it.getAction(), ty = it.getType();
-            if ((Intent.ACTION_SEND.equals(act) || Intent.ACTION_SEND_MULTIPLE.equals(act)) && ty != null && (ty.startsWith("image/") || ty.startsWith("video/") || ty.equals("*/*"))) {   // 판 -576 사진·동영상
+            if ((Intent.ACTION_SEND.equals(act) || Intent.ACTION_SEND_MULTIPLE.equals(act)) && ty != null && (ty.startsWith("image/") || ty.startsWith("video/") || ty.equals("*/*"))) {   // 판 -577 사진·동영상
                 java.util.ArrayList<String> L = new java.util.ArrayList<>();
                 if (Intent.ACTION_SEND_MULTIPLE.equals(act)) { java.util.ArrayList<android.net.Uri> a = it.getParcelableArrayListExtra(Intent.EXTRA_STREAM); if (a != null) for (android.net.Uri u : a) if (u != null && L.size() < 300) L.add(u.toString()); }
                 else { android.net.Uri u = it.getParcelableExtra(Intent.EXTRA_STREAM); if (u != null) L.add(u.toString()); }

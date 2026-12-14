@@ -5242,7 +5242,7 @@ await test('사진첩과 맞추기: 편집한 사진은 바꾸고 · 지운 사�
   ok(r.part === null, "'일부 사진만 허락'이면 맞대 보지 않아요");
 });
 
-await test('받은 사진 제자리 찾기: 여행 뒤 받은 사진 한 줄 · 같은 장면 · 차례 · 상관없는 묶음은 안 물음 · 넣기·되돌리기 (판 -576)', async page => {
+await test('받은 사진 제자리 찾기: 여행 뒤 받은 사진 한 줄 · 같은 장면 · 차례 · 상관없는 묶음은 안 물음 · 넣기·되돌리기 (판 -577)', async page => {
   await page.goto(BASE + '?my=1'); await sleep(600);
   const r = await page.evaluate(async () => {
     const set = (k, v) => localStorage.setItem(k, JSON.stringify(v)), id = 'walk_rc1', t0 = Math.floor((Date.now() - 12 * 864e5) / 6e4) * 6e4, tr = [];
@@ -5294,8 +5294,8 @@ await test('받은 사진 제자리 찾기: 여행 뒤 받은 사진 한 줄 · 
   ok(g['c://b2'] && g['c://b2'][1] === 'scene' && Math.abs(g['c://b2'][2] - 5) <= 1, '시각 없는 사진은 같은 장면(공원 10:05) 자리로: ' + JSON.stringify(r.got));
   ok(g['c://b1'] && g['c://b3'] && g['c://b1'][1] === 'order' && g['c://b3'][1] === 'order' && g['c://b1'][2] <= g['c://b2'][2] && g['c://b3'][2] >= g['c://b2'][2], '같은 묶음의 나머지는 받은 차례로 앞뒤에: ' + JSON.stringify(r.got));
   ok(!g['c://x1'] && !g['c://x2'], '장면이 하나도 안 맞는 카톡 묶음은 묻지 않아요: ' + JSON.stringify(r.got));
-  ok(!g['c://y1'], '내가 올린 사진을 다시 받은 것(거의 같은 그림)은 묻지 않아요(판 -576 점검자): ' + JSON.stringify(r.got));
-  ok(!g['c://z1'] && !g['c://z2'], '밋밋한 밤 사진끼리 닮은 건 같은 장면으로 안 봐요(판 -576 점검자): ' + JSON.stringify(r.got));
+  ok(!g['c://y1'], '내가 올린 사진을 다시 받은 것(거의 같은 그림)은 묻지 않아요(판 -577 점검자): ' + JSON.stringify(r.got));
+  ok(!g['c://z1'] && !g['c://z2'], '밋밋한 밤 사진끼리 닮은 건 같은 장면으로 안 봐요(판 -577 점검자): ' + JSON.stringify(r.got));
   ok(/여행 뒤에 받은 사진 4장/.test(r.line), '여행 맨 위 한 줄로 알려요: ' + r.line);
   ok(r.n === 4 && r.rcv === 4 && r.by.every(b => b === '민준') && r.nt === 3, '넣기: 받은 사진 표시·보낸 사람·시각 짐작 표시: ' + JSON.stringify(r));
   ok(r.again === 0, '이미 넣은 사진은 다시 묻지 않아요: ' + r.again);
