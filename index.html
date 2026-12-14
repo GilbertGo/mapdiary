@@ -22466,20 +22466,26 @@ function tsTidy(d) {
   const own = x => !x || x.k !== 'stay' || x.m || tsOwnName(x), rph = x => (x.ph || []).filter(real);
   const mid = L => { const a = L.map(p => p.lat).sort((x, y) => x - y), b = L.map(p => p.lng).sort((x, y) => x - y); return [a[a.length >> 1], b[b.length >> 1]]; };
   for (let i = 0; i + 1 < sp.length; i++) { const a = sp[i], b = sp[i + 1], A = rph(a), B = rph(b);
-    if (own(a) || own(b) || !A.length || (!B.length && (b.ph || []).length)) continue;
+    if (own(a) || own(b) || !A.length || (!B.length && ((b.ph || []).length || i + 2 === sp.length))) continue;   // 점검자 6: 그날 마지막 사진 없는 곳(숙소일 수 있음)은 안 붙임
     const ma = mid(A), mb = B.length ? mid(B) : [b.lat, b.lng], aEnd = Math.max(a.te, ...(a.ph || []).map(p => p.ts)), bBeg = Math.min(b.ts, ...(b.ph || []).map(p => p.ts));
-    if (dist(ma[0], ma[1], mb[0], mb[1]) < (B.length ? 120 : 250) && bBeg - aEnd < 25 * 60000) {   // 사진 없는 머묾은 실내 GPS 튐(200m 안팎)이라 250m까지
-      sp[i] = Object.assign({}, a, { ph: (a.ph || []).concat(b.ph || []).sort((x, y) => x.ts - y.ts), te: Math.max(a.te, b.te), grp: a.grp || b.grp || a });
+    if (dist(ma[0], ma[1], mb[0], mb[1]) < (B.length ? 60 : 250) && bBeg - aEnd < (B.length ? 15 : 25) * 60000) {   // 점검자 4: 사진끼리는 60m·15분(옆 디저트 가게는 따로) · 사진 없는 머묾은 실내 GPS 튐(200m 안팎)이라 250m
+      sp[i] = Object.assign({}, a, { ph: (a.ph || []).concat(b.ph || []).sort((x, y) => x.ts - y.ts), te: Math.max(a.te, b.te), grp: a.grp || a });
       sp.splice(i + 1, 1); i--; cut = true; } }
   const outPh = [];
   for (let i = 0; i < sp.length; i++) { const s = sp[i], R = rph(s); if (own(s) || R.length < 4) continue;
     let best = null, bn = 0; for (const c of R) { const n = R.filter(q => dist(c.lat, c.lng, q.lat, q.lng) < 100).length; if (n > bn) { bn = n; best = c; } }
     if (!best || bn < 3 || bn < R.length * 0.35 || bn === R.length) continue;
     const inC = p => real(p) && dist(best.lat, best.lng, p.lat, p.lng) < 100, C = s.ph.filter(inC), c0 = C[0].ts, c1 = C[C.length - 1].ts;
-    const out = s.ph.filter(p => !inC(p) && real(p) && (p.ts < c0 || p.ts > c1));
+    const keepMe = p => p.star || p.memo || p.fav || inC(p);   // 점검자 5: 별표·메모 사진은 카드에
+    // 점검자 1: 머문 시간 안 사진은 놀이공원·공항·큰 절처럼 넓은 곳일 수 있어 그대로 — 머문 시간 안 사진을 빼는 건 ① 머묾이 2시간 넘고 ② 무리가 머문 자리(GPS가 멈춘 곳) 80m 안이고
+    //   ③ 뺄 사진이 무리 앞이나 뒤 한쪽에만 몰려 있을 때(저녁 먹고 나와 거리를 걸은 것) — 넓은 곳은 무리 앞뒤에 고루 흩어져 이 셋을 못 넘어요
+    const outT = p => !keepMe(p) && real(p) && (p.ts < c0 || p.ts > c1), side = s.ph.filter(outT), inStay = p => p.ts >= s.ts && p.ts <= s.te;
+    const oneSide = !side.some(p => p.ts < c0) || !side.some(p => p.ts > c1), shop = s.te - s.ts > 2 * 3600e3 && dist(best.lat, best.lng, s.lat, s.lng) < 80 && oneSide;
+    const out = side.filter(p => !inStay(p) || shop);
     if (!out.length) continue;
-    const ph = s.ph.filter(p => !out.includes(p)), m = mid(C);
-    sp[i] = Object.assign({}, s, { ph, lat: m[0], lng: m[1], ts: Math.max(s.ts, c0 - 30 * 60000), te: Math.min(Math.max(s.te, c1), c1 + 30 * 60000) });
+    const ph = s.ph.filter(p => !out.includes(p)), m = mid(C), pre = out.filter(p => p.ts < c0), post = out.filter(p => p.ts > c1);
+    // 점검자 2: 카드 시각은 빼낸 앞 사진보다 뒤로(그래야 앞 사진이 앞 이동 줄로 감)
+    sp[i] = Object.assign({}, s, { ph, lat: m[0], lng: m[1], ts: Math.max(s.ts, pre.length ? pre[pre.length - 1].ts + 1 : s.ts, c0 - 30 * 60000), te: post.length ? Math.max(c1, ...ph.map(p => p.ts)) : s.te });
     outPh.push(...out); cut = true; }
   sp.sort((a, b) => a.ts - b.ts);
   const keep = sp.filter((s, i) => i === 0 || i === sp.length - 1 || (s.ph && s.ph.length) || s.k !== 'stay' || s.m || tsOwnName(s));

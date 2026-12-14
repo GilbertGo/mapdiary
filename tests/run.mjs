@@ -6429,7 +6429,26 @@ await test('여행 결과 · 시내 밤: 한 가게는 한 카드, 저녁 가게
     await sleep(2500);
     await page.evaluate(() => { const e = document.querySelector('.ts-sc'); e && e.scrollIntoView({ block: 'start' }); }); await sleep(800);
     await page.screenshot({ path: process.env.SHOT, fullPage: true }); }
-  ok(r.n === 3, '에비스·스키야키·아게텐카 세 카드뿐(사진 없는 실내 GPS 튐 머묾은 그 가게에 붙음): ' + r.sps); ok(r.din === 'd0,d1,d2,d3,d4,d5', '저녁 가게 카드엔 저녁 사진만: ' + JSON.stringify(r));
+  ok(r.sps.split(' ').filter(x => !/:0$/.test(x)).length === 3, '사진 카드는 에비스·스키야키·아게텐카 셋(그날 마지막 사진 없는 곳은 숙소일 수 있어 따로 둠 — 점검자 6): ' + r.sps);
+  // 점검자 1·4: 놀이공원처럼 넓은 곳(머문 시간 안 사진이 무리 앞뒤로 흩어짐)은 그대로 · 100m 떨어진 옆 가게(20분 뒤)는 따로
+  const r3 = await page.evaluate(async () => { const set = (k, v) => localStorage.setItem(k, JSON.stringify(v)), M = 6e4, t0 = new Date('2026-12-12T10:00:00+09:00').getTime(), id = 'usj585';
+    const P = [34.6654, 135.4323], K1 = [34.6680, 135.5000], K2 = [34.6698, 135.5000];
+    const at = m => m < 150 ? [P[0] + 0.003 * Math.sin(((m - 10) / 20) * 2), P[1] + 0.003 * Math.cos(((m - 10) / 20) * 3)] : m < 200 ? [P[0] + 0.002, P[1] + 0.002] : [P[0] - 0.003 * Math.sin((m - 200) / 30), P[1] - 0.003 * Math.cos((m - 200) / 30)];   // 놀이공원 안을 사진 찍은 곳 따라 돌아다님
+    const tr = []; for (let m = 0; m <= 600; m++) { const q = m < 420 ? at(m) : m < 500 ? K1 : K2; tr.push([q[0], q[1], t0 + m * M, 5]); }
+    set('track:' + id, tr); set('walkMode:' + id, 'travel');
+    set('walkSpots:' + id, [{ k: 'stay', lat: P[0], lng: P[1], ts: t0, te: t0 + 420 * M }, { k: 'stay', lat: K1[0], lng: K1[1], ts: t0 + 460 * M, te: t0 + 500 * M }, { k: 'stay', lat: K2[0], lng: K2[1], ts: t0 + 515 * M, te: t0 + 560 * M }]);
+    const cv = document.createElement('canvas'); cv.width = 64; cv.height = 48; const x = cv.getContext('2d');
+    const add = async (n, m, q) => { x.fillStyle = '#' + ((n.length * 99991 + m * 7919) % 0xffffff).toString(16).padStart(6, '0'); x.fillRect(0, 0, 64, 48); const bl = await new Promise(z => cv.toBlob(z, 'image/jpeg'));
+      await __T.photoPut({ id: 'u585_' + n, t: id, ts: t0 + m * M, lat: q[0], lng: q[1], thumb: cv.toDataURL('image/jpeg'), blob: bl }); };
+    for (let i = 0; i < 6; i++) await add('p' + i, 10 + i * 20, [P[0] + 0.003 * Math.sin(i * 2), P[1] + 0.003 * Math.cos(i * 3)]);
+    for (let i = 0; i < 5; i++) await add('h' + i, 150 + i * 5, [P[0] + 0.002, P[1] + 0.002]);   // 해리 포터 구역(무리)
+    for (let i = 0; i < 6; i++) await add('q' + i, 200 + i * 30, [P[0] - 0.003 * Math.sin(i), P[1] - 0.003 * Math.cos(i)]);
+    await add('k1a', 470, K1); await add('k1b', 480, K1); await add('k2a', 520, K2); await add('k2b', 530, K2);
+    const d = __T.tsTidy(__T.tsDayData(id, null, await __T.photoList(id)));
+    const cardOf = n => d.sp.findIndex(s => (s.ph || []).some(p => p.id === 'u585_' + n));
+    return { park: (d.sp[cardOf('h0')] || { ph: [] }).ph.length, shops: cardOf('k1a') !== cardOf('k2a') };
+  });
+  ok(r3.park === 17 && r3.shops, '넓은 곳 사진은 한 카드 그대로·옆 가게는 따로: ' + JSON.stringify(r3)); ok(r.din === 'd0,d1,d2,d3,d4,d5', '저녁 가게 카드엔 저녁 사진만: ' + JSON.stringify(r));
   ok(r.walkInLeg === 6, '저녁 뒤 거리 사진은 이동 줄로: ' + JSON.stringify(r));
   ok(r.a === 1 && r.e === 1, '한 가게는 한 카드(실내 GPS 튐으로 나뉘지 않음): ' + JSON.stringify(r));
   ok(r.all === 20 && !/c/.test(r.kinds), '사진은 안 빠지고, 가까운 가게 사이는 차가 아님: ' + JSON.stringify(r));
