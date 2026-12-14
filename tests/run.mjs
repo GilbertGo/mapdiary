@@ -4940,7 +4940,7 @@ await test('여행 결과 화면 · 가까운 두 곳 사이 GPS 튐은 걷기, 
     const S = J.map(q => q.slice()), a = __T.tsLegKind(J, 0, 12, 'w'.repeat(13)), b = __T.tsLegKind(F, 0, 20, 'w'.repeat(21)), c = __T.tsLegKind(L, 0, 30, 'w'.repeat(31)), e = __T.tsLegKind(S, 0, 12, 'c'.repeat(13));
     return { near: a.k, min: Math.round(a.ms / 60000), far: b.k, loop: c.k, sensor: e.k }; });
   ok(r.near === 'w' && r.min <= 2 && r.far === 'c', '가까운 두 곳은 걷기(시간은 걷는 빠르기)·먼 곳은 차: ' + JSON.stringify(r));
-  ok(r.loop === 'c' && r.sensor === 'c', '멀리 갔다 돌아온 차, 센서가 차라고 한 이동은 그대로 차(점검자): ' + JSON.stringify(r));
+  ok(r.loop === 'c' && r.sensor === 'w', '멀리 갔다 돌아온 차는 그대로 차, 가까운 두 곳 사이는 차 조각 표시가 있어도 걷기(판 -585 — 그 표시도 GPS 튐이었음): ' + JSON.stringify(r));
   noErr(page, '가까운 두 곳 이동');
 });
 
@@ -6398,6 +6398,42 @@ await test('여행 결과 · 가게 가는 길 거리 사진은 가게 카드에
   });
   ok(r2.card === '2' && r2.all === 4, '첫·마지막 곳도 가게 안 사진만, 사진은 안 빠짐: ' + JSON.stringify(r2));
   noErr(page, '가게 카드 사진');
+});
+
+await test('여행 결과 · 시내 밤: 한 가게는 한 카드, 저녁 가게 카드엔 저녁 사진만, 거리 사진은 이동 줄 (판 -585)', async page => {
+  await page.goto(BASE + '?my=1'); await sleep(400);
+  const r = await page.evaluate(async () => { const set = (k, v) => localStorage.setItem(k, JSON.stringify(v)), M = 6e4, t0 = new Date('2026-12-11T17:00:00+09:00').getTime(), id = 'osk585';
+    const E = [34.6690, 135.5030], S = [34.6688, 135.5050], A = [34.6740, 135.5040], W = i => [34.6688 + 0.0004 * Math.sin(i), 135.5050 + 0.0030 * Math.cos(i / 2)];   // 에비스 간판 · 스키야키 · 아게텐카 · 저녁 뒤 거리 걷기(가게에서 100~300m)
+    const tr = []; for (let m = 90; m <= 362; m++) { const q = m < 100 ? E : m < 165 ? S : m < 325 ? W(m) : A; tr.push([q[0], q[1], t0 + m * M, 5]); }
+    set('track:' + id, tr); set('walkMode:' + id, 'travel');
+    set('walkSpots:' + id, [{ k: 'stay', lat: E[0], lng: E[1], ts: t0 + 94 * M, te: t0 + 95 * M }, { k: 'stay', lat: E[0] + 0.0016, lng: E[1], ts: t0 + 95.5 * M, te: t0 + 99 * M },
+      { k: 'stay', lat: S[0], lng: S[1], ts: t0 + 100 * M, te: t0 + 327 * M },   // 저녁 + 그 앞 거리를 걸은 시간까지 한 머묾으로 합쳐짐(실제 오사카 6:40~10:27)
+      { k: 'stay', lat: A[0], lng: A[1], ts: t0 + 327.5 * M, te: t0 + 335 * M }, { k: 'stay', lat: A[0] + 0.0017, lng: A[1], ts: t0 + 337 * M, te: t0 + 350 * M }, { k: 'stay', lat: A[0] + 0.0003, lng: A[1], ts: t0 + 357 * M, te: t0 + 360 * M }]);
+    const cv = document.createElement('canvas'); cv.width = 64; cv.height = 48; const x = cv.getContext('2d');
+    const add = async (n, m, q) => { x.fillStyle = '#' + ((n.charCodeAt(0) * 911 + n.length * 7 + m * 13) % 0xffffff).toString(16).padStart(6, '0'); x.fillRect(0, 0, 64, 48); const bl = await new Promise(z => cv.toBlob(z, 'image/jpeg'));
+      await __T.photoPut({ id: 'k585_' + n, t: id, ts: t0 + m * M, lat: q[0], lng: q[1], thumb: cv.toDataURL('image/jpeg'), blob: bl }); };
+    await add('e1', 94, E); await add('e2', 95, E); await add('e3', 96.5, E);
+    for (let i = 0; i < 6; i++) await add('d' + i, 105 + i * 10, [S[0] + (i % 2) * 0.0001, S[1]]);
+    for (let i = 0; i < 6; i++) await add('w' + i, 175 + i * 25, W(175 + i * 25));
+    await add('a1', 328, A); await add('a2', 330, A); await add('a3', 338, A); await add('a4', 340, A); await add('a5', 345, A);
+    const d = __T.tsTidy(__T.tsDayData(id, null, await __T.photoList(id)));
+    const cardOf = n => d.sp.findIndex(s => (s.ph || []).some(p => p.id === 'k585_' + n));
+    const cardIds = n => ((d.sp[cardOf(n)] || {}).ph || []).map(p => p.id.slice(5)).sort().join();
+    const legIds = d.legs.flatMap(l => l ? l.ph.map(p => p.id.slice(5)) : []).concat(d.rest.map(p => p.id.slice(5)));
+    const all = d.sp.flatMap(s => s.ph || []).concat(d.legs.flatMap(l => l ? l.ph : []), d.rest, d.restB).length;
+    return { din: cardIds('d0'), walkInLeg: ['w0', 'w1', 'w2', 'w3', 'w4', 'w5'].filter(n => legIds.includes(n)).length, a: new Set(['a1', 'a3', 'a5'].map(cardOf)).size, e: new Set(['e1', 'e3'].map(cardOf)).size, all,
+      kinds: d.legs.map(l => l ? l.k : '-').join(''), sps: d.sp.map(s => new Date(s.ts).toISOString().slice(11, 16) + ':' + (s.ph || []).length).join(' '), n: d.sp.length };
+  });
+  if (process.env.SHOT) { await page.evaluate(() => { const set = (k, v) => localStorage.setItem(k, JSON.stringify(v)); set('track:osk585b', [[34.67, 135.50, new Date('2026-12-12T10:00:00+09:00').getTime(), 5], [34.671, 135.501, new Date('2026-12-12T11:00:00+09:00').getTime(), 5]]);
+      ['osk585', 'osk585b'].forEach(i => { set('walkAlbum:' + i, 'album_585'); set('walkMode:' + i, 'travel'); set('walkTz:' + i, 'Asia/Tokyo'); }); set('albums', [{ id: 'album_585', name: '오사카', days: ['osk585', 'osk585b'], last: Date.now() }]); location.href = './?my=1&t=album_585'; });
+    await sleep(2500);
+    await page.evaluate(() => { const e = document.querySelector('.ts-sc'); e && e.scrollIntoView({ block: 'start' }); }); await sleep(800);
+    await page.screenshot({ path: process.env.SHOT, fullPage: true }); }
+  ok(r.n === 3, '에비스·스키야키·아게텐카 세 카드뿐(사진 없는 실내 GPS 튐 머묾은 그 가게에 붙음): ' + r.sps); ok(r.din === 'd0,d1,d2,d3,d4,d5', '저녁 가게 카드엔 저녁 사진만: ' + JSON.stringify(r));
+  ok(r.walkInLeg === 6, '저녁 뒤 거리 사진은 이동 줄로: ' + JSON.stringify(r));
+  ok(r.a === 1 && r.e === 1, '한 가게는 한 카드(실내 GPS 튐으로 나뉘지 않음): ' + JSON.stringify(r));
+  ok(r.all === 20 && !/c/.test(r.kinds), '사진은 안 빠지고, 가까운 가게 사이는 차가 아님: ' + JSON.stringify(r));
+  noErr(page, '시내 밤 카드');
 });
 
 await browser.close();
