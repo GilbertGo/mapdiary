@@ -4719,10 +4719,11 @@ await test('여행 결과 화면 · 곳 카드, 이름 없는 들른 곳은 제�
     const cv = document.createElement('canvas'); cv.width = 64; cv.height = 48;
     const add = async (ts, la, ln, c) => { const x = cv.getContext('2d'); x.fillStyle = c; x.fillRect(0, 0, 64, 48); const b = await new Promise(z => cv.toBlob(z, 'image/jpeg', .9)); const f = new File([b], 'p.jpg', { type: 'image/jpeg', lastModified: ts }); f.mdLL = [la, ln]; await __T.photoAddFiles(['sv1'], [f]); };
     for (let i = 0; i < 5; i++) await add(t0 + (2 + i * 3) * 60e3, 29.1001, 110.4401, '#1' + i + '1');
-    await add(t0 + 195 * 60e3, 29.2901, 110.6301, '#444'); });
+    await add(t0 + 195 * 60e3, 29.2901, 110.6301, '#444');
+    const L = (await __T.photoList('sv1')).sort((a, b) => a.ts - b.ts); L[1].m = '생일파티'; await __T.photoPut(L[1]); });   // 판 -578 사진 한 줄 메모
   await page.goto(BASE + '?my=1&t=album_sv'); await sleep(1800);
   const r = await page.evaluate(async () => { const cards = [...document.querySelectorAll('.ts-sc')], w = z => new Promise(y => setTimeout(y, z));
-    const o = { n: cards.length, names: cards.map(c => (c.querySelector('.sc-nm') || {}).textContent || ''), more: (cards[0].querySelector('.sc-n') || {}).textContent, small: cards[0].querySelectorAll('.sc-two img').length };
+    const o = { n: cards.length, when: cards.map(c => (c.querySelector('.sc-when') || {}).textContent || ''), names: cards.map(c => (c.querySelector('.sc-nm') || {}).textContent || ''), more: (cards[0].querySelector('.sc-n') || {}).textContent, small: cards[0].querySelectorAll('.sc-two img').length };
     const img = cards[0].querySelector('.sc-big img'); img.click(); await w(500);
     o.big = !!document.querySelector('img[alt="찍은 사진"]'); o.sv = !!document.querySelector('.ts-sv'); o.cnt = (document.body.innerText.match(/\d+\s*\/\s*5\b/) || [''])[0];
     history.back(); await w(500); [...document.querySelectorAll('body > div')].forEach(d => { if (d.querySelector('img[alt="찍은 사진"]')) d.remove(); });
@@ -4730,7 +4731,7 @@ await test('여행 결과 화면 · 곳 카드, 이름 없는 들른 곳은 제�
     const c2 = document.querySelector('.ts-sc[data-k="0-1"]'); scrollTo(0, c2.getBoundingClientRect().top + scrollY - 380); await w(500);
     o.fol = document.querySelector('.ts-map').classList.contains('ts-fol'); o.cur = document.querySelectorAll('.ts-pin.cur').length; o.go = document.querySelectorAll('.ts-go').length; o.done = document.querySelectorAll('.leaflet-tsDone-pane path').length;
     scrollTo(0, 0); await w(500); o.off = !document.querySelector('.ts-map').classList.contains('ts-fol') && !document.querySelector('.ts-pin.cur'); return o; });
-  ok(r.n === 2 && r.names[0] === '' && r.names[1] === '' && r.small === 4 && r.more === undefined, '곳 카드(큰 사진+작은 사진 모두, +n 없음(판 -508), 이름 없는 곳 제목 비움): ' + JSON.stringify(r));
+  ok(r.n === 2 && r.names[0] === '' && r.names[1] === '' && r.small === 4 && r.more === undefined && /· “생일파티”$/.test(r.when[0]) && !/“/.test(r.when[1]), '곳 카드(큰 사진+작은 사진 모두, 사진 한 줄 메모는 시각 옆(판 -578), +n 없음(판 -508), 이름 없는 곳 제목 비움): ' + JSON.stringify(r));
   ok(r.big && !r.sv && /\/\s*5$/.test(r.cnt), '곳 카드 사진을 누르면 바로 크게, 그곳 사진 5장만 넘겨 봄(한 곳 화면 안 거침): ' + JSON.stringify(r));
   ok(r.fol && r.cur === 1 && r.go === 1 && r.done >= 2 && r.off, '넘기면 지도가 따라가요(지금 곳 핀·달리는 점·지나온 길), 맨 위로 가면 풀려요: ' + JSON.stringify(r));
   noErr(page, '한 곳 화면');
