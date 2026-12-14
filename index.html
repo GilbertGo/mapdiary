@@ -4859,9 +4859,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.12.14-572-nameone';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.12.14-573-dayphotos';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "이 곳 이름 남기기를 누르면 사진 찍은 곳에서 가장 가까운 가게를 먼저 크게 보여 줘요 · 맞으면 네 한 번으로 끝나고 아니면 다른 가게를 골라요";
+const UI_NOTES = "여행 날 사진은 기록이 끊긴 뒤에 찍은 것까지 그날 하루 전체가 저절로 들어가요 · 맨 위 한 줄에서 바로 뺄 수 있어요";
 // 판 -531: 쓰는 사람에게 띄울 큰 변화 한 줄(새 기능·화면이 크게 바뀜일 때만). 비우면 새 판 창을 안 띄움 — 작은 고침·개발 이야기는 여기 쓰지 말 것
 const UI_BIG = '';
 window.MPD_VER = UI_VER;
@@ -19748,11 +19748,12 @@ async function vidAuto(days, key) {
   if (GV || !window.mdNativePhotos || !days || !days.length || !key) return null;
   if (vidAuto.busy) return null; vidAuto.busy = true;
   try {
-    const S = ls.get('vidScan', {}) || {}; if (S[key] && Date.now() - S[key] < 7 * 864e5) return null;
-    const rg = phPickRange(days); if (!rg) return null;
+    let ph = null; try { ph = await phAutoDay(days, key); } catch {}   // 판 -573 여행 날 사진도 하루 전체
+    const S = ls.get('vidScan', {}) || {}; if (S[key] && Date.now() - S[key] < 7 * 864e5) return ph;
+    const rg = phPickRange(days); if (!rg) return ph;
     let r; try { r = await galRange(rg[0], rg[1]); } catch { return null; }
-    if (!r || r.vid === undefined) return { old: 1 };
-    if (r.vid === false) return { perm: 1 };
+    if (!r || r.vid === undefined) return { old: 1, ...(ph || {}) };
+    if (r.vid === false) return { perm: 1, ...(ph || {}) };
     S[key] = Date.now(); const ks = Object.keys(S); if (ks.length > 300) ks.sort((p, q) => S[p] - S[q]).slice(0, ks.length - 300).forEach(k => delete S[k]); ls.set('vidScan', S);
     const V = (r.items || []).filter(x => x && x.v && x.uri);
     const have = []; for (const d of days) try { (await photoList(d)).forEach(p => { if (isVid(p)) { have.push(p.ts); if (p.ots) have.push(p.ots); } }); } catch {}
@@ -19761,11 +19762,64 @@ async function vidAuto(days, key) {
     for (const x of add) { const day = photoDayOf(days, x.ts) || days[0];
       try { const f = await galFile(x); const recs = await addPhotos(day, [f], null, true); recs.forEach(p => ids.push([p.id, day])); touched.add(day); } catch {} }
     for (const d of touched) try { await photoReplace(d); } catch {}
-    if (ids.length) { ls.set('vidAdded:' + key, { ids, at: Date.now() }); dispatchEvent(new Event('photo-changed')); }
+    if (ids.length) { const A0 = ls.get('vidAdded:' + key, null), keep = A0 && !A0.seen && Date.now() - A0.at < 3 * 864e5; ls.set('vidAdded:' + key, { ...(keep ? A0 : {}), ids: ((keep && A0.ids) || []).concat(ids), at: Date.now() }); dispatchEvent(new Event('photo-changed')); }
     try { if (ids.length || r.bigVid) window.mpdErr && window.mpdErr(`동영상 저절로: 찾음 ${V.length} · 넣음 ${ids.length} · 너무 큼 ${r.bigVid || 0}`); } catch {}
-    return { n: ids.length, big: r.bigVid || 0 };
+    return { n: ids.length, big: r.bigVid || 0, ...(ph || {}) };
   } finally { vidAuto.busy = false; }
 }
+// 판 -573 (사용자 오사카 1일차 '지금 보이는 사진 이후로 더 많은데 안보임' → '네' · '당연한걸 왜 물어보는지'): 저절로 넣는 사진이 기록이 켜져 있던 시간뿐이라
+//   기록이 저녁에 끊긴 날은 그 뒤 사진이 여행에 안 들어갔음(동영상은 판 -505부터 하루 전체) → 여행(여행·캠핑·백패킹 기록, 여행 묶음)이면 사진도 그날 하루 전체(현지 0~24시)를
+//   묻지 않고 넣고 맨 위 한 줄 '사진 n장을 넣었어요 · 빼기'(빼면 묘비라 다시 안 들어옴). 집 15km 안에서 찍은 사진은 안 넣음(떠나는 날 아침·돌아온 날 저녁 집 사진),
+//   위치 없는 사진은 그날 기록 시간 ±3시간 안만. 지운 사진·이미 있는 사진(±3초·사진첩 원래 시각)은 안 넣음. 끝난 여행은 한 번, 열흘 안 여행은 6시간마다
+async function phAutoDay(days, key) {
+  if (GV || !window.mdNativePhotos || !days || !days.length || !key) return null;
+  const TR = ['travel', 'camp', 'backpack'], trip = !!albumGet(key) || days.some(d => TR.includes(ls.get('walkMode:' + d, null)));
+  if (!trip || (days.includes(ls.get('walkNow', null)) && days.length === 1 && !albumGet(key))) return null;   // 기록 중인 하루 기록은 photoLive가
+  if (GAL_LOCK.on) return null;   // 점검 2: '그 시간 사진 넣기'가 도는 중이면 다음에(같은 사진 두 번 막기)
+  const ends = days.map(d => { const tr = trackLoad(d); return tr.length ? tr[tr.length - 1][2] : 0; }), last = Math.max(0, ...ends);
+  const S = ls.get('phScan', {}) || {}, fresh = Date.now() - last < 10 * 864e5;
+  if (S[key] && (!fresh || Date.now() - S[key] < 6 * 3600e3)) return null;
+  // 점검 6: 여러 날에 걸친 기록 하나도 날마다 · 마지막 점이 든 현지 날 끝까지
+  const W = []; for (const d of days) { const r = recDayRange(d), tr = trackLoad(d); if (!r || !tr.length) continue;
+    const t0 = tr[0][2], t1 = tr[tr.length - 1][2], n = Math.max(1, Math.ceil((t1 - r[0] + 1) / 864e5)); for (let i = 0; i < n && i < 30; i++) W.push({ d, a: r[0] + i * 864e5, b: Math.min(r[0] + (i + 1) * 864e5, Date.now()), t0, t1 }); }
+  if (!W.length) return null;
+  const a = Math.min(...W.map(w => w.a)), b = Math.max(...W.map(w => w.b)); if (!(a < b)) return null;
+  GAL_LOCK.on = 1;
+  try {
+    let L; try { L = await galBetween(a, b); } catch { return null; }
+    if (!Array.isArray(L) || !L.length) return null;   // 점검 3: 권한이 없거나 사진이 없으면 표시를 안 남겨 다음에 다시
+    let H = null; try { H = await homeGuess(); } catch {}
+    const T0 = Math.min(...W.map(w => w.t0)), T1 = Math.max(...W.map(w => w.t1));
+    // 점검 5: 집 둘레 여행(기록 가운데가 집 40km 안)이면 집 거르기 대신 기록 시간 ±3시간만 · 집을 모르면 첫날은 출발 3시간 전부터
+    const mid = (() => { const tr = trackLoad(days[0]); return tr.length ? tr[tr.length >> 1] : null; })(), near = H && mid && dist(mid[0], mid[1], H[0], H[1]) < 40000;
+    // 점검 1: 같은 날 다른 기록(여행 밖 기록·나뉜 기록)에 든 사진도 '이미 있음'
+    const others = pastTrips().filter(x => !x.album && !days.includes(x.t)).map(x => x.t).filter(t => { const tr = trackLoad(t); return tr.length && tr[tr.length - 1][2] >= a && tr[0][2] <= b; });
+    const have = []; for (const d of days.concat(others)) try { (await photoList(d)).forEach(p => { if (!isVid(p)) { have.push([p.ts, p.lat, p.lng]); if (p.ots) have.push([p.ots]); } }); } catch {}
+    const ids = [], touched = new Set(); let skipHome = 0, St = Date.now();
+    const okT = (x, w) => { const ws = W.filter(z => z.d === w.d || (x.ts >= z.a && x.ts < z.b)); return ws.some(z => x.ts >= z.t0 - 3 * 3600e3 && x.ts <= z.t1 + 3 * 3600e3); };
+    for (const x of L) {
+      if (!x || x.v || !x.uri) continue;
+      const w = W.find(w => x.ts >= w.a && x.ts < w.b); if (!w) continue;
+      if (RECV_RX.test(String(x.name || '')) && !Number.isFinite(x.lat)) continue;   // 점검 7: 위치 없는 캡처·받은 그림은 안 넣음
+      if (have.some(h => tsSame(h[0], x.ts, h[1] != null ? [h[1], h[2]] : null, x.lat != null ? [x.lat, x.lng] : null) || (x.ots && Math.abs(h[0] - x.ots) < 3000))) continue;
+      const gone = phGoneTsOf(); if (gone.some(h => Math.abs(h - x.ts) < 3000 || (x.ots && Math.abs(h - x.ots) < 3000))) continue;
+      if (!Number.isFinite(x.lat) || near) { if (!okT(x, w)) continue; }
+      else if (H && dist(x.lat, x.lng, H[0], H[1]) < 15000) { skipHome++; continue; }
+      else if (!H && x.ts < T0 - 3 * 3600e3) continue;
+      const day = photoDayOf(days, x.ts) || w.d;
+      try { const f = await Promise.race([galFile(x), new Promise((_, no) => setTimeout(() => no(new Error('t')), 20000))]);   // 점검 3: 한 장 20초까지
+        const recs = await Promise.race([addPhotos(day, [f], null, true), new Promise((_, no) => setTimeout(() => no(new Error('t')), 20000))]);
+        recs.forEach(p => ids.push([p.id, day])); touched.add(day); have.push([x.ts, x.lat, x.lng]); } catch {}
+    }
+    for (const d of touched) try { await photoReplace(d); } catch {}
+    S[key] = Date.now(); const ks = Object.keys(S); if (ks.length > 300) ks.sort((p, q) => S[p] - S[q]).slice(0, ks.length - 300).forEach(k => delete S[k]); ls.set('phScan', S);   // 다 끝난 뒤에만 표시
+    if (ids.length) { const A0 = ls.get('vidAdded:' + key, null), keep = A0 && !A0.seen && Date.now() - A0.at < 3 * 864e5;   // 점검 4: 3일 지난 예전 줄은 새로
+      ls.set('vidAdded:' + key, { ...(keep ? A0 : {}), ids: ((keep && A0.ids) || []).concat(ids), ph: ((keep && A0.ph) || 0) + ids.length, at: Date.now() }); dispatchEvent(new Event('photo-changed')); }
+    try { if (ids.length) window.mpdErr && window.mpdErr(`여행 사진 저절로: 사진첩 ${L.length} · 넣음 ${ids.length} · 집 둘레 ${skipHome} · ${Math.round((Date.now() - St) / 1000)}초`); } catch {}
+    return { pn: ids.length };
+  } finally { GAL_LOCK.on = 0; }
+}
+var GAL_LOCK = { on: 0 };   // 판 -573: 사진첩 사진 넣기 둘(그 시간 사진 넣기·여행 날 하루 전체)이 같이 돌지 않게
 async function vidLine(days, key, mount) {
   if (GV || !mount || !key) return;
   let R = null; try { R = await vidAuto(days, key); } catch {}
@@ -19773,16 +19827,20 @@ async function vidLine(days, key, mount) {
   const A = ls.get('vidAdded:' + key, null), row = (txt, btn) => { const r0 = el('div', { class: 'js-line' }, el('span', { text: txt }), btn,
     el('button', { type: 'button', class: 'x', 'aria-label': '이 안내 숨기기', text: '✕', onclick: () => { if (A) ls.set('vidAdded:' + key, { ...A, seen: 1 }); else ls.set('vidOldNo', 1); r0.remove(); } })); mount.after(r0); return r0; };
   if (A && A.ids && A.ids.length && !A.seen && Date.now() - A.at < 3 * 864e5) {
-    const r0 = row(`사진첩 동영상 ${A.ids.length}개를 이 여행에 넣었어요${R && R.big ? ` · 너무 큰 ${R.big}개는 뺐어요` : ''}`,
+    const nP = Math.min(A.ph || 0, A.ids.length), nV = A.ids.length - nP, what = nP && nV ? `사진 ${nP}장·동영상 ${nV}개` : nP ? `사진 ${nP}장` : `동영상 ${nV}개`;   // 판 -573 사진도
+    const r0 = row(`사진첩 ${what}${nV ? '를' : '을'} 이 여행에 넣었어요${R && R.big ? ` · 너무 큰 동영상 ${R.big}개는 뺐어요` : ''}`,
       el('button', { type: 'button', class: 'a', text: '빼기', onclick: async () => { let n = 0; for (const [id] of A.ids) try { await photoDel(id); n++; } catch {}
         ls.set('vidAdded:' + key, { ...A, seen: 1, out: 1 }); dispatchEvent(new Event('photo-changed'));
-        if (n < A.ids.length) failSheet('동영상을 다 빼지 못했어요', `${A.ids.length}개 중 ${A.ids.length - n}개를 못 뺐어요`, ['동영상을 크게 열어 🗑로 빼 주세요', '그래도 안 되면 알려 주세요(오류 기록은 저절로 보내요)']);
-        else { r0.replaceChildren(el('span', { text: '동영상을 뺐어요 · 다시 넣지 않아요' })); setTimeout(() => r0.remove(), 4000); } } }));
+        if (n < A.ids.length) failSheet('다 빼지 못했어요', `${A.ids.length}개 중 ${A.ids.length - n}개를 못 뺐어요`, ['사진을 크게 열어 🗑로 빼 주세요', '그래도 안 되면 알려 주세요(오류 기록은 저절로 보내요)']);
+        else { r0.replaceChildren(el('span', { text: '뺐어요 · 다시 넣지 않아요' })); setTimeout(() => r0.remove(), 4000); } } }));
     return; }
   if (R && R.old && !ls.get('vidOldNo', null) && typeof apkGet === 'function') row('새 앱을 받으면 사진첩 동영상도 여행에 저절로 들어가요', el('button', { type: 'button', class: 'a', text: '앱 받기', onclick: () => apkGet() }));
 }
 async function galleryOffer(days, manual) {
   const G = window.mdNativePhotos; if (!G) return;
+  if (GAL_LOCK.on) return manual ? await galleryOffer0(days, manual) : undefined; GAL_LOCK.on = 1; try { return await galleryOffer0(days, manual); } finally { GAL_LOCK.on = 0; } }
+async function galleryOffer0(days, manual) {   // 판 -573: 여행 날 하루 전체 넣기와 같이 돌지 않게(잠금)
+  const G = window.mdNativePhotos;
   const found = [];
   for (const d of days) {
     const tr = trackLoad(d); if (tr.length < 2) continue;
