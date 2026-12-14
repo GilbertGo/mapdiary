@@ -1107,7 +1107,7 @@ details.n-fold>.n-fb .card{box-shadow:none;background:#F7F8FA}
 /* 판 -445 폴라스텝스식 한 곳 카드 · 한 곳 크게 */
 .ts-sc{background:#fff;border-radius:20px;overflow:hidden;margin:0 0 14px;box-shadow:0 2px 14px rgba(14,42,59,.07)}
 .ts-sc .sc-big{position:relative;height:min(58vw,300px)}.ts-sc .sc-big::after{content:'';position:absolute;left:0;right:0;bottom:0;height:55%;background:linear-gradient(transparent,rgba(0,0,0,.55));pointer-events:none}
-.ts-sc .sc-im{position:relative;overflow:hidden;background:#E9EDF1}.ts-sc .sc-big .sc-im{position:absolute;inset:0}
+.ts-sc .sc-big.nn::after{display:none}.ts-sc .sc-im{position:relative;overflow:hidden;background:#E9EDF1}.ts-sc .sc-big .sc-im{position:absolute;inset:0}
 .ts-sc .sc-im img{width:100%;height:100%;object-fit:cover;display:block;cursor:pointer}
 .ts-sc img.sel{outline:3px solid #1D9EC0;outline-offset:-3px}
 .ts-sc .sc-nm{position:absolute;left:16px;right:16px;bottom:12px;z-index:2;color:#fff;font:800 23px/1.25 Pretendard,sans-serif;letter-spacing:-.02em;text-shadow:0 1px 10px rgba(0,0,0,.45);word-break:keep-all;pointer-events:none}
@@ -4881,9 +4881,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.12.14-576-namewide';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.12.14-577-tripcards';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "이 곳 이름 남기기에서 절이나 공원이나 관광지처럼 가게가 아닌 곳도 찾아요 · 둘레 120m에 없으면 1km까지 넓은 곳을 찾고 다른 곳 보기에도 함께 나와요";
+const UI_NOTES = "여행 결과 화면에서 시간이 많이 떨어지거나 다른 곳에서 찍은 사진은 따로 카드로 나눠요 · 사진도 이름도 없는 들른 곳 시각만 있던 줄은 뺐어요 · 이름 없는 카드 사진 아래 어두운 띠를 없앴어요";
 // 판 -531: 쓰는 사람에게 띄울 큰 변화 한 줄(새 기능·화면이 크게 바뀜일 때만). 비우면 새 판 창을 안 띄움 — 작은 고침·개발 이야기는 여기 쓰지 말 것
 const UI_BIG = '';
 window.MPD_VER = UI_VER;
@@ -22154,12 +22154,14 @@ function tsDayData(id, z0, phs, trX, win) {
   sp = sp.filter(s => { if (s.k !== 'stay' || s.m || !STAY_DEF.test(String(s.n || '')) || s.ph.length) return true; return !ps.some(p => mvOf(p) && p.ts >= s.ts - 6e4 && p.ts <= s.te + 6e4); });
   const idxAt = ts => { let lo = 0, hi = tr.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (tr[m][2] < ts) lo = m + 1; else hi = m; } return lo; };
   const legs = [];
-  for (let i = 0; i + 1 < sp.length; i++) { const a = idxAt(sp[i].te), b = idxAt(sp[i + 1].ts);
-    const lg = b > a ? tsLegKind(tr, a, b, modes) : null; if (lg && lg.k === 'f') lg.d = dist(sp[i].lat, sp[i].lng, sp[i + 1].lat, sp[i + 1].lng);   // 비행은 두 곳 사이 곧은 거리(하늘 위 GPS 점은 튐)
-    const lph = ps.filter(p => !used.has(p.id) && p.ts > sp[i].te && p.ts < sp[i + 1].ts), vmax = Math.max(0, ...lph.map(p => MV.get(p.id) || 0));   // 판 -508 그 사이 움직이며 찍은 사진
-    let L2 = lg; if (!L2 && vmax) L2 = { k: 'c', d: dist(sp[i].lat, sp[i].lng, sp[i + 1].lat, sp[i + 1].lng), ms: Math.max(60000, sp[i + 1].ts - sp[i].te) };
-    if (L2 && vmax >= 250 && L2.k !== 'f') { L2.k = 'f'; L2.d = dist(sp[i].lat, sp[i].lng, sp[i + 1].lat, sp[i + 1].lng); }   // 시속 250km 넘게 움직이며 찍었으면 비행
-    if (L2) L2.ph = lph; legs.push(L2); }
+  // 판 -577 점검자 3: 두 곳 사이 이동 줄 셈을 함수로(tsTidy가 곳을 나누거나 뺀 뒤에도 같은 판단으로 다시 셈)
+  const legOf = (A, B, lph) => { const a = idxAt(A.te), b = idxAt(B.ts);
+    const lg = b > a ? tsLegKind(tr, a, b, modes) : null; if (lg && lg.k === 'f') lg.d = dist(A.lat, A.lng, B.lat, B.lng);   // 비행은 두 곳 사이 곧은 거리(하늘 위 GPS 점은 튐)
+    const vmax = Math.max(0, ...lph.map(p => MV.get(p.id) || 0));   // 판 -508 그 사이 움직이며 찍은 사진
+    let L2 = lg; if (!L2 && vmax) L2 = { k: 'c', d: dist(A.lat, A.lng, B.lat, B.lng), ms: Math.max(60000, B.ts - A.te) };
+    if (L2 && vmax >= 250 && L2.k !== 'f') { L2.k = 'f'; L2.d = dist(A.lat, A.lng, B.lat, B.lng); }   // 시속 250km 넘게 움직이며 찍었으면 비행
+    if (L2) L2.ph = lph; return L2; };
+  for (let i = 0; i + 1 < sp.length; i++) legs.push(legOf(sp[i], sp[i + 1], ps.filter(p => !used.has(p.id) && p.ts > sp[i].te && p.ts < sp[i + 1].ts)));
   legs.forEach(lg => lg && lg.ph.forEach(p => used.add(p.id)));
   // 판 -437 (사용자 장가계 1일차 캡처 '길에서 찍은 사진 위치 시간 꼬이니까 헷갈림' — 인천공항 사진이 장가계 공항 아래·비행 줄에):
   //   진짜 위치가 어느 들른 곳 1.5km 안이면 그곳 사진으로(가장 가까운 곳), 남은 건 시각대로 첫 곳 앞(restB)·마지막 곳 뒤(rest)
@@ -22170,7 +22172,45 @@ function tsDayData(id, z0, phs, trX, win) {
   sp.forEach(s => s.ph.sort((p, q) => p.ts - q.ts));
   const restB = sp.length ? rest.filter(p => p.ts < sp[0].ts) : []; if (restB.length) rest = rest.filter(p => !restB.includes(p));
   const st = trackStats(tr, M.car);
-  return { id, tr, tz, modes, ps, sp, legs, rest, restB, st, d0: tzAt(tr[0][2], tz), part: win ? win[2] : 0 };
+  return { id, tr, tz, modes, ps, sp, legs, rest, restB, st, d0: tzAt(tr[0][2], tz), part: win ? win[2] : 0, legOf };
+}
+// 판 -577 (사용자 오사카 1일차 여행 결과 캡처 '이거봐봐. 문제 많아'): ① 한 카드에 도톤보리 거리·디저트·저녁 고깃집 사진이 '오후 6:39' 하나로 묶였음
+//   — 기록이 끊긴 뒤 들어온 사진(판 -574)은 그 시간 들른 곳이 없어서 1.5km 안 가장 가까운 곳(판 -437)으로 다 갔음 → 한 곳 사진 사이가 30분 넘게 비거나
+//   10분 넘게 비고 300m 넘게 옮겼으면 그 사진부터 다른 카드(같은 자리 300m 안이면 시간이 비어도 한 카드). ② 사진도 이름도 메모도 없는 들른 곳(그날 첫 곳·마지막 곳 빼고)은 '오후 6:35' 시각만 한 줄이라
+//   뭔지 알 수 없었음(판 -523부터 짐작한 이름을 안 보여서) → 그 줄은 빼고 앞뒤 이동 줄을 하나로. 화면에서만(기록·사진 자료는 안 바꿈)
+function tsTidy(d) {
+  if (!d || !d.sp || !d.tr || d.tr.length < 2) return d;
+  // 판 -577 점검자 1·2: 머문 게 확인된 시간(앞뒤 15분) 안 사진은 절대 안 나눔(놀이공원·공항·숙소·이름 붙인 곳 그대로) — 그 밖에서 붙은 사진만 시간·자리로 나눠요.
+  //   원래 곳(이름·별표·메모·시각)은 머문 시간 안 사진이 든 묶음이, 없으면 그 시각에 가장 가까운 묶음이 가져요
+  const real = p => Number.isFinite(p.lat) && Number.isFinite(p.lng) && !p.gs, W = 15 * 60000;
+  const sp = []; let cut = false;
+  for (const s of d.sp) { const L = s.ph || []; if (L.length < 2) { sp.push(s); continue; }
+    const core = p => p.ts >= s.ts - W && p.ts <= s.te + W, G = []; let cur = null, lastR = null;
+    for (const p of L) { const q = cur && cur.ph[cur.ph.length - 1];
+      if (q) { const gap = p.ts - q.ts, dd = lastR && real(p) ? dist(lastR.lat, lastR.lng, p.lat, p.lng) : null, same = dd != null && dd < 300;
+        const nw = !(core(p) && core(q)) && ((gap > 30 * 60000 && !same) || (gap > 10 * 60000 && dd != null && dd >= 300));
+        if (!nw) { cur.ph.push(p); if (real(p)) lastR = p; continue; } }
+      cur = { ph: [p] }; G.push(cur); lastR = real(p) ? p : null; }
+    if (G.length < 2) { sp.push(s); continue; }
+    cut = true; let own = G.find(g => g.ph.some(core));
+    if (!own) own = G.reduce((b, g) => Math.min(...g.ph.map(p => Math.abs(p.ts - s.ts))) < Math.min(...b.ph.map(p => Math.abs(p.ts - s.ts))) ? g : b, G[0]);
+    G.forEach(g => { const t0 = g.ph[0].ts, t1 = g.ph[g.ph.length - 1].ts, r = g.ph.find(real);
+      if (g === own) sp.push(Object.assign({}, s, { ph: g.ph, ts: Math.min(s.ts, Math.max(t0, s.ts - W)), te: Math.max(s.te, Math.min(t1, s.te + W)), grp: s }));
+      else sp.push({ k: 'stay', ts: t0, te: t1, lat: r ? r.lat : s.lat, lng: r ? r.lng : s.lng, ph: g.ph, grp: s }); }); }
+  sp.sort((a, b) => a.ts - b.ts);   // 그날 첫 곳·마지막 곳은 남김(인천공항처럼 비행 줄의 출발·도착)
+  const keep = sp.filter((s, i) => i === 0 || i === sp.length - 1 || (s.ph && s.ph.length) || s.k !== 'stay' || s.m || tsOwnName(s));
+  if (!cut && keep.length === d.sp.length) return d;
+  // 이동 줄 다시: 원래 이웃이던 두 곳이면 예전 줄 그대로, 한 곳에서 나뉜 것끼리는 줄 없음(점검자 4), 아니면 tsDayData와 같은 셈(legOf, 점검자 3)
+  const old = new Map(); d.sp.forEach((s, i) => { if (i + 1 < d.sp.length) old.set(s, [d.sp[i + 1], d.legs[i]]); });
+  const lph = []; d.legs.forEach(l => l && l.ph && lph.push(...l.ph));
+  const legs = []; for (let i = 0; i + 1 < keep.length; i++) { const a = keep[i], b = keep[i + 1], o = old.get(a);
+    if (o && o[0] === b) { legs.push(o[1]); continue; }
+    const ph = lph.filter(p => p.ts > a.te && p.ts < b.ts);
+    if (a.grp && a.grp === b.grp) { legs.push(ph.length ? { k: 'w', d: 0, ms: Math.max(60000, b.ts - a.te), ph, same: 1 } : null); continue; }
+    legs.push(d.legOf ? d.legOf(a, b, ph) : null); }
+  const used = new Set(); legs.forEach(l => l && l.ph.forEach(p => used.add(p.id)));
+  const lost = lph.filter(p => !used.has(p.id));   // 빠진 곳 둘레 이동 줄 사진은 사라지지 않게 남은 사진에
+  return Object.assign({}, d, { sp: keep, legs, rest: d.rest.concat(lost.filter(p => !keep.length || p.ts >= keep[0].ts)).sort((a, b) => a.ts - b.ts), restB: d.restB.concat(lost.filter(p => keep.length && p.ts < keep[0].ts)) });
 }
 // 판 -471 (사용자 대표 사진 캡처 '대표사진을 골랐는데, 확대되어 얼굴이 안보임'): 큰 사진 칸은 세로로 길어서 가로 사진은 가운데만 크게 잘렸어요
 //   → 기록 화면은 칸 높이를 사진 모양에 맞추고(가로 사진은 낮게, 사진 전체가 보임), 글이 얹힌 여행 화면 칸은 사진 전체를 보이고 남는 자리는 같은 사진을 흐리게 깔아요. 세로 사진은 위쪽(얼굴 자리)을 더 남겨요
@@ -22254,8 +22294,8 @@ async function viewTripStory(x) {
   const mkD = () => { if (one && ids.length === 1) { const tr = TR[ids[0]], G = [];
       for (const q of tr) { const k = tsYmd(q[2]), g = G[G.length - 1]; if (g && g.k === k) g.tr.push(q); else G.push({ k, tr: [q] }); }
       const G2 = G.filter(g => g.tr.length >= 2);
-      if (G2.length > 1) return G2.map((g, i) => tsDayData(ids[0], z0, phs, g.tr, [i ? g.tr[0][2] : -Infinity, i + 1 < G2.length ? G2[i + 1].tr[0][2] : Infinity, i])); }
-    return ids.map(id => tsDayData(id, z0, phs, TR[id])); };
+      if (G2.length > 1) return G2.map((g, i) => tsTidy(tsDayData(ids[0], z0, phs, g.tr, [i ? g.tr[0][2] : -Infinity, i + 1 < G2.length ? G2[i + 1].tr[0][2] : Infinity, i]))); }
+    return ids.map(id => tsTidy(tsDayData(id, z0, phs, TR[id]))); };
   // 판 -483: 같은 날 기록이 여럿(차로 간 길·마라톤·숙소까지 걸은 길)이면 'n일차'는 날짜로 세요(예전엔 기록마다 1·2·3일차)
   const dayNums = L => { let last = null, n = 0; L.forEach(d => { const k = d.d0 ? d.d0.getFullYear() * 1e4 + d.d0.getMonth() * 100 + d.d0.getDate() : NaN; d.first = k !== last; if (d.first) n++; d.dn = n; last = k; });
     const c = {}; L.forEach(d => { c[d.dn] = (c[d.dn] || 0) + 1; }); L.forEach(d => { d.multi = c[d.dn] > 1; }); return L; };
@@ -22405,13 +22445,14 @@ async function viewTripStory(x) {
         if (s.ph.length) { const p0 = spBig(s), rest = s.ph.filter(p => p !== p0);   // 판 -505 큰 사진은 사진 먼저, 작은 칸엔 동영상도
           const nm = nm0 ? el('b', { class: 'sc-nm', text: nm0 }) : null;
           const pic = (p, cls, n, fit) => { const bx = el('div', { class: cls }), ig = el('img', { src: tsSrc(p), ...(isVid(p) ? {} : { 'data-pid': p.id }), alt: isVid(p) ? '동영상' : '사진', loading: 'lazy', decoding: 'async', onclick: stepTap(p, di, i) }); bx.append(fit ? heroFit(ig, bx) : ig); if (isVid(p) && !n) { bx.classList.add('vbox'); vidLive(bx, p); bx.append(el('i', { class: 'sc-play', text: '▶ ' + fmtVidDur(p.dur) })); } if (n) bx.append(el('span', { class: 'sc-n', text: `+${n}` })); return bx; };
-          rows.push(el('div', { class: 'ts-sc', 'data-k': `${di}-${i}` }, el('div', { class: 'sc-big' }, pic(p0, 'sc-im', 0, true), nm),
+          rows.push(el('div', { class: 'ts-sc', 'data-k': `${di}-${i}` }, el('div', { class: 'sc-big' + (nm ? '' : ' nn') }, pic(p0, 'sc-im', 0, true), nm),
             rest.length ? el('div', { class: 'sc-two', style: `grid-template-columns:repeat(${Math.min(3, rest.length)},1fr)` }, ...rest.map(p => pic(p, 'sc-im', 0))) : null,   /* 판 -508 (사용자 '+1로 숨기지 말고. 다보여주자'): 그곳 사진을 다 셋씩 줄로 */
             el('small', { class: 'sc-when', text: when }), s.m ? el('p', { class: 'sc-m', text: s.m }) : null)); }
         else { const nm = el('b', { text: nm0 });
           rows.push(el('div', { class: 'ts-st ts-nd sm', 'data-k': `${di}-${i}` }, el('i', { class: 'o dot' }), el('div', { class: 'tx' }, nm, el('span', { text: (nm0 ? ' · ' : '') + when.split(' · ')[1] })), s.m ? el('p', { text: s.m }) : null)); }
         const l = d.legs[i];
-        if (l) rows.push(el('div', { class: 'ts-lg k-' + l.k }, el('i', {}, legIco(l.k)), el('span', { text: `${l.k === 'f' ? '비행' : l.k === 'c' ? '차로' : '걸어서'} ${fmtDur(l.ms)}` }), strip(l.ph, d.ps, true)));
+        if (l && l.same) rows.push(el('div', { class: 'ts-rest' }, strip(l.ph, d.ps, true)));   // 판 -577 한 곳에서 나뉜 카드 사이 사진은 이동 줄 글 없이
+        else if (l) rows.push(el('div', { class: 'ts-lg k-' + l.k }, el('i', {}, legIco(l.k)), el('span', { text: `${l.k === 'f' ? '비행' : l.k === 'c' ? '차로' : '걸어서'} ${fmtDur(l.ms)}` }), strip(l.ph, d.ps, true)));
       });
       if (d.rest.length) rows.push(el('div', { class: 'ts-rest' }, el('small', { text: d.sp.length ? '길에서 찍은 사진' : '이날 찍은 사진' }), strip(d.rest, d.ps, !!d.sp.length)));
       if (!d.sp.length && !d.rest.length && !d.recLn) rows.push(el('div', { class: 'ts-empty', text: '이날은 들른 곳·사진이 없어요' }));
@@ -22475,7 +22516,7 @@ async function viewTripStory(x) {
   setTimeout(() => { if (!mapEl.isConnected) return;
     m = L.map(mapEl, { zoomControl: false, attributionControl: true }); mdTileLayer({ keep: true, sat: true }).addTo(m);   // 판 -466 위성
     drawMap(); followInit(); setTimeout(() => { if (mapEl.isConnected) { m.invalidateSize(); drawMap(); follow && follow.pick(); } }, 300); }, 0);
-  const re = async () => { if (!hero.isConnected) return removeEventListener('photo-changed', re); phs = rcvFix(await photoList(aid)); if (Object.keys(joinTo).length) phs = phs.map(p => joinTo[p.t] ? Object.assign({}, p, { t: joinTo[p.t] }) : p); D = dayNums(one ? mkD() : ids.map(id => tsDayData(id, z0, phs, trackLoad(id).length < 2 ? dayTr(id) : trOf(id)))); paintTop(); await phPrep(D.flatMap(d => d.sp.map(s => s.ph))); drawAll(); drawMap(); };
+  const re = async () => { if (!hero.isConnected) return removeEventListener('photo-changed', re); phs = rcvFix(await photoList(aid)); if (Object.keys(joinTo).length) phs = phs.map(p => joinTo[p.t] ? Object.assign({}, p, { t: joinTo[p.t] }) : p); D = dayNums(one ? mkD() : ids.map(id => tsTidy(tsDayData(id, z0, phs, trackLoad(id).length < 2 ? dayTr(id) : trOf(id))))); paintTop(); await phPrep(D.flatMap(d => d.sp.map(s => s.ph))); drawAll(); drawMap(); };
   addEventListener('photo-changed', re);
 }
 async function viewMyOne(t) {
