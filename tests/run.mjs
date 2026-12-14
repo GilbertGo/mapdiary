@@ -5458,7 +5458,7 @@ await test('여행 대표 사진은 사진을 보고 고르고 사진이 늘어�
   ok(r.c === 'cv7', '직접 고른 대표 사진이 늘 먼저: ' + r.c);
 });
 
-await test('사진첩과 맞추기: 편집한 동영상도 새 모습으로 · 새 번호(예전 것은 묘비) · 대표 사진 따라감 · 되돌리기 · 사본으로 저장 · 처음 맞대도 크기가 다르면 (판 -589)', async page => {
+await test('사진첩과 맞추기: 편집한 동영상도 새 모습으로 · 새 번호(예전 것은 묘비) · 대표 사진 따라감 · 되돌리기 · 사본으로 저장 · 처음 맞대도 크기가 다르면 (판 -590)', async page => {
   await page.goto(BASE + '?my=1'); await sleep(600);
   const r = await page.evaluate(async () => {
     const set = (k, v) => localStorage.setItem(k, JSON.stringify(v)), id = 'walk_gv1', t0 = new Date('2025-11-02T10:00:00+09:00').getTime(), tr = [];
