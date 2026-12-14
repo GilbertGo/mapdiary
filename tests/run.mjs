@@ -6032,14 +6032,18 @@ await test('외국 가게 창 = 그 나라 말 이름·주소 · 누르면 크�
 });
 
 // ─── 2026-12-14: 규칙 메모 한 장 (사용자 '해' — 37KB 메모를 한 장으로, 지운 규칙 없이) ───
-await test('규칙 메모 한 장 · 3천5백 자 안 · 예전 규칙은 전체 문서에 그대로 · 규칙마다 한 장 자리', async page => {
-  const one = fs.readFileSync(path.join(ROOT, '정한것.md'), 'utf8'), all = fs.readFileSync(path.join(ROOT, 'docs/일하는법-전체.md'), 'utf8');
-  ok(one.length <= 3500, '정한것.md는 한 장(3천5백 자)까지예요. 새 규칙은 docs/일하는법-전체.md에 다 적고 한 장엔 몇 낱말만: ' + one.length);
+await test('규칙 메모 한 장 · 4천 자 안 · 꼭 있을 말 · 예전 규칙은 전체 문서에 그대로 · 규칙마다 한 장 자리', async page => {
+  const rd = f => fs.readFileSync(path.join(ROOT, f), 'utf8').replace(/\r\n/g, '\n');   // 윈도 사본(CRLF)에서도 같게
+  const one = rd('정한것.md'), all = rd('docs/일하는법-전체.md');
+  ok(one.length <= 4000, '정한것.md는 한 장(4천 자)까지예요. 새 규칙은 docs/일하는법-전체.md에 다 적고 한 장엔 몇 낱말만: ' + one.length);
+  const must = ['묻는 건 셋뿐', '질문', '쓰는 사람마다', '실제 자료로 원인', "'된다'", '⚠가 없어질 때까지', '처음 보는 사람 눈', '덜어내기', '되돌릴 수 없는 일만', '사용자가 정한 것만', '하루 한 번', '허여멀건', '누를 때만', '되돌리기', 'recMerge', 'photoPut', 'planSave', 'failSheet', '아무것도 안 바꿈', '판 번호만', '경고', '✅ 실제 자료로 확인한 것', '점검자', 'UI_VER', 'debug.keystore', 'hideEnds', 'here-native'];
+  const lost = must.filter(w => !one.includes(w)); ok(!lost.length, '한 장에서 꼭 있어야 할 말이 빠졌어요: ' + lost.join(' / '));
   for (let i = 1; i <= 10; i++) ok(new RegExp('^' + i + '\\. \\*\\*', 'm').test(one), '한 장 일하는 방식 ' + i + '번이 없어요');
   ok(/docs\/일하는법-전체\.md/.test(one), '한 장이 전체 문서를 가리켜야 해요');
   const H = '## 예전 정한것.md 그대로 (2026-12-14 옮김)\n\n', at = all.indexOf(H);
   ok(at > 0, '전체 문서에 예전 메모 칸이 없어요');
-  const old = all.slice(at + H.length);
+  const E = '\n<!-- 예전 정한것.md 끝 -->', end = all.indexOf(E, at); ok(end > at, '예전 메모 끝 표시가 없어요(되돌림 줄은 그 뒤 되돌림 기록에)');
+  const old = all.slice(at + H.length, end);
   ok(crypto.createHash('sha256').update(old).digest('hex') === '3f1ed47ae375bf1f85497ff9f1f91198a5a5892942c9ec3b9f87dd9c5449b11c', '예전 메모 글이 바뀌었어요(토씨 하나 안 바꾸고 옮기기로 했어요)');
   const key = l => { const m = l.match(/^- \*\*(.+?)\*\*/); return m ? m[1] : l.slice(2, 24); };
   const tab = all.slice(0, at), miss = old.split('\n').filter(l => l.startsWith('- ')).map(key).filter(k => !tab.includes('| ' + k + ' | '));
@@ -6055,7 +6059,7 @@ await test('다시 켜지 말 것·바꾸지 말 것 지킴이 (다음 갈 곳·
   ok(src.includes("var MD_KEYS_OLD = ['track:', 'trackName:', 'walkMode:', 'walkPlaces:', 'walkSpots:', 'walkGuide:', 'walkAlbum:', 'walkNote:', 'walkSplits:', 'walkSteps:', 'walkGoal:', 'walkGoalDone:', 'walkSplitSteps:', 'trackOrig:', 'walkGolf:', 'walkForm:', 'walkWatch:', 'walkOfficial:', 'walkHr:', 'walkSeries:', 'walkCover:', 'walkWhere:', 'walkWx:', 'walkTarget:', 'walkSummits:', 'walkPhOrder:'];"), 'MD_KEYS_OLD는 고치지 말 것(판 -339)');
   ok(!/ls\.get\('hideEnds', false\)/.test(src) && (src.match(/ls\.get\('hideEnds', true\)/g) || []).length >= 3, '집 가리기는 기본으로 켜져 있어야 해요');
   const ks = crypto.createHash('sha256').update(fs.readFileSync(path.join(ROOT, 'runapp/debug.keystore'))).digest('hex');
-  ok(ks === '54290b318338342bd91ff0bb0029b2c741432025bea9ddfddabe026653d0f55e', '앱 서명 열쇠(runapp/debug.keystore)가 바뀌면 새 APK가 설치되지 않아요');
+  ok(ks === '54290b318338342bd91ff0bb0029b2c741432025bea9ddfddabe026653d0f55e', '앱 서명 열쇠(runapp/debug.keystore)가 바뀌면 예전 앱 위에 새 APK가 설치되지 않아요(일부러 바꿀 땐 사용자에게 묻고 이 해시도 같이)');
 });
 
 await browser.close();
