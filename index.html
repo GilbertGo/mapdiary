@@ -19870,27 +19870,28 @@ async function galSync(days, key, force) {
     const seen = (await trGet('gsSeen:' + key)) || {}, keep = ls.get('gsKeep', {}) || {}, gone = [], edit = [], fav = [], nx = {};
     let was = 0;
     for (const p of mine) { const v = !!isVid(p), k0 = +p.ots > 0 ? +p.ots : +p.ts, M = G.filter(x => !!x.v === v && Math.abs(x.ts - k0) < 3000), s0 = seen[p.id];
+      if (k0 < rg[0] + 3000 || k0 > rg[1] - 3000) { if (s0 != null) nx[p.id] = s0; continue; }   // 판 -574 (점검자 2): 찾아본 시간 밖 사진은 셈하지 않아요(범위가 줄어도 '지운 사진'이 안 되게)
       if (s0 != null) was++;
       if (!M.length) { if (s0 != null) { gone.push(p.id); nx[p.id] = s0; } continue; }
       if (M.length > 1) { nx[p.id] = s0 != null ? s0 : -1; continue; }
       const x = M[0], md = +x.mod || 0; nx[p.id] = md;
       if (v) continue;
       if (!!x.fav !== !!p.fav) fav.push([p.id, x.fav ? 1 : 0]);
-      if (s0 != null && s0 >= 0 && md > s0 + 60000 && md - x.ts > 36e5 && md > (+p.gm || 0) + 1000 && !keep[p.id]) edit.push([p.id, x]); }
+      if (s0 != null && s0 >= 0 && md > s0 + 60000 && md - x.ts > 36e5 && md > (+p.gm || 0) + 1000 && !keep[p.id]) { edit.push([p.id, x]); nx[p.id] = s0; } }   // 판 -574 (점검자 3): 바꾸기에 성공해야 새 '고친 때'를 적어요
     for (const [id, f] of fav) { const o = await phGet(id); if (!o) continue; if (f) o.fav = 1; else delete o.fav; try { await photoPut(o); } catch {} }
-    const ed = [];
+    const ed = []; let edFail = 0;
     for (const [id, x] of edit.slice(0, 60)) try {
       const b = await galSmall(x.uri, 1280); if (!b) continue; const bmp = await imgDecode(b, 1280), big = imgCanvas(bmp, 1280); try { bmp.close && bmp.close(); } catch {}
       const blob = await new Promise(z => big.toBlob(z, 'image/jpeg', 0.82)); if (!blob) continue; const o = await phGet(id); if (!o) continue;
-      const U = (await trGet('gsUndo:' + key)) || {}; U.ed = (U.ed || []).concat([{ id, blob: o.blob, thumb: o.thumb, gm: o.gm || 0 }]).slice(-200);
-      if (!(await trSetOk('gsUndo:' + key, U))) break;   // 되돌릴 모습을 못 남기면 바꾸지 않아요
-      ed.push({ id }); await photoPut(Object.assign({}, o, { blob, thumb: imgCanvas(big, 160).toDataURL('image/jpeg', 0.7), gm: x.mod })); } catch {}
+      if (!(await trSetOk('gsEd:' + id, { blob: o.blob, thumb: o.thumb, gm: o.gm || 0, at: Date.now() }))) { edFail++; break; }   // 판 -574 되돌릴 모습을 사진마다 따로 남긴 뒤에만 바꿔요(못 남기면 안 바꿈)
+      await photoPut(Object.assign({}, o, { blob, thumb: imgCanvas(big, 160).toDataURL('image/jpeg', 0.7), gm: x.mod })); ed.push({ id }); nx[id] = +x.mod || nx[id]; } catch {}
     try { await trSet('gsSeen:' + key, nx); } catch {}
     const many = was > 0 && (gone.length === was || gone.length > was * 0.5);
     const prev = ls.get('gsRes:' + key, null) || {};
     const res = { at: Date.now(), n: mine.length, gone, many: many ? 1 : 0, ed: ed.length ? ed.map(e => e.id) : (prev.ed || []), edAt: ed.length ? Date.now() : prev.edAt || 0, edSeen: ed.length ? 0 : prev.edSeen || 0 };
     ls.set('gsRes:' + key, res);
     if ((ed.length || fav.length) && !MD_TOUCHED) dispatchEvent(new Event('photo-changed'));
+    if (edFail) failSheet('사진첩에서 편집한 사진을 다 바꾸지 못했어요', '예전 모습을 휴대폰에 저장하지 못해서 그대로 두었어요(저장 칸이 가득 찼을 수 있어요)', ['휴대폰 저장 공간을 비운 뒤 이 여행을 다시 열어 주세요', '그래도 안 되면 알려 주세요(오류 기록은 저절로 보내요)']);
     return res;
   } finally { galSync.busy = false; }
 }
@@ -19901,16 +19902,17 @@ async function galSyncLine(days, key, mount) {
   const row = (txt, btn, onx) => { const r0 = el('div', { class: 'js-line' }, el('span', { text: txt }), btn,
     el('button', { type: 'button', class: 'x', 'aria-label': '이 안내 숨기기', text: '✕', onclick: () => { onx && onx(); r0.remove(); } })); mount.after(r0); return r0; };
   // ① 편집한 사진을 바꿨으면 알리고 되돌리기
+  if (R.ed && R.ed.length && (R.edSeen || Date.now() - (R.edAt || 0) >= 3 * 864e5) && !R.edGone) { for (const id of R.ed) await trDel('gsEd:' + id); ls.set('gsRes:' + key, { ...R, edGone: 1 }); }   // 판 -574 3일 지나거나 숨기면 예전 모습은 버려요
   if (R.ed && R.ed.length && !R.edSeen && Date.now() - (R.edAt || 0) < 3 * 864e5) {
     const r0 = row(`사진첩에서 편집한 사진 ${R.ed.length}장을 새 모습으로 바꿨어요`, el('button', { type: 'button', class: 'a', text: '되돌리기', onclick: async () => {
-      const U = (await trGet('gsUndo:' + key)) || {}, keep = ls.get('gsKeep', {}) || {}; let n = 0, want = new Set(R.ed);
-      for (const e of (U.ed || []).filter(e => want.has(e.id))) { const o = await phGet(e.id); if (!o) continue; try { await photoPut(Object.assign({}, o, { blob: e.blob, thumb: e.thumb, gm: e.gm })); keep[e.id] = 1; n++; } catch {} }
+      const keep = ls.get('gsKeep', {}) || {}; let n = 0, want = new Set(R.ed);
+      for (const id of want) { const e = await trGet('gsEd:' + id), o = e && await phGet(id); if (!o) continue; try { await photoPut(Object.assign({}, o, { blob: e.blob, thumb: e.thumb, gm: e.gm })); keep[id] = 1; n++; await trDel('gsEd:' + id); } catch {} }
       ls.set('gsKeep', keep); ls.set('gsRes:' + key, { ...R, edSeen: 1 }); dispatchEvent(new Event('photo-changed'));
       if (n < want.size) failSheet('예전 모습으로 다 되돌리지 못했어요', `${want.size}장 중 ${want.size - n}장은 예전 모습이 남아 있지 않아요`, ['사진을 크게 열어 직접 지우고 다시 넣어 주세요', '그래도 안 되면 알려 주세요(오류 기록은 저절로 보내요)']);
       else { r0.replaceChildren(el('span', { text: '예전 모습으로 되돌렸어요 · 다시 바꾸지 않아요' })); setTimeout(() => r0.remove(), 4000); } } }), () => ls.set('gsRes:' + key, { ...R, edSeen: 1 })); }
   { const U = (await trGet('gsUndo:' + key)) || {};
     if (U.gone && U.gone.length) { if (U.goneSeen || Date.now() - (U.goneAt || 0) > 3 * 864e5) { delete U.gone; delete U.goneAt; delete U.goneSeen; await trSet('gsUndo:' + key, U); }
-      else if (mount.isConnected) { const r0 = el('div', { class: 'js-line' }); mount.after(r0); gsUndoRow(r0, key, U.gone.length); return; } } }
+      else if (mount.isConnected) { const r0 = el('div', { class: 'js-line' }); mount.after(r0); gsUndoRow(r0, key, U.gone.length); } } }
   // ② ③ 사진첩에서 지운 사진
   const no = new Set(ls.get('gsNo:' + key, []) || []), have = new Map(); for (const d of days) try { (await photoList(d)).forEach(p => have.set(p.id, p)); } catch {}
   const gone = (R.gone || []).filter(id => have.has(id) && !no.has(id)).map(id => have.get(id)); if (!gone.length || !mount.isConnected) return;
@@ -19938,7 +19940,7 @@ function galGoneSheet(gone, key, line) {
     c.onclick = () => { if (out.has(p.id)) out.delete(p.id); else out.add(p.id); c.classList.toggle('on', out.has(p.id)); paint(); }; return c; }));
   btn.onclick = async () => { if (!out.size) { sb.remove(); return; } btn.disabled = true;
     const L = gone.filter(p => out.has(p.id)), U = (await trGet('gsUndo:' + key)) || {}, recs = []; for (const p of L) { const o = await phGet(p.id); if (o) recs.push(o); }
-    U.gone = (U.gone || []).concat(recs).slice(-200); U.goneAt = Date.now(); delete U.goneSeen;
+    U.gone = (U.gone || []).concat(recs); U.goneAt = Date.now(); delete U.goneSeen;   // 판 -574 (점검자 1): 뺀 사진은 모두 남겨요(잘라 내면 되돌릴 수 없는 사진이 생김)
     if (!(await trSetOk('gsUndo:' + key, U))) { btn.disabled = false;   // 판 -574 되돌릴 사진을 못 남기면 빼지 않아요
       failSheet('사진을 빼지 않았어요', '되돌리기에 쓸 사진을 휴대폰에 저장하지 못했어요(저장 칸이 가득 찼을 수 있어요)', ['휴대폰 저장 공간을 비운 뒤 다시 해 주세요', '그래도 안 되면 알려 주세요(오류 기록은 저절로 보내요)']); return; }
     let n = 0; for (const o of recs) try { await photoDel(o.id); n++; } catch {}
