@@ -2805,9 +2805,10 @@ await test('여행 중에도 오늘·지난 날 실제로 다닌 곳이 맨 위�
     localStorage.setItem('albums', JSON.stringify([{ id: 'album_562', name: '오사카 시험', days: ['walk_y562'], last: t0 }]));
     const P = () => __T.planAll().find(x => x.id === 'pl_on562'), tx = e => e ? e.textContent : null;
     const a = { y: tx(__T.planRealDay(P(), 0)), t: tx(__T.planRealDay(P(), 1)), f: tx(__T.planRealDay(P(), 2)) };
-    localStorage.setItem('track:walk_n562', JSON.stringify([[34.67, 135.5, now - 3600e3], [34.671, 135.501, now - 60e3]]));
+    const td0 = new Date(); td0.setHours(0, 0, 0, 0); const tA = Math.max(now - 3600e3, +td0 + 1000), tB = Math.max(now - 60e3, tA + 500);   // 판 -595: 자정 바로 뒤에 돌아도 오늘 기록이게(예전엔 00시대에 늘 실패)
+    localStorage.setItem('track:walk_n562', JSON.stringify([[34.67, 135.5, tA], [34.671, 135.501, tB]]));
     localStorage.setItem('trackName:walk_n562', JSON.stringify('오사카 시험 2일차'));
-    localStorage.setItem('walkSpots:walk_n562', JSON.stringify([{ k: 'stay', un: 1, n: '쿠시카츠 다루마', lat: 34.67, lng: 135.5, ts: now - 3000e3, te: now - 1800e3 }]));
+    localStorage.setItem('walkSpots:walk_n562', JSON.stringify([{ k: 'stay', un: 1, n: '쿠시카츠 다루마', lat: 34.67, lng: 135.5, ts: tA + (tB - tA) * .1, te: tA + (tB - tA) * .5 }]));
     localStorage.setItem('walkNow', JSON.stringify('walk_n562'));
     a.t2 = tx(__T.planRealDay(P(), 1)); localStorage.removeItem('walkNow'); return a; });
   ok(/그날 기록/.test(r.y || '') && /기록 보기/.test(r.y), '여행 중 지난 날도 그날 기록 한 줄(판 -565): ' + r.y);
