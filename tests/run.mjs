@@ -4865,6 +4865,30 @@ await test('앱 새 판 받기 · 받아 둔 판 폴더가 없으면 표시를 �
   noErr(page, '새 판 받기');
 });
 
+// ─── 판 -584: 여행 결과 그날 끝 '○○에서 묵음' ───
+await test('여행 결과 · 날 사이에 묵은 숙소 한 줄(계획 숙소 이름, 없으면 숙소) (판 -584)', async page => {
+  await page.goto(BASE + '?my=1'); await sleep(300);
+  await page.evaluate(() => { const set = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+    ['nA', 'nB', 'nC'].forEach((id, i) => { const t0 = new Date(`2026-12-1${1 + i}T10:00:00+09:00`).getTime(), tr = [];
+      for (let j = 0; j <= 40; j++) tr.push([34.66 + j * 0.001, 135.50 + j * 0.001, t0 + j * 5 * 60e3]);
+      set('track:' + id, tr); set('walkAlbum:' + id, 'album_ns'); set('walkMode:' + id, 'travel'); set('walkTz:' + id, 'Asia/Tokyo'); set('trackName:' + id, '오사카 ' + (i + 1) + '일차'); });
+    { const t0 = new Date('2026-12-14T10:00:00+09:00').getTime(), tr = []; for (let j = 0; j <= 40; j++) tr.push([35.68 + j * 0.001, 139.76, t0 + j * 5 * 60e3]);   // 밤 비행기·버스로 도쿄(25km 넘게 옮김) → 그 밤은 묵음 없음
+      set('track:nD', tr); set('walkAlbum:nD', 'album_ns'); set('walkMode:nD', 'travel'); set('walkTz:nD', 'Asia/Tokyo'); }
+    set('albums', [{ id: 'album_ns', name: '오사카 자유', days: ['nA', 'nB', 'nC', 'nD'], last: Date.now() }]);
+    __T.planSave({ id: 'pl_ns', name: '오사카 자유', start: '2026-12-11', nd: 4, it: [{ id: 'i1', k: 'stay', d: 0, n: '난바 호텔' }, { id: 'i2', k: 'spot', d: 1, n: '오사카성' }, { id: 'i3', k: 'stay', d: 2, n: '후보 호텔', cands: ['후보 호텔', '다른 호텔'], hfix: 0 }] });
+  });
+  await page.evaluate(async () => { const cv = document.createElement('canvas'); cv.width = 320; cv.height = 240;
+    for (const [i, id] of ['nA', 'nB'].entries()) for (let k = 0; k < 2; k++) { const x = cv.getContext('2d'); x.fillStyle = ['#d98a4b', '#3f7fb5', '#5a9b5a', '#c44'][i * 2 + k]; x.fillRect(0, 0, 320, 240);
+      const b = await new Promise(z => cv.toBlob(z, 'image/jpeg', .9)), ts = new Date(`2026-12-1${1 + i}T10:00:00+09:00`).getTime() + (150 + k * 20) * 60e3, f = new File([b], 'p.jpg', { type: 'image/jpeg', lastModified: ts });
+      f.mdTs = ts; await __T.photoAddFiles([id], [f]); } });
+  await page.evaluate(() => { location.href = './?my=1&t=album_ns'; }); await sleep(1800);
+  const n = await page.evaluate(() => [...document.querySelectorAll('.ts-night')].map(e => e.textContent));
+  if (process.env.SHOT) { await page.evaluate(() => document.querySelector('.ts-night').scrollIntoView({ block: 'center' })); await sleep(600); await page.screenshot({ path: process.env.SHOT }); }
+  ok(n.length === 2, '날 사이 두 번(밤새 25km 넘게 옮긴 밤·마지막 날 뒤엔 없음): ' + JSON.stringify(n));
+  ok(/난바 호텔에서 묵음/.test(n[0] || '') && /^🌙?숙소에서 묵음$/.test(n[1] || ''), '첫 밤은 계획 숙소 이름, 계획에 숙소가 없거나 아직 후보뿐인 밤은 이름 짐작 없이 숙소: ' + JSON.stringify(n));
+  noErr(page, '묵은 숙소');
+});
+
 // ─── 판 -449: 길 없는 날 사진도 여행 결과 화면에 ───
 await test('여행 결과 화면 · 길 없이 사진만 있는 날(출발 공항)도 나와요, 같은 날짜면 그날에 붙어요 (판 -449)', async page => {
   await page.goto(BASE + '?my=1'); await sleep(300);
@@ -4903,6 +4927,20 @@ await test('여행 결과 화면 · 오래 머문 뒤 차로 간 이동은 차, 
     return { k: car.k, min: Math.round(car.ms / 60000), wk: walk.k, made: made.k, mmin: Math.round(made.ms / 60000), real: real.k }; });
   ok(r.k === 'c' && r.min >= 25 && r.min <= 40 && r.wk === 'w' && r.made === 'c' && r.mmin < 60 && r.real === 'w', '이동 종류·시간: ' + JSON.stringify(r));
   noErr(page, '이동 종류');
+});
+
+await test('여행 결과 화면 · 가까운 두 곳 사이 GPS 튐은 걷기, 먼 곳은 그대로 차 (판 -584)', async page => {
+  await page.goto(BASE + '?my=1'); await sleep(300);
+  const r = await page.evaluate(() => { const t0 = Date.now() - 864e5, J = [], F = [];
+    for (let i = 0; i <= 12; i++) J.push([34.6687 + (i % 2 ? 0.004 : 0) + i * 0.00002, 135.5010 + (i % 3 ? 0.003 : 0), t0 + i * 30e3, 20]);   // 도톤보리 빌딩 사이: 6분 동안 수백 m씩 튀고 제자리(두 곳 곧은 거리 약 30m)
+    J[12] = [34.6690, 135.5012, t0 + 12 * 30e3, 20];
+    for (let i = 0; i <= 20; i++) F.push([34.6687 + i * 0.006, 135.5010, t0 + i * 60e3, 20]);   // 20분에 13km — 진짜 탈것
+    const L = []; for (let i = 0; i <= 30; i++) { const u = i <= 15 ? i : 30 - i; L.push([34.6687 + u * 0.002, 135.5010 + u * 0.001, t0 + i * 60e3, 20]); }   // 차로 3km 나갔다 제자리 근처로 돌아옴
+    const S = J.map(q => q.slice()), a = __T.tsLegKind(J, 0, 12, 'w'.repeat(13)), b = __T.tsLegKind(F, 0, 20, 'w'.repeat(21)), c = __T.tsLegKind(L, 0, 30, 'w'.repeat(31)), e = __T.tsLegKind(S, 0, 12, 'c'.repeat(13));
+    return { near: a.k, min: Math.round(a.ms / 60000), far: b.k, loop: c.k, sensor: e.k }; });
+  ok(r.near === 'w' && r.min <= 2 && r.far === 'c', '가까운 두 곳은 걷기(시간은 걷는 빠르기)·먼 곳은 차: ' + JSON.stringify(r));
+  ok(r.loop === 'c' && r.sensor === 'c', '멀리 갔다 돌아온 차, 센서가 차라고 한 이동은 그대로 차(점검자): ' + JSON.stringify(r));
+  noErr(page, '가까운 두 곳 이동');
 });
 
 // ─── 판 -478: 포토북 — 사진 밑은 시각 대신 곳 이름, 지도 번호는 곳마다, 차·비행기로 간 날은 걸은 거리 없음·도착지에 지도 맞춤 ───
