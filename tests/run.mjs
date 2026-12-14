@@ -6285,6 +6285,28 @@ await test('다시 켜지 말 것·바꾸지 말 것 지킴이 (다음 갈 곳·
   ok(ks === '54290b318338342bd91ff0bb0029b2c741432025bea9ddfddabe026653d0f55e', '앱 서명 열쇠(runapp/debug.keystore)가 바뀌면 예전 앱 위에 새 APK가 설치되지 않아요(일부러 바꿀 땐 사용자에게 묻고 이 해시도 같이)');
 });
 
+await test('여행 결과 · 가게 가는 길 거리 사진은 가게 카드에 안 섞임 (판 -582)', async page => {
+  await page.goto(BASE + '?my=1'); await sleep(400);
+  const r = await page.evaluate(async () => { const set = (k, v) => localStorage.setItem(k, JSON.stringify(v)), M = 6e4, t0 = new Date('2026-12-11T17:00:00+09:00').getTime(), id = 'osk581', tr = [];
+    const G = [34.6688, 135.5011], R = [34.6688, 135.5050];   // 글리코 앞 → 350m 동쪽 스키야키 가게
+    for (let i = 0; i <= 150; i++) { const f = Math.min(1, Math.max(0, (i - 30) / 70)); tr.push([G[0], G[1] + (R[1] - G[1]) * f, t0 + i * M, 5]); }
+    set('track:' + id, tr); set('walkMode:' + id, 'travel');
+    set('walkSpots:' + id, [{ k: 'stay', n: '글리코', lat: G[0], lng: G[1], ts: t0, te: t0 + 30 * M }, { k: 'stay', n: '스키야키', lat: R[0], lng: R[1], ts: t0 + 100 * M, te: t0 + 150 * M }]);
+    const cv = document.createElement('canvas'); cv.width = 64; cv.height = 48; const x = cv.getContext('2d');
+    const add = async (n, m, la, ln) => { x.fillStyle = '#' + ((n * 4321 + 7) % 0xffffff).toString(16).padStart(6, '0'); x.fillRect(0, 0, 64, 48); const bl = await new Promise(z => cv.toBlob(z, 'image/jpeg'));
+      await __T.photoPut({ id: 'o581_' + n, t: id, ts: t0 + m * M, lat: la, lng: ln, thumb: cv.toDataURL('image/jpeg'), blob: bl }); };
+    await add(1, 10, G[0], G[1]);                       // 글리코에서
+    await add(2, 88, R[0], R[1] - 0.0019); await add(3, 95, R[0], R[1] - 0.0018);   // 가게 15분 앞 · 두 곳 사이 거리(양쪽 160m 넘게)
+    await add(4, 110, R[0], R[1]); await add(5, 130, R[0] + 0.0004, R[1]);         // 가게 안(실내 GPS 조금 튐)
+    const d = __T.tsTidy(__T.tsDayData(id, null, await __T.photoList(id)));
+    const card = n => (d.sp.find(s => s.n === n) || { ph: [] }).ph.map(p => p.id.slice(5)).sort().join();
+    return { glico: card('글리코'), sukiyaki: card('스키야키'), leg: d.legs.flatMap(l => l ? l.ph.map(p => p.id.slice(5)) : []).sort().join() };
+  });
+  ok(r.sukiyaki === '4,5', '가게 카드엔 가게 안 사진만: ' + JSON.stringify(r));
+  ok(r.leg === '2,3' && r.glico === '1', '가는 길 거리 사진은 이동 줄에: ' + JSON.stringify(r));
+  noErr(page, '가게 카드 사진');
+});
+
 await browser.close();
 server.close();
 console.log(`\n결과: 통과 ${pass} · 실패 ${fail}` + (fails.length ? '\n실패: ' + fails.join(', ') : ''));
