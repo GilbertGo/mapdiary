@@ -4402,8 +4402,8 @@ await test('여행 결과 화면 · 시간·자리가 떨어진 사진은 다른
     return { before: d0.sp.map(s => s.ph.length), after: d.sp.map(s => s.ph.length), legs: d.legs.map(l => l ? l.k : null), all, dbg: d.sp.map(s => [s.n, Math.round((s.ts - t0) / M), s.ph.map(p => p.id.slice(5)).join('')]), lg: d.legs.map(l => l ? l.ph.map(p => p.id.slice(5)).join('') : '-') };
   });
   ok(Math.max(...r.before) <= 2, '판 -581부터 tsDayData 단계에서도 한 곳에 몰리지 않음(예전엔 [1,0,6]): ' + JSON.stringify(r.before));
-  ok(r.dbg.some(c => c[2] === '45') && r.dbg.some(c => c[2] === '67') && !r.dbg.some(c => /[23]/.test(c[2]) && /[4-7]/.test(c[2])) && !r.dbg.some(c => /45|67/.test(c[2]) && c[2].length > 2) && r.dbg.length >= 4, '거리·디저트·저녁이 따로(판 -581부터 거리 사진은 카드 또는 이동 줄), 사진 없는 가운데 곳은 빠짐: ' + JSON.stringify(r));
-  ok(r.legs.length === 3 && r.legs[0], '첫 곳 → 거리 이동 줄은 하나로 다시 셈: ' + JSON.stringify(r.legs));
+  ok(r.dbg.some(c => c[2] === '45') && r.dbg.some(c => c[2] === '67') && !r.dbg.some(c => /[23]/.test(c[2]) && /[4-7]/.test(c[2])) && !r.dbg.some(c => /45|67/.test(c[2]) && c[2].length > 2) && (r.dbg.length >= 4 || r.lg.some(x => x === '23')), '거리·디저트·저녁이 따로(판 -582부터 머물기 뒤 150m 밖 거리 사진은 이동 줄)(판 -581부터 거리 사진은 카드 또는 이동 줄), 사진 없는 가운데 곳은 빠짐: ' + JSON.stringify(r));
+  ok(r.legs.length === r.dbg.length - 1 && r.legs[0], '첫 곳 → 거리 이동 줄은 하나로 다시 셈: ' + JSON.stringify(r.legs));
   ok(r.all.length === 7, '사진은 하나도 안 빠짐: ' + JSON.stringify(r.all));
   // 점검자 1·3: 이름 붙인 곳에 오래 머물며 여기저기서 찍은 사진은 한 카드 · 가운데 곳을 빼도 비행 줄은 비행
   const r2 = await page.evaluate(async () => { const set = (k, v) => localStorage.setItem(k, JSON.stringify(v)), M = 6e4, t0 = new Date('2026-12-12T10:00:00+09:00').getTime();
