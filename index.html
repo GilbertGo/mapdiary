@@ -1225,6 +1225,7 @@ html.vw-lt .gallery img{width:104px;height:104px;border-radius:14px;box-shadow:n
 .pf-st>div{flex:1;display:flex;flex-direction:column;padding:12px 0}.pf-st>div+div{border-left:1px solid #ECEEF1}
 .pf-st b{font-size:20px;font-weight:800;color:#15202B}.pf-st span{font-size:12px;color:#6B7684;margin-top:2px}
 .pf-ed{margin-top:10px;border:none;background:#E9EDF1;color:#15202B;font:700 14px Pretendard,sans-serif;border-radius:999px;padding:9px 18px;cursor:pointer}
+.gs-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;max-height:52vh;overflow:auto;margin-bottom:12px}.gs-c{all:unset;position:relative;aspect-ratio:1;border-radius:10px;overflow:hidden;cursor:pointer;background:#DDE3E8;opacity:.45}.gs-c.on{opacity:1}.gs-c img{width:100%;height:100%;object-fit:cover;display:block}.gs-c i{position:absolute;top:4px;right:4px;width:22px;height:22px;border-radius:50%;background:#fff;color:#fff;font:800 13px/22px sans-serif;text-align:center;font-style:normal;box-shadow:0 0 0 1.5px #b0b8c1}.gs-c.on i{background:#1D9EC0;box-shadow:none}.gs-v{position:absolute;left:5px;bottom:4px;color:#fff;font-size:12px;text-shadow:0 1px 3px #000}
 .js-line{display:flex;align-items:center;gap:8px;background:#EAF6FA;border-radius:14px;padding:10px 10px 10px 14px;margin:8px 0;font:600 14px Pretendard,sans-serif;color:#1a2332}.js-line span{flex:1;min-width:0}.js-line .a{border:none;background:#1D9EC0;color:#fff;font:700 14px Pretendard,sans-serif;border-radius:10px;padding:8px 14px;cursor:pointer}.js-line .x{border:none;background:none;color:#8a97a3;font-size:16px;padding:4px 6px;cursor:pointer}
 .js-card{background:#fff;border-radius:18px;padding:16px;margin:4px 0 12px;box-shadow:0 1px 3px rgba(0,0,0,.08)}.js-card h4{margin:0 0 4px;font:800 16px Pretendard,sans-serif;color:#1a2332}.js-card p{margin:0 0 12px;color:#667;font:14px/1.45 Pretendard,sans-serif}.js-ph{display:flex;gap:6px;margin-bottom:12px}.js-ph div{flex:1;aspect-ratio:1;border-radius:10px;background:#e6edf2 center/cover;position:relative;max-width:33%}.js-ph span{position:absolute;left:6px;bottom:6px;color:#fff;font:700 12px Pretendard,sans-serif;text-shadow:0 1px 3px rgba(0,0,0,.8)}.js-bt{display:flex;gap:8px}.js-bt button{flex:1;height:44px;border-radius:12px;font:700 15px Pretendard,sans-serif;border:none;cursor:pointer}.js-bt .a{background:#1D9EC0;color:#fff}.js-bt .b{background:#f1f3f5;color:#333}
 .pf-lnk{border:none;background:none;color:#1D9EC0;font:700 14px Pretendard,sans-serif;cursor:pointer}
@@ -2833,11 +2834,11 @@ async function addPhotos(t, files, now, later) {
       if (/^video\//.test(f.type || '') || /\.(mp4|mov|webm|m4v|3gp)$/i.test(f.name || '')) {   // 동영상: 원본 그대로 + 첫 장면 그림
         if (f.size > VID_MAX) { toast(`동영상이 너무 커요(${Math.round(f.size / 1048576)}MB) · 300MB 아래로 잘라서 넣어 주세요`); continue; }
         const po = await videoPoster(f, 320);
-        rec = { id: rid(10), t, ts, ...(f.mdOts ? { ots: f.mdOts } : {}), lat: at ? at[0] : null, lng: at ? at[1] : null, ...gs, blob: f.type ? f : new Blob([f], { type: 'video/mp4' }), thumb: po.url, v: 1, dur: Number.isFinite(po.dur) ? Math.round(po.dur) : 0 };
+        rec = { id: rid(10), t, ts, ...(f.mdOts ? { ots: f.mdOts } : {}), ...(f.mdCam ? { cam: 1 } : {}), lat: at ? at[0] : null, lng: at ? at[1] : null, ...gs, blob: f.type ? f : new Blob([f], { type: 'video/mp4' }), thumb: po.url, v: 1, dur: Number.isFinite(po.dur) ? Math.round(po.dur) : 0 };
       } else {   // 판 -123: 한 번만 풀어서 큰 것·작은 것을 만듦(예전엔 두 번 풀어 느리고 큰 사진에서 실패)
         const bmp = await imgDecode(f), big = imgCanvas(bmp, 1280); try { bmp.close && bmp.close(); } catch {}
         const blob = await new Promise(r => big.toBlob(r, 'image/jpeg', 0.82)); if (!blob) throw new Error('decode');
-        rec = { id: rid(10), t, ts, ...(f.mdOts ? { ots: f.mdOts } : {}), lat: at ? at[0] : null, lng: at ? at[1] : null, ...gs, blob, thumb: imgCanvas(big, 160).toDataURL('image/jpeg', 0.7) };
+        rec = { id: rid(10), t, ts, ...(f.mdOts ? { ots: f.mdOts } : {}), ...(f.mdCam ? { cam: 1 } : {}), lat: at ? at[0] : null, lng: at ? at[1] : null, ...gs, blob, thumb: imgCanvas(big, 160).toDataURL('image/jpeg', 0.7) };
       }
       await photoPut(rec); out.push(rec);
     } catch (e) { out.fail = out.fail || []; out.fail.push(e && e.message === 'heic' ? 'heic' : e && /quota|space/i.test(String(e.name) + e.message) ? 'full' : 'decode'); }
@@ -2975,7 +2976,28 @@ async function cardStrip(recs, skip) {
 // 카드 맨 위 사진: 고른 것(walkCover:{ID}), 'none'이면 풍경 그림, 안 골랐으면 가운데쯤 사진을 저절로 (2026-10-27 '지금은 영 보고 싶은 마음이 안 들 거야')
 const coverOf = (t, recs) => { const cid = ls.get('walkCover:' + t, null); if (cid === 'none' || !recs.length) return null; return (cid && recs.find(r => r.id === cid)) || recs[Math.floor((recs.length - 1) / 2)]; };
 // 판 -240 대표 사진 바꾸기 (2026-11-17 사용자 '큰사진 바꾸기 너무 어렵다'): 예전엔 공유 창 안에서만 → 기록 보기 사진 칸·⋯ 더보기·사진 크게 보기에서 바로
-function coverId(t, ps) { const cid = ls.get('walkCover:' + t, null), im = (ps || []).filter(r => !isVid(r)); if (cid === 'none' || !im.length) return null; return ((cid && im.find(r => r.id === cid)) || im[Math.floor((im.length - 1) / 2)]).id; }
+function coverId(t, ps) { const cid = ls.get('walkCover:' + t, null), im = (ps || []).filter(r => !isVid(r)); if (cid === 'none' || !im.length) return null;
+  const u = cid && im.find(r => r.id === cid); if (u) return u.id;
+  const a = coverAutoGet(t, im); if (a) return a.id; coverPrep(t, im, 20000); return im[Math.floor((im.length - 1) / 2)].id; }   // 판 -573 사진을 아직 못 봤으면 이번만 가운데, 뒤에서 보고 골라 둠
+// 판 -573 (사용자 첫 화면 캡처 '오사카 대표사진이 왜 자꾸 바뀌지? 선정은 어떻게 하지?' · '대표 사진 같지 않은걸 선정했네' — 디저트 접시): 고른 대표가 없으면 시간 순 '가운데 사진'이라
+//   여행 중 사진이 늘 때마다 바뀌고 사진 내용은 안 봤음 → 사진을 보고 고르고(바깥 풍경·하늘 + 사람 + 밝고 또렷함, 하늘 없는 가까운 사진(음식·메뉴판)은 사람 점수 반만),
+//   한 번 고르면 'coverAuto:{여행}'(기기에만)에 두고 그대로. 사진 수가 고를 때의 두 배가 되고 새 1등이 15% 넘게 나을 때만 다시(여행 중 처음 몇 장으로 굳지 않게, 바뀌어도 몇 번뿐)
+//   사용자가 고른 대표(walkCover:)가 늘 먼저. 받은 링크도 같은 사진에서 같은 셈이라 같은 답
+const CV_K = 'coverAuto:';
+function coverScore(f) { if (!f) return -1; const sky = Math.min((f.sky || 0) / 0.35, 1), sk = Math.min((f.sk || 0) / 0.12, 1); return 0.38 * sky + 0.3 * sk * ((f.sky || 0) > 0.05 ? 1 : 0.45) + 0.22 * (f.q || 0) + 0.1 * (f.cf || 0); }
+function coverCand(im) { const n = im.length, k = Math.min(n, 48), L = k < 2 ? im.slice(0, 1) : [...Array(k).keys()].map(i => im[Math.round(i * (n - 1) / (k - 1))]); im.forEach(p => { if (p.fav && !L.includes(p)) L.push(p); }); return L; }   // 판 -573 즐겨찾기는 늘 후보
+function coverAutoPick(im) { const C = coverCand(im), F = C.map(p => PHR.get(p.id)); if (F.some(f => f === undefined) || F.every(f => !f)) return null;
+  let b = null, bs = -1; C.forEach((p, i) => { const sc = coverScore(F[i]) + (p.fav ? 0.6 : 0); if (sc > bs + 1e-9) { bs = sc; b = p; } }); return b ? { p: b, s: bs } : null; }   // 판 -573 사진첩 즐겨찾기 먼저
+function coverAutoGet(t, im) { const a = ls.get(CV_K + t, null), cur = a && im.find(r => r.id === a.id);
+  if (cur && im.length < 2 * (a.n || 1) && (cur.fav || !im.some(r => r.fav))) return cur;   // 판 -573 즐겨찾기가 새로 생기면 다시 봄
+  const pk = coverAutoPick(im); if (!pk) return cur || null;
+  if (cur && cur !== pk.p) { const f = PHR.get(cur.id); if (f && pk.s <= coverScore(f) * 1.15) { ls.set(CV_K + t, { id: cur.id, n: im.length }); return cur; } }
+  ls.set(CV_K + t, { id: pk.p.id, n: im.length }); return pk.p; }
+const CV_RUN = new Map();
+function coverPrep(t, ps, ms = 1500) { const im = (ps || []).filter(r => !isVid(r)); if (!im.length || ls.get('walkCover:' + t, null)) return Promise.resolve();
+  const a = ls.get(CV_K + t, null); if (a && im.some(r => r.id === a.id) && im.length < 2 * (a.n || 1)) return Promise.resolve();
+  if (!CV_RUN.has(t)) { const pr = Promise.all(coverCand(im).map(p => phFeat(p).catch(() => null))).finally(() => CV_RUN.delete(t)); CV_RUN.set(t, pr); }
+  return Promise.race([CV_RUN.get(t), new Promise(z => setTimeout(z, ms))]); }
 function coverSet(t, id) { ls.set('walkCover:' + t, id); dispatchEvent(new Event('photo-changed')); toast('대표 사진을 바꿨어요'); }
 async function coverPick(t, cover) {   // t = 기록(여행이면 여행) 번호, cover = 그 기록 대표 사진 키 주인
   const key = cover || t, ps = (await photoList(t)).filter(r => !isVid(r));
@@ -4859,7 +4881,7 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.12.14-573-dayphotos';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.12.14-574-dayphotos';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
 const UI_NOTES = "여행 날 사진은 기록이 끊긴 뒤에 찍은 것까지 그날 하루 전체가 저절로 들어가요 · 맨 위 한 줄에서 바로 뺄 수 있어요";
 // 판 -531: 쓰는 사람에게 띄울 큰 변화 한 줄(새 기능·화면이 크게 바뀜일 때만). 비우면 새 판 창을 안 띄움 — 작은 고침·개발 이야기는 여기 쓰지 말 것
@@ -6914,7 +6936,7 @@ async function cvStore(method, path, body, ct) {
     if (!r.ok && !(method === 'DELETE' && r.status === 404)) throw new Error('창고 ' + r.status); } finally { clearTimeout(to); }
 }
 const cvMeta = (r, t, p) => JSON.stringify({ t, ts: r.ts, lat: r.lat, lng: r.lng, dur: r.dur || 0, z: r.blob ? r.blob.size : (r.z || 0), vt: String((r.blob && r.blob.type) || r.vt || 'video/mp4').split(';')[0], p,
-  th: String(r.thumb || '').length < 400000 ? r.thumb || '' : '', m: r.m, ...(r.gs ? { gs: 1 } : {}), ...(r.mv ? { mv: 1 } : {}), ...(r.star ? { star: 1 } : {}), ...(+r.ots ? { ots: +r.ots } : {}) });
+  th: String(r.thumb || '').length < 400000 ? r.thumb || '' : '', m: r.m, ...(r.gs ? { gs: 1 } : {}), ...(r.mv ? { mv: 1 } : {}), ...(r.star ? { star: 1 } : {}), ...(r.cam ? { cam: 1 } : {}), ...(r.fav ? { fav: 1 } : {}), ...(+r.ots ? { ots: +r.ots } : {}) });
 async function cloudVids(local, live) {
   const R = { up: 0, down: 0, wait: 0, big: 0 }, uid = cloudUser.uid;
   const readIdx = async () => { try { const o = JSON.parse(await cGet('x/vidx') || '{}'); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch { return {}; } };
@@ -6936,7 +6958,7 @@ async function cloudVids(local, live) {
     if (have && (have.blob || have.t === t)) continue;
     try { const m = JSON.parse(await cGet(`vid/${pid}`) || 'null'); if (!m || !/^u\//.test(String(m.p || ''))) continue;
       await photoPut({ id: pid, t, ts: +m.ts || 0, lat: num(m.lat), lng: num(m.lng), v: 1, dur: +m.dur || 0, z: +m.z || 0, vt: String(m.vt || 'video/mp4'), _vs: String(m.p),
-        thumb: /^data:image\//.test(m.th || '') ? m.th : '', ...(m.gs ? { gs: 1 } : {}), ...(m.mv ? { mv: 1 } : {}), ...(m.star ? { star: 1 } : {}), ...(+m.ots ? { ots: +m.ots } : {}), m: typeof m.m === 'string' ? m.m.slice(0, 80) : undefined });
+        thumb: /^data:image\//.test(m.th || '') ? m.th : '', ...(m.gs ? { gs: 1 } : {}), ...(m.mv ? { mv: 1 } : {}), ...(m.star ? { star: 1 } : {}), ...(m.cam ? { cam: 1 } : {}), ...(m.fav ? { fav: 1 } : {}), ...(+m.ots ? { ots: +m.ots } : {}), m: typeof m.m === 'string' ? m.m.slice(0, 80) : undefined });
       sent[pid] = String(m.p); if (!have) R.down++; mineV.delete(pid); } catch {}
   }
   // 올리기: 파일을 가진 기기만. 이미 올린 것(sent)은 다시 올리지 않고 목록만 맞춰요(다른 날로 옮김·목록에서 빠짐·문서 쓰기 실패)
@@ -7024,7 +7046,7 @@ async function cloudSync(quiet) {
       for (const pid of Array.isArray(d.ph) ? d.ph : []) {
         if (havePh.has(pid) || phIsGone(pid)) continue;
         try { const s = await cGet(`ph/${pid}`); if (!s) continue; const ph = JSON.parse(s); if (typeof ph.blob !== 'string' || !ph.blob.startsWith('data:image/')) continue;
-          await photoPut({ id: pid, t: id, ts: +ph.ts || 0, lat: num(ph.lat), lng: num(ph.lng), ...(ph.gs ? { gs: 1 } : {}), ...(ph.mv ? { mv: 1 } : {}), ...(ph.star ? { star: 1 } : {}), ...(+ph.ots ? { ots: +ph.ots } : {}), m: typeof ph.m === 'string' ? ph.m.slice(0, 80) : undefined, thumb: String(ph.thumb || ''), blob: await (await fetch(ph.blob)).blob() });
+          await photoPut({ id: pid, t: id, ts: +ph.ts || 0, lat: num(ph.lat), lng: num(ph.lng), ...(ph.gs ? { gs: 1 } : {}), ...(ph.mv ? { mv: 1 } : {}), ...(ph.star ? { star: 1 } : {}), ...(ph.cam ? { cam: 1 } : {}), ...(ph.fav ? { fav: 1 } : {}), ...(+ph.ots ? { ots: +ph.ots } : {}), m: typeof ph.m === 'string' ? ph.m.slice(0, 80) : undefined, thumb: String(ph.thumb || ''), blob: await (await fetch(ph.blob)).blob() });
           phSent[pid] = 1; phDown++; cloudProgSet(`맞추는 중… 받는 중 ${k}/${remote.size} · 사진 ${phDown}장`); } catch {}
       }
       sig[id] = d.sig; local.add(id); down++;
@@ -7042,7 +7064,7 @@ async function cloudSync(quiet) {
       if (rPh.some(pid => !phIds.includes(pid) && !phIsGone(pid))) { bad++; why = why || '사진을 다 받지 못한 기록은 올리지 않았어요(클라우드 사진을 지키려고)'; continue; }   // 판 -412: 사진 목록이 까닭 없이 줄었으면 덮어쓰지 않음
       for (const ph of phs) { if (phSent[ph.id]) continue;
         cloudProgSet(`맞추는 중… ${n}/${total} · 사진 ${phUp + 1}장째`);
-        try { await cPut(`ph/${ph.id}`, JSON.stringify({ t: id, ts: ph.ts, lat: ph.lat, lng: ph.lng, ...(ph.gs ? { gs: 1 } : {}), ...(ph.mv ? { mv: 1 } : {}), ...(ph.star ? { star: 1 } : {}), ...(+ph.ots ? { ots: +ph.ots } : {}), m: ph.m, thumb: ph.thumb, blob: await blobUrl(ph.blob) })); phSent[ph.id] = 1; phUp++; } catch {} }
+        try { await cPut(`ph/${ph.id}`, JSON.stringify({ t: id, ts: ph.ts, lat: ph.lat, lng: ph.lng, ...(ph.gs ? { gs: 1 } : {}), ...(ph.mv ? { mv: 1 } : {}), ...(ph.star ? { star: 1 } : {}), ...(ph.cam ? { cam: 1 } : {}), ...(ph.fav ? { fav: 1 } : {}), ...(+ph.ots ? { ots: +ph.ots } : {}), m: ph.m, thumb: ph.thumb, blob: await blobUrl(ph.blob) })); phSent[ph.id] = 1; phUp++; } catch {} }
       // 기록 하나가 안 올라가도(너무 크거나 잠깐 끊김) 나머지는 계속해요
       try { await cPut(`recs/${id}`, JSON.stringify({ ls: pack, ph: phIds, sig: s, kv: MD_KEYS })); sig[id] = s; cSig[id] = s; inCloud0.add(id); up++; } catch (e) { bad++; why = why || String(e && e.message || e); }
       ls.set('cloudSig', sig); ls.set('cloudPh', phSent);
@@ -13782,7 +13804,7 @@ async function photoBook(t, plan) {
       const W = Math.max(240, Math.min(book.clientWidth || innerWidth, 760) - 32), HP = Math.max(300, (book.clientHeight || innerHeight) - pbwChrome()), GAP = 8;
       const arOf = r => { const f = r.rec ? PHR.get(r.rec.id) : null; return f && f.ar ? Math.max(0.45, Math.min(2.4, f.ar)) : (r.v ? 16 / 9 : 4 / 3); };
       const solo = r => r.m || (r.rec && r.rec.star) || r.v;
-      const score = r => (r === cover ? 10 : 0) + (r.rec && r.rec.star ? 5 : 0) + fSc(fOf(r));
+      const score = r => (r === cover ? 10 : 0) + (r.rec && r.rec.star ? 5 : 0) + (r.rec && r.rec.fav ? 3 : 0) + fSc(fOf(r));   // 판 -573 사진첩 즐겨찾기도
       const nmOf = r => r._g && /[가-힣]/.test(r._g.n || '') && !(r._g.src === 'rev' && !/(?:시|군|구|읍|면)$/.test(r._g.n)) ? r._g.n : '';   // 가게 이름(진데·돈키호테)은 쪽 제목에 안 씀
       const fitBox = (a, mw, mh) => { let w = mw, h = w / a; if (h > mh) { h = mh; w = h * a; } return [Math.round(w), Math.round(h)]; };
       const capFor0 = capFor;
@@ -19065,7 +19087,7 @@ function backupLs(ids) {
   return out;
 }
 const backupPh = async ph => !ph.blob ? { skip: 1 } : ph.v && ph.blob.size > 60 * 1048576 ? null   // 판 -540: 파일 없이 클라우드에만 있는 동영상은 백업 파일에 안 넣어요(클라우드에 있음)   // 60MB 넘는 동영상은 백업 파일에서 빼요(파일이 너무 커져서)
-  : ({ id: ph.id, t: ph.t, ts: ph.ts, lat: ph.lat, lng: ph.lng, ...(ph.gs ? { gs: 1 } : {}), ...(ph.mv ? { mv: 1 } : {}), ...(ph.star ? { star: 1 } : {}), ...(+ph.ots ? { ots: +ph.ots } : {}), m: ph.m, thumb: ph.thumb, blob: await blobUrl(ph.blob), ...(ph.v ? { v: 1, dur: ph.dur || 0 } : {}) });
+  : ({ id: ph.id, t: ph.t, ts: ph.ts, lat: ph.lat, lng: ph.lng, ...(ph.gs ? { gs: 1 } : {}), ...(ph.mv ? { mv: 1 } : {}), ...(ph.star ? { star: 1 } : {}), ...(ph.cam ? { cam: 1 } : {}), ...(ph.fav ? { fav: 1 } : {}), ...(+ph.ots ? { ots: +ph.ots } : {}), m: ph.m, thumb: ph.thumb, blob: await blobUrl(ph.blob), ...(ph.v ? { v: 1, dur: ph.dur || 0 } : {}) });
 async function backupMake() {
   const ids = backupIds();
   const data = { app: 'mapdiary', v: 1, at: Date.now(), ls: backupLs(ids), photos: [] };
@@ -19748,7 +19770,7 @@ async function vidAuto(days, key) {
   if (GV || !window.mdNativePhotos || !days || !days.length || !key) return null;
   if (vidAuto.busy) return null; vidAuto.busy = true;
   try {
-    let ph = null; try { ph = await phAutoDay(days, key); } catch {}   // 판 -573 여행 날 사진도 하루 전체
+    let ph = null; try { ph = await phAutoDay(days, key); } catch {}   // 판 -574 여행 날 사진도 하루 전체
     const S = ls.get('vidScan', {}) || {}; if (S[key] && Date.now() - S[key] < 7 * 864e5) return ph;
     const rg = phPickRange(days); if (!rg) return ph;
     let r; try { r = await galRange(rg[0], rg[1]); } catch { return null; }
@@ -19767,7 +19789,7 @@ async function vidAuto(days, key) {
     return { n: ids.length, big: r.bigVid || 0, ...(ph || {}) };
   } finally { vidAuto.busy = false; }
 }
-// 판 -573 (사용자 오사카 1일차 '지금 보이는 사진 이후로 더 많은데 안보임' → '네' · '당연한걸 왜 물어보는지'): 저절로 넣는 사진이 기록이 켜져 있던 시간뿐이라
+// 판 -574 (사용자 오사카 1일차 '지금 보이는 사진 이후로 더 많은데 안보임' → '네' · '당연한걸 왜 물어보는지'): 저절로 넣는 사진이 기록이 켜져 있던 시간뿐이라
 //   기록이 저녁에 끊긴 날은 그 뒤 사진이 여행에 안 들어갔음(동영상은 판 -505부터 하루 전체) → 여행(여행·캠핑·백패킹 기록, 여행 묶음)이면 사진도 그날 하루 전체(현지 0~24시)를
 //   묻지 않고 넣고 맨 위 한 줄 '사진 n장을 넣었어요 · 빼기'(빼면 묘비라 다시 안 들어옴). 집 15km 안에서 찍은 사진은 안 넣음(떠나는 날 아침·돌아온 날 저녁 집 사진),
 //   위치 없는 사진은 그날 기록 시간 ±3시간 안만. 지운 사진·이미 있는 사진(±3초·사진첩 원래 시각)은 안 넣음. 끝난 여행은 한 번, 열흘 안 여행은 6시간마다
@@ -19819,7 +19841,91 @@ async function phAutoDay(days, key) {
     return { pn: ids.length };
   } finally { GAL_LOCK.on = 0; }
 }
-var GAL_LOCK = { on: 0 };   // 판 -573: 사진첩 사진 넣기 둘(그 시간 사진 넣기·여행 날 하루 전체)이 같이 돌지 않게
+var GAL_LOCK = { on: 0 };   // 판 -574: 사진첩 사진 넣기 둘(그 시간 사진 넣기·여행 날 하루 전체)이 같이 돌지 않게
+// ---------- 판 -573 📷 사진첩과 맞추기 (사용자 '핸드폰에서 사진 정리ㅡ삭제, 편집, 등등ㅡ 했는데. 여기에 반영하려면?' → '여행후에, 사진 정리하게되는데...그걸 반영할지 어떻게 할지 고민되네' → 추천 '네') ----------
+//   MPD는 사진첩 사진의 사본(1280px)을 따로 둬서 사진첩에서 지우거나 편집해도 그대로였어요. 여행·기록을 열면(12시간에 한 번) 그 여행 날들 사진첩과 맞대 봐요:
+//   ① 편집한 사진(사진첩 고친 때가 찍은 때보다 1시간 넘게 뒤, 새 앱 gm)은 묻지 않고 새 모습으로 바꾸고 예전 모습은 되돌리기용(mpdTrip kv 'gsUndo:{여행}')
+//   ② 사진첩에서 몇 장 지웠으면 맨 위 한 줄 '사진첩에서 지운 사진 n장 · 보기' → 미리 보고 누를 때만 빼기(빼도 되돌리기)
+//   ③ 절반 넘게 사라졌으면 정리가 아니라 휴대폰 용량 비우기로 보고 묻지 않고 그대로 둠(알림만) ④ 사진첩 즐겨찾기(fav)는 대표 사진·포토북 큰 사진 고를 때 먼저
+//   '일부 사진만 허락'(안드로이드 14)·3000장 넘는 날은 맞대 보지 않아요(빠진 걸 지운 걸로 잘못 볼까 봐). MPD로 찍은 사진(cam)은 사진첩에 없으니 빼요
+async function galSync(days, key, force) {
+  if (GV || !window.mdNativePhotos || !days || !days.length || !key || galSync.busy) return null;
+  const S = ls.get('gsAt', {}) || {}; if (!force && S[key] && Date.now() - S[key] < 12 * 36e5) return ls.get('gsRes:' + key, null);
+  galSync.busy = true;
+  try {
+    const rg = phPickRange(days); if (!rg) return null;
+    let r; try { r = await galRange(rg[0], rg[1]); } catch { return null; }
+    if (!r || r.part || r.cap) return null;
+    S[key] = Date.now(); { const ks = Object.keys(S); if (ks.length > 300) ks.sort((a, b) => S[a] - S[b]).slice(0, ks.length - 300).forEach(k => delete S[k]); } ls.set('gsAt', S);
+    const G = (r.items || []).filter(x => x && x.uri), mine = [];
+    for (const d of days) try { (await photoList(d)).forEach(p => { if (!p.cam && +p.ts > 0) mine.push(p); }); } catch {}
+    if (!mine.length) return null;
+    const keep = ls.get('gsKeep', {}) || {}, gone = [], edit = [], fav = [];
+    for (const p of mine) { const v = !!isVid(p), k0 = +p.ots > 0 ? +p.ots : +p.ts, M = G.filter(x => !!x.v === v && Math.abs(x.ts - k0) < 3000);
+      if (!M.length) { gone.push(p.id); continue; }
+      if (!r.gm || v) continue;
+      const f = M.some(q => q.fav) ? 1 : 0; if (f !== (p.fav ? 1 : 0)) fav.push([p.id, f]);
+      const x = M.reduce((a, b) => (+b.mod || 0) > (+a.mod || 0) ? b : a);
+      if (+x.mod && x.mod - x.ts > 36e5 && x.mod > (+p.gm || 0) + 1000 && !keep[p.id]) edit.push([p.id, x]); }
+    for (const [id, f] of fav) { const o = await phGet(id); if (!o) continue; if (f) o.fav = 1; else delete o.fav; try { await photoPut(o); } catch {} }
+    const ed = [];
+    for (const [id, x] of edit.slice(0, 60)) try {
+      const b = await galSmall(x.uri, 1280); if (!b) continue; const bmp = await imgDecode(b, 1280), big = imgCanvas(bmp, 1280); try { bmp.close && bmp.close(); } catch {}
+      const blob = await new Promise(z => big.toBlob(z, 'image/jpeg', 0.82)); if (!blob) continue; const o = await phGet(id); if (!o) continue;
+      ed.push({ id, blob: o.blob, thumb: o.thumb, gm: o.gm || 0 }); await photoPut(Object.assign({}, o, { blob, thumb: imgCanvas(big, 160).toDataURL('image/jpeg', 0.7), gm: x.mod })); } catch {}
+    if (ed.length) { const U = (await trGet('gsUndo:' + key)) || {}; U.ed = (U.ed || []).concat(ed).slice(-200); await trSet('gsUndo:' + key, U); }
+    const many = gone.length === mine.length || gone.length > mine.length * 0.5;
+    const prev = ls.get('gsRes:' + key, null) || {};
+    const res = { at: Date.now(), n: mine.length, gone, many: many ? 1 : 0, ed: ed.length ? ed.map(e => e.id) : (prev.ed || []), edAt: ed.length ? Date.now() : prev.edAt || 0, edSeen: ed.length ? 0 : prev.edSeen || 0 };
+    ls.set('gsRes:' + key, res);
+    if ((ed.length || fav.length) && !MD_TOUCHED) dispatchEvent(new Event('photo-changed'));
+    return res;
+  } finally { galSync.busy = false; }
+}
+async function galSyncLine(days, key, mount) {
+  if (GV || !mount || !key || !window.mdNativePhotos) return;
+  let R = null; try { R = await galSync(days, key); } catch {}
+  if (!R || !mount.isConnected) return;
+  const row = (txt, btn, onx) => { const r0 = el('div', { class: 'js-line' }, el('span', { text: txt }), btn,
+    el('button', { type: 'button', class: 'x', 'aria-label': '이 안내 숨기기', text: '✕', onclick: () => { onx && onx(); r0.remove(); } })); mount.after(r0); return r0; };
+  // ① 편집한 사진을 바꿨으면 알리고 되돌리기
+  if (R.ed && R.ed.length && !R.edSeen && Date.now() - (R.edAt || 0) < 3 * 864e5) {
+    const r0 = row(`사진첩에서 편집한 사진 ${R.ed.length}장을 새 모습으로 바꿨어요`, el('button', { type: 'button', class: 'a', text: '되돌리기', onclick: async () => {
+      const U = (await trGet('gsUndo:' + key)) || {}, keep = ls.get('gsKeep', {}) || {}; let n = 0, want = new Set(R.ed);
+      for (const e of (U.ed || []).filter(e => want.has(e.id))) { const o = await phGet(e.id); if (!o) continue; try { await photoPut(Object.assign({}, o, { blob: e.blob, thumb: e.thumb, gm: e.gm })); keep[e.id] = 1; n++; } catch {} }
+      ls.set('gsKeep', keep); ls.set('gsRes:' + key, { ...R, edSeen: 1 }); dispatchEvent(new Event('photo-changed'));
+      if (n < want.size) failSheet('예전 모습으로 다 되돌리지 못했어요', `${want.size}장 중 ${want.size - n}장은 예전 모습이 남아 있지 않아요`, ['사진을 크게 열어 직접 지우고 다시 넣어 주세요', '그래도 안 되면 알려 주세요(오류 기록은 저절로 보내요)']);
+      else { r0.replaceChildren(el('span', { text: '예전 모습으로 되돌렸어요 · 다시 바꾸지 않아요' })); setTimeout(() => r0.remove(), 4000); } } }), () => ls.set('gsRes:' + key, { ...R, edSeen: 1 })); }
+  // ② ③ 사진첩에서 지운 사진
+  const no = new Set(ls.get('gsNo:' + key, []) || []), have = new Map(); for (const d of days) try { (await photoList(d)).forEach(p => have.set(p.id, p)); } catch {}
+  const gone = (R.gone || []).filter(id => have.has(id) && !no.has(id)).map(id => have.get(id)); if (!gone.length || !mount.isConnected) return;
+  if (R.many) { if (!ls.get('gsMany:' + key, null)) row('사진첩에서 이 여행 사진을 많이 지웠어요 · MPD엔 그대로 남아 있어요', null, () => ls.set('gsMany:' + key, 1)); return; }
+  const r1 = row(`사진첩에서 지운 사진 ${gone.length}장이 여기엔 남아 있어요`, el('button', { type: 'button', class: 'a', text: '보기', onclick: () => galGoneSheet(gone, key, r1) }), () => ls.set('gsNo:' + key, [...no, ...gone.map(p => p.id)].slice(-2000)));
+}
+function galGoneSheet(gone, key, line) {
+  const out = new Set(gone.map(p => p.id)), sb = el('div', { class: 'sheet-bg', onclick: e => { if (e.target === sb) sb.remove(); } });
+  const btn = el('button', { type: 'button', class: 'btn primary full' }), paint = () => { btn.textContent = out.size ? `${out.size}장 빼기` : '닫기'; };
+  const grid = el('div', { class: 'gs-grid' }, ...gone.map(p => { const c = el('button', { type: 'button', class: 'gs-c on', 'aria-label': '이 사진 빼기·두기' },
+      el('img', { src: p.thumb || '', alt: '' }), isVid(p) ? el('span', { class: 'gs-v', text: '▶' }) : null, el('i', { text: '✓' }));
+    c.onclick = () => { if (out.has(p.id)) out.delete(p.id); else out.add(p.id); c.classList.toggle('on', out.has(p.id)); paint(); }; return c; }));
+  btn.onclick = async () => { if (!out.size) { sb.remove(); return; } btn.disabled = true;
+    const L = gone.filter(p => out.has(p.id)), U = (await trGet('gsUndo:' + key)) || {}, recs = []; for (const p of L) { const o = await phGet(p.id); if (o) recs.push(o); }
+    U.gone = (U.gone || []).concat(recs).slice(-500); await trSet('gsUndo:' + key, U);
+    let n = 0; for (const o of recs) try { await photoDel(o.id); n++; } catch {}
+    const no = ls.get('gsNo:' + key, []) || []; ls.set('gsNo:' + key, [...no, ...gone.map(p => p.id)].slice(-2000));
+    sb.remove(); dispatchEvent(new Event('photo-changed'));
+    if (n < L.length) failSheet('사진을 다 빼지 못했어요', `${L.length}장 중 ${L.length - n}장을 못 뺐어요`, ['사진을 크게 열어 🗑로 빼 주세요', '그래도 안 되면 알려 주세요(오류 기록은 저절로 보내요)']);
+    if (line && line.isConnected) line.replaceChildren(el('span', { text: `${n}장을 뺐어요` }), el('button', { type: 'button', class: 'a', text: '되돌리기', onclick: async () => {
+      const ids = new Set(recs.map(o => o.id)), ts = phGoneTsAll(); let m = 0;
+      for (const o of recs) { delete ts[String(o.id)]; try { await photoPut(Object.assign({}, o, { id: rid(10) })); m++; } catch {} }   // 지운 번호는 묘비라 새 번호로 되살려요
+      ls.set('phGoneTs', ts); const U2 = (await trGet('gsUndo:' + key)) || {}; U2.gone = (U2.gone || []).filter(o => !ids.has(o.id)); await trSet('gsUndo:' + key, U2);
+      dispatchEvent(new Event('photo-changed')); line.replaceChildren(el('span', { text: `${m}장을 되살렸어요` })); setTimeout(() => line.remove(), 4000); } })); };
+  paint();
+  sb.append(el('div', { class: 'sheet', role: 'dialog', 'aria-label': '사진첩에서 지운 사진' }, el('h2', { text: '사진첩에서 지운 사진' }),
+    el('p', { class: 'sub', style: 'margin:0 0 10px', text: '휴대폰 사진첩엔 없고 이 여행엔 남아 있는 사진이에요. 남길 사진은 눌러서 ✓를 빼세요.' }), grid, btn,
+    el('button', { type: 'button', class: 'btn line full', style: 'margin-top:8px', text: '모두 그대로 두기', onclick: () => { const no = ls.get('gsNo:' + key, []) || []; ls.set('gsNo:' + key, [...no, ...gone.map(p => p.id)].slice(-2000)); sb.remove(); if (line) line.remove(); } })));
+  document.body.append(sb);
+}
 async function vidLine(days, key, mount) {
   if (GV || !mount || !key) return;
   let R = null; try { R = await vidAuto(days, key); } catch {}
@@ -19827,7 +19933,7 @@ async function vidLine(days, key, mount) {
   const A = ls.get('vidAdded:' + key, null), row = (txt, btn) => { const r0 = el('div', { class: 'js-line' }, el('span', { text: txt }), btn,
     el('button', { type: 'button', class: 'x', 'aria-label': '이 안내 숨기기', text: '✕', onclick: () => { if (A) ls.set('vidAdded:' + key, { ...A, seen: 1 }); else ls.set('vidOldNo', 1); r0.remove(); } })); mount.after(r0); return r0; };
   if (A && A.ids && A.ids.length && !A.seen && Date.now() - A.at < 3 * 864e5) {
-    const nP = Math.min(A.ph || 0, A.ids.length), nV = A.ids.length - nP, what = nP && nV ? `사진 ${nP}장·동영상 ${nV}개` : nP ? `사진 ${nP}장` : `동영상 ${nV}개`;   // 판 -573 사진도
+    const nP = Math.min(A.ph || 0, A.ids.length), nV = A.ids.length - nP, what = nP && nV ? `사진 ${nP}장·동영상 ${nV}개` : nP ? `사진 ${nP}장` : `동영상 ${nV}개`;   // 판 -574 사진도
     const r0 = row(`사진첩 ${what}${nV ? '를' : '을'} 이 여행에 넣었어요${R && R.big ? ` · 너무 큰 동영상 ${R.big}개는 뺐어요` : ''}`,
       el('button', { type: 'button', class: 'a', text: '빼기', onclick: async () => { let n = 0; for (const [id] of A.ids) try { await photoDel(id); n++; } catch {}
         ls.set('vidAdded:' + key, { ...A, seen: 1, out: 1 }); dispatchEvent(new Event('photo-changed'));
@@ -19839,7 +19945,7 @@ async function vidLine(days, key, mount) {
 async function galleryOffer(days, manual) {
   const G = window.mdNativePhotos; if (!G) return;
   if (GAL_LOCK.on) return manual ? await galleryOffer0(days, manual) : undefined; GAL_LOCK.on = 1; try { return await galleryOffer0(days, manual); } finally { GAL_LOCK.on = 0; } }
-async function galleryOffer0(days, manual) {   // 판 -573: 여행 날 하루 전체 넣기와 같이 돌지 않게(잠금)
+async function galleryOffer0(days, manual) {   // 판 -574: 여행 날 하루 전체 넣기와 같이 돌지 않게(잠금)
   const G = window.mdNativePhotos;
   const found = [];
   for (const d of days) {
@@ -19968,7 +20074,7 @@ async function backupLoad(file) {
   for (const ph of Array.isArray(data.photos) ? data.photos : []) {
     try { if (!ph || typeof ph.blob !== 'string' || !/^data:(image|video)\//.test(ph.blob) || phIsGone(ph.id)) continue;
       const vid = ph.blob.startsWith('data:video/');
-      await photoPut({ id: String(ph.id), t: String(ph.t), ts: +ph.ts || 0, lat: num(ph.lat), lng: num(ph.lng), ...(ph.gs ? { gs: 1 } : {}), ...(ph.mv ? { mv: 1 } : {}), ...(ph.star ? { star: 1 } : {}), ...(+ph.ots ? { ots: +ph.ots } : {}), m: typeof ph.m === 'string' ? ph.m.slice(0, 80) : undefined, thumb: String(ph.thumb || ''), blob: await (await fetch(ph.blob)).blob(), ...(vid ? { v: 1, dur: +ph.dur || 0 } : {}) }); nPh++; } catch {}
+      await photoPut({ id: String(ph.id), t: String(ph.t), ts: +ph.ts || 0, lat: num(ph.lat), lng: num(ph.lng), ...(ph.gs ? { gs: 1 } : {}), ...(ph.mv ? { mv: 1 } : {}), ...(ph.star ? { star: 1 } : {}), ...(ph.cam ? { cam: 1 } : {}), ...(ph.fav ? { fav: 1 } : {}), ...(+ph.ots ? { ots: +ph.ots } : {}), m: typeof ph.m === 'string' ? ph.m.slice(0, 80) : undefined, thumb: String(ph.thumb || ''), blob: await (await fetch(ph.blob)).blob(), ...(vid ? { v: 1, dur: +ph.dur || 0 } : {}) }); nPh++; } catch {}
   }
   toastLater(`백업을 불러왔어요 · 새 기록 ${nRec}개, 사진·동영상 ${nPh}개`); location.reload();
 }
@@ -20027,7 +20133,7 @@ async function syncPull() {
         try { if (!ph || String(ph.t) !== it.id || typeof ph.blob !== 'string' || !/^data:(image|video)\//.test(ph.blob) || phIsGone(ph.id)) continue;
           phIds.push(String(ph.id)); if (same && have.has(String(ph.id))) continue;
           const vid = ph.blob.startsWith('data:video/');
-          await photoPut({ id: String(ph.id), t: it.id, ts: +ph.ts || 0, lat: num(ph.lat), lng: num(ph.lng), ...(ph.gs ? { gs: 1 } : {}), ...(ph.mv ? { mv: 1 } : {}), ...(ph.star ? { star: 1 } : {}), ...(+ph.ots ? { ots: +ph.ots } : {}), m: typeof ph.m === 'string' ? ph.m.slice(0, 80) : undefined, thumb: String(ph.thumb || ''), blob: await (await fetch(ph.blob)).blob(), ...(vid ? { v: 1, dur: +ph.dur || 0 } : {}) });
+          await photoPut({ id: String(ph.id), t: it.id, ts: +ph.ts || 0, lat: num(ph.lat), lng: num(ph.lng), ...(ph.gs ? { gs: 1 } : {}), ...(ph.mv ? { mv: 1 } : {}), ...(ph.star ? { star: 1 } : {}), ...(ph.cam ? { cam: 1 } : {}), ...(ph.fav ? { fav: 1 } : {}), ...(+ph.ots ? { ots: +ph.ots } : {}), m: typeof ph.m === 'string' ? ph.m.slice(0, 80) : undefined, thumb: String(ph.thumb || ''), blob: await (await fetch(ph.blob)).blob(), ...(vid ? { v: 1, dur: +ph.dur || 0 } : {}) });
           if (!have.has(String(ph.id))) phNew++; } catch {}
       }
       const miss = await recVerify(it.id, want, phIds);
@@ -22186,13 +22292,14 @@ async function viewTripStory(x) {
     const n = (v, k) => el('div', {}, el('b', { text: v }), el('small', { text: k }));
     nums.replaceChildren(n(`${D.length ? D[D.length - 1].dn : 0}`, '일'), n(`${nPl}`, '곳'), n(`${phOnly().length}`, '사진'), n(km >= 1000 ? `${Math.round(km / 1000).toLocaleString()}` : fmtDist(km), km >= 1000 ? 'km' : '거리'));
   };
+  await coverPrep(aid, phOnly());   // 판 -573 대표 사진을 사진을 보고 고르게 처음 한 번만 잠깐(1.5초까지) 기다림
   paintTop();
   const acts = GV ? el('a', { class: 'btn line full', href: './', text: '나도 MPD로 다닌 길과 사진 남기기' })
     : el('div', { class: 'ts-acts' }, isLive ? null : el('a', { class: 'p', href: './?film=1&t=' + encodeURIComponent(aid) }, '▶ 여행 영상'),
       el('button', { type: 'button', onclick: () => openBrag(Object.assign({}, info), aid, 0, false) }, '보내기'));
   app.replaceChildren(el('div', { class: 'stack ts-page' }, bar, top,
     el('div', { class: 'ts-mapw' }, mapEl), body, (() => { try { return mateSection(aid); } catch { return null; } })(), acts));   /* 판 -528 일행 사진(판 -400)도 이 화면에 */   // 판 -528 (사용자 예전 여행 화면 캡처 '이 화면이 필요한가?' → '그게 알기도 어려워'): 같은 여행을 보여 주는 두 번째 화면(틀린 '걸은 거리'·주소 이름·한반도 전체 지도)으로 가는 줄은 뺌
-  { const jl = jsLine(aid); if (jl) top.after(jl); else sdLine(aid, top); if (!isLive) { edgeLine(aid, top); tsFixLine(aid, top); } vidLine((a.days || []).length ? a.days : [aid], aid, top); }   // 판 -465 · 판 -473 앞뒤 날 · 판 -476 받은 사진 차례
+  { const jl = jsLine(aid); if (jl) top.after(jl); else sdLine(aid, top); if (!isLive) { edgeLine(aid, top); tsFixLine(aid, top); } vidLine((a.days || []).length ? a.days : [aid], aid, top); galSyncLine((a.days || []).length ? a.days : [aid], aid, top); }   // 판 -465 · 판 -473 앞뒤 날 · 판 -476 받은 사진 차례
   // 지도: 모든 날 길(걷기·차·비행 색) + 그곳 사진 동그라미(사진 없는 곳은 작은 점). 맞춤은 사진 있는 곳 먼저(비행으로 간 출발지는 빼고)
   // 판 -477 한 곳 큰 사진: 고른 대표 → ★ → phBest(사진을 보고) → 첫 장
   const spBig = s => { const im = s.ph.filter(p => !isVid(p)).length ? s.ph.filter(p => !isVid(p)) : s.ph, cid = coverId(aid, phOnly()); return im.find(p => p.id === cid) || im.find(p => p.star) || phBest(im) || im[0]; };
@@ -22556,7 +22663,7 @@ async function viewMyOne(t) {
       return el('details', { class: 'card vw-det' }, el('summary', { text: '시계 분석 · 달리기 자세' }), wa, fc); })(),
     live ? el('a', { class: 'btn primary full big', href: './?walk=1', text: '기록 화면으로 가기' }) : null,
     GV ? el('a', { class: 'btn line full', href: './', style: 'margin-top:8px', text: '나도 MPD로 다닌 길과 사진 남기기' }) : null)));
-  { const vb = app.querySelector('.vw-bar'), jl = !GV && jsLine(t); if (vb && jl) vb.after(jl); else if (vb && !GV) sdLine(t, vb); if (vb && !live && !jl) { edgeLine(t, vb); tsFixLine(t, vb); carLine(t, vb); } if (vb && !GV) { const al = ls.get('walkAlbum:' + t, null), A = al && albumGet(al); vidLine(A && A.days && A.days.length ? A.days : [t], A ? al : t, vb); } }   // 판 -465 · 판 -473 앞뒤 날 · 판 -476 받은 사진 차례
+  { const vb = app.querySelector('.vw-bar'), jl = !GV && jsLine(t); if (vb && jl) vb.after(jl); else if (vb && !GV) sdLine(t, vb); if (vb && !live && !jl) { edgeLine(t, vb); tsFixLine(t, vb); carLine(t, vb); } if (vb && !GV) { const al = ls.get('walkAlbum:' + t, null), A = al && albumGet(al); vidLine(A && A.days && A.days.length ? A.days : [t], A ? al : t, vb); galSyncLine(A && A.days && A.days.length ? A.days : [t], A ? al : t, vb); } }   // 판 -465 · 판 -473 앞뒤 날 · 판 -476 받은 사진 차례
   if (!GV && new URLSearchParams(location.search).get('bind') === '1') { try { history.replaceState(history.state, '', location.href.replace(/&bind=1/, '')); } catch {} setTimeout(() => bindOpen(t), 400); }   // 판 -483 찾은 여행 카드에서 왔을 때
   setTimeout(async () => {
     const m = routeMap(mapEl, tr.map(q => [q[0], q[1]]), null, trackModes(tr, M.car), spots); addFullBtn(m, mapEl);
@@ -24108,7 +24215,7 @@ function cStoryStrip(hero) {
         const c = Object.assign({}, r, { t: aid, name: a.name || r.name, ph: (r.ph || []).slice(), walk: 0, tr: trackLoad(aid) }); seen.set(aid, c); out.push(c); }
       recs = out.slice(0, 12);
       // 판 -422 (사용자 첫 화면 캡처 '장가계대표사진이 저거냐?'): 여행 카드 사진은 가장 최근 날의 사진이 아니라 여행 화면 맨 위와 같은 여행 대표 사진(coverId(여행))
-      for (const c of recs) if (albumGet(c.t)) try { const all = (await photoImgs(c.t)).filter(p => !isVid(p)), fid = coverId(c.t, all), cv = fid && all.find(p => p.id === fid); if (cv) c.first = cv; } catch {} }
+      for (const c of recs) if (albumGet(c.t)) try { const all = (await photoImgs(c.t)).filter(p => !isVid(p)); await coverPrep(c.t, all); const fid = coverId(c.t, all), cv = fid && all.find(p => p.id === fid); if (cv) c.first = cv; } catch {} }
     const row = el('div', { class: 'c-strip', role: 'list' });
     recs.forEach(r => { const p = r.first, d = new Date(r.a);
       const it = el('a', { class: 'c-st', role: 'listitem', href: `./?my=1&t=${encodeURIComponent(r.t)}`, 'data-t': r.t },
@@ -25996,6 +26103,7 @@ function viewWalk() {
     // 이 앱의 카메라로 찍은 사진은 원본 그대로 휴대폰(다운로드 폴더·갤러리)에도 남겨요 (카메라에 따라 사진첩에 안 남는 경우가 있어서)
     if ((inp === camIn || inp === vidIn) && ls.get('camSave', true) && !IN_KAKAO) files.forEach((f, k) => { const d = new Date(), pad = n => String(n).padStart(2, '0');
       savePhotoBlob(f, `MapDiary_${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}${k ? '_' + k : ''}.${photoExt(f)}`); });
+    if (inp === camIn || inp === vidIn) files.forEach(f => { try { f.mdCam = 1; } catch {} });   // 판 -573 MPD 카메라로 찍은 사진(사진첩 맞추기에서 빼요)
     toast(inp === vidIn ? '동영상을 넣는 중이에요…' : '사진을 넣는 중이에요…');
     const recs = await addPhotos(id, files, lastFix), n = recs.length, nv = recs.filter(isVid).length;
     toast(n ? `${n - nv ? `사진 ${n - nv}장` : ''}${n - nv && nv ? ' · ' : ''}${nv ? `동영상 ${nv}개` : ''}를 기록에 붙였어요` : '넣지 못했어요');
