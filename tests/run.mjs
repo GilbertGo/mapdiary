@@ -5536,7 +5536,7 @@ await test('사진첩과 맞추기: 편집한 동영상도 새 모습으로 · �
     const shot = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
     await __T.photoPut({ id: 'v4', t: id, ts: vts + 18e4, lat: 34.69, lng: 135.5, v: 1, dur: 4, blob: vb(7000), thumb: shot(64, 36).toDataURL('image/jpeg', .8) });   // 처음 맞대는데 돌리기만(크기 같음)
     set('walkCover:' + id, 'v1');
-    // 판 -596 사본으로 저장(찍은 시각이 원본 + 6초): v5는 사본이 아직 MPD에 없음, v6은 사본(v6c)이 이미 따로 들어와 있음
+    // 판 -597 사본으로 저장(찍은 시각이 원본 + 6초): v5는 사본이 아직 MPD에 없음, v6은 사본(v6c)이 이미 따로 들어와 있음
     await __T.photoPut({ id: 'v5', t: id, ts: vts + 24e4, lat: 34.69, lng: 135.5, v: 1, dur: 11, blob: vb(9000), thumb: '' });
     await __T.photoPut({ id: 'v6', t: id, ts: vts + 30e4, lat: 34.69, lng: 135.5, v: 1, dur: 11, blob: vb(11000), thumb: '', m: '기차 창밖', star: 1 });
     await __T.photoPut({ id: 'v6c', t: id, ts: vts + 30e4 + 6000, lat: 34.69, lng: 135.5, gs: 1, v: 1, dur: 5, blob: vb(6000), thumb: '' });
@@ -5570,7 +5570,7 @@ await test('사진첩과 맞추기: 편집한 동영상도 새 모습으로 · �
   });
   console.log(JSON.stringify(r));
   ok(r.ed0 === 0, '처음 맞댈 땐 크기가 같으면 아무것도 안 바꿔요: ' + r.ed0);
-  ok(r.span.v7, '원본 끝을 넘어가는 동영상은 사본으로 안 봐요(점검 1·2)'); ok(r.span.v5gone && JSON.stringify(r.span.n5) === '[246000]' && r.span.v6gone && JSON.stringify(r.span.v6c) === '["기차 창밖",1,true]' && r.span.tomb, '판 -596 사본으로 저장(시각이 다름): 사본으로 바꾸거나, 따로 들어온 사본만 남기고 메모·별표·자리를 옮기고 원본은 다시 안 들어와요: ' + JSON.stringify(r.span));
+  ok(r.span.v7, '원본 끝을 넘어가는 동영상은 사본으로 안 봐요(점검 1·2)'); ok(r.span.v5gone && JSON.stringify(r.span.n5) === '[246000]' && r.span.v6gone && JSON.stringify(r.span.v6c) === '["기차 창밖",1,true]' && r.span.tomb, '판 -597 사본으로 저장(시각이 다름): 사본으로 바꾸거나, 따로 들어온 사본만 남기고 메모·별표·자리를 옮기고 원본은 다시 안 들어와요: ' + JSON.stringify(r.span));
   ok(r.ed === 6 && r.edV === 6 && JSON.stringify(r.sz) === '[1400,2500,4000,4200,6000,7000,13000]' && r.turned, '돌린 동영상·사본으로 저장한 동영상·크기가 바뀐 동영상·처음 맞대는데 돌리기만 한 동영상을 새 모습으로 바꿔요: ' + JSON.stringify([r.ed, r.sz]));
   ok(r.n1.ts > 0 && r.n1.m === '기차' && r.n1.star === 1 && r.n1.gm, '시각·메모·별표는 그대로: ' + JSON.stringify(r.n1));
   ok(!r.old1 && r.coverNew && r.tsFree, '예전 것은 새 번호로 바뀌고(묘비), 대표 사진이 따라가고, 같은 시각이 막히지 않아요: ' + JSON.stringify([r.old1, r.coverNew, r.tsFree]));
