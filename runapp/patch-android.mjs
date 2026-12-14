@@ -273,7 +273,13 @@ public class MdAppPlugin extends Plugin {
         boolean loc = Build.VERSION.SDK_INT >= 24 && (Build.VERSION.SDK_INT < 29 || getPermissionState("mediaLoc") == PermissionState.GRANTED);
         JSArray items = new JSArray();
         Uri base = MediaStore.Images.Media.EXTERNAL_CONTENT_URI;
-        String[] proj = { MediaStore.Images.Media._ID, MediaStore.Images.Media.DATE_TAKEN, MediaStore.Images.Media.DISPLAY_NAME, MediaStore.Images.Media.BUCKET_DISPLAY_NAME, MediaStore.Images.Media.MIME_TYPE };
+        // 판 -573 사진첩과 맞추기: 고친 때(DATE_MODIFIED 초)·즐겨찾기(IS_FAVORITE, 안드로이드 11+)도 넘겨요. 고른 사진만 허락(안드로이드 14 '일부 사진')이면 part:true
+        boolean favOk = Build.VERSION.SDK_INT >= 30;
+        String[] proj = favOk ? new String[] { MediaStore.Images.Media._ID, MediaStore.Images.Media.DATE_TAKEN, MediaStore.Images.Media.DISPLAY_NAME, MediaStore.Images.Media.BUCKET_DISPLAY_NAME, MediaStore.Images.Media.MIME_TYPE, MediaStore.MediaColumns.DATE_MODIFIED, MediaStore.MediaColumns.IS_FAVORITE }
+            : new String[] { MediaStore.Images.Media._ID, MediaStore.Images.Media.DATE_TAKEN, MediaStore.Images.Media.DISPLAY_NAME, MediaStore.Images.Media.BUCKET_DISPLAY_NAME, MediaStore.Images.Media.MIME_TYPE, MediaStore.MediaColumns.DATE_MODIFIED };
+        boolean part = false;
+        if (Build.VERSION.SDK_INT >= 34) try { android.content.Context cx = getContext(); part = cx.checkSelfPermission(android.Manifest.permission.READ_MEDIA_IMAGES) != android.content.pm.PackageManager.PERMISSION_GRANTED
+            && cx.checkSelfPermission("android.permission.READ_MEDIA_VISUAL_USER_SELECTED") == android.content.pm.PackageManager.PERMISSION_GRANTED; } catch (Exception ignore) {}
         String sel = MediaStore.Images.Media.DATE_TAKEN + " >= ? AND " + MediaStore.Images.Media.DATE_TAKEN + " <= ?" + (only != null ? " AND " + MediaStore.Images.Media.BUCKET_DISPLAY_NAME + " = ?" : "");
         String[] args = only != null ? new String[] { String.valueOf(from), String.valueOf(to), only } : new String[] { String.valueOf(from), String.valueOf(to) };
         try (Cursor c = getContext().getContentResolver().query(base, proj, sel, args, MediaStore.Images.Media.DATE_TAKEN + " ASC")) {
@@ -283,6 +289,7 @@ public class MdAppPlugin extends Plugin {
                 Uri u = ContentUris.withAppendedId(base, c.getLong(0));
                 JSObject o = new JSObject();
                 o.put("uri", u.toString()); o.put("ts", c.getLong(1)); o.put("name", c.getString(2)); o.put("type", c.getString(4)); o.put("bucket", bucket == null ? "" : bucket);
+                o.put("mod", c.getLong(5) * 1000L); if (favOk && c.getInt(6) == 1) o.put("fav", 1);   // 판 -573
                 // 판 -476 (사용자 일본 여행 '공항이 마지막인게 분명한데 · 원인분석해봐' → 내려받은 사진): 사진 속 찍은 시각(EXIF)도 같이 넘겨요.
                 //   DATE_TAKEN은 찍은 시각이 빠진 사진(내려받은·받은 사진)이면 받은 때라서, 화면이 EXIF·GPS 시각으로 바로잡거나 '시각 없음'(ex만, dto 없음)을 알아요
                 if (Build.VERSION.SDK_INT >= 24) try (InputStream in = getContext().getContentResolver().openInputStream(loc && Build.VERSION.SDK_INT >= 29 ? MediaStore.setRequireOriginal(u) : u)) {
@@ -300,7 +307,7 @@ public class MdAppPlugin extends Plugin {
             java.util.ArrayList<JSObject> all = new java.util.ArrayList<>();
             for (int i = 0; i < items.length(); i++) try { all.add(JSObject.fromJSONObject(items.getJSONObject(i))); } catch (Exception ignore) {}
             Uri vb = MediaStore.Video.Media.EXTERNAL_CONTENT_URI; int nv = 0;
-            String[] vp = { MediaStore.Video.Media._ID, MediaStore.Video.Media.DATE_TAKEN, MediaStore.Video.Media.DISPLAY_NAME, MediaStore.Video.Media.BUCKET_DISPLAY_NAME, MediaStore.Video.Media.MIME_TYPE, MediaStore.Video.Media.DURATION, MediaStore.Video.Media.SIZE };
+            String[] vp = { MediaStore.Video.Media._ID, MediaStore.Video.Media.DATE_TAKEN, MediaStore.Video.Media.DISPLAY_NAME, MediaStore.Video.Media.BUCKET_DISPLAY_NAME, MediaStore.Video.Media.MIME_TYPE, MediaStore.Video.Media.DURATION, MediaStore.Video.Media.SIZE, MediaStore.MediaColumns.DATE_MODIFIED };
             String vs = MediaStore.Video.Media.DATE_TAKEN + " >= ? AND " + MediaStore.Video.Media.DATE_TAKEN + " <= ?" + (only != null ? " AND " + MediaStore.Video.Media.BUCKET_DISPLAY_NAME + " = ?" : "");
             try (Cursor c = getContext().getContentResolver().query(vb, vp, vs, args, MediaStore.Video.Media.DATE_TAKEN + " ASC")) {
                 while (c != null && c.moveToNext() && nv < 300) {
@@ -309,7 +316,7 @@ public class MdAppPlugin extends Plugin {
                     Uri u = ContentUris.withAppendedId(vb, c.getLong(0)); nv++;
                     JSObject o = new JSObject();
                     o.put("uri", u.toString()); o.put("ts", c.getLong(1)); o.put("name", c.getString(2)); o.put("type", c.getString(4)); o.put("bucket", bucket == null ? "" : bucket);
-                    o.put("v", 1); o.put("dur", c.getLong(5)); o.put("size", c.getLong(6));
+                    o.put("v", 1); o.put("dur", c.getLong(5)); o.put("size", c.getLong(6)); o.put("mod", c.getLong(7) * 1000L);
                     if (loc) { android.media.MediaMetadataRetriever mr = new android.media.MediaMetadataRetriever();
                         try { mr.setDataSource(getContext(), Build.VERSION.SDK_INT >= 29 ? MediaStore.setRequireOriginal(u) : u);
                             String l = mr.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_LOCATION);
@@ -322,7 +329,7 @@ public class MdAppPlugin extends Plugin {
             all.sort((x, y) -> Long.compare(x.optLong("ts"), y.optLong("ts")));
             items = new JSArray(); for (JSObject o : all) items.put(o);
         }
-        JSObject r = new JSObject(); r.put("items", items); r.put("loc", loc); r.put("vid", vidOk); call.resolve(r);
+        JSObject r = new JSObject(); r.put("items", items); r.put("loc", loc); r.put("vid", vidOk); r.put("gm", 1); r.put("part", part); r.put("cap", items.length() >= 3000); call.resolve(r);
     }
 
     // 판 -434 지난 여행 찾기 (2026-11-30 사용자 '자동으로 찾아서 추천해주는 방식으로 해봐'): from~to 사진을 훑어 찍은 시각 전부(ts)와
