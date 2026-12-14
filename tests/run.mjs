@@ -4929,6 +4929,17 @@ await test('여행 결과 화면 · 오래 머문 뒤 차로 간 이동은 차, 
   noErr(page, '이동 종류');
 });
 
+await test('여행 결과 화면 · 가까운 두 곳 사이 GPS 튐은 걷기, 먼 곳은 그대로 차 (판 -584)', async page => {
+  await page.goto(BASE + '?my=1'); await sleep(300);
+  const r = await page.evaluate(() => { const t0 = Date.now() - 864e5, J = [], F = [];
+    for (let i = 0; i <= 12; i++) J.push([34.6687 + (i % 2 ? 0.004 : 0) + i * 0.00002, 135.5010 + (i % 3 ? 0.003 : 0), t0 + i * 30e3, 20]);   // 도톤보리 빌딩 사이: 6분 동안 수백 m씩 튀고 제자리(두 곳 곧은 거리 약 30m)
+    J[12] = [34.6690, 135.5012, t0 + 12 * 30e3, 20];
+    for (let i = 0; i <= 20; i++) F.push([34.6687 + i * 0.006, 135.5010, t0 + i * 60e3, 20]);   // 20분에 13km — 진짜 탈것
+    const a = __T.tsLegKind(J, 0, 12, 'w'.repeat(13)), b = __T.tsLegKind(F, 0, 20, 'w'.repeat(21)); return { near: a.k, far: b.k }; });
+  ok(r.near === 'w' && r.far === 'c', '가까운 두 곳은 걷기·먼 곳은 차: ' + JSON.stringify(r));
+  noErr(page, '가까운 두 곳 이동');
+});
+
 // ─── 판 -478: 포토북 — 사진 밑은 시각 대신 곳 이름, 지도 번호는 곳마다, 차·비행기로 간 날은 걸은 거리 없음·도착지에 지도 맞춤 ───
 await test('포토북 · 곳 이름·곳 번호·걸은 거리 (판 -478)', async page => {
   await page.goto(BASE + '?my=1'); await sleep(800);
