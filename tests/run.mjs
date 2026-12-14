@@ -6526,6 +6526,28 @@ await test('여행 결과 · 시내 밤: 한 가게는 한 카드, 저녁 가게
   noErr(page, '시내 밤 카드');
 });
 
+// ─── 판 -587: 여행 결과에서 연 사진 ⋯ '지금 대표 사진이에요'가 그 곳 사진 몇 장으로 셈해 틀렸음 (사용자 '오사카 여행 대표사진으로 하고 싶은데') ───
+await test('사진 ⋯ 여행 대표 사진 · 곳 사진 몇 장으로 셈하지 않음 · 누르면 여행 대표로 (판 -587)', async page => {
+  const t = await seed(page);
+  const r = await page.evaluate(async t => {
+    const b = new Blob(['x'], { type: 'image/jpeg' }), mk = n => ({ id: 'c587_' + n, t, ts: Date.now() + n * 1000, lat: 34.68, lng: 135.52, blob: b, thumb: '' });
+    const p1 = mk(1), p2 = mk(2), A = 'alb587';
+    __T.ls.set('coverAuto:' + A, { id: 'c587_9', n: 30 }); localStorage.removeItem('walkCover:' + A);
+    const menu = async () => { __T.showPhoto(p1, [p1], A, { move: () => {} }); await new Promise(z => setTimeout(z, 200));
+      document.querySelector('button[aria-label="더보기"]').click(); await new Promise(z => setTimeout(z, 200));
+      const btn = [...document.querySelectorAll('.n-row')].find(e => /대표 사진/.test(e.textContent)); return btn; };
+    let btn = await menu(); const t1 = btn ? btn.textContent : '', auto = (__T.ls.get('coverAuto:' + A) || {}).id;
+    btn.click(); await new Promise(z => setTimeout(z, 200)); const set = __T.ls.get('walkCover:' + A);
+    document.querySelectorAll('.sheet-bg').forEach(e => e.remove()); [...document.body.children].filter(e => e.querySelector && e.querySelector('button[aria-label="더보기"]')).forEach(e => e.remove());
+    btn = await menu(); const t2 = btn ? btn.textContent : '';
+    return { t1, auto, set, t2 };
+  }, t);
+  ok(r.t1 === '여행 대표 사진으로 설정', '곳 사진 한 장뿐인데 이미 여행 대표라고 보여요: ' + r.t1);
+  ok(r.auto === 'c587_9', '사진 메뉴를 열었다고 저절로 고른 여행 대표 기억이 바뀌어요: ' + r.auto);
+  ok(r.set === 'c587_1' && /지금 여행 대표 사진이에요/.test(r.t2), '눌러도 여행 대표 사진이 안 돼요: ' + JSON.stringify(r));
+  noErr(page, '여행 대표 사진');
+});
+
 await browser.close();
 server.close();
 console.log(`\n결과: 통과 ${pass} · 실패 ${fail}` + (fails.length ? '\n실패: ' + fails.join(', ') : ''));

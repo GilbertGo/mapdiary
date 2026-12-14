@@ -3186,12 +3186,14 @@ function showPhoto(p, list, cover, opt) {   // opt.z: 다른 창(labSheet 4200) 
       mmMap.setView([+r.lat, +r.lng], 13, { animate: false }); if (mmDot) mmDot.remove(); mmDot = L.circleMarker([+r.lat, +r.lng], { radius: 6, color: '#fff', weight: 2, fillColor: '#FF6B4A', fillOpacity: 1, interactive: false }).addTo(mmMap); setTimeout(() => { try { mmMap.invalidateSize(); mmMap.setView([+r.lat, +r.lng], 13, { animate: false }); } catch {} }, 60); } catch {} };
   const mine = r => !GV && r && r.t && !String(r.id).startsWith('allhere/');
   const bb = (svg, label, on) => el('button', { type: 'button', 'aria-label': label, style: 'display:flex;flex-direction:column;align-items:center;gap:3px;border:none;background:none;color:#fff;font:inherit;font-size:11px;padding:8px 14px;cursor:pointer', onclick: on }, cSvg(svg, 24), label);
-  const isCover = r => cover && coverId(cover, all) === r.id;
+  // 판 -587 (사용자 오사카 여행 결과 사진 ⋯ '✓ 지금 대표 사진이에요' 캡처 → '오사카 여행 대표사진으로 하고 싶은데'): 예전엔 coverId(여행, 그 곳 사진 몇 장)로 셈해서
+  //   그 몇 장 안 1등이 '지금 대표'로 보였고(여행 대표가 아닌데), 저절로 고른 대표 기억(coverAuto:)까지 그 몇 장으로 덮었음 → 고른 대표·기억만 읽고 다시 셈하지 않음
+  const isCover = r => { if (!cover || !r) return false; const cid = ls.get('walkCover:' + cover, null); if (cid) return cid === r.id; const a = ls.get(CV_K + cover, null); return !!(a && a.id === r.id); };
   const moreSheet = r => { const go = (txt, fn) => el('button', { class: 'n-row', style: 'width:100%;border:none;font:inherit;text-align:left;cursor:pointer', onclick: () => { sb.remove(); fn(); } }, el('span', { style: 'flex:1', text: txt }));
     const sb = labSheet('사진',
       go(r.m ? '한 줄 메모 고치기' : '한 줄 메모 쓰기', async () => { const v = await askText('사진 한 줄', '한 줄 메모', r.m || '', '예: 정상에서 다 같이', '비우면 지워요.', 80, true); if (v == null) return; r.m = v || undefined; try { await photoPut(r); } catch {} drawMemo(); }),
       go('위치 바꾸기', () => pickPhotoPlace(r)),
-      cover && !isVid(r) ? go(isCover(r) ? '✓ 지금 대표 사진이에요' : '대표 사진으로 설정', () => { if (!isCover(r)) coverSet(cover, r.id); }) : null,
+      cover && !isVid(r) ? go(isCover(r) ? (opt && opt.move ? '✓ 지금 여행 대표 사진이에요' : '✓ 지금 대표 사진이에요') : (opt && opt.move ? '여행 대표 사진으로 설정' : '대표 사진으로 설정'), () => { if (!isCover(r)) coverSet(cover, r.id); }) : null,
       opt && opt.move ? go('다른 곳으로 옮기기', () => opt.move(r)) : null);   // 판 -586 여행 결과 화면에서 연 사진만
     sb.style.zIndex = 4100; };
   const drawMemo = () => { const r = all[i]; memo.textContent = r.m ? `“${r.m}”` : '';
@@ -4883,9 +4885,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.12.14-586-phmove';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.12.14-587-tripcover';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "여행 결과에서 사진을 크게 열고 ⋯ 다른 곳으로 옮기기를 누르면 앞 곳이나 뒤 곳으로 옮기거나 여기부터 새 곳으로 나누거나 걸으며 찍은 사진으로 바꿀 수 있어요 · 옮긴 자리는 보낸 링크에도 그대로 보이고 사진은 바뀌지 않아요 · 여행 ⋯ 메뉴에서 옮긴 사진 모두 처음대로 되돌릴 수 있어요";
+const UI_NOTES = "여행 결과에서 연 사진 ⋯ 메뉴가 이 사진이 여행 대표 사진인지 바르게 보여 주고 누르면 여행 대표 사진으로 바뀌어요 · 여행 결과에서 사진을 크게 열고 ⋯ 다른 곳으로 옮기기를 누르면 앞 곳이나 뒤 곳으로 옮기거나 여기부터 새 곳으로 나누거나 걸으며 찍은 사진으로 바꿀 수 있어요 · 옮긴 자리는 보낸 링크에도 그대로 보이고 사진은 바뀌지 않아요 · 여행 ⋯ 메뉴에서 옮긴 사진 모두 처음대로 되돌릴 수 있어요";
 // 판 -531: 쓰는 사람에게 띄울 큰 변화 한 줄(새 기능·화면이 크게 바뀜일 때만). 비우면 새 판 창을 안 띄움 — 작은 고침·개발 이야기는 여기 쓰지 말 것
 const UI_BIG = '';
 window.MPD_VER = UI_VER;
