@@ -6739,6 +6739,32 @@ await test('사진 ⋯ 여행 대표 사진 · 곳 사진 몇 장으로 셈하�
   ok(lg === 'b1|', '곳 첫 사진을 빼면 앞 이동 줄로: ' + lg);
 });
 
+// ─── 판 -593: 옮기기 창에 그날(3일차) 곳만 나와 다른 날로 못 옮겼음 (사용자 '3일차만 나오는 게 문제') ───
+await test('사진 옮기기 창 · 여행 모든 날의 곳이 날짜별로 · 다른 날 곳으로 옮기기 (판 -593)', async page => {
+  await page.goto(BASE + '?my=1'); await sleep(400);
+  await page.evaluate(async () => { const set = (k, v) => localStorage.setItem(k, JSON.stringify(v)), M = 6e4, D = 864e5, base = new Date(); base.setHours(9, 0, 0, 0);
+    const days = [], cv = document.createElement('canvas'); cv.width = 32; cv.height = 24; const x = cv.getContext('2d');
+    for (let d = 0; d < 3; d++) { const id = 'mvd' + d, t0 = base.getTime() - (8 - d) * D, P = [34.67 + d * 0.02, 135.5];
+      const tr = []; for (let m = 0; m <= 120; m += 5) tr.push([P[0] + (m % 2) * 1e-4, P[1], t0 + m * M, 10]);
+      set('track:' + id, tr); set('walkMode:' + id, 'travel'); set('trackName:' + id, '오사카 ' + (d + 1) + '일차');
+      set('walkSpots:' + id, [{ k: 'stay', n: '곳' + (d + 1), un: 1, lat: P[0], lng: P[1], ts: t0, te: t0 + 120 * M }]); set('walkAlbum:' + id, 'album_593'); days.push(id);
+      for (const m of [20, 60]) { x.fillStyle = '#' + (d * 3 + 3) + (m === 20 ? 'a' : '5') + '3'; x.fillRect(0, 0, 32, 24);
+        await __T.photoPut({ id: 'd' + d + '_' + m, t: id, ts: t0 + m * M, lat: P[0], lng: P[1], thumb: cv.toDataURL('image/jpeg'), blob: await new Promise(z => cv.toBlob(z, 'image/jpeg')) }); } }
+    set('albums', [{ id: 'album_593', name: '오사카 여행', days }]); });
+  await page.setViewportSize({ width: 390, height: 844 }); await page.goto(BASE + '?my=1&t=album_593'); await sleep(2500);
+  await page.evaluate(() => { const im = document.querySelector('img[data-pid="d0_60"]'); im.scrollIntoView({ block: 'center' }); im.click(); }); await sleep(600);
+  await page.locator('[aria-label="더보기"]').last().click(); await sleep(300);
+  await page.getByText('다른 곳으로 옮기기', { exact: true }).click(); await sleep(400);
+  const sh = page.locator('.sheet-bg').last(), txt = await sh.innerText(), heads = await sh.locator('.mv-dh').allInnerTexts();
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '_593.png' });
+  ok(heads.length === 3 && /^1일차/.test(heads[0]) && /^3일차/.test(heads[2]), '날 머리글이 모든 날 나와야 해요: ' + JSON.stringify(heads) + ' · ' + txt.replace(/\n/g, ' / '));
+  ok(/곳3/.test(txt) && /곳2/.test(txt) && /지금 여기에 있어요/.test(txt), '다른 날 곳도 보여야 해요: ' + txt.replace(/\n/g, ' / '));
+  await sh.getByText('곳3', { exact: true }).click(); await sleep(1500);
+  const mv = await page.evaluate(() => localStorage.getItem('tsMv:album_593'));
+  ok(/"d0_60":"with:d2_/.test(mv), '3일차 곳으로 안 옮겨져요: ' + mv);
+  noErr(page, '다른 날로 옮기기');
+});
+
 await test('이름 남기기 창 · 이름을 쓰면 찾기 없이 바로 그 이름으로 (판 -592)', async page => {
   await page.goto(BASE + '?my=1'); await sleep(400);
   const r = await page.evaluate(async () => { let got = null; __T.planFindSheet(null, -1, null, null, '', { lat: 34.67, lng: 135.50, n: '사진 찍은 곳', pick: g => { got = g; return true; } });
