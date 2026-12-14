@@ -6570,6 +6570,80 @@ await test('개발자에게 보내기 · 사진 그림 없이 길·머문 곳·�
   noErr(page, '개발자에게 보내기');
 });
 
+await test('여행 결과 · 카드에서 바로 이름 남기기 → 곧바로 그 카드 제목, 되돌리기, 카드 묶음은 그대로 (판 -589)', async page => {
+  await page.goto(BASE + '?my=1'); await sleep(400);
+  const r = await page.evaluate(async () => { const set = (k, v) => localStorage.setItem(k, JSON.stringify(v)), M = 6e4, t0 = new Date('2026-12-11T17:00:00+09:00').getTime(), id = 'osk589';
+    const E = [34.6690, 135.5030], S = [34.6688, 135.5050], A = [34.6740, 135.5040], W = i => [34.6688 + 0.0004 * Math.sin(i), 135.5050 + 0.0030 * Math.cos(i / 2)];
+    const tr = []; for (let m = 90; m <= 362; m++) { const q = m < 100 ? E : m < 165 ? S : m < 325 ? W(m) : A; tr.push([q[0], q[1], t0 + m * M, 5]); }
+    set('track:' + id, tr); set('walkMode:' + id, 'travel');
+    set('walkSpots:' + id, [{ k: 'stay', lat: E[0], lng: E[1], ts: t0 + 94 * M, te: t0 + 95 * M }, { k: 'stay', lat: E[0] + 0.0016, lng: E[1], ts: t0 + 95.5 * M, te: t0 + 99 * M },
+      { k: 'stay', lat: S[0], lng: S[1], ts: t0 + 100 * M, te: t0 + 327 * M },
+      { k: 'stay', lat: A[0], lng: A[1], ts: t0 + 327.5 * M, te: t0 + 335 * M }, { k: 'stay', lat: A[0] + 0.0017, lng: A[1], ts: t0 + 337 * M, te: t0 + 350 * M }, { k: 'stay', lat: A[0] + 0.0003, lng: A[1], ts: t0 + 357 * M, te: t0 + 360 * M }]);
+    const cv = document.createElement('canvas'); cv.width = 64; cv.height = 48; const x = cv.getContext('2d');
+    const add = async (n, m, q) => { x.fillStyle = '#' + ((n.charCodeAt(0) * 911 + n.length * 7 + m * 13) % 0xffffff).toString(16).padStart(6, '0'); x.fillRect(0, 0, 64, 48); const bl = await new Promise(z => cv.toBlob(z, 'image/jpeg'));
+      await __T.photoPut({ id: 'k589_' + n, t: id, ts: t0 + m * M, lat: q[0], lng: q[1], thumb: cv.toDataURL('image/jpeg'), blob: bl }); };
+    await add('e1', 94, E); await add('e2', 95, E); await add('e3', 96.5, E);
+    for (let i = 0; i < 6; i++) await add('d' + i, 105 + i * 10, [S[0] + (i % 2) * 0.0001, S[1]]);
+    for (let i = 0; i < 6; i++) await add('w' + i, 175 + i * 25, W(175 + i * 25));
+    await add('a1', 328, A); await add('a2', 330, A); await add('a3', 338, A); await add('a4', 340, A); await add('a5', 345, A);
+    const look = async () => { const d = __T.tsTidy(__T.tsDayData(id, null, await __T.photoList(id)));
+      const card = n => d.sp.find(s => (s.ph || []).some(p => p.id === 'k589_' + n)) || {};
+      return { din: (card('d0').ph || []).map(p => p.id.slice(5)).sort().join(), dn: __T.tsOwnName(card('d0')), an: __T.tsOwnName(card('a1')), en: __T.tsOwnName(card('e1')), cards: d.sp.filter(s => (s.ph || []).length).length, thin: d.sp.filter(s => !(s.ph || []).length && __T.tsOwnName(s)).length }; };
+    const before = await look();
+    // 저녁 가게 카드에서 남김 = 화면이 하는 것과 같은 값(그 카드 사진 시각·사진 가운데)
+    const pick = async (n, nm) => { const d = __T.tsTidy(__T.tsDayData(id, null, await __T.photoList(id))), c = d.sp.find(s => (s.ph || []).some(p => p.id === 'k589_' + n)), T = c.ph.map(p => p.ts), R = c.ph;
+      const la = R.map(p => +p.lat).sort((x, y) => x - y)[R.length >> 1], ln = R.map(p => +p.lng).sort((x, y) => x - y)[R.length >> 1];
+      return __T.recNameAt(id, { lat: la, lng: ln, ts: Math.min(...T), te: Math.max(...T), fr: 1 }, { n: nm, gid: 'g_' + n }); };
+    let ev = 0; addEventListener('rec-named', () => ev++);
+    const ok1 = await pick('d0', '스키야키 가게'), mid = await look();
+    await pick('a1', '아게텐카'); const ok2 = await pick('a1', '아게텐카 본점'); const two = await look();
+    const autoNamed = (JSON.parse(localStorage.getItem('walkSpots:' + id)) || []).filter(s => !s.fr && s.un).length, frN = (JSON.parse(localStorage.getItem('walkSpots:' + id)) || []).filter(s => s.fr).length;
+    document.querySelector('.rn-undo button').click(); const undone = await look();
+    return { before, mid, two, undone, ok1, ok2, ev, autoNamed, frN };
+  });
+  ok(r.ok1 && r.ok2 && r.mid.dn === '스키야키 가게', '카드에서 남긴 이름이 그 카드 제목: ' + JSON.stringify(r.mid));
+  ok(r.mid.din === r.before.din && r.mid.cards === r.before.cards && !r.mid.thin, '이름을 남겨도 카드 사진·카드 수 그대로, 따로 이름 줄 없음: ' + JSON.stringify(r));
+  ok(r.two.an === '아게텐카 본점' && r.frN === 2 && r.autoNamed === 0, '같은 카드에 다시 남기면 이름만 바뀜(이름표 하나), 저절로 남은 머묾은 안 건드림: ' + JSON.stringify(r));
+  ok(r.undone.an === '아게텐카' && r.ev >= 4, '되돌리기는 앞 이름으로, 남기기·되돌리기마다 다시 그리라는 알림: ' + JSON.stringify(r));
+  // 화면: 이름 없는 카드엔 '📍 이곳 이름 남기기', 남기면 다시 열지 않아도 곧바로 카드 제목
+  await page.evaluate(() => { const set = (k, v) => localStorage.setItem(k, JSON.stringify(v)); const W0 = JSON.parse(localStorage.getItem('walkSpots:osk589')).filter(s => !s.fr); set('walkSpots:osk589', W0);
+    set('track:osk589b', [[34.67, 135.50, new Date('2026-12-12T10:00:00+09:00').getTime(), 5], [34.671, 135.501, new Date('2026-12-12T11:00:00+09:00').getTime(), 5]]);
+    ['osk589', 'osk589b'].forEach(i => { set('walkAlbum:' + i, 'album_589'); set('walkMode:' + i, 'travel'); set('walkTz:' + i, 'Asia/Tokyo'); }); set('albums', [{ id: 'album_589', name: '오사카', days: ['osk589', 'osk589b'], last: Date.now() }]); location.href = './?my=1&t=album_589'; });
+  await sleep(2500);
+  if (process.env.SHOT0) { await page.evaluate(() => { const e = [...document.querySelectorAll('.ts-sc')].find(e => e.querySelector('img[data-pid="k589_d0"]')); e.scrollIntoView({ block: 'center' }); }); await sleep(500); await page.screenshot({ path: process.env.SHOT0 }); }
+  const u = await page.evaluate(async () => { const adds = document.querySelectorAll('.ts-sc .sc-add').length;
+    const c = [...document.querySelectorAll('.ts-sc')].find(e => e.querySelector('img[data-pid="k589_d0"]')); c.scrollIntoView({ block: 'start' });
+    const btn = c.querySelector('.sc-add'), bt = btn && btn.textContent;
+    const d = __T.tsTidy(__T.tsDayData('osk589', null, await __T.photoList('osk589'))), s = d.sp.find(q => (q.ph || []).some(p => p.id === 'k589_d0')), T = s.ph.map(p => p.ts);
+    __T.recNameAt('osk589', { lat: s.ph[0].lat, lng: s.ph[0].lng, ts: Math.min(...T), te: Math.max(...T), fr: 1 }, { n: '스키야키 가게' });
+    await new Promise(z => setTimeout(z, 900));
+    const c2 = [...document.querySelectorAll('.ts-sc')].find(e => e.querySelector('img[data-pid="k589_d0"]'));
+    return { adds, bt, title: c2 && (c2.querySelector('.sc-nm') || {}).textContent, still: !!(c2 && c2.querySelector('.sc-add')) }; });
+  if (process.env.SHOT) { await page.evaluate(() => { const e = [...document.querySelectorAll('.ts-sc')].find(e => e.querySelector('img[data-pid="k589_d0"]')); e.scrollIntoView({ block: 'center' }); }); await sleep(500); await page.screenshot({ path: process.env.SHOT }); }
+  ok(u.adds >= 2 && /이곳 이름 남기기/.test(u.bt || ''), '이름 없는 카드엔 이름 남기기: ' + JSON.stringify(u));
+  ok(u.title === '스키야키 가게' && !u.still, '남기면 곧바로 카드 제목(다시 열지 않아도): ' + JSON.stringify(u));
+  // 점검자 1·2: 한 카드로 합쳐지던 머묾 둘 사이에 이름표가 껴도 카드가 안 쪼개짐 · 길 점이 거의 없는 날(사진만)도 이름이 카드에
+  const r2 = await page.evaluate(async () => { const set = (k, v) => localStorage.setItem(k, JSON.stringify(v)), M = 6e4, t0 = new Date('2026-12-13T12:00:00+09:00').getTime(), B = [34.70, 135.49];
+    const cv = document.createElement('canvas'); cv.width = 64; cv.height = 48; const x = cv.getContext('2d');
+    const add = async (id, n, m, q) => { x.fillStyle = '#' + ((n.charCodeAt(1) * 7919 + m * 131) % 0xffffff).toString(16).padStart(6, '0'); x.fillRect(0, 0, 64, 48); const bl = await new Promise(z => cv.toBlob(z, 'image/jpeg'));
+      await __T.photoPut({ id: 'm589_' + id + n, t: id, ts: t0 + m * M, lat: q[0], lng: q[1], thumb: cv.toDataURL('image/jpeg'), blob: bl }); };
+    const tr = []; for (let m = 0; m <= 120; m++) tr.push([B[0] + (m > 30 && m < 60 ? 0.0008 : 0), B[1], t0 + m * M, 5]);
+    set('track:m589a', tr); set('walkMode:m589a', 'travel');
+    set('walkSpots:m589a', [{ k: 'stay', lat: B[0], lng: B[1], ts: t0 + 5 * M, te: t0 + 30 * M }, { k: 'stay', lat: B[0] + 0.0008, lng: B[1], ts: t0 + 31 * M, te: t0 + 60 * M }]);
+    for (let i = 0; i < 6; i++) await add('m589a', 'p' + i, 8 + i * 9, [B[0] + (i > 2 ? 0.0008 : 0), B[1]]);
+    set('track:m589b', [[B[0], B[1], t0, 5]]); set('walkMode:m589b', 'travel');
+    for (let i = 0; i < 4; i++) await add('m589b', 'q' + i, 10 + i * 5, B);
+    const look = async id => { const d = __T.tsTidy(__T.tsDayData(id, null, await __T.photoList(id))); return d.sp.map(s => (s.ph || []).length + (__T.tsOwnName(s) ? ':' + __T.tsOwnName(s) : '')).join('|'); };
+    const pick = async (id, n, nm) => { const d = __T.tsTidy(__T.tsDayData(id, null, await __T.photoList(id))), c = d.sp.find(s => (s.ph || []).some(p => p.id === 'm589_' + id + n)), T = c.ph.map(p => p.ts);
+      return __T.recNameAt(id, { lat: c.ph[0].lat, lng: c.ph[0].lng, ts: Math.min(...T), te: Math.max(...T), fr: 1 }, { n: nm }); };
+    const a0 = await look('m589a'); await pick('m589a', 'p0', '라멘집'); const a1 = await look('m589a');
+    const b0 = await look('m589b'); await pick('m589b', 'q0', '카페'); const b1 = await look('m589b');
+    return { a0, a1, b0, b1 }; });
+  ok(r2.a1 === r2.a0.split('|').map(x => x === '6' ? '6:라멘집' : x).join('|') && /6:라멘집/.test(r2.a1), '머묾 사이 이름표가 카드를 안 쪼갬: ' + JSON.stringify(r2));
+  ok(/4:카페/.test(r2.b1) && r2.b1.split('|').length === r2.b0.split('|').length, '길 점 없는 날도 이름이 카드에: ' + JSON.stringify(r2));
+  noErr(page, '카드 이름 남기기');
+});
+
 await browser.close();
 server.close();
 console.log(`\n결과: 통과 ${pass} · 실패 ${fail}` + (fails.length ? '\n실패: ' + fails.join(', ') : ''));
