@@ -4399,10 +4399,10 @@ await test('여행 결과 화면 · 시간·자리가 떨어진 사진은 다른
     await add(6, 175, 34.6700, 135.5070); await add(7, 179, 34.6700, 135.5071);   // 20:15 저녁
     const d0 = __T.tsDayData(id, null, await __T.photoList(id)), d = __T.tsTidy(d0);
     const all = d.sp.flatMap(s => s.ph).concat(d.legs.flatMap(l => l ? l.ph : []), d.rest, d.restB).map(p => p.id).sort();
-    return { before: d0.sp.map(s => s.ph.length), after: d.sp.map(s => s.ph.length), legs: d.legs.map(l => l ? l.k : null), all };
+    return { before: d0.sp.map(s => s.ph.length), after: d.sp.map(s => s.ph.length), legs: d.legs.map(l => l ? l.k : null), all, dbg: d.sp.map(s => [s.n, Math.round((s.ts - t0) / M), s.ph.map(p => p.id.slice(5)).join('')]), lg: d.legs.map(l => l ? l.ph.map(p => p.id.slice(5)).join('') : '-') };
   });
-  ok(JSON.stringify(r.before) === '[1,0,6]', '고치기 전 모습 그대로(시험이 그 일을 다시 만듦): ' + JSON.stringify(r.before));
-  ok(JSON.stringify(r.after) === '[1,2,2,2]', '거리·디저트·저녁이 따로 카드, 사진 없는 가운데 곳은 빠짐: ' + JSON.stringify(r));
+  ok(Math.max(...r.before) <= 2, '판 -581부터 tsDayData 단계에서도 한 곳에 몰리지 않음(예전엔 [1,0,6]): ' + JSON.stringify(r.before));
+  ok(r.dbg.some(c => c[2] === '45') && r.dbg.some(c => c[2] === '67') && !r.dbg.some(c => /[23]/.test(c[2]) && /[4-7]/.test(c[2])) && !r.dbg.some(c => /45|67/.test(c[2]) && c[2].length > 2) && r.dbg.length >= 4, '거리·디저트·저녁이 따로(판 -581부터 거리 사진은 카드 또는 이동 줄), 사진 없는 가운데 곳은 빠짐: ' + JSON.stringify(r));
   ok(r.legs.length === 3 && r.legs[0], '첫 곳 → 거리 이동 줄은 하나로 다시 셈: ' + JSON.stringify(r.legs));
   ok(r.all.length === 7, '사진은 하나도 안 빠짐: ' + JSON.stringify(r.all));
   // 점검자 1·3: 이름 붙인 곳에 오래 머물며 여기저기서 찍은 사진은 한 카드 · 가운데 곳을 빼도 비행 줄은 비행
@@ -4673,6 +4673,61 @@ await test('여행 결과 화면 · 인천에서 찍은 사진은 인천 들른 
   const n = await page.evaluate(() => [__T.famPick([{ type: 'area', _in: 1, tags: { name: '张家界荷花国际机场', aeroway: 'aerodrome' } }, { type: 'area', _in: 1, tags: { name: '某公园', leisure: 'park', wikidata: 'Q2' } }], 29.1, 110.44)]);
   ok(n[0] === '张家界荷花国际机场', '공항 안이면 공항 이름: ' + n[0]);
   noErr(page, '사진 자리');
+});
+
+// ─── 판 -581: 시내에서 저녁 내내 찍은 사진이 한 곳 카드로 뭉치지 않게 (사용자 오사카 1일차 '이 사진 섞여있어' · '이상하지?') ───
+await test('여행 결과 화면 · 같은 자리 두 들른 곳 사이에 멀리 다녀오면 따로 · 곳 사진은 300m 안만 · 시간 먼 사진은 다른 곳에 안 붙음 (판 -581)', async page => {
+  await page.goto(BASE + '?my=1'); await sleep(400);
+  const r = await page.evaluate(async () => { const set = (k, v) => localStorage.setItem(k, JSON.stringify(v)), M = 6e4, t0 = Date.now() - 3 * 864e5, id = 'osk577';
+    const P0 = [34.6690, 135.5020], N = [34.6740, 135.5020], CF = [34.6655, 135.5020], S2 = [34.6694, 135.5020], KU = [34.6745, 135.5070], H = [34.6800, 135.5020];
+    const tr = [], seg = (a, b, m0, m1) => { for (let m = m0; m < m1; m++) { const f = (m - m0) / (m1 - m0); tr.push([a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, t0 + m * M, 10]); } };
+    seg(P0, P0, 0, 11); seg(P0, N, 11, 41); seg(N, CF, 41, 76); seg(CF, CF, 76, 96); seg(CF, S2, 96, 111); seg(S2, S2, 111, 171); seg(S2, KU, 171, 201); seg(KU, KU, 201, 216); seg(KU, H, 216, 228); seg(H, H, 228, 262);
+    const thin = T => T.filter((q, i, a) => !i || i === a.length - 1 || Math.hypot((q[0] - a[i - 1][0]) * 111e3, (q[1] - a[i - 1][1]) * 91e3) >= 15);   // 실제 기록처럼 15m 안 움직임엔 점 없음(2차 점검자)
+    set('track:' + id, thin(tr)); set('walkMode:' + id, 'travel');
+    set('walkSpots:' + id, [{ k: 'stay', n: '18:39 들른 곳', lat: P0[0], lng: P0[1], ts: t0, te: t0 + 11 * M }, { k: 'stay', n: '스키야키', un: 1, lat: S2[0], lng: S2[1], ts: t0 + 111 * M, te: t0 + 171 * M }, { k: 'stay', n: '호텔', un: 1, lat: H[0], lng: H[1], ts: t0 + 228 * M, te: t0 + 262 * M }]);
+    const cv = document.createElement('canvas'); cv.width = 64; cv.height = 48; const x = cv.getContext('2d'); let k = 0;
+    const add = async (m, ll, tag) => { x.fillStyle = '#' + (100 + k * 37 % 800); k++; x.fillRect(0, 0, 64, 48); await __T.photoPut({ id: tag, t: id, ts: t0 + m * M, lat: ll[0], lng: ll[1], thumb: cv.toDataURL('image/jpeg'), blob: await new Promise(z => cv.toBlob(z, 'image/jpeg')) }); };
+    await add(25, [34.6720, 135.5020], 'st1'); await add(41, N, 'st2'); await add(55, [34.6700, 135.5020], 'st3');   // 걸으며 찍은 거리 사진(글리코·쿠쿠루)
+    await add(78, CF, 'cf1'); await add(92, CF, 'cf2');                                                           // 카페(기록은 못 잡음)
+    await add(120, S2, 'sk1'); await add(150, S2, 'sk2');                                                         // 스키야키
+    await add(202, KU, 'ku1'); await add(214, KU, 'ku2');                                                         // 쿠시카츠(호텔 600m 밖)
+    const d = __T.tsDayData(id, null, await __T.photoList(id)), of = n => (d.sp.find(s => s.n === n) || { ph: [] }).ph.map(p => p.id).sort().join(',');
+    return { n: d.sp.length, sk: of('스키야키'), h: of('호텔'), legs: d.legs.flatMap(l => l ? l.ph.map(p => p.id) : []).sort().join(','), grp: d.sp.filter(s => s.ph0).map(s => s.ph.map(p => p.id).sort().join(',')), rest: d.rest.length + d.restB.length };
+  });
+  ok(r.sk === 'sk1,sk2', '스키야키 카드엔 스키야키 사진만(거리·카페 사진 X): ' + JSON.stringify(r));
+  ok(r.h === '', '호텔 카드에 쿠시카츠 사진이 붙으면 안 돼요: ' + JSON.stringify(r));
+  ok(r.grp.includes('cf1,cf2') && r.grp.includes('ku1,ku2'), '카페·쿠시카츠는 따로 곳 카드: ' + JSON.stringify(r));
+  ok(/st1/.test(r.legs) && /st2/.test(r.legs) && /st3/.test(r.legs) && r.rest === 0, '걸으며 찍은 사진은 이동 줄에: ' + JSON.stringify(r));
+  // 점검자 1·2·4·6: 건물 안 GPS 흘림은 한 곳 · 공항 탑승구 사진(30분 넘게 뒤·500m)은 공항 카드 · 길게 남은 호텔 시간 안 500m 밖 식당은 따로·시간 차례
+  const r2 = await page.evaluate(async () => { const set = (k, v) => localStorage.setItem(k, JSON.stringify(v)), M = 6e4, t0 = Date.now() - 4 * 864e5;
+    const cv = document.createElement('canvas'); cv.width = 32; cv.height = 24; const x = cv.getContext('2d'); let k = 0;
+    const add = async (id, m, ll, tag) => { x.fillStyle = '#' + (200 + k * 53 % 700); k++; x.fillRect(0, 0, 32, 24); await __T.photoPut({ id: tag, t: id, ts: t0 + m * M, lat: ll[0], lng: ll[1], thumb: cv.toDataURL('image/jpeg'), blob: await new Promise(z => cv.toBlob(z, 'image/jpeg')) }); };
+    const R = [34.67, 135.50], RF = [34.673, 135.50];   // A: 식당 + 2분 동안 330m 흘림
+    const trA = []; for (let m = 0; m <= 90; m++) { const f = m >= 41 && m <= 43; trA.push([f ? RF[0] : R[0], R[1], t0 + m * M, 10]); }
+    set('track:dA', trA); set('walkSpots:dA', [{ k: 'stay', n: '18:00 들른 곳', lat: R[0], lng: R[1], ts: t0, te: t0 + 40 * M }, { k: 'stay', n: '18:44 들른 곳', lat: R[0], lng: R[1], ts: t0 + 44 * M, te: t0 + 90 * M }]);
+    await add('dA', 20, R, 'a1'); await add('dA', 50, R, 'a2'); await add('dA', 70, R, 'a3');
+    const AP = [37.449, 126.451], GT = [37.4535, 126.451], FK = [33.586, 130.451], trB = [];   // B: 공항 → 비행 → 후쿠오카
+    for (let m = 0; m <= 90; m++) trB.push([AP[0], AP[1], t0 + m * M, 10]); for (let m = 91; m <= 240; m++) { const f = (m - 90) / 150; trB.push([AP[0] + (FK[0] - AP[0]) * f, AP[1] + (FK[1] - AP[1]) * f, t0 + m * M, 10000]); } for (let m = 241; m <= 270; m++) trB.push([FK[0], FK[1], t0 + m * M, 10]);
+    set('track:dB', trB); set('walkSpots:dB', [{ k: 'stay', n: '인천공항', un: 1, lat: AP[0], lng: AP[1], ts: t0 + 30 * M, te: t0 + 90 * M }, { k: 'stay', n: '후쿠오카', un: 1, lat: FK[0], lng: FK[1], ts: t0 + 241 * M, te: t0 + 270 * M }]);
+    await add('dB', 125, GT, 'b1');
+    const H = [34.68, 135.50], FD = [34.6845, 135.50], trC = [[H[0], H[1], t0 + 60 * M, 10], [H[0], H[1], t0 + 61 * M, 10], [H[0], H[1], t0 + 299 * M, 10], [H[0], H[1], t0 + 300 * M, 10]];   // C: 길 점이 끊긴 긴 호텔
+    set('track:dC', trC); set('walkSpots:dC', [{ k: 'stay', n: '호텔', un: 1, lat: H[0], lng: H[1], ts: t0 + 60 * M, te: t0 + 300 * M }]);
+    await add('dC', 120, FD, 'c1'); await add('dC', 135, FD, 'c2'); await add('dC', 150, FD, 'c3'); await add('dC', 200, H, 'c4');
+    const UJ = [34.6654, 135.4323], Q = [34.6735, 135.4323], trD = [[UJ[0], UJ[1], t0], [UJ[0] + .002, UJ[1], t0 + 20 * M], [Q[0], Q[1], t0 + 40 * M], [Q[0], Q[1], t0 + 110 * M], [UJ[0], UJ[1], t0 + 140 * M], [UJ[0] + .001, UJ[1] + .001, t0 + 300 * M]];   // D: 놀이공원 900m 밖 줄에서 70분 서 있음(점 없음)
+    set('track:dD', trD); set('walkSpots:dD', [{ k: 'star', n: 'USJ', lat: UJ[0], lng: UJ[1], ts: t0, te: t0 + 300 * M }]);
+    await add('dD', 10, UJ, 'd1'); await add('dD', 60, Q, 'd2'); await add('dD', 90, Q, 'd3'); await add('dD', 200, UJ, 'd4');
+    const D = async id => __T.tsDayData(id, null, await __T.photoList(id)), A = await D('dA'), B = await D('dB'), C = await D('dC'), DD = __T.tsTidy(await D('dD'));
+    return { aN: A.sp.length, aPh: A.sp.map(s => s.ph.length), aLeg: A.legs.filter(Boolean).length,
+      bAp: (B.sp.find(s => s.n === '인천공항') || { ph: [] }).ph.map(p => p.id).join(','),
+      cTs: C.sp.map(s => s.ts), cPh: C.sp.map(s => s.ph.map(p => p.id).join(',')), dSp: DD.sp.map(s => s.n + ':' + s.ph.map(p => p.id).join('')) };
+  });
+  ok(r2.aN === 1 && r2.aPh[0] === 3 && r2.aLeg === 0, '건물 안 GPS 2분 흘림은 한 곳 카드: ' + JSON.stringify(r2));
+  ok(r2.bAp === 'b1', '공항 탑승구 사진은 공항 카드(판 -437 그대로): ' + JSON.stringify(r2));
+  ok(r2.dSp.length === 1 && r2.dSp[0] === 'USJ:d1d2d3d4', '놀이공원 안 줄 서며 찍은 사진(점 없음)도 그 곳 한 카드: ' + JSON.stringify(r2.dSp));
+  ok(r2.cTs.every((v, i, a) => !i || a[i - 1] <= v) && r2.cPh.includes('c1,c2,c3') && !r2.cPh.some(p => /c1/.test(p) && /c4/.test(p)), '긴 호텔 시간 안 식당은 따로·시간 차례: ' + JSON.stringify(r2));
+  if (process.env.SHOT) { await page.evaluate(() => { localStorage.setItem('albums', JSON.stringify([{ id: 'album_577', name: '오사카', days: ['osk577'] }])); localStorage.setItem('walkAlbum:osk577', JSON.stringify('album_577')); });
+    await page.setViewportSize({ width: 390, height: 844 }); await page.goto(BASE + '?my=1&t=album_577'); await sleep(3500); await page.screenshot({ path: process.env.SHOT, fullPage: true }); }
+  noErr(page, '시내 사진 나누기');
 });
 
 // ─── 판 -437: 지난 날 사진 한 장이 끝나지 않아도 건너뛰고 끝까지 ───
