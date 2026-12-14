@@ -2975,7 +2975,28 @@ async function cardStrip(recs, skip) {
 // 카드 맨 위 사진: 고른 것(walkCover:{ID}), 'none'이면 풍경 그림, 안 골랐으면 가운데쯤 사진을 저절로 (2026-10-27 '지금은 영 보고 싶은 마음이 안 들 거야')
 const coverOf = (t, recs) => { const cid = ls.get('walkCover:' + t, null); if (cid === 'none' || !recs.length) return null; return (cid && recs.find(r => r.id === cid)) || recs[Math.floor((recs.length - 1) / 2)]; };
 // 판 -240 대표 사진 바꾸기 (2026-11-17 사용자 '큰사진 바꾸기 너무 어렵다'): 예전엔 공유 창 안에서만 → 기록 보기 사진 칸·⋯ 더보기·사진 크게 보기에서 바로
-function coverId(t, ps) { const cid = ls.get('walkCover:' + t, null), im = (ps || []).filter(r => !isVid(r)); if (cid === 'none' || !im.length) return null; return ((cid && im.find(r => r.id === cid)) || im[Math.floor((im.length - 1) / 2)]).id; }
+function coverId(t, ps) { const cid = ls.get('walkCover:' + t, null), im = (ps || []).filter(r => !isVid(r)); if (cid === 'none' || !im.length) return null;
+  const u = cid && im.find(r => r.id === cid); if (u) return u.id;
+  const a = coverAutoGet(t, im); if (a) return a.id; coverPrep(t, im, 20000); return im[Math.floor((im.length - 1) / 2)].id; }   // 판 -573 사진을 아직 못 봤으면 이번만 가운데, 뒤에서 보고 골라 둠
+// 판 -573 (사용자 첫 화면 캡처 '오사카 대표사진이 왜 자꾸 바뀌지? 선정은 어떻게 하지?' · '대표 사진 같지 않은걸 선정했네' — 디저트 접시): 고른 대표가 없으면 시간 순 '가운데 사진'이라
+//   여행 중 사진이 늘 때마다 바뀌고 사진 내용은 안 봤음 → 사진을 보고 고르고(바깥 풍경·하늘 + 사람 + 밝고 또렷함, 하늘 없는 가까운 사진(음식·메뉴판)은 사람 점수 반만),
+//   한 번 고르면 'coverAuto:{여행}'(기기에만)에 두고 그대로. 사진 수가 고를 때의 두 배가 되고 새 1등이 15% 넘게 나을 때만 다시(여행 중 처음 몇 장으로 굳지 않게, 바뀌어도 몇 번뿐)
+//   사용자가 고른 대표(walkCover:)가 늘 먼저. 받은 링크도 같은 사진에서 같은 셈이라 같은 답
+const CV_K = 'coverAuto:';
+function coverScore(f) { if (!f) return -1; const sky = Math.min((f.sky || 0) / 0.35, 1), sk = Math.min((f.sk || 0) / 0.12, 1); return 0.38 * sky + 0.3 * sk * ((f.sky || 0) > 0.05 ? 1 : 0.45) + 0.22 * (f.q || 0) + 0.1 * (f.cf || 0); }
+function coverCand(im) { const n = im.length, k = Math.min(n, 48); return k < 2 ? im.slice(0, 1) : [...Array(k).keys()].map(i => im[Math.round(i * (n - 1) / (k - 1))]); }
+function coverAutoPick(im) { const C = coverCand(im), F = C.map(p => PHR.get(p.id)); if (F.some(f => f === undefined) || F.every(f => !f)) return null;
+  let b = null, bs = -1; C.forEach((p, i) => { const sc = coverScore(F[i]); if (sc > bs + 1e-9) { bs = sc; b = p; } }); return b ? { p: b, s: bs } : null; }
+function coverAutoGet(t, im) { const a = ls.get(CV_K + t, null), cur = a && im.find(r => r.id === a.id);
+  if (cur && im.length < 2 * (a.n || 1)) return cur;
+  const pk = coverAutoPick(im); if (!pk) return cur || null;
+  if (cur && cur !== pk.p) { const f = PHR.get(cur.id); if (f && pk.s <= coverScore(f) * 1.15) { ls.set(CV_K + t, { id: cur.id, n: im.length }); return cur; } }
+  ls.set(CV_K + t, { id: pk.p.id, n: im.length }); return pk.p; }
+const CV_RUN = new Map();
+function coverPrep(t, ps, ms = 1500) { const im = (ps || []).filter(r => !isVid(r)); if (!im.length || ls.get('walkCover:' + t, null)) return Promise.resolve();
+  const a = ls.get(CV_K + t, null); if (a && im.some(r => r.id === a.id) && im.length < 2 * (a.n || 1)) return Promise.resolve();
+  if (!CV_RUN.has(t)) { const pr = Promise.all(coverCand(im).map(p => phFeat(p).catch(() => null))).finally(() => CV_RUN.delete(t)); CV_RUN.set(t, pr); }
+  return Promise.race([CV_RUN.get(t), new Promise(z => setTimeout(z, ms))]); }
 function coverSet(t, id) { ls.set('walkCover:' + t, id); dispatchEvent(new Event('photo-changed')); toast('대표 사진을 바꿨어요'); }
 async function coverPick(t, cover) {   // t = 기록(여행이면 여행) 번호, cover = 그 기록 대표 사진 키 주인
   const key = cover || t, ps = (await photoList(t)).filter(r => !isVid(r));
@@ -4859,9 +4880,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.12.14-572-nameone';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.12.14-572-cover';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "이 곳 이름 남기기를 누르면 사진 찍은 곳에서 가장 가까운 가게를 먼저 크게 보여 줘요 · 맞으면 네 한 번으로 끝나고 아니면 다른 가게를 골라요";
+const UI_NOTES = "여행 대표 사진을 사진을 보고 골라요(바깥 풍경과 사람이 나온 사진) · 한 번 고르면 사진이 늘어도 그대로예요 · 직접 고른 대표 사진이 늘 먼저예요";
 // 판 -531: 쓰는 사람에게 띄울 큰 변화 한 줄(새 기능·화면이 크게 바뀜일 때만). 비우면 새 판 창을 안 띄움 — 작은 고침·개발 이야기는 여기 쓰지 말 것
 const UI_BIG = '';
 window.MPD_VER = UI_VER;
@@ -22128,6 +22149,7 @@ async function viewTripStory(x) {
     const n = (v, k) => el('div', {}, el('b', { text: v }), el('small', { text: k }));
     nums.replaceChildren(n(`${D.length ? D[D.length - 1].dn : 0}`, '일'), n(`${nPl}`, '곳'), n(`${phOnly().length}`, '사진'), n(km >= 1000 ? `${Math.round(km / 1000).toLocaleString()}` : fmtDist(km), km >= 1000 ? 'km' : '거리'));
   };
+  await coverPrep(aid, phOnly());   // 판 -573 대표 사진을 사진을 보고 고르게 처음 한 번만 잠깐(1.5초까지) 기다림
   paintTop();
   const acts = GV ? el('a', { class: 'btn line full', href: './', text: '나도 MPD로 다닌 길과 사진 남기기' })
     : el('div', { class: 'ts-acts' }, isLive ? null : el('a', { class: 'p', href: './?film=1&t=' + encodeURIComponent(aid) }, '▶ 여행 영상'),
@@ -24050,7 +24072,7 @@ function cStoryStrip(hero) {
         const c = Object.assign({}, r, { t: aid, name: a.name || r.name, ph: (r.ph || []).slice(), walk: 0, tr: trackLoad(aid) }); seen.set(aid, c); out.push(c); }
       recs = out.slice(0, 12);
       // 판 -422 (사용자 첫 화면 캡처 '장가계대표사진이 저거냐?'): 여행 카드 사진은 가장 최근 날의 사진이 아니라 여행 화면 맨 위와 같은 여행 대표 사진(coverId(여행))
-      for (const c of recs) if (albumGet(c.t)) try { const all = (await photoImgs(c.t)).filter(p => !isVid(p)), fid = coverId(c.t, all), cv = fid && all.find(p => p.id === fid); if (cv) c.first = cv; } catch {} }
+      for (const c of recs) if (albumGet(c.t)) try { const all = (await photoImgs(c.t)).filter(p => !isVid(p)); await coverPrep(c.t, all); const fid = coverId(c.t, all), cv = fid && all.find(p => p.id === fid); if (cv) c.first = cv; } catch {} }
     const row = el('div', { class: 'c-strip', role: 'list' });
     recs.forEach(r => { const p = r.first, d = new Date(r.a);
       const it = el('a', { class: 'c-st', role: 'listitem', href: `./?my=1&t=${encodeURIComponent(r.t)}`, 'data-t': r.t },
