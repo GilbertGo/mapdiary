@@ -6177,6 +6177,34 @@ await test('사진 찍은 곳 = 구글 지도 · 둘레 가게 이름을 여행 
   ok(r.undo && r.sp2 === 0, '되돌리기: ' + r.undo + r.sp2);
 });
 
+await test('이름 남기기 = 구글에 없는 곳도 쓴 그대로 (판 -588)', async page => {
+  globalThis.__txtFail = 0;
+  await page.route(/places\.googleapis\.com\/v1\/places:searchNearby/, r => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ places: [{ id: 'GM1', displayName: { text: '옆 가게' }, location: { latitude: 34.6731, longitude: 135.5072 }, types: ['restaurant'] }] }) }));
+  await page.route(/places\.googleapis\.com\/v1\/places:searchText/, r => globalThis.__txtFail ? r.fulfill({ status: 500, contentType: 'application/json', body: '{}' }) : r.fulfill({ contentType: 'application/json', body: '{"places":[]}' }));
+  await page.goto(BASE); await page.waitForFunction(() => window.__T && __T.photoWhere, null, { timeout: 15000 });
+  const step = () => page.evaluate(async () => { document.querySelectorAll('.sheet-bg,.toast').forEach(x => x.remove()); localStorage.removeItem('gFindN');
+    __T.photoWhere({ id: 'x', t: 'r8', lat: 34.6731, lng: 135.5072, ts: Date.now() });
+    [...document.querySelectorAll('button')].find(b => b.textContent === '이 곳 이름 남기기').click();
+    for (let i = 0; i < 40 && !document.querySelector('.gf-one'); i++) await new Promise(z => setTimeout(z, 100));
+    const q = document.querySelector('.gf-q input'); q.value = '할머니 댁'; q.dispatchEvent(new Event('input'));
+    [...document.querySelectorAll('.gf-q button')].find(b => b.textContent === '찾기').click();
+    for (let i = 0; i < 40 && !document.querySelector('.gf-free'); i++) await new Promise(z => setTimeout(z, 100));
+    const o = { ph: q.placeholder, free: (document.querySelector('.gf-free .gf-nm') || {}).textContent || '', list: (document.querySelector('.gf-list') || {}).textContent || '', head: (document.querySelector('.gf-head') || {}).textContent || '' };
+    o.fail = !!document.querySelector('.save-fail');
+    if (document.querySelector('.gf-free')) document.querySelector('.gf-free').click(); await new Promise(z => setTimeout(z, 200));
+    o.sp = JSON.parse(localStorage.getItem('walkSpots:r8') || '[]'); o.toast = (document.querySelector('.rn-undo') || {}).textContent || ''; return o; });
+  const r = await step();
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
+  ok(/구글에 없어도/.test(r.ph), '칸 안내: ' + r.ph);
+  ok(r.free === "'할머니 댁'(으)로 남기기" && /구글에서는 못 찾았어요/.test(r.list), '못 찾아도 쓴 그대로 줄: ' + JSON.stringify(r));
+  ok(r.sp.length === 1 && r.sp[0].n === '할머니 댁' && r.sp[0].un === 1 && !r.sp[0].gid && r.sp[0].lat === 34.6731, '사진 자리에 쓴 그대로 남음: ' + JSON.stringify(r.sp));
+  ok(/여행 결과·포토북에 보여요/.test(r.toast), '남기면 어디 보이는지: ' + r.toast);
+  await page.evaluate(() => localStorage.removeItem('walkSpots:r8')); globalThis.__txtFail = 1;
+  const r2 = await step(); globalThis.__txtFail = 0;
+  ok(!r2.fail && /쓴 그대로는 남길 수 있어요/.test(r2.head) && r2.sp.length === 1 && r2.sp[0].n === '할머니 댁', '구글이 안 돼도 쓴 그대로: ' + JSON.stringify(r2));
+  ok(!page.errs.length, '오류 없음: ' + page.errs.join(' | '));
+});
+
 await test('이름 남기기 = 가게가 아닌 넓은 곳도 (판 -576)', async page => {
   const bodies = [];
   await page.route(/places\.googleapis\.com\/v1\/places:searchNearby/, r => { const b = JSON.parse(r.request().postData() || '{}'); bodies.push(b);
