@@ -408,9 +408,31 @@ public class MdAppPlugin extends Plugin {
     // 받는 동안 'updProgress' {p} 를 알려 주고, 다 받으면 안드로이드 설치 확인 창(MdUpdateReceiver)을 띄워요. 같은 열쇠라 덮어 설치(기록 그대로)
     // 판 -530 (사용자 '맛집 찾아서 추가하기 편하려면' → 구글 지도 앱 '공유 → MPD'): 다른 앱이 보낸 글(가게 이름 + 구글 지도 링크)을 MainActivity가 받아 두면 화면이 가져가요
     static volatile String shareText = null; static volatile long shareAt = 0;
+    static volatile java.util.ArrayList<String> shareUris = null;   // 판 -579 카톡 등에서 '공유 → MPD'로 보낸 사진·동영상
     @PluginMethod
     public void shareTake(PluginCall call) {
-        JSObject r = new JSObject(); String t = shareText; r.put("t", t == null ? "" : t); r.put("at", shareAt); shareText = null; call.resolve(r);
+        JSObject r = new JSObject(); String t = shareText; r.put("t", t == null ? "" : t); r.put("at", shareAt); shareText = null;
+        java.util.ArrayList<String> us = shareUris; shareUris = null; JSArray ua = new JSArray(); if (us != null) for (String x : us) ua.put(x); r.put("u", ua);
+        call.resolve(r);
+    }
+    // 판 -579 공유로 받은 사진 한 장의 이름·크기·사진 속 찍은 시각·위치(EXIF). 받은 쪽 앱이 지웠으면 빈 값
+    @PluginMethod
+    public void uriInfo(PluginCall call) {
+        JSObject o = new JSObject(); String us = call.getString("uri", "");
+        try {
+            Uri u = Uri.parse(us); String mt = getContext().getContentResolver().getType(u); o.put("type", mt == null ? "" : mt);
+            try (Cursor c = getContext().getContentResolver().query(u, new String[] { android.provider.OpenableColumns.DISPLAY_NAME, android.provider.OpenableColumns.SIZE }, null, null, null)) {
+                if (c != null && c.moveToFirst()) { o.put("name", c.getString(0)); o.put("size", c.getLong(1)); }
+            } catch (Exception ignore) {}
+            if (mt == null || !mt.startsWith("video/")) try (InputStream in = getContext().getContentResolver().openInputStream(u)) {
+                if (in != null) { android.media.ExifInterface ex = new android.media.ExifInterface(in); o.put("ex", 1);
+                    float[] ll = new float[2]; if (ex.getLatLong(ll) && (ll[0] != 0f || ll[1] != 0f)) { o.put("lat", (double) ll[0]); o.put("lng", (double) ll[1]); }
+                    String dto = ex.getAttribute("DateTimeOriginal"), oto = ex.getAttribute("OffsetTimeOriginal"), gd = ex.getAttribute("GPSDateStamp"), gt = ex.getAttribute("GPSTimeStamp");
+                    if (dto != null) o.put("dto", dto); if (oto != null) o.put("oto", oto); if (gd != null) o.put("gd", gd); if (gt != null) o.put("gt", gt); }
+            } catch (Exception ignore) {}
+            o.put("ok", true);
+        } catch (Exception e) { o.put("ok", false); }
+        call.resolve(o);
     }
     @PluginMethod
     public void canInstall(PluginCall call) {
@@ -590,7 +612,16 @@ public class MainActivity extends BridgeActivity {
     protected void onNewIntent(Intent it) { super.onNewIntent(it); takeShare(it); }
     void takeShare(Intent it) {   // 판 -530: 구글 지도 앱 등에서 '공유 → MPD'로 보낸 글
         try {
-            if (it == null || !Intent.ACTION_SEND.equals(it.getAction())) return;
+            if (it == null) return;
+            String act = it.getAction(), ty = it.getType();
+            if ((Intent.ACTION_SEND.equals(act) || Intent.ACTION_SEND_MULTIPLE.equals(act)) && ty != null && (ty.startsWith("image/") || ty.startsWith("video/") || ty.equals("*/*"))) {   // 판 -579 사진·동영상
+                java.util.ArrayList<String> L = new java.util.ArrayList<>();
+                if (Intent.ACTION_SEND_MULTIPLE.equals(act)) { java.util.ArrayList<android.net.Uri> a = it.getParcelableArrayListExtra(Intent.EXTRA_STREAM); if (a != null) for (android.net.Uri u : a) if (u != null && L.size() < 300) L.add(u.toString()); }
+                else { android.net.Uri u = it.getParcelableExtra(Intent.EXTRA_STREAM); if (u != null) L.add(u.toString()); }
+                if (!L.isEmpty()) { MdAppPlugin.shareUris = L; MdAppPlugin.shareAt = System.currentTimeMillis(); if (getBridge() != null) getBridge().triggerWindowJSEvent("mdShareIn"); }
+                return;
+            }
+            if (!Intent.ACTION_SEND.equals(act)) return;
             String t = it.getStringExtra(Intent.EXTRA_TEXT); if (t == null || t.isEmpty()) return;
             String sub = it.getStringExtra(Intent.EXTRA_SUBJECT);
             MdAppPlugin.shareText = (sub != null && !sub.isEmpty() && !t.contains(sub) ? sub + "\\n" : "") + (t.length() > 2000 ? t.substring(0, 2000) : t);
@@ -608,7 +639,7 @@ m = m.replace('</application>', `    <receiver android:name="${appId}.MdUpdateRe
   .replace('</manifest>', `${PLAY ? '' : '    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />\n'}    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />\n    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />\n    <uses-permission android:name="android.permission.ACCESS_MEDIA_LOCATION" />\n    <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />\n    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />\n    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />\n    <permission android:name="${PERM}" android:protectionLevel="signature" />\n    <uses-permission android:name="${PERM}" />\n    <queries>\n${Object.values(JSON.parse(readFileSync('apps.json', 'utf8'))).map(a => `        <package android:name="${a.appId}" />`).join('\n')}\n    </queries>\n</manifest>`);
 if (appId === 'io.github.gilbertgo.mapdiary') {   // 판 -530: 휴대폰 공유 목록에 MPD (글만 — 가게 이름·지도 링크)
   const k = m.indexOf('</intent-filter>'); if (k < 0) throw new Error('MainActivity intent-filter를 못 찾았어요');
-  m = m.slice(0, k + 16) + '\n            <intent-filter>\n                <action android:name="android.intent.action.SEND" />\n                <category android:name="android.intent.category.DEFAULT" />\n                <data android:mimeType="text/plain" />\n            </intent-filter>' + m.slice(k + 16);
+  m = m.slice(0, k + 16) + '\n            <intent-filter>\n                <action android:name="android.intent.action.SEND" />\n                <category android:name="android.intent.category.DEFAULT" />\n                <data android:mimeType="text/plain" />\n            </intent-filter>\n            <intent-filter>\n                <action android:name="android.intent.action.SEND" />\n                <action android:name="android.intent.action.SEND_MULTIPLE" />\n                <category android:name="android.intent.category.DEFAULT" />\n                <data android:mimeType="image/*" />\n                <data android:mimeType="video/*" />\n            </intent-filter>' + m.slice(k + 16);
 }
 writeFileSync(mf, m);
 console.log('앱 고정·화면 바꾸기·기록 넘기기 플러그인 넣음 ·', jdir);
