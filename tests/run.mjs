@@ -4814,14 +4814,15 @@ await test('여행 결과 화면 · 사진 다른 곳으로 옮기기(앞·뒤 �
   await page.getByText('다른 곳으로 옮기기', { exact: true }).click(); await sleep(300);
   const opts = await page.locator('.sheet-bg').last().innerText();
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '_sheet.png' });
-  await page.getByText('여기부터 새 곳', { exact: true }).click(); await sleep(1500);
+  await page.getByText('따로 떼기', { exact: true }).click(); await sleep(1500);
   if (process.env.SHOT) { await page.keyboard.press('Escape'); await sleep(300); await page.screenshot({ path: process.env.SHOT + '_after.png', fullPage: true }); }
   const n1 = await page.locator('.ts-sc').count(), mv1 = await page.evaluate(() => localStorage.getItem('tsMv:album_585')), undo = await page.locator('.mv-undo').count();
   await page.locator('.mv-undo button').click(); await sleep(1500);
   const n2 = await page.locator('.ts-sc').count(), mv2 = await page.evaluate(() => localStorage.getItem('tsMv:album_585'));
   ok(n0 === 1 && n1 === 2 && n2 === 1, `카드 수 ${n0} → ${n1} → ${n2} · 창: ${opts.replace(/\n/g, ' / ')}`);
   ok(/"m3":"new"/.test(mv1) && undo === 1 && mv2 === '{}', '저장·되돌리기 줄: ' + mv1 + ' · ' + mv2);
-  ok(/앞 곳|뒤 곳/.test(opts) === false && /이동 중 찍은 사진으로/.test(opts), '앞뒤 곳이 없으면 그 줄 없음: ' + opts);
+  ok(/앞 사진들|뒤 사진들/.test(opts) === false && /이 사진부터 뒤 사진까지 따로/.test(opts), '앞뒤 곳이 없으면 그 줄 없음 · 따로 떼기 하나: ' + opts);
+  ok(!/여기부터 새 곳|이동 중 찍은 사진으로|곳 카드|이동 줄|보낸 링크에 같이/.test(opts), '판 -587 복잡하다던 말·설명 줄이 남아 있어요: ' + opts);
   // 받은 링크에도 옮긴 자리 그대로(받는 쪽 사진 아이디 gv_)
   const store = new Map(), FS = 'https://firestore.googleapis.com/v1/projects/map-photo-diary/databases/(default)/documents/';
   const fsRoute = async route => { const req = route.request(), u2 = req.url(), path = decodeURIComponent(u2.slice(FS.length).split('?')[0]);
@@ -6546,6 +6547,23 @@ await test('사진 ⋯ 여행 대표 사진 · 곳 사진 몇 장으로 셈하�
   ok(r.auto === 'c587_9', '사진 메뉴를 열었다고 저절로 고른 여행 대표 기억이 바뀌어요: ' + r.auto);
   ok(r.set === 'c587_1' && /지금 여행 대표 사진이에요/.test(r.t2), '눌러도 여행 대표 사진이 안 돼요: ' + JSON.stringify(r));
   noErr(page, '여행 대표 사진');
+  // 옮기기 창: 앞·뒤 묶음은 사진 한 장으로 보이고 고를 것은 셋까지 (사용자 '이거 복잡한데?')
+  await page.evaluate(async () => { const set = (k, v) => localStorage.setItem(k, JSON.stringify(v)), M = 6e4, t0 = Date.now() - 5 * 864e5, id = 'mv587', A = [34.687, 135.526], B = [34.70, 135.50];
+    const tr = []; for (let m = 0; m <= 180; m += 5) { const q = m < 90 ? A : B; tr.push([q[0] + (m % 2) * 1e-4, q[1], t0 + m * M, 10]); }
+    set('track:' + id, tr); set('walkMode:' + id, 'travel'); set('trackName:' + id, '성 여행'); set('walkSpots:' + id, [{ k: 'stay', n: '성', un: 1, lat: A[0], lng: A[1], ts: t0, te: t0 + 80 * M }, { k: 'stay', n: '시장', un: 1, lat: B[0], lng: B[1], ts: t0 + 100 * M, te: t0 + 180 * M }]);
+    set('albums', [{ id: 'album_587', name: '성 여행', days: [id] }]); set('walkAlbum:' + id, 'album_587');
+    const cv = document.createElement('canvas'); cv.width = 32; cv.height = 24; const x = cv.getContext('2d');
+    for (const [i, m] of [10, 30, 50, 120, 150].entries()) { const q = m < 90 ? A : B; x.fillStyle = ['#a33', '#3a3', '#33a', '#aa3', '#3aa'][i]; x.fillRect(0, 0, 32, 24); await __T.photoPut({ id: 'k' + (i + 1), t: id, ts: t0 + m * M, lat: q[0], lng: q[1], thumb: cv.toDataURL('image/jpeg'), blob: await new Promise(z => cv.toBlob(z, 'image/jpeg')) }); } });
+  await page.setViewportSize({ width: 390, height: 844 }); await page.goto(BASE + '?my=1&t=album_587'); await sleep(2500);
+  await page.locator('.ts-sc img[data-pid="k4"]').first().click(); await sleep(500);
+  await page.locator('[aria-label="더보기"]').last().click(); await sleep(300);
+  await page.getByText('다른 곳으로 옮기기', { exact: true }).click(); await sleep(300);
+  const sh = page.locator('.sheet-bg').last(), txt = await sh.innerText(), imgs = await sh.locator('.n-row img').count(), rows = await sh.locator('.n-row').count();
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '_587.png' });
+  ok(/앞 사진들과 같이/.test(txt) && imgs === 1 && rows === 2 && /이 사진만 따로/.test(txt), '앞 묶음은 사진으로 · 첫 사진이면 이 사진만 따로: ' + imgs + ' · ' + txt.replace(/\n/g, ' / '));
+  await page.getByText('앞 사진들과 같이', { exact: true }).click(); await sleep(1500);
+  const mv = await page.evaluate(() => localStorage.getItem('tsMv:album_587'));
+  ok(/"k4":"with:k/.test(mv), '앞 사진들과 같이를 눌러도 안 옮겨져요: ' + mv);
 });
 
 await browser.close();

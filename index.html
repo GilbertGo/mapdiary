@@ -4887,7 +4887,7 @@ const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
 const UI_VER = '2026.12.14-587-tripcover';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "여행 결과에서 연 사진 ⋯ 메뉴가 이 사진이 여행 대표 사진인지 바르게 보여 주고 누르면 여행 대표 사진으로 바뀌어요 · 여행 결과에서 사진을 크게 열고 ⋯ 다른 곳으로 옮기기를 누르면 앞 곳이나 뒤 곳으로 옮기거나 여기부터 새 곳으로 나누거나 걸으며 찍은 사진으로 바꿀 수 있어요 · 옮긴 자리는 보낸 링크에도 그대로 보이고 사진은 바뀌지 않아요 · 여행 ⋯ 메뉴에서 옮긴 사진 모두 처음대로 되돌릴 수 있어요";
+const UI_NOTES = "사진 다른 곳으로 옮기기 창을 쉽게 했어요 · 앞 사진들과 같이·뒤 사진들과 같이는 그 사진을 보고 고르고 나머지는 따로 떼기 하나예요 · 여행 결과에서 연 사진 ⋯ 메뉴가 이 사진이 여행 대표 사진인지 바르게 보여 주고 누르면 여행 대표 사진으로 바뀌어요 · 여행 결과에서 사진을 크게 열고 ⋯ 다른 곳으로 옮기기를 누르면 앞 곳이나 뒤 곳으로 옮기거나 여기부터 새 곳으로 나누거나 걸으며 찍은 사진으로 바꿀 수 있어요 · 옮긴 자리는 보낸 링크에도 그대로 보이고 사진은 바뀌지 않아요 · 여행 ⋯ 메뉴에서 옮긴 사진 모두 처음대로 되돌릴 수 있어요";
 // 판 -531: 쓰는 사람에게 띄울 큰 변화 한 줄(새 기능·화면이 크게 바뀜일 때만). 비우면 새 판 창을 안 띄움 — 작은 고침·개발 이야기는 여기 쓰지 말 것
 const UI_BIG = '';
 window.MPD_VER = UI_VER;
@@ -22672,14 +22672,20 @@ async function viewTripStory(x) {
       if (!ls.set('tsMv:' + aid, m)) return;   // 저장 못 하면 ls.set이 '안 됐어요' 창을 띄워요
       sb.remove(); dispatchEvent(new Event('photo-changed'));
       mvUndoBar(m0, msg); };
-    const go = (txt, sub, fn) => el('button', { class: 'n-row', style: 'width:100%;border:none;font:inherit;text-align:left;cursor:pointer;display:block', onclick: fn }, el('div', { text: txt }), sub ? el('div', { style: 'font-size:12.5px;color:var(--muted,#888);margin-top:2px', text: sub }) : null);
-    const sb = labSheet('다른 곳으로 옮기기',
-      prev ? go('앞 곳으로', lab(prev.dd, prev.S), () => set(anchor(prev.S), '앞 곳으로 옮겼어요')) : null,
-      next ? go('뒤 곳으로', lab(next.dd, next.S), () => set(anchor(next.S), '뒤 곳으로 옮겼어요')) : null,
-      !cur || cur.ph[0].id !== r.id ? go('여기부터 새 곳', cur ? '이 사진과 그 뒤에 찍은 사진을 따로 한 곳으로' : '이 사진을 따로 한 곳으로', () => set('new', '새 곳으로 나눴어요')) : null,
-      cur ? go('이동 중 찍은 사진으로', '곳 카드가 아니라 사이 이동 줄로', () => set('leg', '이동 중 찍은 사진으로 옮겼어요')) : null,
-      MV()[r.id] ? go('처음대로', '앱이 나눈 자리로 되돌려요', () => set(null, '처음 자리로 되돌렸어요')) : null,
-      el('div', { style: 'font-size:12.5px;color:var(--muted,#888);padding:10px 4px 2px', text: '여행 화면과 보낸 링크에 같이 보여요. 사진은 그대로예요.' }));
+    // 판 -587 (사용자 이 창 캡처 '이거 복잡한데?'): 고를 게 넷·앱 안 말('곳 카드'·'이동 줄')·시각만 있어 어디인지 몰랐음 →
+    //   앞·뒤는 그 묶음 사진 한 장으로 보이고, '여기부터 새 곳'·'이동 중 찍은 사진으로'는 '따로 떼기' 하나(어느 쪽일지는 앱이 정함), 설명 줄 뺌
+    const go = (txt, sub, fn, pic) => el('button', { class: 'n-row', style: 'width:100%;border:none;font:inherit;text-align:left;cursor:pointer;display:flex;align-items:center;gap:12px', onclick: fn },
+      pic ? el('img', { src: pic.thumb || phSrc(pic), alt: '', style: 'flex:none;width:52px;height:52px;border-radius:10px;object-fit:cover;background:#eee' }) : null,
+      el('div', { style: 'flex:1;min-width:0' }, el('div', { text: txt }), sub ? el('div', { style: 'font-size:12.5px;color:var(--muted,#888);margin-top:2px', text: sub }) : null));
+    const picOf = S => { const L = (S.ph || []).filter(p => p.id !== r.id); return L.find(p => !isVid(p)) || L[0] || null; };
+    const movingNow = (() => { try { return phMoving((cur ? cur.ph : []).concat(prev ? prev.S.ph || [] : [], next ? next.S.ph || [] : []).filter(p => !p.gs)).has(r.id); } catch { return false; } })();
+    const sepV = cur && (cur.ph[0].id === r.id || movingNow) ? 'leg' : 'new';   // 그 묶음 첫 사진이면 '여기부터'가 할 일이 없어 이동 중 사진으로, 차 안에서 찍은 사진도
+    const later = cur && sepV === 'new' && cur.ph.some(p => p.ts > r.ts && !MV()[p.id]);
+    const sb = labSheet('이 사진을 어디에 둘까요?',
+      prev ? go('앞 사진들과 같이', lab(prev.dd, prev.S), () => set(anchor(prev.S), '앞 사진들과 같이 옮겼어요'), picOf(prev.S)) : null,
+      next ? go('뒤 사진들과 같이', lab(next.dd, next.S), () => set(anchor(next.S), '뒤 사진들과 같이 옮겼어요'), picOf(next.S)) : null,
+      at.c === 'sp' && !cur ? null : go('따로 떼기', later ? '이 사진부터 뒤 사진까지 따로 묶어요' : '이 사진만 따로 빼요', () => set(sepV, '따로 뗐어요')),
+      MV()[r.id] ? go('처음대로', '앱이 놓은 자리로', () => set(null, '처음 자리로 되돌렸어요')) : null);
     sb.style.zIndex = 4100; };
   const mvOpt = GV ? undefined : { move: tsMoveUI };
   function mvUndoBar(m0, msg) { const bar = el('div', { class: 'mv-undo', style: 'position:fixed;left:12px;right:12px;bottom:calc(92px + env(safe-area-inset-bottom,0px));z-index:5200;display:flex;align-items:center;gap:10px;background:#222;color:#fff;border-radius:14px;padding:12px 14px;font-size:14px;box-shadow:0 6px 20px rgba(0,0,0,.3)' },
