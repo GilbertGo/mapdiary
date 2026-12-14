@@ -3165,6 +3165,22 @@ function photoPlanAdd(r) {   // 판 -557: 사진 찍은 곳 둘레 구글 가게
   const bg = labSheet('어느 계획에 넣을까요?', ...ups.map(q => el('button', { class: 'btn line full', style: 'text-align:left', text: `${q.name || '여행 계획'}${q.start ? ' · ' + q.start.slice(5).replace('-', '/') : ''}`, onclick: () => { bg.remove(); open(q); } })));
   bg.style.zIndex = 4500;
 }
+// 판 -586 (사용자 받은 사진 캡처 '사진 시간은 어떻게 확인된거야?' → '제대로 해'): 사진 크게 보기 아래 글에 그 시각을 어떻게 정했는지 한 줄
+//   tq(앱이 바로잡은 까닭)·nt(사진 속 시각 없음)·rcv(받은 사진)·_tqv(여행 결과 화면에서만 옮긴 것)·ots(사진첩에서 온 사진)로 가려요. 자료는 안 바꿈
+function phTimeHow(r) {
+  if (!r || r.ts == null || r.ts === '' || !isFinite(+r.ts)) return '';
+  const q = String(r._tqv || r.tq || '');
+  if (q === 'near') return '받은 사진 같아 같은 자리 사진 뒤로 짐작';
+  if (q === 'route') return '사진 속 시각이 없어 다닌 길 사이로 짐작';
+  if (q === 'rcv-scene') return '사진 속 시각이 없어 같은 장면 사진 옆으로 짐작';
+  if (q === 'rcv-order') return '사진 속 시각이 없어 같이 받은 사진 차례로 짐작';
+  if (q === 'rcv-day') return '시각을 몰라 그날 끝에 둠';
+  if (q === 'exif') return '사진 속에 남은 찍은 시각';
+  if (r.nt) return '사진 속 시각이 없어 받은(저장한) 때';
+  if (r.rcv) return '사진 속에 남은 찍은 시각';
+  if (r.cam) return 'MPD로 찍은 시각';
+  return r.ots ? '사진첩에 적힌 찍은 시각' : '찍은 시각';
+}
 function showPhoto(p, list, cover, opt) {   // opt.z: 다른 창(labSheet 4200) 위에 띄울 때 · 판 -556 예약 확인서처럼 기록 사진이 아닌 그림도 (확대 그대로)
   const all = Array.isArray(list) && list.length ? list : [p];
   let i = Math.max(0, all.indexOf(p)), url = null;
@@ -3212,7 +3228,7 @@ function showPhoto(p, list, cover, opt) {   // opt.z: 다른 창(labSheet 4200) 
       if (url) vid.src = url; else if (r._vs) { vid.src = gvVidUrl(r); vid.onerror = () => { if (all[i] === r) failSheet('동영상을 열지 못했어요', GV ? '인터넷이 끊겼거나, 보낸 사람이 이 동영상을 지웠어요.' : '이 동영상은 클라우드에 있어서 인터넷이 있어야 볼 수 있어요.', ['인터넷 연결을 확인하고 다시 눌러 주세요']); }; vid.play().catch(() => {}); } else vid.removeAttribute('src'); }   // 판 -504 받은 링크 동영상은 바로 스트리밍
     else { vid.style.display = 'none'; vid.removeAttribute('src'); img.style.display = ''; img.src = url; apply(false);
       if (GV && r._o && !r._big) origGet(r).then(b => { if (b && all[i] === r) { if (url) URL.revokeObjectURL(url); url = URL.createObjectURL(b); img.src = url; } }).catch(() => {}); }   // 판 -399 받은 사람은 원본으로
-    cap.textContent = `${all.length > 1 ? `${i + 1} / ${all.length} · ` : ''}${isVid(r) ? `동영상 ${fmtVidDur(r.dur)} · ` : ''}${r.ts != null && r.ts !== '' && isFinite(+r.ts) ? fmtClock(+r.ts) : (r.cap || '')}${r.rcv ? ` · 📷 ${r.by ? r.by + '님이 보낸 사진' : '받은 사진'}${r.nt ? '(때·자리는 짐작)' : ''}` : ''}`;
+    cap.textContent = `${all.length > 1 ? `${i + 1} / ${all.length} · ` : ''}${isVid(r) ? `동영상 ${fmtVidDur(r.dur)} · ` : ''}${r.ts != null && r.ts !== '' && isFinite(+r.ts) ? fmtClock(+r.ts) : (r.cap || '')}${r.rcv ? ` · 📷 ${r.by ? r.by + '님이 보낸 사진' : '받은 사진'}` : ''}${phTimeHow(r) ? ` · 시각: ${phTimeHow(r)}${r.gs ? ' · 자리는 짐작' : ''}` : ''}`;
     drawMemo(); mmShow(r);
     if (GV && isVid(r) && !url && !r._vs) memo.textContent = '이 동영상은 아직 올라오지 않았어요 · 보낸 사람 휴대폰이 와이파이에 연결되면 올라가요';   // 판 -535
     if (GV && GV.want) GV.want([r, all[(i + 1) % all.length], all[(i - 1 + all.length) % all.length], all[(i + 2) % all.length]].filter(q => q && !isVid(q)).map(q => q.id));   // 판 -535 받은 링크: 지금 사진과 앞뒤를 먼저 받아요
@@ -4882,9 +4898,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.12.14-584-night';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.12.14-586-phtime';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "여행 결과 화면에서 날과 날 사이에 묵은 숙소가 한 줄로 보여요(이름은 여행 계획에 넣은 숙소) · 가까운 가게 사이를 차로 간 것처럼 보이던 것은 걷기로 보여요 · 가게에 들어가기 직전이나 나와서 걸으며 찍은 거리 사진은 가게 카드가 아니라 이동 줄에 보여요 · 사진 넣기 창은 새로 찾은 사진만 맨 위에 보여요 · 이미 들어 있는 사진은 한 줄로 접어 두고 빼고 싶을 때만 열어요 · 여행 앞뒤 날은 출발 전 집에서 찍은 날을 미리 고르지 않아요 · 단추 하나로 넣기와 날 더하기를 한 번에 해요";
+const UI_NOTES = "사진을 크게 보면 아래 글에 그 시각을 어떻게 정했는지 보여요(사진 속 찍은 시각인지, 받은 때인지, 짐작인지) · 여행 결과 화면에서 날과 날 사이에 묵은 숙소가 한 줄로 보여요(이름은 여행 계획에 넣은 숙소) · 가까운 가게 사이를 차로 간 것처럼 보이던 것은 걷기로 보여요 · 가게에 들어가기 직전이나 나와서 걸으며 찍은 거리 사진은 가게 카드가 아니라 이동 줄에 보여요 · 사진 넣기 창은 새로 찾은 사진만 맨 위에 보여요 · 이미 들어 있는 사진은 한 줄로 접어 두고 빼고 싶을 때만 열어요 · 여행 앞뒤 날은 출발 전 집에서 찍은 날을 미리 고르지 않아요 · 단추 하나로 넣기와 날 더하기를 한 번에 해요";
 // 판 -531: 쓰는 사람에게 띄울 큰 변화 한 줄(새 기능·화면이 크게 바뀜일 때만). 비우면 새 판 창을 안 띄움 — 작은 고침·개발 이야기는 여기 쓰지 말 것
 const UI_BIG = '';
 window.MPD_VER = UI_VER;
@@ -22548,7 +22564,7 @@ async function viewTripStory(x) {
   const phOnly = () => phs.filter(p => !isVid(p));
   // 판 -485 받은 때 시각으로 다녀온 곳에 다시 놓인 받은 사진은 화면에서만 찍은 자리 차례로, 그 사진 따라 되돌아간 사진 길도 화면에서만 빼요(기록은 '옮기기'를 눌러야)
   const rcvCut = {}, rcvFix = L => { for (const k in rcvCut) delete rcvCut[k]; try { const R = recvSus(L, c => trackLoad(c.t));   /* 판 -491 받은 링크도(ots·tq·gs를 실어 보냄) */ if (!R.length) return L; const m = new Map(R.map(r => [r.x, r]));
-    R.forEach(r => (rcvCut[r.x.t] = rcvCut[r.x.t] || []).push(r.cut)); return L.map(p => m.has(p) ? Object.assign({}, p, { ts: m.get(p).ts }) : p); } catch { return L; } };
+    R.forEach(r => (rcvCut[r.x.t] = rcvCut[r.x.t] || []).push(r.cut)); return L.map(p => m.has(p) ? Object.assign({}, p, { ts: m.get(p).ts, _tqv: 'near' }) : p); } catch { return L; } };
   phs = rcvFix(phs);
   const trOf = id => rcvCut[id] ? recvTrim(trackLoad(id), rcvCut[id]) : trackLoad(id);
   // 판 -449 (사용자 큐슈 여행 캡처 둘 '이 두개가 안 맞네 · 인천공항사진이 두번째에선 안 보여'): 길(점 2개 넘음)이 있는 날만 결과 화면에 넣어서,
