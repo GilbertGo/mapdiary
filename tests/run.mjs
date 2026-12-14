@@ -6622,6 +6622,25 @@ await test('여행 결과 · 카드에서 바로 이름 남기기 → 곧바로 
   if (process.env.SHOT) { await page.evaluate(() => { const e = [...document.querySelectorAll('.ts-sc')].find(e => e.querySelector('img[data-pid="k589_d0"]')); e.scrollIntoView({ block: 'center' }); }); await sleep(500); await page.screenshot({ path: process.env.SHOT }); }
   ok(u.adds >= 2 && /이곳 이름 남기기/.test(u.bt || ''), '이름 없는 카드엔 이름 남기기: ' + JSON.stringify(u));
   ok(u.title === '스키야키 가게' && !u.still, '남기면 곧바로 카드 제목(다시 열지 않아도): ' + JSON.stringify(u));
+  // 점검자 1·2: 한 카드로 합쳐지던 머묾 둘 사이에 이름표가 껴도 카드가 안 쪼개짐 · 길 점이 거의 없는 날(사진만)도 이름이 카드에
+  const r2 = await page.evaluate(async () => { const set = (k, v) => localStorage.setItem(k, JSON.stringify(v)), M = 6e4, t0 = new Date('2026-12-13T12:00:00+09:00').getTime(), B = [34.70, 135.49];
+    const cv = document.createElement('canvas'); cv.width = 64; cv.height = 48; const x = cv.getContext('2d');
+    const add = async (id, n, m, q) => { x.fillStyle = '#' + ((n.charCodeAt(1) * 7919 + m * 131) % 0xffffff).toString(16).padStart(6, '0'); x.fillRect(0, 0, 64, 48); const bl = await new Promise(z => cv.toBlob(z, 'image/jpeg'));
+      await __T.photoPut({ id: 'm589_' + id + n, t: id, ts: t0 + m * M, lat: q[0], lng: q[1], thumb: cv.toDataURL('image/jpeg'), blob: bl }); };
+    const tr = []; for (let m = 0; m <= 120; m++) tr.push([B[0] + (m > 30 && m < 60 ? 0.0008 : 0), B[1], t0 + m * M, 5]);
+    set('track:m589a', tr); set('walkMode:m589a', 'travel');
+    set('walkSpots:m589a', [{ k: 'stay', lat: B[0], lng: B[1], ts: t0 + 5 * M, te: t0 + 30 * M }, { k: 'stay', lat: B[0] + 0.0008, lng: B[1], ts: t0 + 31 * M, te: t0 + 60 * M }]);
+    for (let i = 0; i < 6; i++) await add('m589a', 'p' + i, 8 + i * 9, [B[0] + (i > 2 ? 0.0008 : 0), B[1]]);
+    set('track:m589b', [[B[0], B[1], t0, 5]]); set('walkMode:m589b', 'travel');
+    for (let i = 0; i < 4; i++) await add('m589b', 'q' + i, 10 + i * 5, B);
+    const look = async id => { const d = __T.tsTidy(__T.tsDayData(id, null, await __T.photoList(id))); return d.sp.map(s => (s.ph || []).length + (__T.tsOwnName(s) ? ':' + __T.tsOwnName(s) : '')).join('|'); };
+    const pick = async (id, n, nm) => { const d = __T.tsTidy(__T.tsDayData(id, null, await __T.photoList(id))), c = d.sp.find(s => (s.ph || []).some(p => p.id === 'm589_' + id + n)), T = c.ph.map(p => p.ts);
+      return __T.recNameAt(id, { lat: c.ph[0].lat, lng: c.ph[0].lng, ts: Math.min(...T), te: Math.max(...T), fr: 1 }, { n: nm }); };
+    const a0 = await look('m589a'); await pick('m589a', 'p0', '라멘집'); const a1 = await look('m589a');
+    const b0 = await look('m589b'); await pick('m589b', 'q0', '카페'); const b1 = await look('m589b');
+    return { a0, a1, b0, b1 }; });
+  ok(r2.a1 === r2.a0.split('|').map(x => x === '6' ? '6:라멘집' : x).join('|') && /6:라멘집/.test(r2.a1), '머묾 사이 이름표가 카드를 안 쪼갬: ' + JSON.stringify(r2));
+  ok(/4:카페/.test(r2.b1) && r2.b1.split('|').length === r2.b0.split('|').length, '길 점 없는 날도 이름이 카드에: ' + JSON.stringify(r2));
   noErr(page, '카드 이름 남기기');
 });
 
