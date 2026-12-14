@@ -5696,7 +5696,8 @@ await test('사진 찍은 곳 = 구글 지도 · 둘레 가게 이름을 여행 
   let body = null;
   await page.route(/places\.googleapis\.com\/v1\/places:searchNearby/, r => { body = JSON.parse(r.request().postData() || '{}'); return r.fulfill({ contentType: 'application/json', body: JSON.stringify({ places: [
     { id: 'GM1', displayName: { text: '마에다야 별저' }, location: { latitude: 34.6731, longitude: 135.5072 }, types: ['restaurant', 'food'], rating: 4.3, userRatingCount: 900 },
-    { id: 'GR', displayName: { text: '길' }, location: { latitude: 34.6730, longitude: 135.5071 }, types: ['route'] }] }) }); });
+    { id: 'GR', displayName: { text: '길' }, location: { latitude: 34.6730, longitude: 135.5071 }, types: ['route'] },
+    { id: 'GN', displayName: { text: '옆 편의점' }, location: { latitude: 34.6733, longitude: 135.5075 }, types: ['convenience_store', 'store'] }] }) }); });
   await page.goto(BASE); await page.waitForFunction(() => window.__T && __T.photoPlanAdd, null, { timeout: 15000 });
   const r = await page.evaluate(async () => { localStorage.removeItem('gFindN'); const t = new Date(); const ymd = t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0');
     localStorage.setItem('tripPlans', JSON.stringify([{ id: 'pp', name: '오사카 시험', start: ymd, nd: 3, at: 1, u: 1, it: [{ id: 'a1', d: 0, t: '', n: '도톤보리', k: 'spot', lat: 34.6687, lng: 135.5013, m: '' }] }]));
@@ -5705,18 +5706,18 @@ await test('사진 찍은 곳 = 구글 지도 · 둘레 가게 이름을 여행 
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT.replace('.png', '_1.png') });
   Object.assign(r, await page.evaluate(async () => { const o = {};
     [...document.querySelectorAll('button')].find(b => b.textContent === '이 곳 이름 남기기').click();
-    for (let i = 0; i < 40 && !document.querySelector('.gf-row'); i++) await new Promise(z => setTimeout(z, 100));
-    o.rows = [...document.querySelectorAll('.gf-row .gf-nm')].map(x => x.textContent); o.title = [...document.querySelectorAll('.gf-sheet h2')].map(x => x.textContent).join('|');
+    for (let i = 0; i < 40 && !document.querySelector('.gf-one'); i++) await new Promise(z => setTimeout(z, 100));
+    o.rows = [...document.querySelectorAll('.gf-one .gf-nm')].map(x => x.textContent); o.no = [...document.querySelectorAll('.gf-one button')].map(b => b.textContent).join('|'); o.list = document.querySelectorAll('.gf-row').length; o.title = [...document.querySelectorAll('.gf-sheet h2')].map(x => x.textContent).join('|');
     o.manual = !![...document.querySelectorAll('.gf-sheet .link')].find(b => b.textContent === '지도에서 직접 찍기'); return o; }));
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT.replace('.png', '_2.png') });
   Object.assign(r, await page.evaluate(async () => { const o = {};
-    document.querySelector('.gf-row').click(); await new Promise(z => setTimeout(z, 300));
+    [...document.querySelectorAll('.gf-one button')].find(b => b.textContent === '네, 이 가게예요').click(); await new Promise(z => setTimeout(z, 300));
     o.sp = JSON.parse(localStorage.getItem('walkSpots:r9') || '[]'); o.it = JSON.parse(localStorage.getItem('tripPlans'))[0].it.length;
     o.undo = !!document.querySelector('.rn-undo'); [...document.querySelectorAll('.rn-undo button')].forEach(b => b.click());
     o.sp2 = JSON.parse(localStorage.getItem('walkSpots:r9') || '[]').length; return o; }));
   ok(r.gmap === '구글 지도에서 열기', '구글 지도 앱 링크: ' + r.gmap);
   ok(body && body.rankPreference === 'DISTANCE' && body.locationRestriction.circle.radius === 120 && !body.includedTypes, '사진 둘레 가까운 차례: ' + JSON.stringify(body));
-  ok(JSON.stringify(r.rows) === JSON.stringify(['마에다야 별저']), '길 같은 건 빼고 가게만: ' + JSON.stringify(r.rows));
+  ok(JSON.stringify(r.rows) === JSON.stringify(['마에다야 별저']) && r.list === 0 && /다른 가게 1곳 보기/.test(r.no), '가장 가까운 가게 하나 먼저 · 길은 빼고 · 다른 가게는 아니요 뒤에 (판 -572): ' + JSON.stringify(r));
   ok(/여행 기록에 이름 남기기/.test(r.title) && !r.manual, '기록에 이름 남기기 창: ' + r.title + ' ' + r.manual);
   ok(r.sp.length === 1 && r.sp[0].n === '마에다야 별저' && r.sp[0].un === 1 && r.sp[0].k === 'stay' && r.sp[0].gid === 'GM1' && r.sp[0].ph === 1 && r.it === 1, '기록에 남고 계획은 그대로: ' + JSON.stringify(r.sp) + r.it);
   ok(r.undo && r.sp2 === 0, '되돌리기: ' + r.undo + r.sp2);
@@ -5739,17 +5740,17 @@ await test('여행 중 계획에 없는 곳에 머물면 기록에 이름 남길
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
   Object.assign(r, await page.evaluate(async () => { const o = {}, bar = document.querySelector('.stay-ask');
     [...bar.querySelectorAll('button')].find(b => b.textContent === '이름 남기기').click();
-    for (let i = 0; i < 40 && !document.querySelector('.gf-row'); i++) await new Promise(z => setTimeout(z, 100));
+    for (let i = 0; i < 40 && !document.querySelector('.gf-one'); i++) await new Promise(z => setTimeout(z, 100));
     o.title = [...document.querySelectorAll('.gf-sheet')].map(x => x.textContent).join('|').slice(0, 200);
-    o.rows = [...document.querySelectorAll('.gf-row .gf-nm')].map(x => x.textContent);
-    document.querySelector('.gf-row').click(); await new Promise(z => setTimeout(z, 200)); o.sp = JSON.parse(localStorage.getItem('walkSpots:r1') || '[]').map(x => x.n + ':' + x.un);
+    o.rows = [...document.querySelectorAll('.gf-one .gf-nm')].map(x => x.textContent);
+    [...document.querySelectorAll('.gf-one button')].find(b => b.textContent === '네, 이 가게예요').click(); await new Promise(z => setTimeout(z, 200)); o.sp = JSON.parse(localStorage.getItem('walkSpots:r1') || '[]').map(x => x.n + ':' + x.un);
     document.querySelectorAll('.sheet-bg,.toast').forEach(x => x.remove()); __T.stayPlanTick(); o.again = !!document.querySelector('.stay-ask');
     const tr = JSON.parse(localStorage.getItem('track:r1')), n2 = Date.now();   // 같은 곳(100m 옆) 다시 머묾 → 자리로 기억해 안 물음
     for (let i = 0; i < 25; i++) tr.push([34.6809, 135.5100, n2 - 30 * 60000 + i * 60000]); localStorage.setItem('track:r1', JSON.stringify(tr));
     __T.stayPlanTick(); o.again2 = !!document.querySelector('.stay-ask'); return o; }));
   ok(r.stays === 2, '머문 곳 둘: ' + r.stays);
   ok(/24분 머문 곳/.test(r.bar) && /여행 기록에 이 곳 이름을 남길까요/.test(r.bar), '물음: ' + r.bar);
-  ok(/머문 곳 둘레 가게/.test(r.title) && r.rows.includes('쿠시카츠 가게'), '둘레 가게 목록: ' + JSON.stringify(r));
+  ok(/이 가게가 맞나요/.test(r.title) && r.rows.includes('쿠시카츠 가게'), '둘레 가게 목록: ' + JSON.stringify(r));
   ok(JSON.stringify(r.sp) === JSON.stringify(['쿠시카츠 가게:1']), '고른 이름이 기록 들른 곳으로: ' + JSON.stringify(r.sp));
   ok(body && Math.abs(body.locationRestriction.circle.center.latitude - 34.6801) < 0.001, '머문 자리 둘레로 찾음');
   ok(!r.again && !r.again2, '답한 곳(옆자리 포함)은 다시 안 물음: ' + r.again + r.again2);
