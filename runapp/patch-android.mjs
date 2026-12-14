@@ -303,6 +303,7 @@ public class MdAppPlugin extends Plugin {
         } catch (Exception e) { call.reject(String.valueOf(e.getMessage())); return; }
         // 판 -487 동영상(vid:true, 권한이 있을 때만): 찍은 시각·길이(dur ms)·크기(size)·위치(동영상 속 위치 글자 '+37.5665+126.9780/') · v:1
         boolean vidOk = call.getBoolean("vid", false) && (Build.VERSION.SDK_INT < 33 || getPermissionState("videos") == PermissionState.GRANTED);
+        boolean vcap = false;   // 판 -575 동영상 300개에서 끊었으면 맞대기에서 동영상을 빼게
         if (vidOk) {
             java.util.ArrayList<JSObject> all = new java.util.ArrayList<>();
             for (int i = 0; i < items.length(); i++) try { all.add(JSObject.fromJSONObject(items.getJSONObject(i))); } catch (Exception ignore) {}
@@ -326,10 +327,11 @@ public class MdAppPlugin extends Plugin {
                     all.add(o);
                 }
             } catch (Exception ignore) {}
+            vcap = nv >= 300;
             all.sort((x, y) -> Long.compare(x.optLong("ts"), y.optLong("ts")));
             items = new JSArray(); for (JSObject o : all) items.put(o);
         }
-        JSObject r = new JSObject(); r.put("items", items); r.put("loc", loc); r.put("vid", vidOk); r.put("gm", 1); r.put("part", part); r.put("cap", items.length() >= 3000); call.resolve(r);
+        JSObject r = new JSObject(); r.put("items", items); r.put("loc", loc); r.put("vid", vidOk); r.put("gm", 1); r.put("part", part); r.put("cap", items.length() >= 3000); r.put("vcap", vcap); call.resolve(r);
     }
 
     // 판 -434 지난 여행 찾기 (2026-11-30 사용자 '자동으로 찾아서 추천해주는 방식으로 해봐'): from~to 사진을 훑어 찍은 시각 전부(ts)와
