@@ -3230,12 +3230,14 @@ function showPhoto(p, list, cover, opt) {   // opt.z: 다른 창(labSheet 4200) 
       mmMap.setView([+r.lat, +r.lng], 13, { animate: false }); if (mmDot) mmDot.remove(); mmDot = L.circleMarker([+r.lat, +r.lng], { radius: 6, color: '#fff', weight: 2, fillColor: '#FF6B4A', fillOpacity: 1, interactive: false }).addTo(mmMap); setTimeout(() => { try { mmMap.invalidateSize(); mmMap.setView([+r.lat, +r.lng], 13, { animate: false }); } catch {} }, 60); } catch {} };
   const mine = r => !GV && r && r.t && !String(r.id).startsWith('allhere/');
   const bb = (svg, label, on) => el('button', { type: 'button', 'aria-label': label, style: 'display:flex;flex-direction:column;align-items:center;gap:3px;border:none;background:none;color:#fff;font:inherit;font-size:11px;padding:8px 14px;cursor:pointer', onclick: on }, cSvg(svg, 24), label);
-  const isCover = r => cover && coverId(cover, all) === r.id;
+  // 판 -591 (사용자 오사카 여행 결과 사진 ⋯ '✓ 지금 대표 사진이에요' 캡처 → '오사카 여행 대표사진으로 하고 싶은데'): 예전엔 coverId(여행, 그 곳 사진 몇 장)로 셈해서
+  //   그 몇 장 안 1등이 '지금 대표'로 보였고(여행 대표가 아닌데), 저절로 고른 대표 기억(coverAuto:)까지 그 몇 장으로 덮었음 → 고른 대표·기억만 읽고 다시 셈하지 않음
+  const isCover = r => { if (!cover || !r) return false; const cid = ls.get('walkCover:' + cover, null); if (cid) return cid === r.id; const a = ls.get(CV_K + cover, null); return !!(a && a.id === r.id); };
   const moreSheet = r => { const go = (txt, fn) => el('button', { class: 'n-row', style: 'width:100%;border:none;font:inherit;text-align:left;cursor:pointer', onclick: () => { sb.remove(); fn(); } }, el('span', { style: 'flex:1', text: txt }));
     const sb = labSheet('사진',
       go(r.m ? '한 줄 메모 고치기' : '한 줄 메모 쓰기', async () => { const v = await askText('사진 한 줄', '한 줄 메모', r.m || '', '예: 정상에서 다 같이', '비우면 지워요.', 80, true); if (v == null) return; r.m = v || undefined; try { await photoPut(r); } catch {} drawMemo(); }),
       go('위치 바꾸기', () => pickPhotoPlace(r)),
-      cover && !isVid(r) ? go(isCover(r) ? '✓ 지금 대표 사진이에요' : '대표 사진으로 설정', () => { if (!isCover(r)) coverSet(cover, r.id); }) : null,
+      cover && !isVid(r) ? go(isCover(r) ? (opt && opt.move ? '✓ 지금 여행 대표 사진이에요' : '✓ 지금 대표 사진이에요') : (opt && opt.move ? '여행 대표 사진으로 설정' : '대표 사진으로 설정'), () => { if (!isCover(r)) coverSet(cover, r.id); }) : null,
       opt && opt.move ? go('다른 곳으로 옮기기', () => opt.move(r)) : null);   // 판 -586 여행 결과 화면에서 연 사진만
     sb.style.zIndex = 4100; };
   const drawMemo = () => { const r = all[i]; memo.textContent = r.m ? `“${r.m}”` : '';
@@ -4927,9 +4929,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.12.14-590-videdit';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.12.14-591-tripcover';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "휴대폰 사진첩에서 동영상을 편집하면(자르기·돌리기 등) MPD 여행에도 새 모습으로 바뀌어요 · 사진첩에서 고치고 MPD로 돌아오면 보던 여행에 바로 보이고, 맨 위 줄의 되돌리기로 예전 모습으로 돌릴 수 있어요 · 사본으로 저장한 동영상도 고친 쪽으로 바꿔요";
+const UI_NOTES = "사진 다른 곳으로 옮기기 창을 쉽게 했어요 · 그날 다닌 곳이 사진으로 보여서 들어갈 곳을 누르기만 하면 돼요 · 여행 결과에서 연 사진 ⋯ 메뉴가 이 사진이 여행 대표 사진인지 바르게 보여 주고 누르면 여행 대표 사진으로 바뀌어요 · 휴대폰 사진첩에서 동영상을 편집하면(자르기·돌리기 등) MPD 여행에도 새 모습으로 바뀌어요 · 사진첩에서 고치고 MPD로 돌아오면 보던 여행에 바로 보이고, 맨 위 줄의 되돌리기로 예전 모습으로 돌릴 수 있어요 · 사본으로 저장한 동영상도 고친 쪽으로 바꿔요";
 // 판 -531: 쓰는 사람에게 띄울 큰 변화 한 줄(새 기능·화면이 크게 바뀜일 때만). 비우면 새 판 창을 안 띄움 — 작은 고침·개발 이야기는 여기 쓰지 말 것
 const UI_BIG = '';
 window.MPD_VER = UI_VER;
@@ -22664,7 +22666,7 @@ function tsMoveApply(L, mv) {
     else if (d.sp.length > 1) d.legs.splice(at === 0 ? 0 : at - 1 + (at === d.sp.length - 1 ? 0 : 1), 0, null); }   // 곳이 없던 날은 줄 없이(카드 n개 = 줄 n-1개)
   //   ② 다른 곳으로·③ 걸으며 찍은 사진으로
   for (const o of [...ord.filter(o => o.v !== 'new' && o.v !== 'leg'), ...ord.filter(o => o.v === 'leg')]) { const w = find(o.id); if (!w) continue; const d = w.d;   // 다른 곳으로를 먼저(대상 사진이 줄로 가도 따라가게)
-    if (o.v === 'leg') { if (w.c !== 'sp') continue; const i = w.i, S = d.sp[i], p = take(w), l = legAt(d, i < d.sp.length - 1 ? i : i - 1);
+    if (o.v === 'leg') { if (w.c !== 'sp') continue; const i = w.i, S = d.sp[i], p = take(w), early = i > 0 && S.ph.length && p.ts < S.ph[0].ts, l = legAt(d, early ? i - 1 : i < d.sp.length - 1 ? i : i - 1);   // 판 -591 그 곳 사진보다 먼저 찍었으면 앞 이동 줄로(2차 점검자 3)
       if (l) { l.ph.push(p); byTs(l.ph); } else if (p.ts < S.ts) d.restB = byTs([...(d.restB || []), p]); else d.rest = byTs([...(d.rest || []), p]); continue; }   // 곳이 하나뿐인 날은 '길에서 찍은 사진' 줄로
     let T = null;
     if (o.v.startsWith('with:')) { const t = find(o.v.slice(5)); if (t && t.c === 'sp' && t.d.sp[t.i] !== (w.c === 'sp' ? w.d.sp[w.i] : null)) T = t.d.sp[t.i];
@@ -22799,14 +22801,25 @@ async function viewTripStory(x) {
       if (!ls.set('tsMv:' + aid, m)) return;   // 저장 못 하면 ls.set이 '안 됐어요' 창을 띄워요
       sb.remove(); dispatchEvent(new Event('photo-changed'));
       mvUndoBar(m0, msg); };
-    const go = (txt, sub, fn) => el('button', { class: 'n-row', style: 'width:100%;border:none;font:inherit;text-align:left;cursor:pointer;display:block', onclick: fn }, el('div', { text: txt }), sub ? el('div', { style: 'font-size:12.5px;color:var(--muted,#888);margin-top:2px', text: sub }) : null);
-    const sb = labSheet('다른 곳으로 옮기기',
-      prev ? go('앞 곳으로', lab(prev.dd, prev.S), () => set(anchor(prev.S), '앞 곳으로 옮겼어요')) : null,
-      next ? go('뒤 곳으로', lab(next.dd, next.S), () => set(anchor(next.S), '뒤 곳으로 옮겼어요')) : null,
-      !cur || cur.ph[0].id !== r.id ? go('여기부터 새 곳', cur ? '이 사진과 그 뒤에 찍은 사진을 따로 한 곳으로' : '이 사진을 따로 한 곳으로', () => set('new', '새 곳으로 나눴어요')) : null,
-      cur ? go('이동 중 찍은 사진으로', '곳 카드가 아니라 사이 이동 줄로', () => set('leg', '이동 중 찍은 사진으로 옮겼어요')) : null,
-      MV()[r.id] ? go('처음대로', '앱이 나눈 자리로 되돌려요', () => set(null, '처음 자리로 되돌렸어요')) : null,
-      el('div', { style: 'font-size:12.5px;color:var(--muted,#888);padding:10px 4px 2px', text: '여행 화면과 보낸 링크에 같이 보여요. 사진은 그대로예요.' }));
+    // 판 -591 (사용자 이 창 캡처 '이거 복잡한데?'): 고를 게 넷·앱 안 말('곳 카드'·'이동 줄')·시각만 있어 어디인지 몰랐음 →
+    //   앞·뒤는 그 묶음 사진 한 장으로 보이고, '여기부터 새 곳'·'이동 중 찍은 사진으로'는 '따로 떼기' 하나(어느 쪽일지는 앱이 정함), 설명 줄 뺌
+    const go = (txt, sub, fn) => el('button', { class: 'n-row', style: 'width:100%;border:none;font:inherit;text-align:left;cursor:pointer;display:flex;align-items:center;gap:12px', onclick: fn },
+      el('div', { style: 'flex:1;min-width:0' }, el('div', { text: txt }), sub ? el('div', { style: 'font-size:12.5px;color:var(--muted,#888);margin-top:2px', text: sub }) : null));
+    const movingNow = (() => { try { return phMoving((cur ? cur.ph : []).concat(prev ? prev.S.ph || [] : [], next ? next.S.ph || [] : []).filter(p => !p.gs)).has(r.id); } catch { return false; } })();
+    const sepV = cur && (cur.ph[0].id === r.id || movingNow) ? 'leg' : 'new';   // 그 묶음 첫 사진이면 '여기부터'가 할 일이 없어 이동 중 사진으로, 차 안에서 찍은 사진도
+    const grp = cur ? cur.ph : at.c === 'leg' ? [] : d[at.c] || [], later = sepV === 'new' && grp.some(p => p.id !== r.id && p.ts >= r.ts && !MV()[p.id]);   // 길에서 찍은 사진 줄도·같은 시각도 tsMoveApply와 같게(2차 점검자 2·6)
+    // 판 -591 (사용자 '일반인이 쓰기 쉽게 좀 해!!! · 개발자인 나도 힘들다'): '앞 사진들·뒤 사진들' 같은 말 대신 그날 곳을 사진 그대로 늘어놓고 들어갈 곳을 누르게
+    const show = S => S === cur || (S.ph || []).some(p => p.id !== r.id) || !!tsOwnName(S), cards = []; if (prev && prev.dd !== d && show(prev.S)) cards.push(prev); d.sp.forEach(S => { if (show(S)) cards.push({ dd: d, S }); }); if (next && next.dd !== d && show(next.S)) cards.push(next);   // 3차 점검자 2: 다른 날 곳도 같은 기준
+    const thumbs = S => { const L = (S.ph || []).filter(p => p.id !== r.id && (!isVid(p) || p.thumb)).slice(0, 3);
+      return el('div', { style: 'display:flex;gap:4px;flex:none' }, ...L.map(p => el('img', { src: p.thumb || phSrc(p), alt: '', loading: 'lazy', decoding: 'async', style: 'width:52px;height:52px;border-radius:8px;object-fit:cover;background:#eee' }))); };
+    const row = c => { const here = c.S === cur, nm = tsOwnName(c.S), when = `${c.dd !== d ? c.dd.dn + '일차 ' : ''}${hm(c.S.ts, tsTz(c.dd.id, c.dd.tz, c.S.lat, c.S.lng))}`;
+      return el('button', { class: 'n-row', disabled: here || undefined, style: `width:100%;border:none;font:inherit;text-align:left;display:flex;align-items:center;gap:12px;cursor:${here ? 'default' : 'pointer'};${here ? 'background:#EEF7FA;' : ''}`, onclick: here ? null : () => set(anchor(c.S), '옮겼어요') },
+        thumbs(c.S), el('div', { style: 'flex:1;min-width:0' }, el('div', { text: nm || when }), el('div', { style: 'font-size:12.5px;color:' + (here ? '#1D9EC0' : 'var(--muted,#888)') + ';margin-top:2px', text: here ? '지금 여기에 있어요' : nm ? when : '' }))); };
+    const sb = labSheet('어디에 넣을까요?',
+      ...cards.map(row),
+      MV()[r.id] ? null : go('어디에도 안 맞아요', later ? '이 사진과 뒤에 찍은 사진을 따로 둘게요' : '따로 둘게요', () => set(sepV, '따로 뒀어요')),   // 이미 옮긴 사진은 처음대로 먼저(2차 점검자 1)
+      MV()[r.id] ? go('처음대로', '앱이 놓은 자리로', () => set(null, '처음 자리로 되돌렸어요')) : null);
+    try { const h = sb.querySelector('.n-row[disabled]'); if (h) setTimeout(() => h.scrollIntoView({ block: 'center' }), 0); } catch {}   // 3차 점검자 1: 곳이 많은 날도 지금 곳이 보이게
     sb.style.zIndex = 4100; };
   const mvOpt = GV ? undefined : { move: tsMoveUI };
   function mvUndoBar(m0, msg) { const bar = el('div', { class: 'mv-undo', style: 'position:fixed;left:12px;right:12px;bottom:calc(92px + env(safe-area-inset-bottom,0px));z-index:5200;display:flex;align-items:center;gap:10px;background:#222;color:#fff;border-radius:14px;padding:12px 14px;font-size:14px;box-shadow:0 6px 20px rgba(0,0,0,.3)' },
