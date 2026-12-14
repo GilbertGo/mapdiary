@@ -6,8 +6,10 @@ try:
     d = json.load(sys.stdin)
 except Exception:
     sys.exit(0)
+if not isinstance(d, dict):
+    sys.exit(0)
 p = str(d.get('prompt', '')).strip()
-if re.fullmatch(r'상기(해|해봐|해라|하고 말해)?[!.?\s]*', p):
+if re.fullmatch(r'상기(해|해\s?봐|해라|하고 말해)?[!.?\s]*', p):
     print('🧭 단축 표현 "상기" = "이 앱의 목적·목표·일하는 방법 상기해 보고 말해". 지금 바로: '
           '① docs/방향.md·정한것.md 기준으로 목적·목표·일하는 방법을 세 줄 안으로(길게 쓰지 말 것) '
           '② 이 대화의 바로 앞 내 일·말을 그 기준에 대 보고 어긴 것을 한 줄씩(없으면 없다고) '
