@@ -4036,7 +4036,7 @@ await test('앞뒤 날 사진 · 3일차부터 기록된 여행은 앞날을, �
     const G = [[-2, 1, 33.2], [-2, 3, 33.21], [-1, 2, 33.22], [0, 1, 33.28], [1, 2, 33.3], [1, 4, 33.31], [2, 3, 37.5]].map(([dd, h, lat], i) => ({ uri: 'u' + i, ts: t0 + dd * D + h * 3600e3, name: 'q' + i + '.jpg', lat, lng: lat > 35 ? 126.6 : 131.4 }));
     window.mdNativePhotos = { range: async (a, b) => ({ items: G.filter(x => x.ts >= a && x.ts <= b) }), blob: async () => jpg, between: async () => [] };
     await __T.tripPhotoPick(['a3']); await new Promise(z => setTimeout(z, 300));
-    const pre = document.querySelector('.pp-pre'), preT = pre ? pre.textContent : '', chips = [...document.querySelectorAll('.pp-dr')].map(b => (b.classList.contains('on') ? 'on' : 'off')), thumbs = [...document.querySelectorAll('.pp-dr')].map(b => b.querySelectorAll('.pp-ds img').length), btn = pre && pre.querySelector('.btn').textContent;
+    const pre = document.querySelector('.pp-pre'), preT = pre ? pre.textContent : '', chips = [...document.querySelectorAll('.pp-dr')].map(b => (b.classList.contains('on') ? 'on' : 'off')), thumbs = [...document.querySelectorAll('.pp-dr')].map(b => b.querySelectorAll('.pp-ds img').length), btn = document.querySelector('.pp-go button').textContent, preBtn = pre && pre.querySelector('.btn');
     document.querySelectorAll('.sheet-bg').forEach(x => x.remove());
     const P = await __T.phEdge(['a3']), sug = P.cand.filter(c => c.sug).map(c => c.k);
     const x = await __T.phEdgeMake(P, sug, () => {});
@@ -4048,9 +4048,9 @@ await test('앞뒤 날 사진 · 3일차부터 기록된 여행은 앞날을, �
     const P2 = await __T.phEdge(['a3']), y = await __T.phEdgeMake(P2, P2.cand.map(c => c.k), () => {}), al3 = JSON.parse(localStorage.getItem('albums')).find(a => a.id === 'album_as');
     const names3 = al3.days.map(d => JSON.parse(localStorage.getItem('trackName:' + d)));
     delete window.mdNativePhotos;
-    return { preT, chips, thumbs, btn, n: P.cand.length, sug: sug.length, x, names, nPh, src: al.src, name: al.name, again: again && again.cand.map(c => c.sug), back, d2: al2.days, y, names3 };
+    return { preT, chips, thumbs, btn, preBtn: !!preBtn, n: P.cand.length, sug: sug.length, x, names, nPh, src: al.src, name: al.name, again: again && again.cand.map(c => c.sug), back, d2: al2.days, y, names3 };
   });
-  ok(/앞뒤 날에도 사진이 있어요/.test(r.preT) && JSON.stringify(r.chips) === '["on","on","on","off"]' && r.btn === '3일 이 여행에 더하기', '+ 창에 앞뒤 날 고르기(이 여행 같은 날은 골라 둠, 집 쪽 날은 안 고름): ' + JSON.stringify(r));
+  ok(/앞뒤 날에도 사진이 있어요/.test(r.preT) && JSON.stringify(r.chips) === '["on","on","on","off"]' && /3일 더하기$/.test(r.btn) && !r.preBtn, '+ 창에 앞뒤 날 고르기(이 여행 같은 날은 골라 둠, 집 쪽 날은 안 고름): ' + JSON.stringify(r));
   ok(JSON.stringify(r.thumbs) === '[2,1,2,1]', '날마다 그날 사진 미리보기(판 -474): ' + JSON.stringify(r.thumbs));
   ok(r.x.n === 3 && r.x.ph === 5, '고른 세 날을 사진 5장으로: ' + JSON.stringify(r.x));
   ok(JSON.stringify(r.names) === JSON.stringify(['아소 여행 1일차', '아소 여행 2일차', '아소 여행 3일차', '아소 여행 4일차']), '날 이름은 날짜 차례로, 있던 3일차는 그대로: ' + JSON.stringify(r.names));
@@ -4059,6 +4059,43 @@ await test('앞뒤 날 사진 · 3일차부터 기록된 여행은 앞날을, �
   ok(r.back === 'album_as' && JSON.stringify(r.d2) === '["a3"]', '되돌리면 더한 날만 빠져요: ' + JSON.stringify(r));
   ok(r.y && r.y.n === 4 && r.names3.length === 5 && r.names3[4] === '아소 여행 5일차', '되돌린 뒤 다시, 집 쪽 날까지 직접 골라 더할 수 있어요: ' + JSON.stringify(r));
   noErr(page, '앞뒤 날 사진');
+});
+
+// ─── 판 -582: 이름 앞날이라도 출발 전 집·국내에서 찍은 날은 미리 고르지 않음 (사용자 오사카 '+' 창 '이거 헷갈려') ───
+await test('앞뒤 날 · 이름이 n일차여도 여행지에서 먼 곳(집·국내)에서 찍은 날은 골라 두지 않고 위치 없는 날만 골라 둠 (판 -582)', async page => {
+  await page.goto(BASE + '?my=1'); await sleep(600);
+  const r = await page.evaluate(async () => {
+    const D = 864e5, m = new Date(); m.setHours(0, 0, 0, 0); const t0 = m.getTime() - 5 * D + 9 * 3600e3, set = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+    set('track:os4', [[34.67, 135.50, t0], [34.68, 135.51, t0 + 5 * 3600e3]]); set('trackName:os4', '오사카 4일차'); set('walkMode:os4', 'travel');
+    const G = [[-3, 2, 37.56, 126.98], [-2, 2, null, null], [-1, 3, 37.46, 126.44], [-1, 5, 34.43, 135.24]].map(([dd, h, la, ln], i) => ({ uri: 'h' + i, ts: t0 + dd * D + h * 3600e3, name: 'h' + i + '.jpg', lat: la, lng: ln }));
+    window.mdNativePhotos = { range: async (a, b) => ({ items: G.filter(x => x.ts >= a && x.ts <= b) }), blob: async () => new Blob(), between: async () => [] };
+    const P = await __T.phEdge(['os4']); delete window.mdNativePhotos;
+    return P.cand.map(c => [c.n, c.sug]);
+  });
+  ok(JSON.stringify(r) === '[[1,false],[1,true],[2,true]]', '서울 날은 안 골라 둠 · 위치 없는 날은 이름대로 · 간사이 공항 사진 있는 날은 골라 둠: ' + JSON.stringify(r));
+  noErr(page, '앞뒤 날 집 거르기');
+});
+
+// ─── 판 -582 점검자 6: 단추 하나로 사진 넣기 + 앞날 더하기 → 여행 화면으로 ───
+await test('사진 넣기 창 · 단추 하나로 새 사진 넣고 앞날도 더한 뒤 여행 화면으로 (판 -582)', async page => {
+  await page.goto(BASE + '?my=1'); await sleep(600);
+  const r = await page.evaluate(async () => {
+    const D = 864e5, m = new Date(); m.setHours(0, 0, 0, 0); const t0 = m.getTime() - 4 * D + 9 * 3600e3, set = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+    set('track:bs2', [[35.10, 129.03, t0], [35.11, 129.04, t0 + 6 * 3600e3]]); set('trackName:bs2', '부산 여행 2일차'); set('walkMode:bs2', 'travel'); set('walkAlbum:bs2', 'album_bs');
+    set('albums', [{ id: 'album_bs', name: '부산 여행', days: ['bs2'], last: Date.now() - D, src: 'trip' }]);
+    const cv = document.createElement('canvas'); cv.width = 64; cv.height = 48; cv.getContext('2d').fillRect(0, 0, 64, 48); const jpg = await new Promise(z => cv.toBlob(z, 'image/jpeg', .9));
+    const G = [{ uri: 'n0', ts: t0 + 2 * 3600e3, name: 'n0.jpg', lat: 35.105, lng: 129.035 }, { uri: 'e0', ts: t0 - D + 3 * 3600e3, name: 'e0.jpg', lat: 35.15, lng: 129.06 }];
+    window.mdNativePhotos = { range: async (a, b) => ({ items: G.filter(x => x.ts >= a && x.ts <= b) }), blob: async () => jpg, between: async () => [] };
+    await __T.tripPhotoPick(['bs2']); await new Promise(z => setTimeout(z, 400));
+    const btn = document.querySelector('.pp-go button').textContent, on = [...document.querySelectorAll('.pp-dr')].map(b => b.classList.contains('on'));
+    setTimeout(() => document.querySelector('.pp-go button').click(), 50); return { btn, on };
+  });
+  await page.waitForURL(/t=album_bs/, { timeout: 15000 }).catch(() => {}); await sleep(800);
+  const s2 = await page.evaluate(async () => { const al = JSON.parse(localStorage.getItem('albums')).find(a => a.id === 'album_bs');
+    return { url: location.search, days: al.days.length, ph: (await Promise.all(al.days.map(d => __T.photoList(d)))).map(L => L.length).reduce((a, b) => a + b, 0) }; });
+  ok(r.btn === '사진 1장 넣기 · 1일 더하기' && JSON.stringify(r.on) === '[true]', '단추 하나에 사진 넣기와 날 더하기: ' + JSON.stringify(r));
+  ok(/t=album_bs/.test(s2.url) && s2.days === 2 && s2.ph === 2, '사진 1장 + 앞날 기록이 이 여행에 붙고 여행 화면으로: ' + JSON.stringify(s2));
+  noErr(page, '사진 넣기 + 날 더하기');
 });
 
 // ─── 판 -415: 여행 사진 고르기 (사용자 '여행시작시간부터, 끝날때까지 사진 보여주고, 뺄꺼 선택하게 한후 모두 올려') ───
@@ -4078,7 +4115,8 @@ await test('여행 사진 고르기 · 시작부터 끝까지 모두 보이고 �
     const dup = (await __T.photoAddFiles(['d1', 'd2'], [new File([jpg], 'a.jpg', { type: 'image/jpeg', lastModified: G[0].ts })])).dup;
     await __T.tripPhotoPick(['d1', 'd2']); await new Promise(z => setTimeout(z, 300));
     const tiles = [...document.querySelectorAll('.pp-t')], days = [...document.querySelectorAll('.pp-day')].map(e => e.textContent), hd0 = document.querySelector('.pp-hd').textContent;
-    tiles[0].click(); tiles[3].click(); tiles[4].click();   // 이미 있던 사진, 2일차 두 번째 사진, 기록 끝난 뒤 2일차 밤 사진(판 -417 하루 전체)을 빼요
+    const more = document.querySelector('.pp-more'), haveHidden = document.querySelector('.pp-have').offsetHeight === 0, moreT = more && more.textContent;
+    more.click(); tiles[4].click(); tiles[2].click(); tiles[3].click();   // 판 -582 새 사진이 먼저, 이미 든 사진은 접은 줄 안(맨 뒤)   // 이미 있던 사진, 2일차 두 번째 사진, 기록 끝난 뒤 2일차 밤 사진(판 -417 하루 전체)을 빼요
     const btn = document.querySelector('.pp-go button').textContent;
     document.querySelector('.pp-go button').click();
     for (let i = 0; i < 40 && document.querySelector('.pp-sheet'); i++) await new Promise(z => setTimeout(z, 150));
@@ -4086,13 +4124,14 @@ await test('여행 사진 고르기 · 시작부터 끝까지 모두 보이고 �
     localStorage.removeItem('galAutoDay'); await __T.photoLive(true);
     const b2 = (await __T.photoList('d2')).length, b1 = (await __T.photoList('d1')).length;
     delete window.mdNativePhotos;
-    return { hd0, day8, dup, n: tiles.length, days, btn, a1: a1.map(x => (x - t0) / 3600e3), a2: a2.map(x => (x - t0 - D) / 3600e3), b1, b2 };
+    return { hd0, day8, dup, n: tiles.length, days, btn, haveHidden, moreT, a1: a1.map(x => (x - t0) / 3600e3), a2: a2.map(x => (x - t0 - D) / 3600e3), b1, b2 };
   });
   ok(r.day8 === 'd1', '기록 끝난 뒤 같은 날 밤 사진은 그날(1일차)에 들어가야 해요(예전엔 마지막 날로): ' + r.day8);
   ok(r.dup === 1, '이미 들어간 사진을 또 고르면 빼야 해요: ' + JSON.stringify(r));
   ok(r.n === 5 && !r.days.length, '여행 시작부터 끝까지 사진이 일차로 나누지 않고 한 묶음으로 모두 보여야 해요(판 -416)(여행 밖 사진은 빼고): ' + JSON.stringify(r));
-  ok(r.btn === '2장 올리고 1장 빼기', '판 -463 단추는 새로 올릴 것·뺄 것만 세요: ' + r.btn);
-  ok(/사진첩 5장 · 이미 들어 있는 1장 · 새 사진 4장/.test(r.hd0), '판 -460 맨 위에 사진첩·이미 들어 있는·새 사진 수: ' + r.hd0);
+  ok(r.btn === '사진 2장 넣기 · 1장 빼기', '판 -463 단추는 새로 올릴 것·뺄 것만 세요(판 -582 단추 하나): ' + r.btn);
+  ok(r.haveHidden && /^이미 들어 있는 사진 1장/.test(r.moreT), '판 -582 이미 든 사진은 접은 한 줄 안에: ' + JSON.stringify(r));
+  ok(/새로 찾은 사진 4장/.test(r.hd0), '판 -582 맨 위엔 새로 찾은 사진 수: ' + r.hd0);
   ok(JSON.stringify(r.a1) === '[8]' && JSON.stringify(r.a2) === '[1]', '고른 사진만 찍은 날에 들어가고 뺀 사진은 빠져야 해요: ' + JSON.stringify(r));
   ok(r.b1 === 1 && r.b2 === 1, '뺀 사진이 저절로 사진 넣기로 다시 들어오면 안 돼요: ' + JSON.stringify(r));
   noErr(page, '여행 사진 고르기');
@@ -4402,7 +4441,7 @@ await test('여행 결과 화면 · 시간·자리가 떨어진 사진은 다른
     return { before: d0.sp.map(s => s.ph.length), after: d.sp.map(s => s.ph.length), legs: d.legs.map(l => l ? l.k : null), all, dbg: d.sp.map(s => [s.n, Math.round((s.ts - t0) / M), s.ph.map(p => p.id.slice(5)).join('')]), lg: d.legs.map(l => l ? l.ph.map(p => p.id.slice(5)).join('') : '-') };
   });
   ok(Math.max(...r.before) <= 2, '판 -581부터 tsDayData 단계에서도 한 곳에 몰리지 않음(예전엔 [1,0,6]): ' + JSON.stringify(r.before));
-  ok(r.dbg.some(c => c[2] === '45') && r.dbg.some(c => c[2] === '67') && !r.dbg.some(c => /[23]/.test(c[2]) && /[4-7]/.test(c[2])) && !r.dbg.some(c => /45|67/.test(c[2]) && c[2].length > 2) && (r.dbg.length >= 4 || r.lg.some(x => x === '23')), '거리·디저트·저녁이 따로(판 -582부터 머물기 뒤 150m 밖 거리 사진은 이동 줄)(판 -581부터 거리 사진은 카드 또는 이동 줄), 사진 없는 가운데 곳은 빠짐: ' + JSON.stringify(r));
+  ok(r.dbg.some(c => c[2] === '45') && r.dbg.some(c => c[2] === '67') && !r.dbg.some(c => /[23]/.test(c[2]) && /[4-7]/.test(c[2])) && !r.dbg.some(c => /45|67/.test(c[2]) && c[2].length > 2) && (r.dbg.length >= 4 || r.lg.some(x => x === '23')), '거리·디저트·저녁이 따로(판 -583부터 머물기 뒤 150m 밖 거리 사진은 이동 줄)(판 -581부터 거리 사진은 카드 또는 이동 줄), 사진 없는 가운데 곳은 빠짐: ' + JSON.stringify(r));
   ok(r.legs.length === r.dbg.length - 1 && r.legs[0], '첫 곳 → 거리 이동 줄은 하나로 다시 셈: ' + JSON.stringify(r.legs));
   ok(r.all.length === 7, '사진은 하나도 안 빠짐: ' + JSON.stringify(r.all));
   // 점검자 1·3: 이름 붙인 곳에 오래 머물며 여기저기서 찍은 사진은 한 카드 · 가운데 곳을 빼도 비행 줄은 비행
@@ -4786,7 +4825,7 @@ await test('여행 결과 화면 · 곳 카드, 이름 없는 들른 곳은 제�
     const c2 = document.querySelector('.ts-sc[data-k="0-1"]'); scrollTo(0, c2.getBoundingClientRect().top + scrollY - 380); await w(500);
     o.fol = document.querySelector('.ts-map').classList.contains('ts-fol'); o.cur = document.querySelectorAll('.ts-pin.cur').length; o.go = document.querySelectorAll('.ts-go').length; o.done = document.querySelectorAll('.leaflet-tsDone-pane path').length;
     scrollTo(0, 0); await w(500); o.off = !document.querySelector('.ts-map').classList.contains('ts-fol') && !document.querySelector('.ts-pin.cur'); return o; });
-  ok(r.n === 2 && r.names[0] === '' && r.names[1] === '' && r.small === 4 && r.more === undefined && /· “생일파티”$/.test(r.when[0]) && !/“/.test(r.when[1]), '곳 카드(큰 사진+작은 사진 모두, 사진 한 줄 메모는 시각 옆(판 -580), +n 없음(판 -508), 이름 없는 곳 제목 비움): ' + JSON.stringify(r));
+  ok(r.n === 2 && r.names[0] === '' && r.names[1] === '' && r.small === 4 && r.more === undefined && /· “생일파티”$/.test(r.when[0]) && !/“/.test(r.when[1]), '곳 카드(큰 사진+작은 사진 모두, 사진 한 줄 메모는 시각 옆(판 -581), +n 없음(판 -508), 이름 없는 곳 제목 비움): ' + JSON.stringify(r));
   ok(r.big && !r.sv && /\/\s*5$/.test(r.cnt), '곳 카드 사진을 누르면 바로 크게, 그곳 사진 5장만 넘겨 봄(한 곳 화면 안 거침): ' + JSON.stringify(r));
   ok(r.fol && r.cur === 1 && r.go === 1 && r.done >= 2 && r.off, '넘기면 지도가 따라가요(지금 곳 핀·달리는 점·지나온 길), 맨 위로 가면 풀려요: ' + JSON.stringify(r));
   noErr(page, '한 곳 화면');
@@ -6285,7 +6324,7 @@ await test('다시 켜지 말 것·바꾸지 말 것 지킴이 (다음 갈 곳·
   ok(ks === '54290b318338342bd91ff0bb0029b2c741432025bea9ddfddabe026653d0f55e', '앱 서명 열쇠(runapp/debug.keystore)가 바뀌면 예전 앱 위에 새 APK가 설치되지 않아요(일부러 바꿀 땐 사용자에게 묻고 이 해시도 같이)');
 });
 
-await test('여행 결과 · 가게 가는 길 거리 사진은 가게 카드에 안 섞임 (판 -582)', async page => {
+await test('여행 결과 · 가게 가는 길 거리 사진은 가게 카드에 안 섞임 (판 -583)', async page => {
   await page.goto(BASE + '?my=1'); await sleep(400);
   const r = await page.evaluate(async () => { const set = (k, v) => localStorage.setItem(k, JSON.stringify(v)), M = 6e4, t0 = new Date('2026-12-11T17:00:00+09:00').getTime(), id = 'osk581', tr = [];
     const G = [34.6688, 135.5011], R = [34.6688, 135.5050];   // 글리코 앞 → 350m 동쪽 스키야키 가게
