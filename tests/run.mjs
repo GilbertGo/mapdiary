@@ -1983,7 +1983,8 @@ await test('들어와서 보기: 여러 날 여행도 날마다까지 그대로'
   const rp = await newPage(); await rp.route(u => u.href.startsWith(FS), fsRoute);
   try {
     await rp.goto(url.replace(/^.*?\?/, BASE + '?')); await sleep(3000);
-    const sv = await rp.evaluate(() => ({ h1: document.querySelector('.ts-head h1')?.textContent, dm: document.querySelector('.ts-dmore')?.getAttribute('href') || '', full: document.querySelector('.ts-more')?.getAttribute('href') || '' }));
+    const sv = await rp.evaluate(() => ({ h1: document.querySelector('.ts-head h1')?.textContent, dm: document.querySelector('.ts-dmore')?.getAttribute('href') || '', full: document.querySelector('.ts-more')?.getAttribute('href') || '', nt: [...document.querySelectorAll('.ts-night')].map(e => e.textContent) }));
+    ok(sv.nt.length === 1 && /숙소에서 묵음/.test(sv.nt[0]), '받은 링크도 날 사이 묵은 줄 한 번, 보낸 사람 계획 이름은 안 감(판 -584): ' + JSON.stringify(sv.nt));
     ok(sv.h1 === '홍콩 · 마카오 여행' && /\?v=gv[a-z0-9]+&d=walk_trip\d#k=/.test(sv.dm), '받은 여행 결과 화면(판 -420): ' + JSON.stringify(sv));
     ok(!sv.full, '받은 여행 결과 화면에도 예전 화면 줄 없음(판 -528): ' + sv.full);
     await rp.goto(new URL(sv.dm.replace(/&d=[^#]+/, '&full=1'), rp.url()).href); await sleep(3000);   // 예전 화면 주소는 그대로 열려요(예전 링크)
