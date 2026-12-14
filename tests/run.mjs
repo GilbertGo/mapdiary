@@ -4405,6 +4405,24 @@ await test('여행 결과 화면 · 시간·자리가 떨어진 사진은 다른
   ok(JSON.stringify(r.after) === '[1,2,2,2]', '거리·디저트·저녁이 따로 카드, 사진 없는 가운데 곳은 빠짐: ' + JSON.stringify(r));
   ok(r.legs.length === 3 && r.legs[0], '첫 곳 → 거리 이동 줄은 하나로 다시 셈: ' + JSON.stringify(r.legs));
   ok(r.all.length === 7, '사진은 하나도 안 빠짐: ' + JSON.stringify(r.all));
+  // 점검자 1·3: 이름 붙인 곳에 오래 머물며 여기저기서 찍은 사진은 한 카드 · 가운데 곳을 빼도 비행 줄은 비행
+  const r2 = await page.evaluate(async () => { const set = (k, v) => localStorage.setItem(k, JSON.stringify(v)), M = 6e4, t0 = new Date('2026-12-12T10:00:00+09:00').getTime();
+    const cv = document.createElement('canvas'); cv.width = 64; cv.height = 48; const x = cv.getContext('2d');
+    const add = async (id, n, m, la, ln) => { x.fillStyle = '#' + ((n * 7919 + 99) % 0xffffff).toString(16).padStart(6, '0'); x.fillRect(0, 0, 64, 48); const bl = await new Promise(z => cv.toBlob(z, 'image/jpeg'));
+      await __T.photoPut({ id: id + '_' + n, t: id, ts: t0 + m * M, lat: la, lng: ln, thumb: cv.toDataURL('image/jpeg'), blob: bl }); };
+    const a = 'usj577', tr = []; for (let i = 0; i <= 300; i++) tr.push([34.6654 + 0.004 * Math.sin(i / 20), 135.4323 + 0.004 * Math.cos(i / 20), t0 + i * M, 5]);
+    set('track:' + a, tr); set('walkMode:' + a, 'travel'); set('walkSpots:' + a, [{ k: 'star', n: '유니버설', lat: 34.6654, lng: 135.4323, ts: t0, te: t0 + 300 * M }]);
+    for (let i = 0; i < 8; i++) { const q = tr[i * 35]; await add(a, i, i * 35, q[0], q[1]); }
+    const da = __T.tsTidy(__T.tsDayData(a, null, await __T.photoList(a)));
+    const f = 'fly577', T = [[37.4602, 126.4407, 0], [37.4603, 126.4408, 30], [37.4604, 126.4406, 60], [36.6, 127.5, 100], [34.4, 133.3, 150], [33.5859, 130.4508, 190], [33.586, 130.451, 200]];
+    set('track:' + f, T.map(([la, ln, m]) => [la, ln, t0 + m * M])); set('walkMode:' + f, 'travel');
+    set('walkSpots:' + f, [{ k: 'stay', n: '10:05 들른 곳', lat: 37.4602, lng: 126.4407, ts: t0 + 5 * M, te: t0 + 20 * M }, { k: 'stay', n: '10:40 들른 곳', lat: 37.4604, lng: 126.4406, ts: t0 + 40 * M, te: t0 + 60 * M }, { k: 'stay', n: '13:10 들른 곳', lat: 33.5859, lng: 130.4508, ts: t0 + 190 * M, te: t0 + 200 * M }]);
+    await add(f, 1, 10, 37.4602, 126.4407); await add(f, 2, 195, 33.5859, 130.4508);
+    const df = __T.tsTidy(__T.tsDayData(f, null, await __T.photoList(f)));
+    return { usj: da.sp.map(s => [s.n, s.ph.length]), usjLegs: da.legs.length, fly: df.sp.map(s => s.ph.length), flyLeg: df.legs.map(l => l && l.k) };
+  });
+  ok(JSON.stringify(r2.usj) === '[["유니버설",8]]' && r2.usjLegs === 0, '이름 붙인 곳 5시간 사진은 한 카드: ' + JSON.stringify(r2));
+  ok(JSON.stringify(r2.fly) === '[1,1]' && JSON.stringify(r2.flyLeg) === '["f"]', '사진 없는 가운데 곳을 빼도 비행 줄은 비행: ' + JSON.stringify(r2));
   noErr(page, '여행 결과 카드 나누기');
 });
 
