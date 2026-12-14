@@ -19570,7 +19570,7 @@ async function phEdge(days, H0) {   // H0: 판 -483 집 자리(주면 '집에서
   const mine = new Set(days), busy = new Set(pastTrips().filter(x => !x.album && !mine.has(x.t) && x.info && x.info.startAt).map(x => ptDay(x.info.startAt, recTz(x.t))));
   let H = H0 || null; if (!H) try { await tsLoad(); const S = tsGet(); if (S && S.geo && S.geo.length >= 5) H = tripHome(S.geo); } catch {}
   const pts = []; for (const d of days) { const tr = trackLoad(d), st = Math.max(1, Math.floor(tr.length / 40)); for (let i = 0; i < tr.length; i += st) pts.push(tr[i]); }
-  const far = L => L.some(x => x.lat != null && ((H && dist(H[0], H[1], x.lat, x.lng) > 40000) || (!H0 && pts.some(q => dist(q[0], q[1], x.lat, x.lng) < 300000))));
+  const far = L => L.some(x => x.lat != null && !(H && dist(H[0], H[1], x.lat, x.lng) <= 40000) && ((H && dist(H[0], H[1], x.lat, x.lng) > 40000) || (!H0 && pts.some(q => dist(q[0], q[1], x.lat, x.lng) < 300000))));   // 판 -582 점검자 2: 집 40km 안 사진은 늘 '여행 쪽 아님'
   const cand = [];
   const walk = (g, tz, from, step, n, nameN) => { const by = new Map(); for (const x of g) { const k = ptDay(+x.ts, tz); if (!by.has(k)) by.set(k, []); by.get(k).push(x); }
     let cont = true;
@@ -19729,7 +19729,7 @@ async function tripPhotoPick(days, done) {
   days = phPickDays(days);
   toast('여행 동안 찍은 사진을 찾는 중이에요…');
   let r; try { r = await phPickList(days); } catch { toast('사진을 볼 수 있게 허락해 주세요 (설정 → 애플리케이션 → 권한 → 사진)'); return true; }
-  const pre = await phEdge(days).catch(() => null);
+  const pre = await phEdge(days).catch(() => null); const pre0 = pre;
   if (!r.L.length && !pre) { toast('이 기록 동안 휴대폰으로 찍은 사진이 없어요'); return true; }
   const L = r.L, off = new Set();   // 뺄 사진(번호)
   const grid = el('div', { class: 'pp-grid' }), hd = el('div', { class: 'pp-hd' });
@@ -19737,6 +19737,8 @@ async function tripPhotoPick(days, done) {
   // 판 -460 (사용자 '이미 기록이 있는 여행인데. 사진이 적은것 같아서 더 찾아보려면?' → 사진첩·기록 맞대 보기 '해봐'): 이미 들어 있는 것과 새로 넣을 것을 나눠 보이고 오류 기록에도 남김
   const have = L.filter(o => o.rec).length, fresh = L.length - have, nV = L.filter(o => o.x.v).length;
   const nVf = L.filter(o => o.x.v && !o.rec).length, edgeOn = new Set();
+  // 판 -582 점검자 1: 고른 앞뒤 날 사진이 이 창 새 사진에도 있으면(계획 날짜로 넓힌 범위) 날 더하기 쪽에만 — 두 번 안 넣게
+  const inEdge = o => !o.rec && edgeOn.size && pre0 && pre0.cand.some(c => edgeOn.has(c.k) && c.g.some(x => x.uri === o.x.uri || Math.abs(+x.ts - +o.x.ts) < 3000));
   // 판 -582 (사용자 '이거 헷갈려' — 새 사진 4장이 이미 든 212장과 똑같이 ✓라 216장 속에 묻혔음): 새로 찾은 사진만 맨 위에, 이미 든 사진은 접은 한 줄 안에
   const gridHave = el('div', { class: 'pp-grid pp-have' }); let haveOpen = fresh === 0;
   const haveBt = el('button', { type: 'button', class: 'pp-more', onclick: () => { haveOpen = !haveOpen; gridHave.hidden = !haveOpen; paint(); } });
@@ -19745,8 +19747,8 @@ async function tripPhotoPick(days, done) {
   // 판 -463 (사용자 '+눌렀는데, 모두 이미 올라간 사진 만 보이네'): 새 사진이 없는데도 '36장 올리기'라 헷갈렸음 → 단추는 새로 올릴 것·뺄 것만 세고, 없으면 '새 사진이 없어요'와 찾아본 날짜·까닭·할 일
   const md = t => { const d = new Date(t); return `${d.getMonth() + 1}월 ${d.getDate()}일`; };
   const span = r.rg ? (md(r.rg[0] + 5 * 60000) === md(r.rg[1] - 5 * 60000) ? md(r.rg[0] + 5 * 60000) : `${md(r.rg[0] + 5 * 60000)}~${md(r.rg[1] - 5 * 60000)}`) : '';
-  const paint = () => { if (!L.length) { go.textContent = edgeOn.size ? `${edgeOn.size}일 더하기` : '닫기'; return; } const nAdd = L.filter((o, i) => !off.has(i) && !o.rec).length, nDel = L.filter((o, i) => off.has(i) && o.rec).length, nSkip = L.filter((o, i) => off.has(i) && !o.rec).length;
-    if (!fresh && !off.size) { hd.textContent = '';
+  const paint = () => { if (!L.length) { go.textContent = edgeOn.size ? `${edgeOn.size}일 더하기` : '닫기'; return; } const nAdd = L.filter((o, i) => !off.has(i) && !o.rec && !inEdge(o)).length, nDel = L.filter((o, i) => off.has(i) && o.rec).length, nSkip = L.filter((o, i) => off.has(i) && !o.rec).length;
+    if (!fresh) { hd.textContent = '';
       hd.append(el('b', { text: '새 사진이 없어요' }), el('br'),
         `${span ? span + ' ' : ''}사진첩 사진 ${L.length}장이 모두 이미 들어 있어요.` + (r.goneN ? ` 예전에 지운 ${r.goneN}장은 빼고 보여요.` : ''), el('br'),
         days.length < 2 ? '다른 날 사진이 없는 건 이 여행에 그날 기록이 안 붙어 있어서예요. ⋯ → 여행으로 합치기로 그날을 붙이면 그날 사진도 찾아요. 빼고 싶은 사진만 눌러 주세요.' : '빼고 싶은 사진만 눌러 주세요.');
@@ -19788,14 +19790,17 @@ async function tripPhotoPick(days, done) {
     if (go.disabled) return;
     if (!off.size && !fresh && !edgeOn.size) { sb.remove(); return; }   // 판 -463 '닫기': 바꿀 것 없음
     go.disabled = true;
+    try { await goRun(); } catch (e) { sb.remove(); try { window.mpdErr && window.mpdErr('사진 넣기 창 멈춤: ' + String(e && e.message || e).slice(0, 80)); } catch {} failSheet('사진 넣기를 끝내지 못했어요', '하던 중에 오류가 났어요. 이미 넣은 사진은 그대로 있어요', ['+ 를 다시 눌러 남은 것을 해 주세요', '그래도 안 되면 알려 주세요(오류 기록은 저절로 보내요)']); }
+  };
+  const goRun = async () => {
     let del = 0; const skip = {};
     for (const i of off) { const o = L[i]; if (o.rec) { try { await photoDel(o.rec.id); del++; } catch {} } else skip['pp' + o.ts] = o.x && o.x.ots ? [o.day, o.ts, o.x.ots] : [o.day, o.ts]; }
     if (Object.keys(skip).length) phGoneTsAdd(skip);   // 뺀 사진은 '그 시간 사진 넣기'가 다시 넣지 않게
-    const add = L.filter((o, i) => !off.has(i) && !o.rec), files = [];
+    const add = L.filter((o, i) => !off.has(i) && !o.rec && !inEdge(o)), files = [];
     for (let k = 0; k < add.length; k++) { go.textContent = `사진 준비 중… ${k + 1}/${add.length}`; const x = add[k].x;
       try { files.push(await galFile(x)); } catch {} }   // 판 -441: 원본을 다 모아 두면 100장에 1GB가 넘어 앱이 죽었어요 → 작게
     let res = { recs: [] }; if (files.length) res = await photoAddFiles(days, files, (k, n) => { go.textContent = `올리는 중… ${k}/${n}`; });
-    else { dispatchEvent(new Event('photo-changed')); toast(del ? `사진 ${del}장을 뺐어요 · 사진첩 원본은 그대로예요` : '바뀐 사진이 없어요'); }
+    else { dispatchEvent(new Event('photo-changed')); if (del || !edgeOn.size) toast(del ? `사진 ${del}장을 뺐어요 · 사진첩 원본은 그대로예요` : '바뀐 사진이 없어요'); }
     if (del && files.length) setTimeout(() => toast(`${res.recs.length}장 올리고 ${del}장 뺐어요 · 사진첩 원본은 그대로예요`), 4200);
     ls.set('phPicked:' + days[0], Date.now());
     if (pre && edgeOn.size) {   // 판 -582 앞뒤 날도 같은 단추로(사진을 먼저 넣고)
