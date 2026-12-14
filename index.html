@@ -3106,7 +3106,7 @@ function exifBytes(ts, lat, lng, tz) {
   const dms = v => { const a = Math.abs(v), d = Math.floor(a), mf = (a - d) * 60, m = Math.floor(mf); return [d, 1, m, 1, Math.round((mf - m) * 60 * 10000), 10000]; };
   const gps = Number.isFinite(lat) && Number.isFinite(lng) && (lat || lng);
   const I0 = [[0x0132, 2, asc(dt)], [0x8769, 4, [0]]]; if (gps) I0.push([0x8825, 4, [0]]);
-  const IE = [[0x9003, 2, asc(dt)], [0x9004, 2, asc(dt)], [0x9010, 2, asc(off)], [0x9011, 2, asc(off)]];
+  const IE = [[0x9000, 7, [48, 50, 51, 50]], [0x9003, 2, asc(dt)], [0x9004, 2, asc(dt)], [0x9010, 2, asc(off)], [0x9011, 2, asc(off)], [0x9012, 2, asc(off)]];
   const IG = gps ? [[0, 1, [2, 3, 0, 0]], [1, 2, asc(lat < 0 ? 'S' : 'N')], [2, 5, dms(lat)], [3, 2, asc(lng < 0 ? 'W' : 'E')], [4, 5, dms(lng)]] : null;
   const unit = t => t === 5 ? 8 : t === 4 ? 4 : 1, cnt = e => e[1] === 5 ? e[2].length / 2 : e[2].length, dlen = e => cnt(e) * unit(e[1]);
   const size = L => 2 + L.length * 12 + 4 + L.reduce((s, e) => s + (dlen(e) > 4 ? (dlen(e) + 1) & ~1 : 0), 0);
@@ -3125,13 +3125,35 @@ async function exifStamp(blob, ts, lat, lng, tz) {
   const t = exifBytes(ts, lat, lng, tz), seg = new Uint8Array(4 + 6 + t.length); seg.set([0xFF, 0xE1, (seg.length - 2) >> 8, (seg.length - 2) & 0xFF, 0x45, 0x78, 0x69, 0x66, 0, 0]); seg.set(t, 10);
   return new Blob([b.subarray(0, 2), seg, b.subarray(2)], { type: 'image/jpeg' });
 }
+// JPEG 머리만 읽어 가로·세로(돌림 반영)와 EXIF 자리를 알아요(원본을 풀지 않고)
+function jpegInfo(b) {
+  const o = { w: 0, h: 0, rot: false, app1: [] }; if (b[0] !== 0xFF || b[1] !== 0xD8) return o;
+  for (let i = 2; i + 9 < b.length && b[i] === 0xFF;) { const mk = b[i + 1], len = (b[i + 2] << 8) | b[i + 3];
+    if (mk === 0xE1 && b[i + 4] === 0x45 && b[i + 5] === 0x78) { o.app1.push([i, i + 2 + len]);
+      try { const t0 = i + 10, le = b[t0] === 0x49, u16 = a => le ? b[a] | (b[a + 1] << 8) : (b[a] << 8) | b[a + 1], u32 = a => le ? (b[a] | (b[a + 1] << 8) | (b[a + 2] << 16) | (b[a + 3] << 24)) >>> 0 : ((b[a] << 24) | (b[a + 1] << 16) | (b[a + 2] << 8) | b[a + 3]) >>> 0;
+        const f = t0 + u32(t0 + 4), n = u16(f); for (let k = 0; k < n; k++) { const e = f + 2 + k * 12; if (u16(e) === 0x0112) { const v = u16(e + 8); o.rot = v >= 5 && v <= 8; } } } catch {} }
+    if ((mk >= 0xC0 && mk <= 0xCF) && mk !== 0xC4 && mk !== 0xC8 && mk !== 0xCC) { o.h = (b[i + 5] << 8) | b[i + 6]; o.w = (b[i + 7] << 8) | b[i + 8]; break; }
+    if (mk === 0xDA) break; i += 2 + len; }
+  if (o.rot) [o.w, o.h] = [o.h, o.w]; return o;
+}
+// 판 -598 점검자: 사진첩에서 찾은 원본이 MPD 사진과 모양(가로세로 비율)이 같을 때만 — 연사·지운 원본·MPD에서 자른 사진에 다른 사진이 저장되지 않게
+async function origSame(o, b) {
+  try { const A = jpegInfo(new Uint8Array(await o.slice(0, 512 * 1024).arrayBuffer())), B = jpegInfo(new Uint8Array(await b.slice(0, 256 * 1024).arrayBuffer()));
+    return !!(A.w && A.h && B.w && B.h) && Math.abs(A.w / A.h - B.w / B.h) < 0.02; } catch { return false; }
+}
+async function exifStrip(blob) {   // 받은 링크에서 위치를 가린 사진의 원본: 사진 속 EXIF(위치)를 통째로 빼요
+  const b = new Uint8Array(await blob.arrayBuffer()), L = jpegInfo(b).app1; if (!L.length) return blob;
+  const parts = []; let at = 0; for (const [a, z] of L) { parts.push(b.subarray(at, a)); at = z; } parts.push(b.subarray(at));
+  return new Blob(parts, { type: 'image/jpeg' });
+}
 async function photoSaveBlob(r, orig) {
   const b = r && r.blob; if (!b || isVid(r) || !/jpe?g/i.test(b.type || 'image/jpeg')) return b;
   const cap = (p, ms) => Promise.race([p, new Promise(z => setTimeout(() => z(null), ms))]);
   if (orig !== false) {
-    if (GV && r._o) { try { const o = await cap(origGet(r), 20000); if (o) return o; } catch {} }
-    else if (!GV && r.t && r.ts && window.mdNativePhotos && window.mdNativePhotos.range) { try { const o = await cap(origFind(r), 15000); if (o) return o; } catch {} }
+    if (GV && r._o && r.lat != null) { try { const o = await cap(origGet(r), 20000); if (o) return o; } catch {} }   // 위치를 가린 사진은 원본(위치 들어 있음)을 안 씀
+    else if (!GV && r.t && r.ts && !r.rcv && !r.by && window.mdNativePhotos && window.mdNativePhotos.range) { try { const o = await cap(origFind(r), 15000); if (o && await origSame(o, b)) return o; } catch {} }   // 남이 보낸 사진은 내 사진첩 같은 시각 사진이 아님
   }
+  if (GV && r.lat == null && r._big) { try { const s0 = await exifStrip(b); return await exifStamp(s0, r.ts || 0, NaN, NaN, null).catch(() => s0); } catch { return b; } }   // 크게 보며 받은 원본도 위치를 빼고
   const ts = r.ts || 0; if (!(ts > 0)) return b;
   const geo = !r.gs && Number.isFinite(r.lat) && Number.isFinite(r.lng);
   let tz = null; try { tz = r.t ? tsTz(r.t, recTz(r.t), geo ? r.lat : NaN, geo ? r.lng : NaN) : null; } catch {}
@@ -3148,7 +3170,7 @@ async function savePhotos(list, base) {
   if (!ps.length) return toast('저장할 사진이 없어요');
   if (IS_IOS && !window.mdNativeSave && navigator.canShare) {   // 아이폰: 공유 창 → '이미지 n개 저장'이면 사진 앱으로
     const pad = n => String(n).padStart(2, '0');
-    const bl = []; for (const r of ps) bl.push(await photoSaveBlob(r, ps.length === 1));   // 판 -598 찍은 시각·위치를 붙여서
+    const bl = []; for (const r of ps) bl.push(await photoSaveBlob(r, false));   // 판 -598 찍은 시각·위치를 붙여서(원본을 기다리면 공유 창이 막혀서 원본은 안 받음)
     const files = ps.map((r, k) => { const d = new Date(r.ts || Date.now()); return new File([bl[k]], `MapDiary_${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}_${pad(k + 1)}.${photoExt(r.blob)}`, { type: r.blob.type || 'image/jpeg' }); });
     if (navigator.canShare({ files })) { try { await navigator.share({ files }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
   }
@@ -3156,7 +3178,8 @@ async function savePhotos(list, base) {
   const what = r => isVid(r) ? '동영상' : '사진', where = "갤러리의 '다운로드' 앨범에 있어요";
   // 안드로이드 앱은 한꺼번에 (갤러리에 바로)
   if (window.mdNativeSave || ps.length === 1) {
-    for (let k = 0; k < ps.length; k++) { await savePhotoBlob(await photoSaveBlob(ps[k]), name(k)); if (k < ps.length - 1) await new Promise(r => setTimeout(r, 300)); }   // 판 -598 원본(사진첩)·찍은 시각·위치로, 한 장씩 차례로(큰 원본을 한꺼번에 들지 않게)
+    if (savePhotos.busy) return toast('사진을 저장하고 있어요 · 조금만 기다려 주세요'); savePhotos.busy = 1;
+    try { for (let k = 0; k < ps.length; k++) { if (ps.length > 1) toast(`사진 저장 중 ${k + 1}/${ps.length}`); await savePhotoBlob(await photoSaveBlob(ps[k]), name(k)); if (k < ps.length - 1) await new Promise(r => setTimeout(r, 300)); } } finally { savePhotos.busy = 0; }   // 판 -598 원본(사진첩)·찍은 시각·위치로, 한 장씩 차례로(큰 원본을 한꺼번에 들지 않게)
     return toast(`${ps.length > 1 ? `${ps.length}개를` : what(ps[0]) + '을'} 저장했어요${window.mdNativeSave ? '' : ' · ' + where}`);
   }
   // 한 번 누르면 모두 (2026-11-07 사용자 '그냥 다 저장해! 뭘 눌러 귀찮게'): 같은 누름 안에서 바로 이어서 받아요.
@@ -5318,7 +5341,7 @@ async function guestPut(g, prog) {
   // 판 -519 우리가 나온 장면: 사진마다 AI 판단(중계, 이 휴대폰에 기억) — 못 받으면 없이 보내요(받는 쪽은 예전 화면)
   let ai = null; if (st.phOn && phs.length) { try { const r0 = await aiPickFor(t, phs.filter(p => st.ph[String(p.id)])); if (r0) ai = r0; } catch {} }
   const man = { v: 1, t, kv, at: Date.now(), ...(ai ? { ai } : {}), ph: phs.filter(p => st.ph[String(p.id)]).map(p => { const z = inZone && inZone(p.lat, p.lng); const q = st.ph[String(p.id)];
-    return Object.assign({ id: String(p.id), t: p.t, ts: p.ts, lat: z ? null : p.lat, lng: z ? null : p.lng, m: p.m || '', th: p.thumb || '', h: q.h, n: q.n }, p.ots ? { ots: p.ots } : {}, p.tq ? { tq: String(p.tq) } : {}, p.gs ? { gs: 1 } : {}, p.rcv ? { rcv: 1 } : {}, p.nt ? { nt: 1 } : {}, p.cam ? { cam: 1 } : {}, p.by ? { by: String(p.by).slice(0, 30) } : {}, ORIG_URL && os.og && os.og[String(p.id)] === 1 ? { o: 1 } : {}); }).concat(vds.filter(p => st.vd && st.vd[String(p.id)] && st.vd[String(p.id)].vs).map(p => { const z = inZone && inZone(p.lat, p.lng), q = st.vd[String(p.id)];
+    return Object.assign({ id: String(p.id), t: p.t, ts: p.ts, lat: z ? null : p.lat, lng: z ? null : p.lng, m: p.m || '', th: p.thumb || '', h: q.h, n: q.n }, p.ots ? { ots: p.ots } : {}, p.tq ? { tq: String(p.tq) } : {}, p.gs ? { gs: 1 } : {}, p.rcv ? { rcv: 1 } : {}, p.nt ? { nt: 1 } : {}, p.cam ? { cam: 1 } : {}, p.by ? { by: String(p.by).slice(0, 30) } : {}, ORIG_URL && !z && os.og && os.og[String(p.id)] === 1 ? { o: 1 } : {}); }).concat(vds.filter(p => st.vd && st.vd[String(p.id)] && st.vd[String(p.id)].vs).map(p => { const z = inZone && inZone(p.lat, p.lng), q = st.vd[String(p.id)];
       return Object.assign({ id: String(p.id), t: p.t, ts: p.ts, lat: z ? null : p.lat, lng: z ? null : p.lng, m: p.m || '', th: p.thumb || '', v: 1, dur: +p.dur || 0, vs: q.vs, vt: q.vt || 'video/mp4' }, p.gs ? { gs: 1 } : {}); })) };
   const parts = gvChunks(await sealBytes(new TextEncoder().encode(JSON.stringify(man)), key));
   for (let i = 0; i < parts.length; i++) await fsPut(`rooms/${st.r}/m/${i}`, parts[i]);

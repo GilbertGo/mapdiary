@@ -6986,19 +6986,24 @@ await test('사진 저장 · 사진첩 원본, 없으면 찍은 시각·위치�
     const a = await __T.famExif(await __T.photoSaveBlob(p, false));            // 웹: 시각·위치를 붙임
     const g = await __T.famExif(await __T.photoSaveBlob({ ...p, gs: 1 }, false));   // 짐작 자리는 위치 빼고 시각만
     const twice = await __T.photoSaveBlob({ ...p, blob: await __T.photoSaveBlob(p, false) }, false);   // 이미 EXIF가 있으면 그대로
-    const big = new Blob([new Uint8Array(300000)], { type: 'image/jpeg' });   // 앱: 사진첩 원본(같은 찍은 시각)
-    window.mdNativePhotos = { range: async (s, e) => ({ items: ts >= s && ts <= e ? [{ uri: 'u1', name: 'KakaoTalk_1.jpg', ts: ts + 1000 }] : [] }), blob: async () => big };
+    const c2 = document.createElement('canvas'); c2.width = 960; c2.height = 1280; const j2 = await new Promise(z => c2.toBlob(z, 'image/jpeg'));
+    const c3 = document.createElement('canvas'); c3.width = 1280; c3.height = 960; const j3 = await new Promise(z => c3.toBlob(z, 'image/jpeg'));
+    const big = new Blob([j2, new Uint8Array(300000)], { type: 'image/jpeg' }), wide = new Blob([j3, new Uint8Array(300000)], { type: 'image/jpeg' });   // 앱: 사진첩 원본(같은 찍은 시각) · 모양 다른 사진
+    let pick = big;
+    window.mdNativePhotos = { range: async (s, e) => ({ items: ts >= s && ts <= e ? [{ uri: 'u1', name: 'KakaoTalk_1.jpg', ts: ts + 1000 }] : [] }), blob: async () => pick };
     const o = await __T.photoSaveBlob(p);
+    pick = wide; const ow = await __T.photoSaveBlob(p); pick = big;   // 모양이 다르면(연사·지운 원본) 원본 아님
+    const orc = await __T.photoSaveBlob({ ...p, rcv: 1 });   // 남이 보낸 사진은 내 사진첩 사진으로 안 바꿈
     const saved = []; window.mdNativeSave = async (b, n) => { saved.push([b, n]); };
     await __T.savePhotos([p, { ...p, id: 's597b', ts: ts + 1000000 }], 'x');
     delete window.mdNativePhotos; delete window.mdNativeSave;
-    return { a, g, sameLen: twice.size === (await __T.photoSaveBlob(p, false)).size, orig: o === big, n: saved.length, s0: saved[0] && saved[0][0] === big, s1: saved[1] ? (await __T.famExif(saved[1][0])).ts === ts + 1000000 : false };
+    return { a, g, sameLen: twice.size === (await __T.photoSaveBlob(p, false)).size, orig: o === big, notWide: ow !== wide && ow !== big, notRcv: orc !== big, n: saved.length, s0: saved[0] && saved[0][0] === big, s1: saved[1] ? (await __T.famExif(saved[1][0])).ts === ts + 1000000 : false };
   });
   const want = Date.parse('2026-12-13T22:55:07+09:00');
   ok(r.a.ts === want && Math.abs(r.a.lat - 37.4602) < 1e-4 && Math.abs(r.a.lng - 126.4407) < 1e-4, '시각·위치를 사진에 붙임: ' + JSON.stringify(r.a));
   ok(r.g.ts === want && r.g.lat == null, '짐작 자리는 위치 안 붙임: ' + JSON.stringify(r.g));
   ok(r.sameLen, '이미 붙은 사진에 두 번 안 붙임');
-  ok(r.orig && r.n === 2 && r.s0 && r.s1, '앱은 사진첩 원본을, 원본이 없으면 시각 붙인 사진을 저장: ' + JSON.stringify(r));
+  ok(r.orig && r.notWide && r.notRcv && r.n === 2 && r.s0 && r.s1, '앱은 사진첩 원본을, 원본이 없으면 시각 붙인 사진을 저장: ' + JSON.stringify(r));
   noErr(page, '사진 저장');
 });
 
