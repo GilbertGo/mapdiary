@@ -4904,6 +4904,35 @@ await test('여행 결과 화면 · 곳 카드, 이름 없는 들른 곳은 제�
   noErr(page, '한 곳 화면');
 });
 
+// ─── 판 -595: 지도 접기(사용자 '지도가 재밌는 점도 있지만, 사진 보는데 방해도 되네') ───
+await test('여행 결과 화면 · 아래로 넘기면 지도가 띠로 줄고, 위로 올리거나 띠를 누르면 다시 커져요 · 넘기던 글은 안 튀어요 (판 -595)', async page => {
+  await page.goto(BASE + '?my=1'); await sleep(400);
+  await page.evaluate(async () => { const set = (k, v) => localStorage.setItem(k, JSON.stringify(v)), t0 = Date.now() - 4 * 864e5, tr = [];
+    for (let i = 0; i <= 400; i++) tr.push([29.10 + i * 0.001, 110.44 + i * 0.001, t0 + i * 60e3]);
+    set('track:mm1', tr); set('walkAlbum:mm1', 'album_mm'); set('walkMode:mm1', 'travel'); set('trackName:mm1', '장가계 1일차');
+    set('albums', [{ id: 'album_mm', name: '장가계', days: ['mm1'], last: Date.now() - 864e5 }]);
+    const cv = document.createElement('canvas'); cv.width = 64; cv.height = 48;
+    const add = async (ts, la, ln, c) => { const x = cv.getContext('2d'); x.fillStyle = c; x.fillRect(0, 0, 64, 48); const b = await new Promise(z => cv.toBlob(z, 'image/jpeg', .9)); const f = new File([b], 'p.jpg', { type: 'image/jpeg', lastModified: ts }); f.mdLL = [la, ln]; await __T.photoAddFiles(['mm1'], [f]); };
+    for (let g = 0; g < 6; g++) for (let i = 0; i < 4; i++) await add(t0 + (g * 60 + 2 + i * 4) * 60e3, 29.10 + g * 0.06 + 0.0001, 110.44 + g * 0.06 + 0.0001, '#' + g + i + '5'); });
+  await page.goto(BASE + '?my=1&t=album_mm'); await sleep(1800);
+  const r = await page.evaluate(async () => { const w = z => new Promise(y => setTimeout(y, z)), wr = document.querySelector('.ts-mapw'), mp = document.querySelector('.ts-map'), o = {};
+    o.big0 = mp.offsetHeight; o.long = document.documentElement.scrollHeight - innerHeight;
+    const step = async (to) => { const a = scrollY, n = 6; for (let i = 1; i <= n; i++) { scrollTo(0, a + (to - a) * i / n); await w(40); } };
+    await step(500); await w(50); await step(900); await w(450);
+    const card = [...document.querySelectorAll('.ts-sc')].find(c => c.getBoundingClientRect().top > 300);
+    o.on = wr.classList.contains('mm-on'); o.small = mp.offsetHeight; o.wrapKept = wr.offsetHeight >= o.big0 - 2;
+    const top0 = card && card.getBoundingClientRect().top;
+    await step(820); await w(450); o.off = !wr.classList.contains('mm-on') && mp.offsetHeight >= o.big0 - 2; o.noJump = card ? Math.abs(card.getBoundingClientRect().top - top0 - 80) < 3 : false;
+    await step(1100); await w(450); o.on2 = wr.classList.contains('mm-on');
+    mp.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); await w(450); o.tap = !wr.classList.contains('mm-on') && mp.offsetHeight >= o.big0 - 2;
+    scrollTo(0, 0); await w(450); o.top = !wr.classList.contains('mm-on') && wr.style.height === ''; return o; });
+  ok(r.long > 1200, '시험 화면이 충분히 길어요: ' + JSON.stringify(r));
+  ok(r.on && r.small < r.big0 * .6 && r.wrapKept, '아래로 넘기면 지도만 띠로 줄고 자리는 그대로: ' + JSON.stringify(r));
+  ok(r.off && r.noJump, '위로 조금 올리면 다시 크게, 넘기던 카드는 넘긴 만큼만 움직여요: ' + JSON.stringify(r));
+  ok(r.on2 && r.tap && r.top, '띠를 누르면 다시 크게, 맨 위로 가면 원래대로: ' + JSON.stringify(r));
+  noErr(page, '지도 접기');
+});
+
 // ─── 판 -448: 받아 둔 새 판 글은 지금보다 새것일 때만 ───
 await test('첫 화면 판 글 · 예전 판을 받아 둠이라고 안 보여요 (판 -448)', async page => {
   await page.goto(BASE + '?my=1'); await sleep(300);
