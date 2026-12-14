@@ -4958,12 +4958,14 @@ await test('여행 결과 화면 · 지도를 누르면 경로 보기(화면 가
     o.cards = document.querySelectorAll('.rv-c').length; o.play = !!document.querySelector('.rv-play');
     const c2 = document.querySelectorAll('.rv-c')[2]; c2.click(); await w(1200);
     o.sel = c2.classList.contains('on'); o.cur = document.querySelectorAll('.ts-pin.cur').length; o.done = document.querySelectorAll('.leaflet-tsDone-pane path').length;
-    history.back(); await w(700); o.off = !document.documentElement.classList.contains('ts-route') && !mp.classList.contains('map-full') && !document.querySelector('.rv-bar');
+    document.querySelector('.rv-play').click(); await w(400); history.back(); await w(700); o.off = !document.documentElement.classList.contains('ts-route') && !mp.classList.contains('map-full') && !document.querySelector('.rv-bar');
     mp.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 200, clientY: mp.getBoundingClientRect().top + 60 })); await w(700);
-    o.tapOpen = document.documentElement.classList.contains('ts-route'); return o; });
+    o.tapOpen = document.documentElement.classList.contains('ts-route'); const on0 = (document.querySelector('.rv-c.on') || {}).dataset; const k0 = on0 && on0.k; await w(4200);
+    o.noGhost = document.querySelectorAll('.rv-bar').length === 1 && ((document.querySelector('.rv-c.on') || {}).dataset || {}).k === k0 && document.querySelector('.rv-play').textContent.includes('따라가기'); return o; });
   ok(r.lab === '⤢ 경로 보기' && r.on && r.full && r.cards >= 3 && r.play, '경로 보기 = 화면 가득 지도 + 곳 카드 + 따라가기: ' + JSON.stringify(r));
   ok(r.sel && r.cur === 1 && r.done >= 2, '카드를 고르면 지도가 그 곳까지 길을 따라가요: ' + JSON.stringify(r));
   ok(r.off && r.tapOpen, '휴대폰 뒤로 닫히고, 지도를 누르면 다시 열려요: ' + JSON.stringify(r));
+  ok(r.noGhost, '따라가기 중에 닫았다 다시 열어도 예전 따라가기가 혼자 안 돌아요(점검자): ' + JSON.stringify(r));
   noErr(page, '경로 보기');
 });
 
