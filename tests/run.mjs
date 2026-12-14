@@ -6868,7 +6868,7 @@ await test('여행 결과 · 사진에서 남긴 이름은 그 사진 카드에 
     const tr = []; for (let m = 0; m <= 600; m += 2) { const q = m < 70 ? (m < 30 ? A : [A[0] + (B[0] - A[0]) * (m - 30) / 40, A[1] + (B[1] - A[1]) * (m - 30) / 40]) : m < 90 ? B : m < 520 ? [35.0 - (m - 90) * 0.0008, 135.67 - (m - 90) * 0.0004] : m < 540 ? H : G; tr.push([q[0], q[1], t0 + m * M, 5]); }
     set('track:' + id, tr); set('walkMode:' + id, 'travel');
     set('walkSpots:' + id, [{ k: 'stay', lat: A[0], lng: A[1], ts: t0, te: t0 + 25 * M, n: 'Bamboo Trail', un: 1 },
-      { k: 'stay', lat: H[0], lng: H[1], ts: t0 + 527 * M, te: t0 + 527 * M, n: '아크 호텔', un: 1, ph: 1 }, { k: 'stay', lat: G[0], lng: G[1], ts: t0 + 545 * M, te: t0 + 545 * M, n: '튀김집', un: 1, ph: 1 }]);
+      { k: 'stay', lat: G[0], lng: G[1], ts: t0 + 545 * M, te: t0 + 545 * M, n: '튀김집', un: 1, ph: 1 }]);
     const cv = document.createElement('canvas'); cv.width = 64; cv.height = 48; const x = cv.getContext('2d');
     const add = async (n, m, q) => { x.fillStyle = '#' + ((n.charCodeAt(0) * 5701 + m * 7919) % 0xffffff).toString(16).padStart(6, '0'); x.fillRect(0, 0, 64, 48); const bl = await new Promise(z => cv.toBlob(z, 'image/jpeg'));
       await __T.photoPut({ id: 'r593_' + n, t: id, ts: t0 + m * M, lat: q[0], lng: q[1], thumb: cv.toDataURL('image/jpeg'), blob: bl }); };
@@ -6883,6 +6883,22 @@ await test('여행 결과 · 사진에서 남긴 이름은 그 사진 카드에 
   ok(r.b === 6 && !r.sameAB && r.a === 'Bamboo Trail', '이동 줄 속 한자리 15분 사진은 따로 카드: ' + JSON.stringify(r));
   ok(!r.h && r.g === '튀김집' && r.gn === 5 && r.named === 1, '흩어진 두 장은 카드 아님, 사진에서 남긴 이름은 그 사진 카드에 한 번: ' + JSON.stringify(r));
   ok(r.all === 19, '사진은 안 빠짐: ' + JSON.stringify(r));
+  // 점검자: GPS 튄 사진 한 장으로 카드가 사라지지 않음 · 사진 없는 숙소 이름은 옆 카페로 안 감 · 걷다 찍은 사진 한 장에 남긴 이름도 카드로
+  const r2 = await page.evaluate(async () => { const set = (k, v) => localStorage.setItem(k, JSON.stringify(v)), M = 6e4, t0 = new Date('2026-12-13T09:00:00+09:00').getTime(), id = 'rx594';
+    const R = [34.70, 135.50], Hm = [34.71, 135.51], C = [34.7118, 135.51], W = m => [34.72 + m * 0.0004, 135.52];
+    const tr = []; for (let m = 0; m <= 300; m += 2) { const q = m < 60 ? R : m < 100 ? Hm : m < 140 ? C : W(m); tr.push([q[0], q[1], t0 + m * M, 5]); }
+    set('track:' + id, tr); set('walkMode:' + id, 'travel');
+    set('walkSpots:' + id, [{ k: 'stay', lat: Hm[0], lng: Hm[1], ts: t0 + 60 * M, te: t0 + 95 * M, n: '내 숙소', un: 1 }, { k: 'stay', lat: W(200)[0], lng: W(200)[1], ts: t0 + 200 * M, te: t0 + 200 * M, n: '길가 가게', un: 1, ph: 1 }]);
+    const cv = document.createElement('canvas'); cv.width = 64; cv.height = 48; const x = cv.getContext('2d');
+    const add = async (n, m, q) => { x.fillStyle = '#' + ((n.charCodeAt(0) * 3301 + m * 7919) % 0xffffff).toString(16).padStart(6, '0'); x.fillRect(0, 0, 64, 48); const bl = await new Promise(z => cv.toBlob(z, 'image/jpeg'));
+      await __T.photoPut({ id: 'x594_' + n, t: id, ts: t0 + m * M, lat: q[0], lng: q[1], thumb: cv.toDataURL('image/jpeg'), blob: bl }); };
+    for (let i = 0; i < 8; i++) await add('r' + i, 2 + i, R); await add('rj', 6.5, [R[0] + 0.0018, R[1]]);   // 식당 8분 8장 + GPS 튄 한 장(200m)
+    for (let i = 0; i < 5; i++) await add('c' + i, 115 + i * 4, C);   // 숙소 나와 20분 뒤 카페
+    await add('w0', 160, W(160)); await add('w1', 200, W(200)); await add('w2', 240, W(240));   // 걸으며 · 가운데 한 장에 이름
+    const d = __T.tsTidy(__T.tsDayData(id, null, await __T.photoList(id))), card = n => d.sp.find(s => (s.ph || []).some(p => p.id === 'x594_' + n));
+    const all = d.sp.flatMap(s => s.ph || []).length + d.legs.flatMap(l => l ? l.ph : []).length + d.rest.length + d.restB.length;
+    return { r: card('r0') ? card('r0').ph.length : 0, c: card('c0') ? __T.tsOwnName(card('c0')) : null, hotel: d.sp.some(s => !(s.ph || []).length && __T.tsOwnName(s) === '내 숙소'), w: card('w1') ? __T.tsOwnName(card('w1')) : null, all }; });
+  ok(r2.r >= 8 && r2.c === '' && r2.hotel && r2.w === '길가 가게' && r2.all === 17, '튄 사진 한 장·사진 없는 숙소·걷다 남긴 이름: ' + JSON.stringify(r2));
   noErr(page, '실제 오사카 고침');
 });
 

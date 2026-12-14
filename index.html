@@ -22640,7 +22640,7 @@ function tsTidy0(d) {
         if (cur && (!c || (dist(c[0], c[1], p.lat, p.lng) < 100 && p.ts - last.ts < 25 * 60000))) { cur.ph.push(p); cur.R.push(p); continue; }
         cur = { ph: [p], R: [p] }; runs.push(cur); }
       runs.forEach(r => { const c = r.R.length ? mid(r.R) : null, t0 = r.ph[0].ts, t1 = r.ph[r.ph.length - 1].ts; r.c = c;
-        r.st = !!c && r.R.length >= 3 && t1 - t0 >= 10 * 60000 && !trOut(c, t0, t1); });
+        r.st = !!c && r.R.length >= 3 && (t1 - t0 >= 10 * 60000 || (r.R.length >= 5 && t1 - t0 >= 3 * 60000)) && !trOut(c, t0, t1); });   // 판 -594: 한자리 5장 넘게면 3분도
       // 이웃한 머문 곳이 100m 안·25분 안이면 한 곳(가게 안 GPS 튐), 그 사이 사진도 같이
       const M = []; for (const r of runs) { const L = M[M.length - 1];
         if (r.st && L && L.st && dist(L.c[0], L.c[1], r.c[0], r.c[1]) < 100 && r.ph[0].ts - L.ph[L.ph.length - 1].ts < 25 * 60000) { L.ph.push(...r.ph); L.R.push(...r.R); L.c = mid(L.R); continue; }
@@ -22670,8 +22670,9 @@ function tsTidy0(d) {
       if (ok && (!real(p) || !c || dist(c[0], c[1], p.lat, p.lng) < 100)) { cur.ph.push(p); if (real(p)) cur.R.push(p); continue; }
       cur = { ph: [p], R: real(p) ? [p] : [] }; runs.push(cur); }
     for (const r of runs) { const c = r.R.length ? mid(r.R) : null, t0 = r.ph[0].ts, t1 = r.ph[r.ph.length - 1].ts;
-      const tagged = c && r.R.length >= 2 && (d.fr || []).some(f => (f.te || f.ts) >= t0 - 120000 && f.ts <= t1 + 120000 && dist(c[0], c[1], f.lat, f.lng) < 150);   // 사람이 이름을 남긴 자리면 그곳
-      if (c && (tagged || (r.R.length >= 3 && t1 - t0 >= 10 * 60000 && !trOut(c, t0, t1)))) { sp.push({ k: 'stay', n: '', ts: t0, te: t1, lat: c[0], lng: c[1], ph: r.ph.slice() }); r.ph.forEach(p => taken.add(p.id)); cut = true; continue; }
+      const tagged = c && ((r.R.length >= 2 && (d.fr || []).some(f => (f.te || f.ts) >= t0 - 120000 && f.ts <= t1 + 120000 && dist(c[0], c[1], f.lat, f.lng) < 150))
+        || (d.fr || []).some(f => f.ph && r.R.some(p => Math.abs(p.ts - f.ts) <= 120000 && dist(p.lat, p.lng, f.lat, f.lng) < 150)));   // 사람이 이름을 남긴 자리면 그곳(사진에서 남긴 이름은 한 장이어도 — 점검자 3)
+      if (c && (tagged || (r.R.length >= 3 && (t1 - t0 >= 10 * 60000 || (r.R.length >= 5 && t1 - t0 >= 3 * 60000)) && !trOut(c, t0, t1)))) { sp.push({ k: 'stay', n: '', ts: t0, te: t1, lat: c[0], lng: c[1], ph: r.ph.slice() }); r.ph.forEach(p => taken.add(p.id)); cut = true; continue; }
       for (const p of r.ph) { if (!real(p)) continue; const C = cards(); let best = null, bg = 15 * 60000;
         for (const x of C) { const R = rph(x); if (!R.length) continue; const m = mid(R), g = Math.min(...x.ph.map(q => Math.abs(q.ts - p.ts))); if (g < bg && dist(m[0], m[1], p.lat, p.lng) < 60) { bg = g; best = x; } }
         if (best) { best.ph.push(p); best.ph.sort((a, b) => a.ts - b.ts); best.ts = Math.min(best.ts, p.ts); best.te = Math.max(best.te || best.ts, p.ts); taken.add(p.id); cut = true; } } }
@@ -22695,11 +22696,13 @@ function tsTidy0(d) {
   // 판 -594 (실제 오사카 1일차 — 남긴 'Agetenka' 이름이 호텔 앞 사진 두 장 카드와 사진 없는 줄에 붙고 정작 가게 사진 카드는 이름 없음): 이름 남긴 머묾에 사진이 없거나
   //   그 사진이 한 곳이 아니면(150m 넘게 흩어짐), 앞뒤 30분 안·300m 안 이름 없는 사진 카드로 이름을 옮기고 그 머묾은 빼요(사진은 이동 줄로)
   { const cOf = x => { const R = rph(x); return R.length ? mid(R) : [x.lat, x.lng]; };
-    const weak = x => { const R = rph(x); if (!R.length) return true; if (R.length < 2) return false; const c = mid(R); return R.some(p => dist(c[0], c[1], p.lat, p.lng) > 150); };
+    const weak = x => { const R = rph(x); if (!R.length) return true; if (R.length < 2) return false;   // 점검자 1: 사진 한 장 튀는 건 괜찮음 — 가장 큰 100m 무리가 2장 안 되거나 절반이 안 될 때만 흩어짐
+      const big = Math.max(...R.map(a => R.filter(b => dist(a.lat, a.lng, b.lat, b.lng) < 100).length)); return big < 2 || big < R.length / 2; };
     for (let i = sp.length - 1; i >= 0; i--) { const x = sp[i]; if (x.k !== 'stay' || x.m || !tsOwnName(x) || !weak(x) || !Number.isFinite(+x.lat)) continue;
       const T = (x.ph || []).map(p => p.ts), t0 = T.length ? Math.min(x.ts, ...T) : x.ts, t1 = T.length ? Math.max(x.te || x.ts, ...T) : (x.te || x.ts);
       let to = null, bd = 1e15; for (const y of sp) { if (y === x || !(y.ph || []).length || tsOwnName(y) || weak(y)) continue; const Y = y.ph.map(p => p.ts), g = Math.max(0, Math.min(...Y) - t1, t0 - Math.max(...Y)), c = cOf(y);
-        if (g <= 30 * 60000 && dist(c[0], c[1], +x.lat, +x.lng) < 300 && g < bd) { bd = g; to = y; } }
+        const inStay = (x.ph || []).length || Y.some(t => t >= x.ts - 5 * 60000 && t <= (x.te || x.ts) + 5 * 60000);   // 점검자 2: 사진 없는 이름 머묾(숙소)은 그 머문 시간 안에 찍은 사진 카드에만
+        if (inStay && g <= 30 * 60000 && dist(c[0], c[1], +x.lat, +x.lng) < 300 && g < bd) { bd = g; to = y; } }
       if (!to) continue; to.n = x.n; to.un = 1; if (x.gid) to.gid = x.gid; if (x.food) to.food = x.food; outPh.push(...(x.ph || [])); sp.splice(i, 1); cut = true; }
     // 이름 없는 카드인데 사진이 한 곳이 아니면(150m 넘게 흩어짐 — 걸으며 찍은 사진) 카드가 아니라 이동 줄 사진
     const fly2 = new Set(); (d.legs || []).forEach((l, i) => { if (l && l.k === 'f') { fly2.add(d.sp[i]); fly2.add(d.sp[i + 1]); } });
@@ -22722,8 +22725,8 @@ function tsTidy0(d) {
     legs.push(d.legOf ? d.legOf(a, b, ph) : null); }
   const used = new Set(); legs.forEach(l => l && l.ph.forEach(p => used.add(p.id)));
   const lost = lph.filter(p => !used.has(p.id));   // 빠진 곳 둘레 이동 줄 사진은 사라지지 않게 남은 사진에
-  const notK = p => !inK.has(p.id) && !used.has(p.id);
-  return Object.assign({}, d, { sp: keep, legs, rest: d.rest.filter(notK).concat(lost.filter(p => !keep.length || p.ts >= keep[0].ts)).sort((a, b) => a.ts - b.ts), restB: d.restB.filter(notK).concat(lost.filter(p => keep.length && p.ts < keep[0].ts)) });
+  const rseen = new Set(), notK = p => !inK.has(p.id) && !used.has(p.id) && !rseen.has(p.id) && rseen.add(p.id);   // 점검자 4: 한 번만
+  return Object.assign({}, d, { sp: keep, legs, rest: d.rest.concat(lost.filter(p => !keep.length || p.ts >= keep[0].ts)).filter(notK).sort((a, b) => a.ts - b.ts), restB: d.restB.concat(lost.filter(p => keep.length && p.ts < keep[0].ts)).filter(notK) });
 }
 // 판 -586 (사용자 '자동으로 잘 하도록 하고 · 보다가 필요시 편집하기에 편하게도' → 추천 '사진 크게 보기 ⋯ 다른 곳으로 옮기기' → '제대로 해'):
 //   사람이 고른 사진 자리 ls `tsMv:{여행}` = { 사진: 'new'(여기부터 새 곳) | 'leg'(걸으며 찍은 사진) | 'with:{사진}'(그 사진이 든 곳으로) | 'sp:{시각}'(사진 없는 곳으로) }
