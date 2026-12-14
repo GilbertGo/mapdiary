@@ -6482,7 +6482,7 @@ await test('규칙 메모 한 장 · 4천 자 안 · 꼭 있을 말 · 예전 �
   const rd = f => fs.readFileSync(path.join(ROOT, f), 'utf8').replace(/\r\n/g, '\n');   // 윈도 사본(CRLF)에서도 같게
   const one = rd('정한것.md'), all = rd('docs/일하는법-전체.md');
   ok(one.length <= 4000, '정한것.md는 한 장(4천 자)까지예요. 새 규칙은 docs/일하는법-전체.md에 다 적고 한 장엔 몇 낱말만: ' + one.length);
-  const must = ['묻는 건 셋뿐', '질문', '쓰는 사람마다', '실제 자료로 원인', "'된다'", '⚠가 없어질 때까지', '처음 보는 사람 눈', '덜어내기', '되돌릴 수 없는 일만', '사용자가 정한 것만', '하루 한 번', '허여멀건', '누를 때만', '되돌리기', 'recMerge', 'photoPut', 'planSave', 'failSheet', '아무것도 안 바꿈', '판 번호만', '경고', '✅ 실제 자료로 확인한 것', '점검자', 'UI_VER', 'debug.keystore', 'hideEnds', 'here-native'];
+  const must = ['묻는 건 셋뿐', '질문', '쓰는 사람마다', '실제 자료로 원인', "'된다'", '⚠가 없어질 때까지', '처음 보는 사람 눈', '덜어내기', '되돌릴 수 없는 일만', '사용자가 정한 것만', '맞는 걸 확인한 뒤', '허여멀건', '누를 때만', '되돌리기', 'recMerge', 'photoPut', 'planSave', 'failSheet', '아무것도 안 바꿈', '판 번호만', '경고', '✅ 실제 자료로 확인한 것', '점검자', 'UI_VER', 'debug.keystore', 'hideEnds', 'here-native'];
   const lost = must.filter(w => !one.includes(w)); ok(!lost.length, '한 장에서 꼭 있어야 할 말이 빠졌어요: ' + lost.join(' / '));
   for (let i = 1; i <= 10; i++) ok(new RegExp('^' + i + '\\. \\*\\*', 'm').test(one), '한 장 일하는 방식 ' + i + '번이 없어요');
   ok(/docs\/일하는법-전체\.md/.test(one), '한 장이 전체 문서를 가리켜야 해요');
