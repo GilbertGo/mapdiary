@@ -3035,6 +3035,21 @@ function photoMarkers(map, layer, photos) {
 // 판 -556 (사용자 체크인 중 '원본 안 열리고 · 확대도 안되고' → 원인: 휴대폰 앱(웹뷰)은 window.open(blob 주소)을 열지 못하고 PDF를 그릴 줄도 몰라 눌러도 아무 일 없었음):
 //   파일(PDF 등)을 휴대폰에서 여는 길은 이 함수 하나로. 앱은 휴대폰 공유 창(PDF 보기·드라이브·카톡 등으로 열기), 휴대폰 웹은 공유 창 → 안 되면 내려받기,
 //   컴퓨터는 새 탭 → 막히면 내려받기. 안 되면 '안 됐어요' 창. **앱 안에서 window.open(blob)·blob 주소로 옮겨 가기를 새로 쓰지 말 것**
+// 판 -586 개발자에게 보내기 (사용자 '네' — 목적·목표·방법 검토에서: Claude가 실제 여행 자료를 볼 길이 없어 시험 자료로 짐작하다 맴돌았음):
+//   사진·동영상 그림은 빼고 길 점·머문 곳·사진 찍은 시각·자리만 글 파일 하나로 → 휴대폰 공유 창(fileOpen)으로 사용자가 고른 곳에 보냄. 자료는 안 바꿈
+async function diagSend(t) {
+  try { const out = await diagData(t);
+    await fileOpen(new Blob([JSON.stringify(out)], { type: 'text/plain;charset=utf-8' }), `MPD_diag_${new Date().toISOString().slice(0, 10)}.txt`, '진단 파일');
+  } catch (e) { failSheet('개발자에게 보낼 파일을 못 만들었어요', String(e && e.message || e), ['잠시 뒤 다시 눌러 주세요']); }
+}
+async function diagData(t) {
+  { const A = String(t).startsWith('album_') ? albumGet(t) : null, ids = A ? A.days.slice() : [t];
+    const out = { kind: 'mpd-diag', v: 1, ui: UI_VER, at: Date.now(), t, album: A ? { id: A.id, name: A.name, days: A.days, mode: A.mode || null } : null, recs: [] };
+    for (const id of ids) { const ph = await photoList(id).catch(() => []);
+      out.recs.push({ id, name: ls.get('trackName:' + id, ''), mode: ls.get('walkMode:' + id, null), tz: ls.get('walkTz:' + id, null), tr: trackLoad(id), spots: ls.get('walkSpots:' + id, []).map(sp => { const o = Object.assign({}, sp); if (o.m) o.m = 1; if (o.food) o.food = 1; if (o.memo) o.memo = 1; return o; }),
+        ph: ph.map(p => ({ id: p.id, ts: p.ts, lat: p.lat, lng: p.lng, gs: p.gs ? 1 : 0, ots: p.ots || null, tq: p.tq || null, nt: p.nt ? 1 : 0, mv: p.mv ? 1 : 0, v: isVid(p) ? 1 : 0, star: p.star ? 1 : 0, memo: p.memo ? 1 : 0, rcv: p.rcv ? 1 : 0 })) }); }
+    return out; }
+}
 async function fileOpen(blob, name, what) {
   what = what || '파일';
   const f = (() => { try { return new File([blob], name, { type: blob.type || 'application/octet-stream' }); } catch { return null; } })();
@@ -4901,9 +4916,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.12.14-587-phtime';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.12.14-588-diag';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "사진을 크게 보면 아래 글에 그 시각을 어떻게 정했는지 보여요(사진 속 찍은 시각인지, 받은 때인지, 짐작인지) · 여행 결과에서 사진을 크게 열고 ⋯ 다른 곳으로 옮기기를 누르면 앞 곳이나 뒤 곳으로 옮기거나 여기부터 새 곳으로 나누거나 걸으며 찍은 사진으로 바꿀 수 있어요 · 옮긴 자리는 보낸 링크에도 그대로 보이고 사진은 바뀌지 않아요 · 여행 ⋯ 메뉴에서 옮긴 사진 모두 처음대로 되돌릴 수 있어요";
+const UI_NOTES = "여행·기록 ⋯ 메뉴에 개발자에게 보내기가 생겼어요(사진 없이 길과 사진 찍은 자리만 담은 파일) · 사진을 크게 보면 아래 글에 그 시각을 어떻게 정했는지 보여요(사진 속 찍은 시각인지, 받은 때인지, 짐작인지) · 여행 결과에서 사진을 크게 열고 ⋯ 다른 곳으로 옮기기를 누르면 앞 곳이나 뒤 곳으로 옮기거나 여기부터 새 곳으로 나누거나 걸으며 찍은 사진으로 바꿀 수 있어요 · 옮긴 자리는 보낸 링크에도 그대로 보이고 사진은 바뀌지 않아요 · 여행 ⋯ 메뉴에서 옮긴 사진 모두 처음대로 되돌릴 수 있어요";
 // 판 -531: 쓰는 사람에게 띄울 큰 변화 한 줄(새 기능·화면이 크게 바뀜일 때만). 비우면 새 판 창을 안 띄움 — 작은 고침·개발 이야기는 여기 쓰지 말 것
 const UI_BIG = '';
 window.MPD_VER = UI_VER;
@@ -22750,7 +22765,8 @@ async function viewTripStory(x) {
       grp('내보내기',
         phs.length ? go('사진 모두 휴대폰에 저장', () => savePhotos(phs, name), false, `사진·동영상 ${phs.length}개`) : null,
         live ? null : go('가족 앨범에 올리기', () => famFromMD(t, name)),
-        go('GPX 받기', () => gpxSave(name, ids.flatMap(id => trackLoad(id))), false, '다른 지도·등산 앱에서 열기')),
+        go('GPX 받기', () => gpxSave(name, ids.flatMap(id => trackLoad(id))), false, '다른 지도·등산 앱에서 열기'),
+        GV ? null : go('개발자에게 보내기', () => diagSend(aid), false, '화면이 이상할 때 · 사진 없이 길·시각·사진 자리만')),
       el('div', { style: 'margin-top:6px' }, go('이 여행 지우기', del, true)));
   };
   const ib = (svg, label, on) => el('button', { class: 'vb-ib', type: 'button', 'aria-label': label, title: label, onclick: on }, cSvg(svg, 22));
@@ -23082,7 +23098,8 @@ async function viewMyOne(t) {
         go('여행 후기', () => recPost(t), false, '블로그·인스타 글과 사진')),   // 판 -269
       grp('내보내기',
         live ? null : go('가족 앨범에 올리기', () => famFromMD(t, info.name)),
-        go('GPX 받기', gpx, false, '다른 지도·등산 앱에서 열기')),
+        go('GPX 받기', gpx, false, '다른 지도·등산 앱에서 열기'),
+        GV ? null : go('개발자에게 보내기', () => diagSend(t), false, '화면이 이상할 때 · 사진 없이 길·시각·사진 자리만')),
       M.k === 'run' && !live && !x.album ? grp('러닝',
         go(ls.get('walkWatch:' + t, null) ? '워치 값 고치기' : '워치(삼성헬스) 값 적기', () => watchEdit(t, () => location.reload())),
         go(off ? '대회 기록 고치기' : '대회 기록으로 맞추기', () => { const sp = runSpan(tr); officialEdit(t, sp ? tr[sp.b][2] - tr[sp.a][2] : 0); })) : null,
