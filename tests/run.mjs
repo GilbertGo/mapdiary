@@ -4865,6 +4865,30 @@ await test('앱 새 판 받기 · 받아 둔 판 폴더가 없으면 표시를 �
   noErr(page, '새 판 받기');
 });
 
+// ─── 판 -584: 여행 결과 그날 끝 '○○에서 묵음' ───
+await test('여행 결과 · 날 사이에 묵은 숙소 한 줄(계획 숙소 이름, 없으면 숙소) (판 -584)', async page => {
+  await page.goto(BASE + '?my=1'); await sleep(300);
+  await page.evaluate(() => { const set = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+    ['nA', 'nB', 'nC'].forEach((id, i) => { const t0 = new Date(`2026-12-1${1 + i}T10:00:00+09:00`).getTime(), tr = [];
+      for (let j = 0; j <= 40; j++) tr.push([34.66 + j * 0.001, 135.50 + j * 0.001, t0 + j * 5 * 60e3]);
+      set('track:' + id, tr); set('walkAlbum:' + id, 'album_ns'); set('walkMode:' + id, 'travel'); set('walkTz:' + id, 'Asia/Tokyo'); set('trackName:' + id, '오사카 ' + (i + 1) + '일차'); });
+    { const t0 = new Date('2026-12-14T10:00:00+09:00').getTime(), tr = []; for (let j = 0; j <= 40; j++) tr.push([35.68 + j * 0.001, 139.76, t0 + j * 5 * 60e3]);   // 밤 비행기·버스로 도쿄(25km 넘게 옮김) → 그 밤은 묵음 없음
+      set('track:nD', tr); set('walkAlbum:nD', 'album_ns'); set('walkMode:nD', 'travel'); set('walkTz:nD', 'Asia/Tokyo'); }
+    set('albums', [{ id: 'album_ns', name: '오사카 자유', days: ['nA', 'nB', 'nC', 'nD'], last: Date.now() }]);
+    __T.planSave({ id: 'pl_ns', name: '오사카 자유', start: '2026-12-11', nd: 4, it: [{ id: 'i1', k: 'stay', d: 0, n: '난바 호텔' }, { id: 'i2', k: 'spot', d: 1, n: '오사카성' }, { id: 'i3', k: 'stay', d: 2, n: '후보 호텔', cands: ['후보 호텔', '다른 호텔'], hfix: 0 }] });
+  });
+  await page.evaluate(async () => { const cv = document.createElement('canvas'); cv.width = 320; cv.height = 240;
+    for (const [i, id] of ['nA', 'nB'].entries()) for (let k = 0; k < 2; k++) { const x = cv.getContext('2d'); x.fillStyle = ['#d98a4b', '#3f7fb5', '#5a9b5a', '#c44'][i * 2 + k]; x.fillRect(0, 0, 320, 240);
+      const b = await new Promise(z => cv.toBlob(z, 'image/jpeg', .9)), ts = new Date(`2026-12-1${1 + i}T10:00:00+09:00`).getTime() + (150 + k * 20) * 60e3, f = new File([b], 'p.jpg', { type: 'image/jpeg', lastModified: ts });
+      f.mdTs = ts; await __T.photoAddFiles([id], [f]); } });
+  await page.evaluate(() => { location.href = './?my=1&t=album_ns'; }); await sleep(1800);
+  const n = await page.evaluate(() => [...document.querySelectorAll('.ts-night')].map(e => e.textContent));
+  if (process.env.SHOT) { await page.evaluate(() => document.querySelector('.ts-night').scrollIntoView({ block: 'center' })); await sleep(600); await page.screenshot({ path: process.env.SHOT }); }
+  ok(n.length === 2, '날 사이 두 번(밤새 25km 넘게 옮긴 밤·마지막 날 뒤엔 없음): ' + JSON.stringify(n));
+  ok(/난바 호텔에서 묵음/.test(n[0] || '') && /^🌙?숙소에서 묵음$/.test(n[1] || ''), '첫 밤은 계획 숙소 이름, 계획에 숙소가 없거나 아직 후보뿐인 밤은 이름 짐작 없이 숙소: ' + JSON.stringify(n));
+  noErr(page, '묵은 숙소');
+});
+
 // ─── 판 -449: 길 없는 날 사진도 여행 결과 화면에 ───
 await test('여행 결과 화면 · 길 없이 사진만 있는 날(출발 공항)도 나와요, 같은 날짜면 그날에 붙어요 (판 -449)', async page => {
   await page.goto(BASE + '?my=1'); await sleep(300);
