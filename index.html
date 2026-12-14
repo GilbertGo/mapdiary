@@ -5007,9 +5007,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.12.15-598-save';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.12.15-598-vidscan';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "사진을 휴대폰에 저장하면 사진첩에 있는 원본(원래 크기·화질)으로 저장해요. 원본이 없으면 찍은 날짜·시각·위치를 사진에 넣어 저장해서 갤러리에서 찍은 날·곳으로 보여요 · 휴대폰 사진첩에서 동영상을 자르거나 돌려 사본으로 저장해도 MPD 여행엔 고친 동영상 하나만 보여요(옆으로 누운 원본은 빠지고 메모와 별표는 따라가요) · 맨 위 줄 되돌리기로 원본을 다시 넣을 수 있어요";
+const UI_NOTES = "여행 중에 찍은 동영상과 사진이 늦게 들어오던 것을 고쳤어요(예전엔 동영상은 일주일에 한 번만 찾았어요) · 이제 열흘 안 여행은 여행을 열 때 30분마다 사진첩에서 새 사진과 동영상을 찾아 넣어요";
 // 판 -531: 쓰는 사람에게 띄울 큰 변화 한 줄(새 기능·화면이 크게 바뀜일 때만). 비우면 새 판 창을 안 띄움 — 작은 고침·개발 이야기는 여기 쓰지 말 것
 const UI_BIG = '';
 window.MPD_VER = UI_VER;
@@ -19951,12 +19951,15 @@ async function tripPhotoPick(days, done) {
 // 판 -505 (사용자 여행 결과 캡처 '여기도 동영상 넣자 · 볼거 많아. 찾아서 넣어줘' → '앱기능을 그렇게 설계하란 얘기' → '진행해'): 여행을 열면 그 여행 날들(현지 하루 전체·계획 날짜)
 //   사진첩 동영상을 앱이 찾아 넣어요(지난 여행도, 묻지 않고). 같은 동영상·지운 동영상은 안 넣고, 넣은 뒤 맨 위 한 줄 '동영상 n개를 넣었어요 · 빼기'(뺀 건 다시 안 들어옴).
 //   예전 앱(동영상을 모르는 앱)이면 '새 앱을 받으면 동영상도' 한 줄. 같은 여행은 7일에 한 번만 찾아요
+function tripFresh(days) { let last = 0; for (const d of days || []) { const tr = trackLoad(d); if (tr.length) last = Math.max(last, tr[tr.length - 1][2]); } return Date.now() - last < 10 * 864e5; }
 async function vidAuto(days, key) {
   if (GV || !window.mdNativePhotos || !days || !days.length || !key) return null;
   if (vidAuto.busy) return null; vidAuto.busy = true;
   try {
     let ph = null; try { ph = await phAutoDay(days, key); } catch {}   // 판 -574 여행 날 사진도 하루 전체
-    const S = ls.get('vidScan', {}) || {}; if (S[key] && Date.now() - S[key] < 7 * 864e5) return ph;
+    // 판 -598 (사용자 오사카 사진첩 캡처 '이거다' — 저녁 식당에서 찍은 동영상 0:04·0:03이 MPD에 없음): 동영상은 여행마다 7일에 한 번만 찾아서,
+    //   여행 중 첫 찾기 뒤에 찍은 동영상은 일주일 동안 안 들어왔어요(사진은 6시간마다) → 열흘 안 여행은 사진·동영상 모두 30분마다, 끝난 지 오래된 여행은 예전대로
+    const S = ls.get('vidScan', {}) || {}; if (S[key] && Date.now() - S[key] < (tripFresh(days) ? 30 * 60e3 : 7 * 864e5)) return ph;
     const rg = phPickRange(days); if (!rg) return ph;
     let r; try { r = await galRange(rg[0], rg[1]); } catch { return null; }
     if (!r || r.vid === undefined) return { old: 1, ...(ph || {}) };
@@ -19985,7 +19988,7 @@ async function phAutoDay(days, key) {
   if (GAL_LOCK.on) return null;   // 점검 2: '그 시간 사진 넣기'가 도는 중이면 다음에(같은 사진 두 번 막기)
   const ends = days.map(d => { const tr = trackLoad(d); return tr.length ? tr[tr.length - 1][2] : 0; }), last = Math.max(0, ...ends);
   const S = ls.get('phScan', {}) || {}, fresh = Date.now() - last < 10 * 864e5;
-  if (S[key] && (!fresh || Date.now() - S[key] < 6 * 3600e3)) return null;
+  if (S[key] && (!fresh || Date.now() - S[key] < 30 * 60e3)) return null;   // 판 -598 열흘 안 여행은 30분마다(예전 6시간 — 저녁에 찍은 사진이 늦게 들어왔음)
   // 점검 6: 여러 날에 걸친 기록 하나도 날마다 · 마지막 점이 든 현지 날 끝까지
   const W = []; for (const d of days) { const r = recDayRange(d), tr = trackLoad(d); if (!r || !tr.length) continue;
     const t0 = tr[0][2], t1 = tr[tr.length - 1][2], n = Math.max(1, Math.ceil((t1 - r[0] + 1) / 864e5)); for (let i = 0; i < n && i < 30; i++) W.push({ d, a: r[0] + i * 864e5, b: Math.min(r[0] + (i + 1) * 864e5, Date.now()), t0, t1 }); }

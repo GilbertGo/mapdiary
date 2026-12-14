@@ -5334,6 +5334,15 @@ await test('동영상 저절로 · 지난 여행도 그 날 하루 동영상을 
     const a1 = await __T.vidAuto(['vd1', 'vd2'], 'album_v505');
     const n1 = (await __T.photoList('vd1')).filter(p => p.v).length + (await __T.photoList('vd2')).filter(p => p.v).length;
     const a2 = await __T.vidAuto(['vd1', 'vd2'], 'album_v505');   // 7일 안엔 다시 안 찾음
+    // 판 -598 열흘 안 여행: 30분 지나면 새 동영상을 다시 찾아요(예전엔 7일 동안 안 찾아 저녁에 찍은 동영상이 빠졌음)
+    const now = Date.now(); set('track:vf1', [[34.66, 135.50, now - 5 * H], [34.67, 135.51, now - 4 * H]]); set('walkMode:vf1', 'travel'); set('trackName:vf1', '오사카 3일차');
+    G.push({ uri: 'vf_a', ts: now - 4.5 * H, name: 'f1.mp4', type: 'video/mp4', v: 1, dur: 4, size: 2048, lat: 34.665, lng: 135.505 });
+    const f1 = await __T.vidAuto(['vf1'], 'vf1');
+    G.push({ uri: 'vf_b', ts: now - 4.2 * H, name: 'f2.mp4', type: 'video/mp4', v: 1, dur: 3, size: 2048, lat: 34.666, lng: 135.506 });
+    const f2 = await __T.vidAuto(['vf1'], 'vf1');   // 방금 찾았으니 아직 안 찾음
+    const S9 = JSON.parse(localStorage.getItem('vidScan')); S9.vf1 = now - 31 * 60e3; set('vidScan', S9);
+    const f3 = await __T.vidAuto(['vf1'], 'vf1'), fN = (await __T.photoList('vf1')).filter(p => p.v).length;
+    window.__fresh = { f1: f1 && f1.n, f2, f3: f3 && f3.n, fN };
     localStorage.removeItem('vidScan'); const a3 = await __T.vidAuto(['vd1', 'vd2'], 'album_v505');   // 다시 찾아도 겹침 없음
     const A = JSON.parse(localStorage.getItem('vidAdded:album_v505')); for (const [id] of A.ids) await __T.photoDel(id);
     localStorage.removeItem('vidScan'); const a4 = await __T.vidAuto(['vd1', 'vd2'], 'album_v505');   // 뺀 건 다시 안 넣음
@@ -5344,6 +5353,8 @@ await test('동영상 저절로 · 지난 여행도 그 날 하루 동영상을 
   ok(r.a1 && r.a1.n === 2 && r.a1.big === 1 && r.n1 === 2, '그 날 하루 동영상 2개(기록 시간 밖 것도), 너무 큰 것 빼기: ' + JSON.stringify(r));
   ok(r.a2 === null && r.a3.n === 0 && r.a4.n === 0, '다시 찾아도 겹치지 않고, 뺀 건 다시 안 넣어요: ' + JSON.stringify(r));
   ok(r.a5 && r.a5.old === 1, '예전 앱이면 새 앱 안내: ' + JSON.stringify(r));
+  const fr = await page.evaluate(() => window.__fresh);
+  ok(fr && fr.f1 === 1 && (fr.f2 == null || fr.f2.n === undefined) && fr.f3 === 1 && fr.fN === 2, '판 -598 여행 중엔 30분 뒤 새로 찍은 동영상도 들어와요: ' + JSON.stringify(fr));
   // 여행 결과 화면: 동영상이 ▶ 길이와 함께
   await page.evaluate(async () => { const vid = new Blob([new Uint8Array(64)], { type: 'video/mp4' }); const cv = document.createElement('canvas'); cv.width = 32; cv.height = 24; cv.getContext('2d').fillRect(0, 0, 32, 24);
     const D = 864e5, m = new Date(); m.setHours(0, 0, 0, 0); const d0 = m.getTime() - 30 * D, H = 3600e3, th = cv.toDataURL('image/jpeg');
