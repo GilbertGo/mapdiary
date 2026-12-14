@@ -2805,9 +2805,10 @@ await test('여행 중에도 오늘·지난 날 실제로 다닌 곳이 맨 위�
     localStorage.setItem('albums', JSON.stringify([{ id: 'album_562', name: '오사카 시험', days: ['walk_y562'], last: t0 }]));
     const P = () => __T.planAll().find(x => x.id === 'pl_on562'), tx = e => e ? e.textContent : null;
     const a = { y: tx(__T.planRealDay(P(), 0)), t: tx(__T.planRealDay(P(), 1)), f: tx(__T.planRealDay(P(), 2)) };
-    localStorage.setItem('track:walk_n562', JSON.stringify([[34.67, 135.5, now - 3600e3], [34.671, 135.501, now - 60e3]]));
+    const td0 = new Date(); td0.setHours(0, 0, 0, 0); const tA = Math.max(now - 3600e3, +td0 + 1000), tB = Math.max(now - 60e3, tA + 500);   // 판 -595: 자정 바로 뒤에 돌아도 오늘 기록이게(예전엔 00시대에 늘 실패)
+    localStorage.setItem('track:walk_n562', JSON.stringify([[34.67, 135.5, tA], [34.671, 135.501, tB]]));
     localStorage.setItem('trackName:walk_n562', JSON.stringify('오사카 시험 2일차'));
-    localStorage.setItem('walkSpots:walk_n562', JSON.stringify([{ k: 'stay', un: 1, n: '쿠시카츠 다루마', lat: 34.67, lng: 135.5, ts: now - 3000e3, te: now - 1800e3 }]));
+    localStorage.setItem('walkSpots:walk_n562', JSON.stringify([{ k: 'stay', un: 1, n: '쿠시카츠 다루마', lat: 34.67, lng: 135.5, ts: tA + (tB - tA) * .1, te: tA + (tB - tA) * .5 }]));
     localStorage.setItem('walkNow', JSON.stringify('walk_n562'));
     a.t2 = tx(__T.planRealDay(P(), 1)); localStorage.removeItem('walkNow'); return a; });
   ok(/그날 기록/.test(r.y || '') && /기록 보기/.test(r.y), '여행 중 지난 날도 그날 기록 한 줄(판 -565): ' + r.y);
@@ -4902,6 +4903,41 @@ await test('여행 결과 화면 · 곳 카드, 이름 없는 들른 곳은 제�
   ok(r.big && !r.sv && /\/\s*5$/.test(r.cnt), '곳 카드 사진을 누르면 바로 크게, 그곳 사진 5장만 넘겨 봄(한 곳 화면 안 거침): ' + JSON.stringify(r));
   ok(r.fol && r.cur === 1 && r.go === 1 && r.done >= 2 && r.off, '넘기면 지도가 따라가요(지금 곳 핀·달리는 점·지나온 길), 맨 위로 가면 풀려요: ' + JSON.stringify(r));
   noErr(page, '한 곳 화면');
+});
+
+// ─── 판 -595: 지도 접기(사용자 '지도가 재밌는 점도 있지만, 사진 보는데 방해도 되네') ───
+await test('여행 결과 화면 · 아래로 넘기면 지도가 띠로 줄고, 위로 올리거나 띠를 누르면 다시 커져요 · 넘기던 글은 안 튀어요 (판 -595)', async page => {
+  await page.goto(BASE + '?my=1'); await sleep(400);
+  await page.evaluate(async () => { const set = (k, v) => localStorage.setItem(k, JSON.stringify(v)), t0 = Date.now() - 4 * 864e5, tr = [];
+    for (let i = 0; i <= 400; i++) tr.push([29.10 + i * 0.001, 110.44 + i * 0.001, t0 + i * 60e3]);
+    set('track:mm1', tr); set('walkAlbum:mm1', 'album_mm'); set('walkMode:mm1', 'travel'); set('trackName:mm1', '장가계 1일차');
+    set('albums', [{ id: 'album_mm', name: '장가계', days: ['mm1'], last: Date.now() - 864e5 }]);
+    const cv = document.createElement('canvas'); cv.width = 64; cv.height = 48;
+    const add = async (ts, la, ln, c) => { const x = cv.getContext('2d'); x.fillStyle = c; x.fillRect(0, 0, 64, 48); const b = await new Promise(z => cv.toBlob(z, 'image/jpeg', .9)); const f = new File([b], 'p.jpg', { type: 'image/jpeg', lastModified: ts }); f.mdLL = [la, ln]; await __T.photoAddFiles(['mm1'], [f]); };
+    for (let g = 0; g < 6; g++) for (let i = 0; i < 4; i++) await add(t0 + (g * 60 + 2 + i * 4) * 60e3, 29.10 + g * 0.06 + 0.0001, 110.44 + g * 0.06 + 0.0001, '#' + g + i + '5'); });
+  await page.goto(BASE + '?my=1&t=album_mm'); await sleep(1800);
+  const r = await page.evaluate(async () => { const w = z => new Promise(y => setTimeout(y, z)), wr = document.querySelector('.ts-mapw'), mp = document.querySelector('.ts-map'), o = {};
+    o.big0 = mp.offsetHeight; o.long = document.documentElement.scrollHeight - innerHeight;
+    const step = async (to) => { const a = scrollY, n = 6; for (let i = 1; i <= n; i++) { scrollTo(0, a + (to - a) * i / n); await w(40); } };
+    await step(500); await w(50); await step(900); await w(450);
+    const card = [...document.querySelectorAll('.ts-sc')].find(c => c.getBoundingClientRect().top > 300);
+    o.on = wr.classList.contains('mm-on'); o.small = mp.offsetHeight; o.wrapKept = wr.offsetHeight >= o.big0 - 2;
+    const top0 = card && card.getBoundingClientRect().top;
+    await step(820); await w(450); o.off = !wr.classList.contains('mm-on') && mp.offsetHeight >= o.big0 - 2; o.noJump = card ? Math.abs(card.getBoundingClientRect().top - top0 - 80) < 3 : false;
+    await step(1100); await w(450); o.on2 = wr.classList.contains('mm-on');
+    mp.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); await w(450); o.tap = !wr.classList.contains('mm-on') && mp.offsetHeight >= o.big0 - 2;
+    scrollTo(0, 0); await w(450); o.top = !wr.classList.contains('mm-on') && wr.style.height === ''; return o; });
+  // 점검자: 기록 보기(viewMyOne)도 같게
+  await page.goto(BASE + '?my=1&t=mm1'); await sleep(1800);
+  const v = await page.evaluate(async () => { const w = z => new Promise(y => setTimeout(y, z)), wr = document.querySelector('.vw-mapw'), mp = wr && wr.querySelector('.mapbox'); if (!wr || getComputedStyle(wr).position !== 'sticky') return { skip: 1 };
+    const h0 = mp.offsetHeight, top = wr.getBoundingClientRect().top + scrollY - 60; for (let i = 1; i <= 12; i++) { scrollTo(0, top + i * 40); await w(40); } await w(450);
+    return { on: wr.classList.contains('mm-on') && mp.offsetHeight < h0 * .6 && wr.offsetHeight >= h0 - 2, h0 }; });
+  ok(v.skip || v.on, '기록 보기 지도도 띠로: ' + JSON.stringify(v));
+  ok(r.long > 1200, '시험 화면이 충분히 길어요: ' + JSON.stringify(r));
+  ok(r.on && r.small < r.big0 * .6 && r.wrapKept, '아래로 넘기면 지도만 띠로 줄고 자리는 그대로: ' + JSON.stringify(r));
+  ok(r.off && r.noJump, '위로 조금 올리면 다시 크게, 넘기던 카드는 넘긴 만큼만 움직여요: ' + JSON.stringify(r));
+  ok(r.on2 && r.tap && r.top, '띠를 누르면 다시 크게, 맨 위로 가면 원래대로: ' + JSON.stringify(r));
+  noErr(page, '지도 접기');
 });
 
 // ─── 판 -448: 받아 둔 새 판 글은 지금보다 새것일 때만 ───
