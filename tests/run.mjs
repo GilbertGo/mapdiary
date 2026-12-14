@@ -4935,8 +4935,11 @@ await test('여행 결과 화면 · 가까운 두 곳 사이 GPS 튐은 걷기, 
     for (let i = 0; i <= 12; i++) J.push([34.6687 + (i % 2 ? 0.004 : 0) + i * 0.00002, 135.5010 + (i % 3 ? 0.003 : 0), t0 + i * 30e3, 20]);   // 도톤보리 빌딩 사이: 6분 동안 수백 m씩 튀고 제자리(두 곳 곧은 거리 약 30m)
     J[12] = [34.6690, 135.5012, t0 + 12 * 30e3, 20];
     for (let i = 0; i <= 20; i++) F.push([34.6687 + i * 0.006, 135.5010, t0 + i * 60e3, 20]);   // 20분에 13km — 진짜 탈것
-    const a = __T.tsLegKind(J, 0, 12, 'w'.repeat(13)), b = __T.tsLegKind(F, 0, 20, 'w'.repeat(21)); return { near: a.k, far: b.k }; });
-  ok(r.near === 'w' && r.far === 'c', '가까운 두 곳은 걷기·먼 곳은 차: ' + JSON.stringify(r));
+    const L = []; for (let i = 0; i <= 30; i++) { const u = i <= 15 ? i : 30 - i; L.push([34.6687 + u * 0.002, 135.5010 + u * 0.001, t0 + i * 60e3, 20]); }   // 차로 3km 나갔다 제자리 근처로 돌아옴
+    const S = J.map(q => q.slice()), a = __T.tsLegKind(J, 0, 12, 'w'.repeat(13)), b = __T.tsLegKind(F, 0, 20, 'w'.repeat(21)), c = __T.tsLegKind(L, 0, 30, 'w'.repeat(31)), e = __T.tsLegKind(S, 0, 12, 'c'.repeat(13));
+    return { near: a.k, min: Math.round(a.ms / 60000), far: b.k, loop: c.k, sensor: e.k }; });
+  ok(r.near === 'w' && r.min <= 2 && r.far === 'c', '가까운 두 곳은 걷기(시간은 걷는 빠르기)·먼 곳은 차: ' + JSON.stringify(r));
+  ok(r.loop === 'c' && r.sensor === 'c', '멀리 갔다 돌아온 차, 센서가 차라고 한 이동은 그대로 차(점검자): ' + JSON.stringify(r));
   noErr(page, '가까운 두 곳 이동');
 });
 
