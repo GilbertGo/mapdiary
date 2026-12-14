@@ -4940,6 +4940,35 @@ await test('여행 결과 화면 · 아래로 넘기면 지도가 띠로 줄고,
   noErr(page, '지도 접기');
 });
 
+// ─── 판 -596: 경로 보기(사용자 '경로보기 전용 모드를 따로 두는 건 어떨까?' → '해봐') ───
+await test('여행 결과 화면 · 지도를 누르면 경로 보기(화면 가득 지도 + 곳 카드), 넘기면 지도가 따라가고 뒤로 닫혀요 (판 -596)', async page => {
+  await page.goto(BASE + '?my=1'); await sleep(400);
+  await page.evaluate(async () => { const set = (k, v) => localStorage.setItem(k, JSON.stringify(v)), t0 = Date.now() - 4 * 864e5, tr = [];
+    for (let i = 0; i <= 400; i++) tr.push([34.66 + i * 0.0003, 135.50 + i * 0.0003, t0 + i * 60e3]);
+    set('track:rv1', tr); set('walkAlbum:rv1', 'album_rv'); set('walkMode:rv1', 'travel'); set('trackName:rv1', '오사카 1일차');
+    set('albums', [{ id: 'album_rv', name: '오사카', days: ['rv1'], last: Date.now() - 864e5 }]);
+    const cv = document.createElement('canvas'); cv.width = 64; cv.height = 48;
+    const add = async (ts, la, ln, c) => { const x = cv.getContext('2d'); x.fillStyle = c; x.fillRect(0, 0, 64, 48); const b = await new Promise(z => cv.toBlob(z, 'image/jpeg', .9)); const f = new File([b], 'p.jpg', { type: 'image/jpeg', lastModified: ts }); f.mdLL = [la, ln]; await __T.photoAddFiles(['rv1'], [f]); };
+    for (let g = 0; g < 4; g++) for (let i = 0; i < 4; i++) { const j = g * 100 + 2 + i * 4; await add(t0 + j * 60e3, 34.66 + j * 0.0003 + 0.00005, 135.50 + j * 0.0003, '#' + g + i + '7'); } });
+  await page.goto(BASE + '?my=1&t=album_rv'); await sleep(1800);
+  const r = await page.evaluate(async () => { const w = z => new Promise(y => setTimeout(y, z)), o = {};
+    const b = document.querySelector('.ts-map .fs-btn'); o.lab = b && b.textContent; b.click(); await w(700);
+    const mp = document.querySelector('.ts-map'), cs = mp.getBoundingClientRect();
+    o.on = document.documentElement.classList.contains('ts-route') && mp.classList.contains('map-full'); o.full = cs.height > innerHeight * .9;
+    o.cards = document.querySelectorAll('.rv-c').length; o.play = !!document.querySelector('.rv-play');
+    const c2 = document.querySelectorAll('.rv-c')[2]; c2.click(); await w(1200);
+    o.sel = c2.classList.contains('on'); o.cur = document.querySelectorAll('.ts-pin.cur').length; o.done = document.querySelectorAll('.leaflet-tsDone-pane path').length;
+    document.querySelector('.rv-play').click(); await w(400); history.back(); await w(700); o.off = !document.documentElement.classList.contains('ts-route') && !mp.classList.contains('map-full') && !document.querySelector('.rv-bar');
+    mp.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 200, clientY: mp.getBoundingClientRect().top + 60 })); await w(700);
+    o.tapOpen = document.documentElement.classList.contains('ts-route'); const on0 = (document.querySelector('.rv-c.on') || {}).dataset; const k0 = on0 && on0.k; await w(4200);
+    o.noGhost = document.querySelectorAll('.rv-bar').length === 1 && ((document.querySelector('.rv-c.on') || {}).dataset || {}).k === k0 && document.querySelector('.rv-play').textContent.includes('따라가기'); return o; });
+  ok(r.lab === '⤢ 경로 보기' && r.on && r.full && r.cards >= 3 && r.play, '경로 보기 = 화면 가득 지도 + 곳 카드 + 따라가기: ' + JSON.stringify(r));
+  ok(r.sel && r.cur === 1 && r.done >= 2, '카드를 고르면 지도가 그 곳까지 길을 따라가요: ' + JSON.stringify(r));
+  ok(r.off && r.tapOpen, '휴대폰 뒤로 닫히고, 지도를 누르면 다시 열려요: ' + JSON.stringify(r));
+  ok(r.noGhost, '따라가기 중에 닫았다 다시 열어도 예전 따라가기가 혼자 안 돌아요(점검자): ' + JSON.stringify(r));
+  noErr(page, '경로 보기');
+});
+
 // ─── 판 -448: 받아 둔 새 판 글은 지금보다 새것일 때만 ───
 await test('첫 화면 판 글 · 예전 판을 받아 둠이라고 안 보여요 (판 -448)', async page => {
   await page.goto(BASE + '?my=1'); await sleep(300);
