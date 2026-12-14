@@ -5007,9 +5007,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.12.15-598-save';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.12.15-599-vidscan';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "사진을 휴대폰에 저장하면 사진첩에 있는 원본(원래 크기·화질)으로 저장해요. 원본이 없으면 찍은 날짜·시각·위치를 사진에 넣어 저장해서 갤러리에서 찍은 날·곳으로 보여요 · 휴대폰 사진첩에서 동영상을 자르거나 돌려 사본으로 저장해도 MPD 여행엔 고친 동영상 하나만 보여요(옆으로 누운 원본은 빠지고 메모와 별표는 따라가요) · 맨 위 줄 되돌리기로 원본을 다시 넣을 수 있어요";
+const UI_NOTES = "여행 중에 찍은 동영상과 사진이 늦게 들어오던 것을 고쳤어요(예전엔 동영상은 일주일에 한 번만 찾았어요) · 이제 열흘 안 여행은 여행을 열 때 30분마다 사진첩에서 새 사진과 동영상을 찾아 넣어요";
 // 판 -531: 쓰는 사람에게 띄울 큰 변화 한 줄(새 기능·화면이 크게 바뀜일 때만). 비우면 새 판 창을 안 띄움 — 작은 고침·개발 이야기는 여기 쓰지 말 것
 const UI_BIG = '';
 window.MPD_VER = UI_VER;
@@ -19951,12 +19951,22 @@ async function tripPhotoPick(days, done) {
 // 판 -505 (사용자 여행 결과 캡처 '여기도 동영상 넣자 · 볼거 많아. 찾아서 넣어줘' → '앱기능을 그렇게 설계하란 얘기' → '진행해'): 여행을 열면 그 여행 날들(현지 하루 전체·계획 날짜)
 //   사진첩 동영상을 앱이 찾아 넣어요(지난 여행도, 묻지 않고). 같은 동영상·지운 동영상은 안 넣고, 넣은 뒤 맨 위 한 줄 '동영상 n개를 넣었어요 · 빼기'(뺀 건 다시 안 들어옴).
 //   예전 앱(동영상을 모르는 앱)이면 '새 앱을 받으면 동영상도' 한 줄. 같은 여행은 7일에 한 번만 찾아요
+// 판 -599 (점검자 2·3): 맨 위 '사진첩 사진·동영상 n개를 넣었어요 · 빼기' 줄 — 2시간 안에 넣은 것만 한 줄에 모음('빼기' 한 번에 여행 내내 넣은 게 다 빠지지 않게),
+//   ✕로 숨긴 뒤 7일 안에 또 넣으면 줄은 다시 안 띄움(여행 중 30분마다 줄이 다시 뜨지 않게)
+function vaPut(key, ids, ph) { const A0 = ls.get('vidAdded:' + key, null), now = Date.now();
+  if (A0 && !A0.seen && now - A0.at < 2 * 3600e3) return ls.set('vidAdded:' + key, { ...A0, ids: (A0.ids || []).concat(ids), ph: (+A0.ph || 0) + ph, at: now });
+  ls.set('vidAdded:' + key, { ids, ph, at: now, ...(A0 && A0.seen && now - A0.at < 7 * 864e5 ? { seen: 1 } : {}) }); }
+function tripFresh(days) { let last = 0; for (const d of days || []) { const tr = trackLoad(d); if (tr.length) last = Math.max(last, tr[tr.length - 1][2]); } return Date.now() - last < 10 * 864e5; }
 async function vidAuto(days, key) {
   if (GV || !window.mdNativePhotos || !days || !days.length || !key) return null;
   if (vidAuto.busy) return null; vidAuto.busy = true;
   try {
     let ph = null; try { ph = await phAutoDay(days, key); } catch {}   // 판 -574 여행 날 사진도 하루 전체
-    const S = ls.get('vidScan', {}) || {}; if (S[key] && Date.now() - S[key] < 7 * 864e5) return ph;
+    // 판 -599 (사용자 오사카 사진첩 캡처 '이거다' — 저녁 식당에서 찍은 동영상 0:04·0:03이 MPD에 없음): 동영상은 여행마다 7일에 한 번만 찾아서,
+    //   여행 중 첫 찾기 뒤에 찍은 동영상은 일주일 동안 안 들어왔어요(사진은 6시간마다) → 열흘 안 여행은 사진·동영상 모두 30분마다, 끝난 지 오래된 여행은 예전대로
+    const TR = ['travel', 'camp', 'backpack'], trip = !!albumGet(key) || days.some(d => TR.includes(ls.get('walkMode:' + d, null)));   // 점검 4: 30분마다는 여행만
+    const S = ls.get('vidScan', {}) || {}; if (S[key] && Date.now() - S[key] < (trip && tripFresh(days) ? 30 * 60e3 : 7 * 864e5)) return ph;
+    if (GAL_LOCK.on || galSync.busy) return ph;   // 점검 1: 다른 사진첩 넣기·맞대기가 도는 중이면 다음에(같은 동영상 두 번 막기)
     const rg = phPickRange(days); if (!rg) return ph;
     let r; try { r = await galRange(rg[0], rg[1]); } catch { return null; }
     if (!r || r.vid === undefined) return { old: 1, ...(ph || {}) };
@@ -19966,10 +19976,13 @@ async function vidAuto(days, key) {
     const have = []; for (const d of days) try { (await photoList(d)).forEach(p => { if (isVid(p)) { have.push(p.ts); if (p.ots) have.push(p.ots); } }); } catch {}
     const gone = phGoneTsOf(), add = V.filter(x => !have.some(h => Math.abs(h - x.ts) < 3000) && !gone.some(h => Math.abs(h - x.ts) < 3000 || (x.ots && Math.abs(h - x.ots) < 3000)));
     const ids = [], touched = new Set();
-    for (const x of add) { const day = photoDayOf(days, x.ts) || days[0];
-      try { const f = await galFile(x); const recs = await addPhotos(day, [f], null, true); recs.forEach(p => ids.push([p.id, day])); touched.add(day); } catch {} }
+    GAL_LOCK.on = 1;
+    try { for (const x of add) { const day = photoDayOf(days, x.ts) || days[0];
+      try { const now = []; for (const d of days) (await photoList(d)).forEach(p => { if (isVid(p)) { now.push(p.ts); if (p.ots) now.push(p.ots); } });   // 점검 1: 넣기 바로 전에 다시 봄
+        const g2 = phGoneTsOf(); if (now.some(h => Math.abs(h - x.ts) < 3000) || g2.some(h => Math.abs(h - x.ts) < 3000)) continue;
+        const f = await galFile(x); const recs = await addPhotos(day, [f], null, true); recs.forEach(p => ids.push([p.id, day])); touched.add(day); } catch {} } } finally { GAL_LOCK.on = 0; }
     for (const d of touched) try { await photoReplace(d); } catch {}
-    if (ids.length) { const A0 = ls.get('vidAdded:' + key, null), keep = A0 && !A0.seen && Date.now() - A0.at < 3 * 864e5; ls.set('vidAdded:' + key, { ...(keep ? A0 : {}), ids: ((keep && A0.ids) || []).concat(ids), at: Date.now() }); dispatchEvent(new Event('photo-changed')); }
+    if (ids.length) { vaPut(key, ids, 0); dispatchEvent(new Event('photo-changed')); }
     try { if (ids.length || r.bigVid) window.mpdErr && window.mpdErr(`동영상 저절로: 찾음 ${V.length} · 넣음 ${ids.length} · 너무 큼 ${r.bigVid || 0}`); } catch {}
     return { n: ids.length, big: r.bigVid || 0, ...(ph || {}) };
   } finally { vidAuto.busy = false; }
@@ -19985,7 +19998,7 @@ async function phAutoDay(days, key) {
   if (GAL_LOCK.on) return null;   // 점검 2: '그 시간 사진 넣기'가 도는 중이면 다음에(같은 사진 두 번 막기)
   const ends = days.map(d => { const tr = trackLoad(d); return tr.length ? tr[tr.length - 1][2] : 0; }), last = Math.max(0, ...ends);
   const S = ls.get('phScan', {}) || {}, fresh = Date.now() - last < 10 * 864e5;
-  if (S[key] && (!fresh || Date.now() - S[key] < 6 * 3600e3)) return null;
+  if (S[key] && (!fresh || Date.now() - S[key] < 30 * 60e3)) return null;   // 판 -599 열흘 안 여행은 30분마다(예전 6시간 — 저녁에 찍은 사진이 늦게 들어왔음)
   // 점검 6: 여러 날에 걸친 기록 하나도 날마다 · 마지막 점이 든 현지 날 끝까지
   const W = []; for (const d of days) { const r = recDayRange(d), tr = trackLoad(d); if (!r || !tr.length) continue;
     const t0 = tr[0][2], t1 = tr[tr.length - 1][2], n = Math.max(1, Math.ceil((t1 - r[0] + 1) / 864e5)); for (let i = 0; i < n && i < 30; i++) W.push({ d, a: r[0] + i * 864e5, b: Math.min(r[0] + (i + 1) * 864e5, Date.now()), t0, t1 }); }
@@ -20020,8 +20033,7 @@ async function phAutoDay(days, key) {
     }
     for (const d of touched) try { await photoReplace(d); } catch {}
     S[key] = Date.now(); const ks = Object.keys(S); if (ks.length > 300) ks.sort((p, q) => S[p] - S[q]).slice(0, ks.length - 300).forEach(k => delete S[k]); ls.set('phScan', S);   // 다 끝난 뒤에만 표시
-    if (ids.length) { const A0 = ls.get('vidAdded:' + key, null), keep = A0 && !A0.seen && Date.now() - A0.at < 3 * 864e5;   // 점검 4: 3일 지난 예전 줄은 새로
-      ls.set('vidAdded:' + key, { ...(keep ? A0 : {}), ids: ((keep && A0.ids) || []).concat(ids), ph: ((keep && A0.ph) || 0) + ids.length, at: Date.now() }); dispatchEvent(new Event('photo-changed')); }
+    if (ids.length) { vaPut(key, ids, ids.length); dispatchEvent(new Event('photo-changed')); }
     try { if (ids.length) window.mpdErr && window.mpdErr(`여행 사진 저절로: 사진첩 ${L.length} · 넣음 ${ids.length} · 집 둘레 ${skipHome} · ${Math.round((Date.now() - St) / 1000)}초`); } catch {}
     return { pn: ids.length };
   } finally { GAL_LOCK.on = 0; }
@@ -20035,11 +20047,12 @@ var GAL_LOCK = { on: 0 };   // 판 -574: 사진첩 사진 넣기 둘(그 시간 
 //   '일부 사진만 허락'(안드로이드 14)·3000장 넘는 날은 맞대 보지 않아요(빠진 걸 지운 걸로 잘못 볼까 봐). MPD로 찍은 사진(cam)은 사진첩에 없으니 빼요
 async function galSync(days, key, force, back) {
   if (GV || !window.mdNativePhotos || !days || !days.length || !key || galSync.busy) return null;
+  if (GAL_LOCK.on) return ls.get('gsRes:' + key, null);   // 판 -599 점검 1: 사진첩 넣기가 도는 중이면 다음에
   // 판 -590 (사용자 '폰 앱에서 동영상 편집했는데' — 고친 동영상이 MPD엔 예전 모습): 14일 안 여행은 10분마다(편집하고 바로 돌아와도 보이게), 오래된 여행은 예전대로 12시간
   const S = ls.get('gsAt', {}) || {};
   if (!force && S[key] && Date.now() - S[key] < 10 * 60e3) return ls.get('gsRes:' + key, null);
   if (!force && S[key] && Date.now() - S[key] < 12 * 36e5) { const rg9 = phPickRange(days); if (!(rg9 && Date.now() - rg9[1] < 14 * 864e5)) return ls.get('gsRes:' + key, null); }
-  galSync.busy = true;
+  galSync.busy = true; GAL_LOCK.on = 1;   // 판 -599 점검 1: 맞대며 동영상을 바꾸는 동안 다른 사진첩 넣기가 같은 동영상을 넣지 않게
   const mark = () => { S[key] = Date.now(); const ks = Object.keys(S); if (ks.length > 300) ks.sort((a, b) => S[a] - S[b]).slice(0, ks.length - 300).forEach(k => delete S[k]); ls.set('gsAt', S); };
   try {
     const rg = phPickRange(days); if (!rg) return null;
@@ -20098,7 +20111,7 @@ async function galSync(days, key, force, back) {
     if ((ed.length || fav.length) && (!MD_TOUCHED || back)) dispatchEvent(new Event('photo-changed'));   // 판 -590 사진첩에서 고치고 돌아왔으면(back) 보던 화면도 새 모습으로
     if (edFail) failSheet('사진첩에서 편집한 사진·동영상을 다 바꾸지 못했어요', '예전 모습을 휴대폰에 저장하지 못해서 그대로 두었어요(저장 칸이 가득 찼을 수 있어요)', ['휴대폰 저장 공간을 비운 뒤 이 여행을 다시 열어 주세요', '그래도 안 되면 알려 주세요(오류 기록은 저절로 보내요)']);
     return res;
-  } finally { galSync.busy = false; }
+  } finally { galSync.busy = false; GAL_LOCK.on = 0; }
 }
 // 판 -597 원본 동영상 길이 안(찍은 때 ~ 끝)에 찍힌 것으로 적힌, 나중에 고친(원본보다 1분 넘게 뒤·찍은 때 + 길이 + 5분 넘게 뒤), 크기가 다르고 원본보다 길지 않은 동영상 = 사진첩이 '사본으로 저장'한 고친 동영상(여럿이면 가장 나중에 고친 것)
 function gsVidSpan(p, x, G) { const dur = +x.dur > 0 ? +x.dur : (+p.dur || 0) * 1000; if (!(dur > 0)) return null;
@@ -20142,7 +20155,8 @@ function gsCoverMove(o, nid) { const a = String(o.id), b = String(nid), sw = v =
     const H = ls.get('pbHide:' + k, null); if (Array.isArray(H) && H.some(x => String(x) === a)) ls.set('pbHide:' + k, H.map(sw));
     const B = ls.get('pbBook:' + k, null); if (B && typeof B === 'object') { const B2 = { ...B }; let c = 0; if (String(B.cv) === a) { B2.cv = b; c = 1; } if (Array.isArray(B.mc)) { B2.mc = B.mc.map(L => Array.isArray(L) ? L.map(x => { if (String(x) === a) { c = 1; return b; } return x; }) : L); } if (c) ls.set('pbBook:' + k, B2); }
     const M = ls.get('tsMv:' + k, null); if (M && typeof M === 'object') { const M2 = {}; let c = 0; for (const [q, v] of Object.entries(M)) { const q2 = q === a ? (c = 1, b) : q, v2 = v === 'with:' + a ? (c = 1, 'with:' + b) : v; M2[q2] = v2; } if (c) ls.set('tsMv:' + k, M2); }
-    const V = ls.get('vidAdded:' + k, null); if (V && Array.isArray(V.ids) && V.ids.some(x => Array.isArray(x) && String(x[0]) === a)) ls.set('vidAdded:' + k, { ...V, ids: V.ids.map(x => Array.isArray(x) && String(x[0]) === a ? [nid, x[1]] : x) }); } }
+    // 판 -599 점검 2: 고친 동영상(원본·사본 둘 다)은 '저절로 넣은 것'에서 빼요 — '빼기'를 눌러도 사용자가 고친 동영상까지 사라지지 않게
+    const V = ls.get('vidAdded:' + k, null); if (V && Array.isArray(V.ids) && V.ids.some(x => Array.isArray(x) && (String(x[0]) === a || String(x[0]) === b))) ls.set('vidAdded:' + k, { ...V, ids: V.ids.filter(x => !(Array.isArray(x) && (String(x[0]) === a || String(x[0]) === b))) }); } }
 function gsVidWait(id, set) { const W = ls.get('gsVidTry', {}) || {}; if (set) { W[String(id)] = Date.now(); const ks = Object.keys(W); if (ks.length > 200) ks.sort((p, q) => W[p] - W[q]).slice(0, ks.length - 200).forEach(k => delete W[k]); ls.set('gsVidTry', W); return true; } return Date.now() - (+W[String(id)] || 0) < 864e5; }
 async function gsTsFree(id) { const ts = phGoneTsAll(); if (String(id) in ts) { delete ts[String(id)]; ls.set('phGoneTs', ts); } }   // 같은 시각의 새 동영상이 '그 시간 사진 넣기'에 막히지 않게(번호 묘비는 남김)
 async function gsVidSwap(id, x) {
