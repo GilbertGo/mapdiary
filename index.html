@@ -4859,9 +4859,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.12.13-571-actview';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.12.14-572-nameone';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "여행 중 일정에 다닌 곳과 계획을 고르는 단추가 생겼어요 · 다닌 곳은 실제로 머문 곳만 시간 차례로 보여요 · 계획했는데 안 간 곳은 아래에 접혀 있어요 · 이름 없는 곳을 누르면 이름 남기기나 계획 장소로 고르기를 할 수 있어요";
+const UI_NOTES = "이 곳 이름 남기기를 누르면 사진 찍은 곳에서 가장 가까운 가게를 먼저 크게 보여 줘요 · 맞으면 네 한 번으로 끝나고 아니면 다른 가게를 골라요";
 // 판 -531: 쓰는 사람에게 띄울 큰 변화 한 줄(새 기능·화면이 크게 바뀜일 때만). 비우면 새 판 창을 안 띄움 — 작은 고침·개발 이야기는 여기 쓰지 말 것
 const UI_BIG = '';
 window.MPD_VER = UI_VER;
@@ -16764,10 +16764,21 @@ function planFindSheet(p, d, done, manual, preQ, at) {   // at: 판 -557 사진 
   const near = async () => { if (busy) return; if (!c0) { head.textContent = ''; return say('이 계획에 위치 있는 장소가 아직 없어요 · 위에 이름으로 찾아 주세요'); }
     busy = 1; say('찾는 중…'); paintChips();
     try { if (chip < 0) { const L = await gFind({ maxResultCount: 10, rankPreference: 'DISTANCE', languageCode: 'ko', locationRestriction: { circle: { center: { latitude: c0.lat, longitude: c0.lng }, radius: 120 } } }, true);
-        show(L.filter(g => !(g.ty || []).some(t => /^(route|street_address|premise|subpremise|locality|political|sublocality|neighborhood|postal_code|parking|atm|transit_station|bus_station)$/.test(t))), `${c0.n} 둘레 가게`); return; }
+        const F = L.filter(g => !(g.ty || []).some(t => /^(route|street_address|premise|subpremise|locality|political|sublocality|neighborhood|postal_code|parking|atm|transit_station|bus_station)$/.test(t)));
+        if (PK && F.length && !oneSeen) { oneSeen = 1; return showOne(F); }   // 판 -572 (사용자 '이 곳 이름 남기기 되게 어렵다'): 가장 가까운 가게 하나를 먼저 — 맞으면 '네' 한 번
+        show(F, `${c0.n} 둘레 가게`); return; }
       const L = await gFind({ includedTypes: GF_CH[chip][1], maxResultCount: 10, rankPreference: at ? 'DISTANCE' : 'POPULARITY', languageCode: 'ko', locationRestriction: { circle: { center: { latitude: c0.lat, longitude: c0.lng }, radius: at ? 500 : 1500 } } }, true);
       show(at ? L : L.sort((a, b) => (b.r * Math.log10(b.rc + 10)) - (a.r * Math.log10(a.rc + 10))), `${c0.n ? c0.n + ' 근처' : '근처'} ${GF_CH[chip][0]}`); }
     catch (e) { fail(e, chip < 0 ? '사진 찍은 곳 둘레 가게 찾기' : '근처 ' + GF_CH[chip][0] + ' 찾기'); } finally { busy = 0; } };
+  let oneSeen = 0;
+  const showOne = F => { const g = F[0], th = el('div', { class: 'gf-th', style: 'width:100%;height:150px;border-radius:14px' }), by = el('div', { class: 'gf-by' });
+    th.textContent = ''; gfPhUri(g.ph, 800).then(o => { if (o) { th.style.background = `center/cover url("${o.u}")`; by.textContent = o.by ? '사진 ' + o.by + ' · Google' : ''; } else gfThumb(th, null, g.k || gKind(g.ty), by); }).catch(() => gfThumb(th, null, g.k || gKind(g.ty), by));   // 점검자 2: 크게 보이는 칸이라 800px
+    const m = c0 ? Math.round(dist(c0.lat, c0.lng, g.lat, g.lng)) : null;
+    head.replaceChildren(el('div', { text: '이 가게가 맞나요?' }));
+    box.replaceChildren(el('div', { class: 'gf-one' }, th, by, el('div', { class: 'gf-nm', style: 'font-size:19px;margin-top:10px;white-space:normal', text: g.n }),
+      el('div', { class: 'gf-m', text: [m != null ? (m < 20 ? `${c0.n || '그 자리'} 바로 거기` : `${c0.n || '그 자리'}에서 ${m}m`) : '', g.tn].filter(Boolean).join(' · ') }),
+      el('button', { class: 'btn primary full', style: 'height:52px;font-size:17px;margin-top:12px', text: '네, 이 가게예요', onclick: () => { bg.remove(); PK(g); } }),
+      el('button', { class: 'btn line full', style: 'height:46px;margin-top:8px', text: F.length > 1 ? `아니요 · 다른 가게 ${F.length - 1}곳 보기` : '아니요 · 이름으로 찾기', onclick: () => { if (F.length > 1) show(F.slice(1), '둘레 다른 가게'); else { head.replaceChildren(); say('가게 이름을 위 칸에 써서 찾아 주세요'); q.focus(); } } }))); };
   const find = async () => { const t = gShareQuery(q.value); if (!t) { if (/https?:\/\//.test(q.value)) return say('링크만으로는 가게를 못 찾아요 · 구글 지도의 \'공유\' 글을 통째로 붙여 넣거나 가게 이름을 적어 주세요'); return near(); }
     if (busy) return; busy = 1; say('찾는 중…');
     try { const b = { textQuery: t, languageCode: 'ko', maxResultCount: 8 }; if (c0) b.locationBias = { circle: { center: { latitude: c0.lat, longitude: c0.lng }, radius: 30000 } };
