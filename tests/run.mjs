@@ -5495,22 +5495,32 @@ await test('받은 사진 제자리 찾기: 여행 뒤 받은 사진 한 줄 · 
   ok(r.after === 0 && r.back === 0, '되돌리기로 빼면 다시 묻지 않아요: ' + JSON.stringify([r.after, r.back]));
 });
 
-// ─── 판 -586: 사진 크게 보기 아래 글에 그 시각을 어떻게 정했는지 ───
-await test('사진 크게 보기: 시각을 어떻게 정했는지 한 줄 (판 -586)', async page => {
+// ─── 판 -586: 사진 크게 보기 아래에 그 시각을 어떻게 정했는지 ───
+await test('사진 크게 보기: 시각을 어떻게 정했는지 한 줄 · 사진첩 넣기·클라우드에도 까닭이 남음 (판 -586)', async page => {
   const t = await seed(page);
   const r = await page.evaluate(async t => {
-    const H = __T.phTimeHow, b = new Blob(['x'], { type: 'image/jpeg' }), T0 = Date.now();
-    const L = [H({ ts: T0, ots: T0 }), H({ ts: T0 }), H({ ts: T0, tq: 'exif' }), H({ ts: T0, nt: 1 }), H({ ts: T0, nt: 1, tq: 'route' }), H({ ts: T0, _tqv: 'near' }),
-      H({ ts: T0, rcv: 1 }), H({ ts: T0, rcv: 1, nt: 1, tq: 'rcv-scene' }), H({ ts: T0, rcv: 1, nt: 1, tq: 'rcv-order' }), H({ ts: T0, rcv: 1, nt: 1, tq: 'rcv-day' }), H({ ts: T0, cam: 1 }), H({ ts: null })];
-    const p = { id: 'ph_tq1', t, ts: T0, lat: 37.4, lng: 127.3, nt: 1, rcv: 1, by: '민준', tq: 'rcv-scene', gs: 1, blob: b, thumb: '' };
-    __T.showPhoto(p, [p]); await new Promise(z => setTimeout(z, 200));
-    const cap = document.body.innerText;
-    return { L, cap: /민준님이 보낸 사진/.test(cap) && /시각: 사진 속 시각이 없어 같은 장면 사진 옆으로 짐작/.test(cap) && /자리는 짐작/.test(cap) };
+    const H = __T.phTimeHow, b = new Blob(['x'], { type: 'image/jpeg' }), T0 = Math.floor(Date.now() / 1000) * 1000 + 437;
+    const L = [H({ ts: T0, ots: T0 - 9e5 }), H({ ts: T0 }), H({ ts: T0 - 437 }), H({ ts: T0, tq: 'exif' }), H({ ts: T0, nt: 1 }), H({ ts: T0, nt: 1, tq: 'route' }), H({ ts: T0, _tqv: 'near' }),
+      H({ ts: T0, rcv: 1 }), H({ ts: T0, rcv: 1, nt: 1, tq: 'rcv-scene' }), H({ ts: T0, rcv: 1, nt: 1, tq: 'rcv-order' }), H({ ts: T0, rcv: 1, nt: 1, tq: 'rcv-day' }), H({ ts: T0 - 437, cam: 1 }), H({ ts: null })];
+    const p = { id: 'ph_tq1', t, ts: T0, lat: 37.4, lng: 127.3, nt: 1, rcv: 1, by: '민준', tq: 'rcv-scene', gs: 1, blob: b, thumb: '' }, p2 = { id: 'ph_tq2', t, ts: T0, lat: 37.4, lng: 127.3, blob: b, thumb: '' };
+    __T.showPhoto(p, [p, p2]); await new Promise(z => setTimeout(z, 200));
+    const tq = document.querySelector('.ph-tqv'), one = tq && tq.style.display !== 'none' ? tq.textContent : '', capOk = /민준님이 보낸 사진/.test(document.body.innerText);
+    document.querySelector('button[aria-label="다음 사진"]').click(); await new Promise(z => setTimeout(z, 200));
+    const two = tq && tq.style.display !== 'none' ? tq.textContent : '';
+    // 사진첩에서 넣을 때 까닭(tq·nt)이 사진 기록에 남는지 — 사진첩 흉내
+    const cv = document.createElement('canvas'); cv.width = cv.height = 64; cv.getContext('2d').fillRect(0, 0, 30, 30);
+    const jb = await new Promise(z => cv.toBlob(z, 'image/jpeg', 0.8)), f = new File([jb], 'KakaoTalk_1.jpg', { type: 'image/jpeg' }); f.mdTs = T0 - 3e5; f.mdTq = 'near'; f.mdNt = 1; f.mdOts = T0;
+    await __T.addPhotos(t, [f]).catch(e => String(e)); await new Promise(z => setTimeout(z, 300));
+    const got = (await __T.photoList(t)).find(q => q.ts === T0 - 3e5);
+    return { L, one, two, capOk, saved: got ? [got.tq, got.nt, got.ots] : null };
   }, t);
-  const want = ['사진첩에 적힌 찍은 시각', '찍은 시각', '사진 속에 남은 찍은 시각', '사진 속 시각이 없어 받은(저장한) 때', '사진 속 시각이 없어 다닌 길 사이로 짐작', '받은 사진 같아 같은 자리 사진 뒤로 짐작',
-    '사진 속에 남은 찍은 시각', '사진 속 시각이 없어 같은 장면 사진 옆으로 짐작', '사진 속 시각이 없어 같이 받은 사진 차례로 짐작', '시각을 몰라 그날 끝에 둠', 'MPD로 찍은 시각', ''];
-  want.forEach((w, i) => ok(r.L[i] === w, `시각 까닭 ${i}: ${r.L[i]} ≠ ${w}`));
-  ok(r.cap, '크게 보기 아래 글에 보낸 사람·시각 까닭·자리 짐작이 안 보여요');
+  const want = ['', '', '사진에 적힌 시각 · 받은 사진이면 받은 때일 수 있어요', '사진 속 찍은 시각으로 바로잡음', '사진 속 시각이 없어 받은(저장한) 때', '사진 속 시각이 없어 다닌 길 사이로 짐작', '받은 사진 같아 같은 자리 사진 바로 뒤로 짐작',
+    '사진에 적힌 시각', '사진 속 시각이 없어 같은 장면 사진 옆으로 짐작', '사진 속 시각이 없어 같이 받은 사진 차례로 짐작', '시각을 몰라 그날 끝에 둠', '', ''];
+  want.forEach((w, i) => ok(r.L[i] === w, `시각 까닭 ${i}: '${r.L[i]}' ≠ '${w}'`));
+  ok(r.capOk, '크게 보기 위 글에 보낸 사람이 안 보여요');
+  ok(r.one === '시각: 사진 속 시각이 없어 같은 장면 사진 옆으로 짐작 · 자리는 짐작', '시각 까닭 줄: ' + r.one);
+  ok(r.two === '', '평소 사진에도 시각 까닭 줄이 보여요: ' + r.two);
+  ok(r.saved && r.saved[0] === 'near' && r.saved[1] === 1, '사진첩에서 넣은 사진에 까닭(tq·nt)이 안 남아요: ' + JSON.stringify(r.saved));
   noErr(page, '시각 까닭');
 });
 
