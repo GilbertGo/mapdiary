@@ -4771,7 +4771,7 @@ await test('여행 결과 화면 · 같은 자리 두 들른 곳 사이에 멀�
 });
 
 // ─── 판 -586: 여행 결과 화면 사진 '다른 곳으로 옮기기' (사용자 '보다가 필요시 편집하기에 편하게도' → '제대로 해') ───
-await test('여행 결과 화면 · 사진 다른 곳으로 옮기기(앞·뒤 곳·여기부터 새 곳·걸으며 찍은 사진) · 사진 수 그대로 · 되돌리기 (판 -587)', async page => {
+await test('여행 결과 화면 · 사진 다른 곳으로 옮기기(앞·뒤 곳·여기부터 새 곳·걸으며 찍은 사진) · 사진 수 그대로 · 되돌리기 (판 -586)', async page => {
   await page.goto(BASE + '?my=1'); await sleep(400);
   const u = await page.evaluate(() => { const P = (id, ts) => ({ id, ts, lat: 34.67, lng: 135.5 }), mk = () => [{ sp: [{ k: 'stay', n: 'A', ts: 0, te: 50, lat: 34.67, lng: 135.5, ph: [P('a1', 1), P('a2', 2), P('a3', 3)] }, { k: 'stay', n: 'B', ts: 100, te: 150, lat: 34.68, lng: 135.5, ph: [P('b1', 101)] }, { k: 'stay', n: '', ph0: 1, ts: 200, te: 210, lat: 34.69, lng: 135.5, ph: [P('c1', 201)] }], legs: [{ k: 'w', ph: [P('l1', 60)] }, null], rest: [], restB: [] }];
     const cnt = L => L[0].sp.reduce((q, s) => q + s.ph.length, 0) + L[0].legs.reduce((q, l) => q + (l ? l.ph.length : 0), 0), ids = L => L[0].sp.map(s => s.ph.map(p => p.id).join(''));
