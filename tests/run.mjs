@@ -6560,10 +6560,21 @@ await test('사진 ⋯ 여행 대표 사진 · 곳 사진 몇 장으로 셈하�
   await page.getByText('다른 곳으로 옮기기', { exact: true }).click(); await sleep(300);
   const sh = page.locator('.sheet-bg').last(), txt = await sh.innerText(), imgs = await sh.locator('.n-row img').count(), rows = await sh.locator('.n-row').count();
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '_587.png' });
-  ok(/앞 사진들과 같이/.test(txt) && imgs === 1 && rows === 2 && /이 사진만 따로/.test(txt), '앞 묶음은 사진으로 · 첫 사진이면 이 사진만 따로: ' + imgs + ' · ' + txt.replace(/\n/g, ' / '));
+  ok(/앞 사진들과 같이/.test(txt) && imgs === 1 && rows === 2 && /이동 중 찍은 사진으로 빼요/.test(txt), '앞 묶음은 사진으로 · 첫 사진이면 이동 중 사진으로: ' + imgs + ' · ' + txt.replace(/\n/g, ' / '));
   await page.getByText('앞 사진들과 같이', { exact: true }).click(); await sleep(1500);
   const mv = await page.evaluate(() => localStorage.getItem('tsMv:album_587'));
   ok(/"k4":"with:k/.test(mv), '앞 사진들과 같이를 눌러도 안 옮겨져요: ' + mv);
+  // 2차 점검자 1: 이미 옮긴 사진은 '따로 떼기' 없이 '처음대로'
+  await page.evaluate(() => { document.querySelectorAll('.mv-undo').forEach(e => e.remove()); const im = document.querySelector('img[data-pid="k4"]'); im.scrollIntoView({ block: 'center' }); im.click(); }); await sleep(600);
+  await page.locator('[aria-label="더보기"]').last().click(); await sleep(300);
+  await page.getByText('다른 곳으로 옮기기', { exact: true }).click(); await sleep(300);
+  const txt2 = await page.locator('.sheet-bg').last().innerText();
+  ok(!/따로 떼기/.test(txt2) && /처음대로/.test(txt2), '옮긴 사진 창: ' + txt2.replace(/\n/g, ' / '));
+  // 2차 점검자 3: 곳 첫 사진을 이동 중으로 빼면 그 곳 앞 이동 줄로
+  const lg = await page.evaluate(() => { const P = (id, ts) => ({ id, ts, lat: 34.6, lng: 135.5 }), S = (ts, ph) => ({ k: 'stay', ts, te: ts + 9, lat: 34.6, lng: 135.5, ph });
+    const L = [{ sp: [S(0, [P('a1', 1)]), S(100, [P('b1', 100), P('b2', 110)]), S(200, [P('c1', 200)])], legs: [{ k: 'w', ph: [] }, { k: 'w', ph: [] }], restB: [], rest: [] }];
+    const o = __T.tsMoveApply(L, { b1: 'leg' })[0]; return o.legs.map(l => (l && l.ph || []).map(p => p.id).join('')).join('|'); });
+  ok(lg === 'b1|', '곳 첫 사진을 빼면 앞 이동 줄로: ' + lg);
 });
 
 await browser.close();
