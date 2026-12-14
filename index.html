@@ -19971,6 +19971,7 @@ async function galSync(days, key, force, back) {
     // 판 -575 (점검자): 이 휴대폰 사진첩에서 한 번이라도 본 사진만 '지운 것'·'편집한 것'으로 봐요. 다른 기기·클라우드·컴퓨터·백업에서 온 사진,
     //   예전 MPD 카메라 사진(사진첩 MapDiary 앨범은 안 넘어옴), 시각이 어긋난 사진은 처음부터 사진첩에 안 보이니 '지운 것'이 되지 않아요.
     //   편집도 처음 본 때의 '고친 때'보다 새로 고쳐졌을 때만(받은 원본·다시 내려받은 사진을 편집으로 보지 않게), 3초 안에 여러 장이면 건드리지 않음
+    gsVidTurned.n = 0;
     const seen = (await trGet('gsSeen:' + key)) || {}, keep = ls.get('gsKeep', {}) || {}, gone = [], edit = [], fav = [], nx = {};
     let was = 0;
     for (const p of mine) { const v = !!isVid(p), k0 = +p.ots > 0 ? +p.ots : +p.ts, M = G.filter(x => !!x.v === v && Math.abs(x.ts - k0) < 3000), s0 = seen[p.id];
@@ -19983,7 +19984,9 @@ async function galSync(days, key, force, back) {
       if (v) {   // 판 -590 편집한 동영상(자르기·돌리기 등): 예전엔 동영상은 아예 안 봤어요. 고친 때가 새것이거나, 파일 크기가 MPD에 든 것과 달라졌으면(처음 맞대 보는 동영상도) 바꿔요
         // 점검 1: 찍고 바로 고친 동영상도(찍은 때 + 길이 + 5분 뒤면 고친 것) · 점검 4: 바꾸기에 실패한 동영상은 하루 쉬었다 다시
         const z0 = p.blob && p.blob.size, late = md - x.ts > (+x.dur || 0) + 5 * 60000, chg = !keep[p.id] && p.blob && !gsVidWait(p.id) && md > (+p.gm || 0) + 1000 && late && ((s0 != null && s0 >= 0 && md > s0 + 60000) || (+x.size > 0 && z0 > 0 && +x.size !== z0));
-        if (chg) { edit.push([p.id, x]); nx[p.id] = s0 != null ? s0 : -1; } continue; }
+        // 처음 맞대는데 돌리기만 해서 크기가 같은 동영상: 휴대폰이 만든 첫 장면(돌림 맞춤)과 MPD 첫 장면의 가로·세로가 뒤바뀌었으면 돌린 것(20개까지)
+        let turn = false; if (!chg && s0 == null && late && !keep[p.id] && p.blob && p.thumb && md > (+p.gm || 0) + 1000 && !gsVidWait(p.id) && (gsVidTurned.n = (gsVidTurned.n || 0) + 1) <= 20) try { turn = await gsVidTurned(p, x); } catch {}
+        if (chg || turn) { edit.push([p.id, x]); nx[p.id] = s0 != null ? s0 : -1; } continue; }
       if (!!x.fav !== !!p.fav) fav.push([p.id, x.fav ? 1 : 0]);
       if (s0 != null && s0 >= 0 && md > s0 + 60000 && md - x.ts > 36e5 && md > (+p.gm || 0) + 1000 && !keep[p.id]) { edit.push([p.id, x]); nx[p.id] = s0; } }   // 판 -575 (점검자 3): 바꾸기에 성공해야 새 '고친 때'를 적어요
     for (const [id, f] of fav) { const o = await phGet(id); if (!o) continue; if (f) o.fav = 1; else delete o.fav; try { await photoPut(o); } catch {} }
@@ -20007,6 +20010,14 @@ async function galSync(days, key, force, back) {
     if (edFail) failSheet('사진첩에서 편집한 사진·동영상을 다 바꾸지 못했어요', '예전 모습을 휴대폰에 저장하지 못해서 그대로 두었어요(저장 칸이 가득 찼을 수 있어요)', ['휴대폰 저장 공간을 비운 뒤 이 여행을 다시 열어 주세요', '그래도 안 되면 알려 주세요(오류 기록은 저절로 보내요)']);
     return res;
   } finally { galSync.busy = false; }
+}
+async function gsVidTurned(p, x) {
+  const dim = src => new Promise(z => { const im = new Image(); im.onload = () => z([im.naturalWidth, im.naturalHeight]); im.onerror = () => z(null); im.src = src; });
+  if (!window.mdNativePhotos || !window.mdNativePhotos.small) return false;   // 예전 앱은 동영상을 통째로 받아야 해서 안 봐요
+  const b = await galSmall(x.uri, 96); if (!b || !/^image\//.test(b.type || '')) return false;
+  const u = URL.createObjectURL(b), g = await dim(u); URL.revokeObjectURL(u); const m = await dim(p.thumb);
+  if (!g || !m || !g[0] || !m[0]) return false; const wg = g[0] / g[1], wm = m[0] / m[1];
+  return (wg > 1.15 && wm < 0.87) || (wg < 0.87 && wm > 1.15);
 }
 // 판 -590 동영상 '사본으로 저장': 같은 찍은 시각 동영상 중 하나는 MPD에 든 것과 크기가 같고(원본), 하나는 크기가 다르고 나중에 고친 것이면 그 고친 것
 function gsVidCopy(p, M, s0) { const z0 = p.blob && p.blob.size; if (!(z0 > 0) || M.length !== 2) return null;

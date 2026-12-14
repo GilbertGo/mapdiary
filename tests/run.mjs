@@ -5467,37 +5467,40 @@ await test('사진첩과 맞추기: 편집한 동영상도 새 모습으로 · �
     await __T.photoPut({ id: 'v1', t: id, ts: vts, lat: 34.69, lng: 135.5, v: 1, dur: 11, blob: vb(1000), thumb: '', m: '기차', star: 1 });
     await __T.photoPut({ id: 'v2', t: id, ts: vts + 6e4, lat: 34.69, lng: 135.5, v: 1, dur: 4, blob: vb(3000), thumb: '' });
     await __T.photoPut({ id: 'v3', t: id, ts: vts + 12e4, lat: 34.69, lng: 135.5, v: 1, dur: 4, blob: vb(5000), thumb: '' });
+    const shot = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+    await __T.photoPut({ id: 'v4', t: id, ts: vts + 18e4, lat: 34.69, lng: 135.5, v: 1, dur: 4, blob: vb(7000), thumb: shot(64, 36).toDataURL('image/jpeg', .8) });   // 처음 맞대는데 돌리기만(크기 같음)
     set('walkCover:' + id, 'v1');
     set('walkPhOrder:' + id, ['v3', 'v1', 'v2']); set('pbHide:' + id, ['v2']); set('tsMv:' + id, { v1: 'leg', v3: 'with:v1' });
     let gal = { gm: 1, vid: true, items: [] }; const sizes = {};
-    window.mdNativePhotos = { range: async () => gal, small: async () => new Blob([1], { type: 'image/jpeg' }), blob: async u => vb(sizes[u] || 10) };
+    const tall = await new Promise(z => shot(36, 64).toBlob(z, 'image/jpeg', .8));
+    window.mdNativePhotos = { range: async () => gal, small: async u => u === 'c://4' ? tall : new Blob([1], { type: 'image/jpeg' }), blob: async u => vb(sizes[u] || 10) };
     const mk = (u, ts, size, mod) => { sizes[u] = size; return { uri: u, ts, v: 1, size, mod, type: 'video/mp4' }; };
     gal.items = [mk('c://1', vts, 1000, vts + 2000), mk('c://2', vts + 6e4, 3000, vts + 6e4 + 2000)];
     const R0 = await __T.galSync([id], id, true);
     // 사진첩에서 v1을 돌림(고친 때가 새로·크기 바뀜) · v2는 사본으로 저장(같은 찍은 시각 둘) · v3은 처음 맞대는데 크기가 다름
-    gal.items = [mk('c://1', vts, 1400, vts + 10 * 60000), mk('c://2', vts + 6e4, 3000, vts + 6e4 + 2000), mk('c://2b', vts + 6e4 + 500, 2500, vts + 4 * 36e5), mk('c://3', vts + 12e4, 4200, vts + 5 * 36e5)];
+    gal.items = [mk('c://1', vts, 1400, vts + 10 * 60000), mk('c://2', vts + 6e4, 3000, vts + 6e4 + 2000), mk('c://2b', vts + 6e4 + 500, 2500, vts + 4 * 36e5), mk('c://3', vts + 12e4, 4200, vts + 5 * 36e5), mk('c://4', vts + 18e4, 7000, vts + 5 * 36e5)];
     const R = await __T.galSync([id], id, true);
     const L = await __T.photoList(id), vid = L.filter(p => p.v), sz = vid.map(p => p.blob.size).sort((a, b) => a - b);
     const n1 = vid.find(p => p.blob.size === 1400) || {};
     const old1 = await __T.phGet('v1'), cover = JSON.parse(localStorage.getItem('walkCover:' + id));
     const ord = JSON.parse(localStorage.getItem('walkPhOrder:' + id)), hid = JSON.parse(localStorage.getItem('pbHide:' + id)), mvv = JSON.parse(localStorage.getItem('tsMv:' + id));
-    const idOf = sz => (vid.find(p => p.blob.size === sz) || {}).id, moved = ord.join() === [idOf(4200), idOf(1400), idOf(2500)].join() && hid[0] === idOf(2500) && mvv[idOf(1400)] === 'leg' && mvv[idOf(4200)] === 'with:' + idOf(1400);
+    const idOf = sz => (vid.find(p => p.blob.size === sz) || {}).id, turned = !(await __T.phGet('v4')), moved = ord.join() === [idOf(4200), idOf(1400), idOf(2500)].join() && hid[0] === idOf(2500) && mvv[idOf(1400)] === 'leg' && mvv[idOf(4200)] === 'with:' + idOf(1400);
     const tsFree = !Object.values(__T.ls.get('phGoneTs', {})).some(v => Array.isArray(v) && Math.abs(v[1] - vts) < 3000);
     const mount = document.createElement('div'); document.body.append(mount); await __T.galSyncLine([id], id, mount);
     const line = [...document.querySelectorAll('.js-line')].map(x => x.textContent).find(x => /편집한/.test(x)) || '';
     const undo = [...document.querySelectorAll('.js-line .a')].find(b => b.textContent === '되돌리기' && /편집한/.test(b.parentElement.textContent)); undo && undo.click(); await new Promise(z => setTimeout(z, 900));
     const back = (await __T.photoList(id)).filter(p => p.v).map(p => p.blob.size).sort((a, b) => a - b);
     await __T.galSync([id], id, true); const back2 = (await __T.photoList(id)).filter(p => p.v).map(p => p.blob.size).sort((a, b) => a - b);
-    return { ed0: R0 && R0.ed.length, ed: R && R.ed.length, edV: R && R.edV, sz, n1: { ts: n1.ts, m: n1.m, star: n1.star, dur: n1.dur, gm: n1.gm > 0 }, old1: !!old1, coverNew: cover === n1.id, moved, tsFree, line, back, back2 };
+    return { ed0: R0 && R0.ed.length, ed: R && R.ed.length, edV: R && R.edV, sz, n1: { ts: n1.ts, m: n1.m, star: n1.star, dur: n1.dur, gm: n1.gm > 0 }, old1: !!old1, coverNew: cover === n1.id, moved, turned, tsFree, line, back, back2 };
   });
   console.log(JSON.stringify(r));
   ok(r.ed0 === 0, '처음 맞댈 땐 크기가 같으면 아무것도 안 바꿔요: ' + r.ed0);
-  ok(r.ed === 3 && r.edV === 3 && JSON.stringify(r.sz) === '[1400,2500,4200]', '돌린 동영상·사본으로 저장한 동영상·크기가 바뀐 동영상을 새 모습으로 바꿔요: ' + JSON.stringify([r.ed, r.sz]));
+  ok(r.ed === 4 && r.edV === 4 && JSON.stringify(r.sz) === '[1400,2500,4200,7000]' && r.turned, '돌린 동영상·사본으로 저장한 동영상·크기가 바뀐 동영상·처음 맞대는데 돌리기만 한 동영상을 새 모습으로 바꿔요: ' + JSON.stringify([r.ed, r.sz]));
   ok(r.n1.ts > 0 && r.n1.m === '기차' && r.n1.star === 1 && r.n1.gm, '시각·메모·별표는 그대로: ' + JSON.stringify(r.n1));
   ok(!r.old1 && r.coverNew && r.tsFree, '예전 것은 새 번호로 바뀌고(묘비), 대표 사진이 따라가고, 같은 시각이 막히지 않아요: ' + JSON.stringify([r.old1, r.coverNew, r.tsFree]));
   ok(r.moved, '사진 차례·포토북 뺀 것·옮긴 자리도 새 번호로 따라가요(점검 2)');
-  ok(/동영상 3개를/.test(r.line), '맨 위 줄에 동영상이라고 알려요: ' + r.line);
-  ok(JSON.stringify(r.back) === '[1000,3000,5000]' && JSON.stringify(r.back2) === '[1000,3000,5000]', '되돌리면 예전 파일로 돌아오고 다시 안 바꿔요: ' + JSON.stringify([r.back, r.back2]));
+  ok(/동영상 4개를/.test(r.line), '맨 위 줄에 동영상이라고 알려요: ' + r.line);
+  ok(JSON.stringify(r.back) === '[1000,3000,5000,7000]' && JSON.stringify(r.back2) === '[1000,3000,5000,7000]', '되돌리면 예전 파일로 돌아오고 다시 안 바꿔요: ' + JSON.stringify([r.back, r.back2]));
 });
 await test('사진첩과 맞추기: 편집한 사진은 바꾸고 · 지운 사진은 물어보고 빼고 되돌리기 · 많이 지우면 그대로 · 일부만 허락이면 안 봄 · MPD 카메라 사진 빼기 (판 -574)', async page => {
   await page.goto(BASE + '?my=1'); await sleep(600);
