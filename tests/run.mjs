@@ -4940,6 +4940,27 @@ await test('여행 결과 화면 · 아래로 넘기면 지도가 띠로 줄고,
   noErr(page, '지도 접기');
 });
 
+// ─── 판 -601: 경로 보기 비행 = 둥근 하늘길 + 떠오르는 비행기 ───
+await test('경로 보기 · 비행 구간은 곧은 줄 대신 둥근 하늘길로 비행기가 떠올랐다 내려앉아요 (판 -601)', async page => {
+  await page.goto(BASE + '?my=1'); await sleep(400);
+  await page.evaluate(async () => { const set = (k, v) => localStorage.setItem(k, JSON.stringify(v)), t0 = Date.now() - 4 * 864e5, tr = [];
+    for (let i = 0; i < 60; i++) tr.push([37.4602 + i * 0.0002, 126.4407 + i * 0.0002, t0 + i * 60e3]);
+    for (let i = 0; i < 200; i++) tr.push([34.4320 + i * 0.002, 135.2304 + i * 0.0015, t0 + (180 + i) * 60e3]);
+    set('track:fl1', tr); set('walkAlbum:fl1', 'album_fl'); set('walkMode:fl1', 'travel'); set('trackName:fl1', '오사카 1일차');
+    set('albums', [{ id: 'album_fl', name: '오사카', days: ['fl1'], last: Date.now() - 864e5 }]);
+    const cv = document.createElement('canvas'); cv.width = 64; cv.height = 48;
+    const add = async (ts, la, ln, c) => { const x = cv.getContext('2d'); x.fillStyle = c; x.fillRect(0, 0, 64, 48); const b = await new Promise(z => cv.toBlob(z, 'image/jpeg', .9)); const f = new File([b], 'p.jpg', { type: 'image/jpeg', lastModified: ts }); f.mdLL = [la, ln]; await __T.photoAddFiles(['fl1'], [f]); };
+    for (let i = 0; i < 4; i++) await add(t0 + (10 + i * 5) * 60e3, 37.4605, 126.4410, '#3a6');
+    for (let i = 0; i < 4; i++) await add(t0 + (300 + i * 5) * 60e3, 34.4320 + 120 * 0.002, 135.2304 + 120 * 0.0015, '#a63'); });
+  await page.goto(BASE + '?my=1&t=album_fl'); await sleep(1800);
+  const r = await page.evaluate(async () => { const w = z => new Promise(y => setTimeout(y, z)), o = {};
+    document.querySelector('.ts-map .fs-btn').click(); await w(1200); document.querySelectorAll('.rv-c')[1].click(); await w(2200);
+    const g = document.querySelector('.ts-go'); o.plane = !!(g && g.classList.contains('pl')); const tp = g && g.querySelector('.tp'); o.lift = tp ? /translateY\(-[1-9]/.test(tp.style.transform) : false;
+    await w(3500); o.sky = [...document.querySelectorAll('.leaflet-tsDone-pane path')].some(p => (p.getAttribute('stroke') || '').toUpperCase() === '#FFD27A'); return o; });
+  ok(r.plane && r.lift && r.sky, '비행기가 하늘길 위로 떠오르고, 지나온 하늘길이 빛나요: ' + JSON.stringify(r));
+  noErr(page, '비행 하늘길');
+});
+
 // ─── 판 -596: 경로 보기(사용자 '경로보기 전용 모드를 따로 두는 건 어떨까?' → '해봐') ───
 await test('여행 결과 화면 · 지도를 누르면 경로 보기(화면 가득 지도 + 곳 카드), 넘기면 지도가 따라가고 뒤로 닫혀요 (판 -596)', async page => {
   await page.goto(BASE + '?my=1'); await sleep(400);
@@ -4956,7 +4977,9 @@ await test('여행 결과 화면 · 지도를 누르면 경로 보기(화면 가
     const mp = document.querySelector('.ts-map'), cs = mp.getBoundingClientRect();
     o.on = document.documentElement.classList.contains('ts-route') && mp.classList.contains('map-full'); o.full = cs.height > innerHeight * .9;
     o.cards = document.querySelectorAll('.rv-c').length; o.play = !!document.querySelector('.rv-play');
+    const c1 = document.querySelectorAll('.rv-c')[1]; c1.click(); await w(1500); const z1 = window.__tsMap ? window.__tsMap.getZoom() : null, ctr1 = window.__tsMap ? window.__tsMap.getCenter() : null;
     const c2 = document.querySelectorAll('.rv-c')[2]; c2.click(); await w(1200);
+    if (window.__tsMap) { const z2 = window.__tsMap.getZoom(); o.zoomSame = z1 === z2; o.moved = ctr1 ? Math.round(window.__tsMap.getCenter().distanceTo(ctr1)) : -1; }   /* 판 -601 같은 날 안에선 확대 그대로 */
     o.sel = c2.classList.contains('on'); o.cur = document.querySelectorAll('.ts-pin.cur').length; o.done = document.querySelectorAll('.leaflet-tsDone-pane path').length;
     document.querySelector('.rv-play').click(); await w(400); history.back(); await w(700); o.off = !document.documentElement.classList.contains('ts-route') && !mp.classList.contains('map-full') && !document.querySelector('.rv-bar');
     o.lock = mp.style.touchAction === 'pan-y';
@@ -4969,6 +4992,7 @@ await test('여행 결과 화면 · 지도를 누르면 경로 보기(화면 가
       o.bandBtn = document.documentElement.classList.contains('ts-route') && !wr.classList.contains('mm-on'); }   /* 판 -600 점검자: 띠 위 단추를 손가락으로 눌러도 열림 */ const on0 = (document.querySelector('.rv-c.on') || {}).dataset; const k0 = on0 && on0.k; await w(4200);
     o.noGhost = document.querySelectorAll('.rv-bar').length === 1 && ((document.querySelector('.rv-c.on') || {}).dataset || {}).k === k0 && document.querySelector('.rv-play').textContent.includes('따라가기'); return o; });
   ok(r.lab === '⤢ 경로 보기' && r.on && r.full && r.cards >= 3 && r.play, '경로 보기 = 화면 가득 지도 + 곳 카드 + 따라가기: ' + JSON.stringify(r));
+  ok(r.zoomSame === true, '같은 날 안에서 곳을 넘겨도 지도 확대는 그대로예요(판 -601): ' + JSON.stringify(r));
   ok(r.sel && r.cur === 1 && r.done >= 2, '카드를 고르면 지도가 그 곳까지 길을 따라가요: ' + JSON.stringify(r));
   ok(r.off && r.tapOpen, '휴대폰 뒤로 닫히고, 지도를 누르면 다시 열려요: ' + JSON.stringify(r));
   ok(r.lock && r.dragNo && r.unlock, '여행 결과 지도는 끌리지 않고(화면 넘김), 톡 누르면 경로 보기·그 안에서만 끌림(판 -600): ' + JSON.stringify(r));
