@@ -4988,6 +4988,10 @@ await test('여행 결과 · 맨 위 사진|경로 두 단추로 오가고, 왼�
   ok(r.cur === r.k3, '경로 보기는 사진 보기에서 보던 곳부터: ' + JSON.stringify(r));
   ok(r.back && r.sync > 0 && r.sync < 260, '사진 단추로 돌아오면 경로 보기에서 보던 곳 카드로: ' + JSON.stringify(r));
   ok(r.swipe, '사진 보기에서 왼쪽으로 밀면 경로 보기: ' + JSON.stringify(r));
+  await page.setViewportSize({ width: 320, height: 700 }); await sleep(400);   /* 점검자: 좁은 휴대폰에서 단추가 공유·작은 지도와 안 겹치게 */
+  const q = await page.evaluate(async () => { const w = z => new Promise(y => setTimeout(y, z)), hit = (a, b) => a && b && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom, R = s => { const e = document.querySelector(s); return e && e.getBoundingClientRect(); };
+    const o = { share: [...document.querySelectorAll('.vw-bar .vb-r > *, .vw-bar .vb-ib')].some(e => hit(R('.ts-seg'), e.getBoundingClientRect())) }; document.querySelectorAll('.ts-seg button')[1].click(); await w(900); o.ins = hit(R('.ts-seg'), R('.rv-ins')); document.querySelectorAll('.ts-seg button')[0].click(); await w(500); return o; });
+  ok(!q.share && !q.ins, '320px 휴대폰에서도 사진|경로 단추가 공유 단추·작은 지도와 안 겹쳐요: ' + JSON.stringify(q));
   noErr(page, '사진|경로');
 });
 
