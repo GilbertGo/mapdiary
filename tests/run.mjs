@@ -4348,7 +4348,7 @@ await test('여행 결과 화면 · 사진 한 번 누르면 바로 크게(작�
   });
   ok(r.big && r.mm && !r.sv, '사진을 한 번 누르면 바로 크게(작은 지도, 한 곳 화면 안 거침): ' + JSON.stringify(r));
   ok(r.pin === 1, '지도에도 찍은 곳 표시: ' + JSON.stringify(r));
-  ok(r.pos === 'sticky', '여행 결과 화면 지도는 고정(sticky)이어야 해요: ' + JSON.stringify(r));
+  ok(r.pos !== 'sticky', '판 -605 여행 결과 사진 보기엔 위에 붙는 지도가 없어요(지도는 경로 보기에서): ' + JSON.stringify(r));
   noErr(page, '여행 결과 화면 사진 누르기');
 });
 
@@ -4901,7 +4901,7 @@ await test('여행 결과 화면 · 곳 카드, 이름 없는 들른 곳은 제�
     scrollTo(0, 0); await w(500); o.off = !document.querySelector('.ts-map').classList.contains('ts-fol') && !document.querySelector('.ts-pin.cur'); return o; });
   ok(r.n === 2 && r.names[0] === '' && r.names[1] === '' && r.small === 4 && r.more === undefined && /· “생일파티”$/.test(r.when[0]) && !/“/.test(r.when[1]), '곳 카드(큰 사진+작은 사진 모두, 사진 한 줄 메모는 시각 옆(판 -581), +n 없음(판 -508), 이름 없는 곳 제목 비움): ' + JSON.stringify(r));
   ok(r.big && !r.sv && /\/\s*5$/.test(r.cnt), '곳 카드 사진을 누르면 바로 크게, 그곳 사진 5장만 넘겨 봄(한 곳 화면 안 거침): ' + JSON.stringify(r));
-  ok(r.fol && r.cur === 1 && r.go === 1 && r.done >= 2 && r.off, '넘기면 지도가 따라가요(지금 곳 핀·달리는 점·지나온 길), 맨 위로 가면 풀려요: ' + JSON.stringify(r));
+  ok(!r.fol && r.off, '판 -605 사진 보기에선 넘겨도 지도가 안 따라가요(따라가기는 경로 보기에서, 판 -596 시험): ' + JSON.stringify(r));
   noErr(page, '한 곳 화면');
 });
 
@@ -4934,9 +4934,7 @@ await test('여행 결과 화면 · 아래로 넘기면 지도가 띠로 줄고,
     return { on: wr.classList.contains('mm-on') && mp.offsetHeight < h0 * .6 && wr.offsetHeight >= h0 - 2, h0 }; });
   ok(v.skip || v.on, '기록 보기 지도도 띠로: ' + JSON.stringify(v));
   ok(r.long > 1200, '시험 화면이 충분히 길어요: ' + JSON.stringify(r));
-  ok(r.on && r.small < r.big0 * .6 && r.wrapKept, '아래로 넘기면 지도만 띠로 줄고 자리는 그대로: ' + JSON.stringify(r));
-  ok(r.off && r.noJump, '위로 조금 올리면 다시 크게, 넘기던 카드는 넘긴 만큼만 움직여요: ' + JSON.stringify(r));
-  ok(r.on2 && r.tap && r.top, '띠를 누르면 다시 크게, 맨 위로 가면 원래대로: ' + JSON.stringify(r));
+  ok(!r.on && !r.on2, '판 -605 여행 결과 사진 보기엔 위에 붙는 지도가 없어 띠도 없어요(지도는 경로 보기): ' + JSON.stringify(r));
   noErr(page, '지도 접기');
 });
 
@@ -4962,6 +4960,39 @@ await test('경로 보기 · 비행 구간은 곧은 줄 대신 둥근 하늘길
   ok(r.ins, '왼쪽 위 작은 지도에 지금 보는 곳이 표시돼요: ' + JSON.stringify(r));
   ok(r.zLand > r.zFly + 2 && r.landKm < 40, '내려앉으면 지도가 도착한 지역(오사카)으로 한 번 들어가요: ' + JSON.stringify(r));
   noErr(page, '비행 하늘길');
+});
+
+// ─── 판 -605: 사진 보기 | 경로 보기 ───
+await test('여행 결과 · 맨 위 사진|경로 두 단추로 오가고, 왼쪽으로 밀어도 경로 보기, 보던 곳이 이어져요 (판 -605)', async page => {
+  await page.goto(BASE + '?my=1'); await sleep(400);
+  await page.evaluate(async () => { const set = (k, v) => localStorage.setItem(k, JSON.stringify(v)), t0 = Date.now() - 4 * 864e5, tr = [];
+    for (let i = 0; i <= 400; i++) tr.push([34.66 + i * 0.0003, 135.50 + i * 0.0003, t0 + i * 60e3]);
+    set('track:tm1', tr); set('walkAlbum:tm1', 'album_tm'); set('walkMode:tm1', 'travel'); set('trackName:tm1', '오사카 1일차');
+    set('albums', [{ id: 'album_tm', name: '오사카', days: ['tm1'], last: Date.now() - 864e5 }]);
+    const cv = document.createElement('canvas'); cv.width = 64; cv.height = 48;
+    const add = async (ts, la, ln, c) => { const x = cv.getContext('2d'); x.fillStyle = c; x.fillRect(0, 0, 64, 48); const b = await new Promise(z => cv.toBlob(z, 'image/jpeg', .9)); const f = new File([b], 'p.jpg', { type: 'image/jpeg', lastModified: ts }); f.mdLL = [la, ln]; await __T.photoAddFiles(['tm1'], [f]); };
+    for (let g = 0; g < 5; g++) for (let i = 0; i < 4; i++) { const j = g * 80 + 2 + i * 4; await add(t0 + j * 60e3, 34.66 + j * 0.0003 + 0.00005, 135.50 + j * 0.0003, '#' + g + i + '7'); } });
+  await page.goto(BASE + '?my=1&t=album_tm'); await sleep(2000);
+  const r = await page.evaluate(async () => { const w = z => new Promise(y => setTimeout(y, z)), o = {}, H = document.documentElement, sg = () => [...document.querySelectorAll('.ts-seg button')];
+    o.n = sg().length; o.ph0 = sg()[0] && sg()[0].classList.contains('on') && sg()[0].textContent === '사진'; o.sticky = getComputedStyle(document.querySelector('.ts-mapw')).position;
+    const cards = [...document.querySelectorAll('.ts-page .ts-tl [data-k]')]; const c3 = cards[3]; o.k3 = c3 && c3.dataset.k; scrollTo(0, c3.getBoundingClientRect().top + scrollY - 140); await w(400);
+    sg()[1].click(); await w(900); o.route = H.classList.contains('ts-route'); o.rt1 = sg()[1].classList.contains('on'); o.cur = (document.querySelector('.rv-c.on') || {}).dataset; o.cur = o.cur && o.cur.k;
+    const b = sg()[1].getBoundingClientRect(), at = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); o.segTop = !!(at && at.closest('.ts-seg'));
+    o.fsHid = getComputedStyle(document.querySelector('.ts-map .fs-btn')).display === 'none';
+    const c5 = document.querySelectorAll('.rv-c')[1]; c5.click(); await w(1500); const kR = c5.dataset.k;
+    sg()[0].click(); await w(900); o.back = !H.classList.contains('ts-route') && sg()[0].classList.contains('on'); const cb = document.querySelector(`.ts-tl [data-k="${kR}"]`); o.sync = cb ? Math.round(cb.getBoundingClientRect().top) : -1;
+    const page = document.querySelector('.ts-page'), tch = (t, x, y) => { const tt = new Touch({ identifier: 1, target: page, clientX: x, clientY: y }); page.dispatchEvent(new TouchEvent(t, { bubbles: true, touches: t === 'touchend' ? [] : [tt], changedTouches: [tt] })); };
+    tch('touchstart', 300, 400); tch('touchend', 150, 410); await w(900); o.swipe = H.classList.contains('ts-route'); sg()[0].click(); await w(600); return o; });
+  ok(r.n === 2 && r.ph0 && r.sticky !== 'sticky', '처음엔 사진 보기(사진 단추가 켜짐), 위에 붙는 지도 없음: ' + JSON.stringify(r));
+  ok(r.route && r.rt1 && r.segTop && r.fsHid, '경로 단추로 경로 보기, 단추는 지도 위 같은 자리에 보여요: ' + JSON.stringify(r));
+  ok(r.cur === r.k3, '경로 보기는 사진 보기에서 보던 곳부터: ' + JSON.stringify(r));
+  ok(r.back && r.sync > 0 && r.sync < 260, '사진 단추로 돌아오면 경로 보기에서 보던 곳 카드로: ' + JSON.stringify(r));
+  ok(r.swipe, '사진 보기에서 왼쪽으로 밀면 경로 보기: ' + JSON.stringify(r));
+  await page.setViewportSize({ width: 320, height: 700 }); await sleep(400);   /* 점검자: 좁은 휴대폰에서 단추가 공유·작은 지도와 안 겹치게 */
+  const q = await page.evaluate(async () => { const w = z => new Promise(y => setTimeout(y, z)), hit = (a, b) => a && b && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom, R = s => { const e = document.querySelector(s); return e && e.getBoundingClientRect(); };
+    const o = { share: [...document.querySelectorAll('.vw-bar .vb-r > *, .vw-bar .vb-ib')].some(e => hit(R('.ts-seg'), e.getBoundingClientRect())) }; document.querySelectorAll('.ts-seg button')[1].click(); await w(900); o.ins = hit(R('.ts-seg'), R('.rv-ins')); document.querySelectorAll('.ts-seg button')[0].click(); await w(500); return o; });
+  ok(!q.share && !q.ins, '320px 휴대폰에서도 사진|경로 단추가 공유 단추·작은 지도와 안 겹쳐요: ' + JSON.stringify(q));
+  noErr(page, '사진|경로');
 });
 
 // ─── 판 -604: 여행 결과 지도 지명은 한글 한 줄 ───
@@ -5025,7 +5056,7 @@ await test('여행 결과 화면 · 지도를 누르면 경로 보기(화면 가
     tp('pointerdown', 200, ty); tp('pointerup', 230, ty); await w(500); o.dragNo = !document.documentElement.classList.contains('ts-route');   // 끌기(30px)는 안 열림
     tp('pointerdown', 200, ty); tp('pointerup', 203, ty); await w(700); o.unlock = mp.style.touchAction === '';
     o.tapOpen = document.documentElement.classList.contains('ts-route');
-    history.back(); await w(600); { const wr = document.querySelector('.ts-mapw'); for (let i = 1; i <= 10; i++) { scrollTo(0, 500 + i * 60); await w(40); } await w(450); o.band = wr.classList.contains('mm-on');
+    history.back(); await w(600); { const wr = document.querySelector('.ts-mapw'); scrollTo(0, 0); await w(300); o.band = !wr.classList.contains('mm-on');   /* 판 -605 띠 없음: 작은 지도 카드 위 단추 */
       const fb = mp.querySelector('.fs-btn'); fb.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch' })); await w(60); o.btnStay = wr.classList.contains('mm-on'); fb.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerType: 'touch' })); fb.click(); await w(700);
       o.bandBtn = document.documentElement.classList.contains('ts-route') && !wr.classList.contains('mm-on'); }   /* 판 -600 점검자: 띠 위 단추를 손가락으로 눌러도 열림 */ const on0 = (document.querySelector('.rv-c.on') || {}).dataset; const k0 = on0 && on0.k; await w(4200);
     o.noGhost = document.querySelectorAll('.rv-bar').length === 1 && ((document.querySelector('.rv-c.on') || {}).dataset || {}).k === k0 && document.querySelector('.rv-play').textContent.includes('따라가기'); return o; });
@@ -5034,7 +5065,7 @@ await test('여행 결과 화면 · 지도를 누르면 경로 보기(화면 가
   ok(r.sel && r.cur === 1 && r.done >= 2, '카드를 고르면 지도가 그 곳까지 길을 따라가요: ' + JSON.stringify(r));
   ok(r.off && r.tapOpen, '휴대폰 뒤로 닫히고, 지도를 누르면 다시 열려요: ' + JSON.stringify(r));
   ok(r.lock && r.dragNo && r.unlock, '여행 결과 지도는 끌리지 않고(화면 넘김), 톡 누르면 경로 보기·그 안에서만 끌림(판 -600): ' + JSON.stringify(r));
-  ok(r.band && r.btnStay && r.bandBtn, '띠 위 경로 보기 단추를 눌러도 띠가 먼저 풀리지 않고 열려요(판 -600): ' + JSON.stringify(r));
+  ok(r.band && r.bandBtn, '작은 지도 카드 위 경로 보기 단추를 손가락으로 눌러도 열려요(판 -600·-605): ' + JSON.stringify(r));
   ok(r.noGhost, '따라가기 중에 닫았다 다시 열어도 예전 따라가기가 혼자 안 돌아요(점검자): ' + JSON.stringify(r));
   noErr(page, '경로 보기');
 });
