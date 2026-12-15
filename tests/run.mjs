@@ -4154,7 +4154,7 @@ await test('위성 지도 · 지명 글자 아래에 깔고 아주 가까이 당
   ok(r.log.add && r.log.add[0] === 'mdsat' && r.log.add[1] === 'highway-shield' && r.log.add[2] === '1', '위성은 첫 글자 층 아래, 늘 보임(판 -469): ' + JSON.stringify(r.log.add));
   ok(r.log.paint['label_village.text-color'] === '"#ffffff"' && /13.5,0,14.5,1/.test(r.log.paint['highway-shield.text-opacity'] || ''), '지명은 흰 글씨, 도로 번호는 위성일 때 숨김: ' + JSON.stringify(r.log.paint));
   const src = await page.evaluate(() => [...document.scripts].map(s => s.textContent).join('\n'));
-  ok(/c\.style\.zIndex = '2'/.test(src), '판 -468 선명한 지도(위성)는 밑에 남긴 그림 지도 위에'); ok((src.match(/sat: true/g) || []).length === 1 && /mdTileLayer\(\{ keep: true, sat: true \}\)/.test(src), '위성은 여행 결과 화면 지도 하나에만');
+  ok(/c\.style\.zIndex = '2'/.test(src), '판 -468 선명한 지도(위성)는 밑에 남긴 그림 지도 위에'); ok((src.match(/sat: true/g) || []).length === 1 && /mdTileLayer\(\{ keep: true, sat: true(, ko: true)? \}\)/.test(src), '위성은 여행 결과 화면 지도 하나에만(판 -604 한글 한 줄 ko 함께)');
   noErr(page, '위성 지도');
 });
 
@@ -4962,6 +4962,14 @@ await test('경로 보기 · 비행 구간은 곧은 줄 대신 둥근 하늘길
   ok(r.ins, '왼쪽 위 작은 지도에 지금 보는 곳이 표시돼요: ' + JSON.stringify(r));
   ok(r.zLand > r.zFly + 2 && r.landKm < 40, '내려앉으면 지도가 도착한 지역(오사카)으로 한 번 들어가요: ' + JSON.stringify(r));
   noErr(page, '비행 하늘길');
+});
+
+// ─── 판 -604: 여행 결과 지도 지명은 한글 한 줄 ───
+await test('여행 결과 지도 · 漢 설정을 켜 둬도 지명은 한글 한 줄(첫 화면과 같게) (판 -604)', async page => {
+  await page.goto(BASE + '?my=1'); await sleep(300);
+  const r = await page.evaluate(async () => { const src = await (await fetch(location.pathname)).text(); return { line: /mdTileLayer\(\{\s*keep:\s*true,\s*sat:\s*true,\s*ko:\s*true\s*\}\)/.test(src), args: JSON.stringify(__T.mapHzArgs ? __T.mapHzArgs({ ko: true }) : null) }; });
+  ok(r.line && (r.args === 'null' || r.args === '["kr","off"]'), '여행 결과 지도가 한글 한 줄(ko)로 그려져요: ' + JSON.stringify(r));
+  noErr(page, '여행 결과 지명');
 });
 
 // ─── 판 -603: 경로 보기 동네 단위 ───
