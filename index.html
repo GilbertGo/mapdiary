@@ -5014,9 +5014,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.12.15-602-vidsplit';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.12.15-603-hood';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "휴대폰 사진첩에서 동영상을 나누면 나눈 동영상들이 MPD 여행에도 모두 들어와요 · 사진첩에서 지운 사진·동영상은 여행을 열 때 MPD에서도 저절로 빠지고 맨 위 줄에서 되돌릴 수 있어요(이 여행 사진을 절반 넘게 지웠으면 그대로 둬요) · 같은 때 찍은 동영상도 길이로 가려서 빠지지 않아요 · 지난 판의 사본 짐작은 뺐어요";
+const UI_NOTES = "경로 보기는 동네 단위로 보여요 — 버스나 기차로 다른 동네로 가면 그 길을 넓게 보인 뒤 새 동네로 들어가고, 걸어 다닌 길이 크게 보여요 · 휴대폰 사진첩에서 동영상을 나누면 나눈 동영상들이 MPD 여행에도 모두 들어와요 · 사진첩에서 지운 사진·동영상은 여행을 열 때 MPD에서도 저절로 빠지고 맨 위 줄에서 되돌릴 수 있어요(이 여행 사진을 절반 넘게 지웠으면 그대로 둬요) · 같은 때 찍은 동영상도 길이로 가려서 빠지지 않아요 · 지난 판의 사본 짐작은 뺐어요";
 // 판 -531: 쓰는 사람에게 띄울 큰 변화 한 줄(새 기능·화면이 크게 바뀜일 때만). 비우면 새 판 창을 안 띄움 — 작은 고침·개발 이야기는 여기 쓰지 말 것
 const UI_BIG = '';
 window.MPD_VER = UI_VER;
@@ -23247,7 +23247,7 @@ async function viewTripStory(x) {
     const to = (k, smooth) => { const c = cardOf(k); if (!c) return; row._tapAt = Date.now(); row.querySelectorAll('.on').forEach(e => e.classList.remove('on')); c.classList.add('on');
       try { row.scrollTo({ left: c.offsetLeft - (row.clientWidth - c.offsetWidth) / 2, behavior: smooth ? 'smooth' : 'auto' }); } catch {} if (follow) follow.go(k); };
     const step = () => { if (!rv || !auto) return; const i = items.findIndex(it => it.k === (follow && follow.cur)); const nx = items[i + 1];
-      if (!nx) return stop(); to(nx.k, true); tm = setTimeout(step, 3600); };
+      if (!nx) return stop(); to(nx.k, true); tm = setTimeout(step, (follow && follow.hold) || 3600); };   /* 판 -603 동네를 옮기거나 날면 새 동네를 볼 틈까지 */
     play.onclick = () => { if (auto) return stop(); auto = true; play.textContent = '❚❚ 멈춤'; const i = items.findIndex(it => it.k === (follow && follow.cur));
       if (i < 0 || i >= items.length - 1) { if (follow) follow.show(null); to(items[0].k, true); } else to(items[i + 1].k, true); tm = setTimeout(step, 3600); };
     items.forEach(it => { const p = it.s.ph.length ? spBig(it.s) : null, nm = tsOwnName(it.s), when = `${it.d.dn}일차 · ${hm(it.s.ts, tsTz(it.d.id, it.d.tz, it.s.lat, it.s.lng))}`;
@@ -23302,18 +23302,32 @@ async function viewTripStory(x) {
     let dayK = null, dayZ = null;
     const viewIn = () => { const sz = m.getSize(), p = fPad(), tl = p.paddingTopLeft || [40, 40], br = p.paddingBottomRight || [40, 40];
       return L.latLngBounds(m.containerPointToLatLng([tl[0], tl[1]]), m.containerPointToLatLng([sz.x - br[0], sz.y - br[1]])); };
-    const dayBox = (d, c) => { let pts = d.sp.filter(s => s.lat != null).map(s => [s.lat, s.lng]);   /* 머문 지역(그 곳에서 60km 안 곳들 — 오사카·교토는 한 지역, 인천과 오사카는 다른 지역) */
-      if (c) pts = pts.filter(q => L.latLng(q).distanceTo(c) <= 60000); return pts.length ? L.latLngBounds(pts) : (d.tr.length && !c ? L.latLngBounds(d.tr.map(q => [q[0], q[1]])) : null); };
-    const regKey = (o) => { const pts = o.d.sp.filter(s => s.lat != null && L.latLng(s.lat, s.lng).distanceTo([o.s.lat, o.s.lng]) <= 60000); const f = pts[0] || o.s; return o.di + ':' + f.lat.toFixed(2) + ',' + f.lng.toFixed(2); };
-    const camDay = (o, seg, fly, t) => { const sb = L.latLngBounds(seg.length > 1 ? seg : [[o.s.lat, o.s.lng]]), opt = Object.assign(fPad(), { maxZoom: 16 }), here = [o.s.lat, o.s.lng], rk = regKey(o);
-      const regFit = () => { const db = dayBox(o.d, here), fb = db ? L.latLngBounds(db.getSouthWest(), db.getNorthEast()).extend(here) : L.latLngBounds([here]); m.flyToBounds(fb, Object.assign(Object.assign(fPad(), { maxZoom: 16 }), { duration: 1.3 })); dayZ = Math.min(16, m.getBoundsZoom(fb, false, L.point(80, 260))); };
-      if (fly) { dayK = rk; m.flyToBounds(sb, Object.assign(opt, { maxZoom: 9, duration: 1 })); setTimeout(() => { if (t === tok && rv) regFit(); }, 4700); return; }   /* 판 -601 비행은 하늘길 전체를 보이고, 내려앉으면 도착한 지역으로 한 번 */
-      if (rk !== dayK) { dayK = rk; regFit(); return; }
+    // 판 -603 동네 단위(사용자 '하루에 다닌 경로가 너무 길어 · 간 곳 경로만 보여주면 가서 돌아다닌 길이 잘 안 보일 때 어떻게 할 거냐고' → 버스·기차로 동네를 옮기면 넓게 한 번 → 내리면 새 동네로):
+    //   동네 = 그날 곳 중 3km 안으로 이어진 곳들 + 그 곳들 1.2km 안에서 걸어 다닌 길. 동네 안에선 가만히, 동네를 옮기면 두 동네 사이 길을 넓게 보이며 달리고 닿으면 새 동네로
+    const hoodCache = new Map();   /* 동네는 그날 곳을 시간 차례로: 앞 곳에서 3km 안이고 동네 지름이 5km를 안 넘으면 같은 동네(점검자: 3km씩 끝없이 이으면 시내 전체가 한 동네) */
+    const hoodsOf = (d, di) => { const key = di + '#' + d.sp.length + '#' + d.tr.length; if (hoodCache.has(key)) return hoodCache.get(key);
+      const P = d.sp.filter(s => s.lat != null && s.lng != null).slice().sort((a, b) => a.ts - b.ts).map(s => L.latLng(s.lat, s.lng)), H = [];
+      for (const q of P) { const h = H.find(h => h.pts.some(z => z.distanceTo(q) <= 3000) && h.pts.every(z => z.distanceTo(q) <= 5000)); if (h) h.pts.push(q); else H.push({ pts: [q] }); }
+      const tr = d.tr, stp = Math.max(1, Math.floor(tr.length / 1500));
+      H.forEach((h, n) => { h.key = di + ':' + n; h.b = L.latLngBounds(h.pts); for (let i = 0; i < tr.length; i += stp) { const q = L.latLng(tr[i][0], tr[i][1]); if (h.pts.some(z => z.distanceTo(q) <= 1200)) h.b.extend(q); } });
+      hoodCache.set(key, H); return H; };
+    const hoodOf = (d, di, c) => { const H = hoodsOf(d, di); let best = null, bd = 3000; for (const h of H) for (const z of h.pts) { const dd = z.distanceTo(c); if (dd <= bd) { bd = dd; best = h; } } return best; };
+    let wideAt = 0, holdMs = 3600;
+    const camDay = (o, seg, fly, t, back) => { const sb = L.latLngBounds(seg.length > 1 ? seg : [[o.s.lat, o.s.lng]]), opt = Object.assign(fPad(), { maxZoom: 16 }), here = L.latLng(o.s.lat, o.s.lng), hd = hoodOf(o.d, o.di, here), hk = hd ? hd.key : o.di + ':' + here.lat.toFixed(3);
+      const hoodFit = () => { const fb = hd ? L.latLngBounds(hd.b.getSouthWest(), hd.b.getNorthEast()).extend(here) : L.latLngBounds([here]); m.flyToBounds(fb, Object.assign(Object.assign(fPad(), { maxZoom: 16 }), { duration: 1.3 })); dayZ = Math.min(16, m.getBoundsZoom(fb, false, L.point(80, 260))); };
+      wideAt = 0; holdMs = 3600; if (o.s.lat == null || o.s.lng == null) return;
+      if (fly) { holdMs = 6600; dayK = hk; m.flyToBounds(sb, Object.assign(opt, { maxZoom: 9, duration: 1 })); setTimeout(() => { if (t === tok && rv && Date.now() - touchAt > 3000) hoodFit(); }, 4700); return; }   /* 판 -601 비행은 하늘길 전체를 보이고, 내려앉으면 도착한 동네로 한 번 */
+      if (hk !== dayK) { const old = dayK; dayK = hk;
+        const span = sb.getNorthEast().distanceTo(sb.getSouthWest());
+        if (!back && old && +old.split(':')[0] === o.di && span > 3000) {   /* 뒤로 넘기면 바로 그 동네(점검자) */   /* 같은 날 다른 동네로(버스·기차·차·긴 걷기): 두 동네 사이 길을 넓게 → 닿으면 새 동네 */
+          const wb = L.latLngBounds(sb.getSouthWest(), sb.getNorthEast()); m.flyToBounds(wb, Object.assign(opt, { maxZoom: 15, duration: 1 })); wideAt = 3000; holdMs = 5600;
+          setTimeout(() => { if (t === tok && rv && Date.now() - touchAt > 3000) hoodFit(); }, 350 + 3000 + 250); return; }
+        hoodFit(); return; }
       const vb = viewIn();
-      if (vb.contains(sb)) { const db = dayBox(o.d, here); if (dayZ != null && m.getZoom() < dayZ - 1.5 && db && db.contains(sb)) m.flyToBounds(db, Object.assign(opt, { duration: 1 })); return; }   /* 보이면 가만히 */
+      if (vb.contains(sb)) { if (dayZ != null && hd && m.getZoom() < dayZ - 1.5 && hd.b.contains(sb)) m.flyToBounds(hd.b, Object.assign(opt, { duration: 1 })); return; }   /* 보이면 가만히 */
       const cz = m.getZoom(), need = m.getBoundsZoom(sb, false, L.point(80, 260));
       if (need >= cz) m.panTo(sb.getCenter(), { animate: true, duration: .8 }); else m.flyToBounds(sb, Object.assign(opt, { maxZoom: cz, duration: 1 })); };
-    const go = k => { if (k === cur) return; const prev = stopOf(cur), o = stopOf(k); cur = k; const t = ++tok; mark(k);
+    const go = k => { if (k === cur) return; const prev = stopOf(cur), o = stopOf(k); cur = k; const t = ++tok; mark(k); wideAt = 0; holdMs = 3600;
       if (goMk) { goMk.remove(); goMk = null; }
       if (!o) { dayK = null; paintDone(null); if (Date.now() - touchAt > 4000 && m._tsAll && m._tsAll.length) try { m.flyToBounds(m._tsAll, Object.assign(fPad(), { maxZoom: 15, duration: .9 })); } catch {} return; }
       // 앞 곳에서 이 곳까지 다닌 길(같은 날이면 앞 곳 떠난 뒤부터, 다른 날이면 그날 처음부터)
@@ -23330,13 +23344,13 @@ async function viewTripStory(x) {
       const back = prev && (prev.di > o.di || (prev.di === o.di && prev.i > o.i));   // 위로 되돌아갈 땐 달리기 없이 바로
       paintDone(back ? o : { di: o.di, s: { te: t0 } });
       const moveCam = Date.now() - touchAt > 4000;
-      if (moveCam) try { if (rv) camDay(o, seg, fa >= 0, t); else { const b = L.latLngBounds(seg.length > 1 ? seg : [[o.s.lat, o.s.lng]]); if (b.getNorthEast().distanceTo(b.getSouthWest()) < 400) m.flyTo([o.s.lat, o.s.lng], Math.max(m.getZoom(), 15), { duration: .9 }); else m.flyToBounds(b, Object.assign(fPad(), { maxZoom: 15, duration: 1 })); } } catch {}
+      if (moveCam) try { if (rv) camDay(o, seg, fa >= 0, t, !!(prev && prev.di === o.di && prev.s.ts > o.s.ts) || !!(prev && prev.di > o.di)); else { const b = L.latLngBounds(seg.length > 1 ? seg : [[o.s.lat, o.s.lng]]); if (b.getNorthEast().distanceTo(b.getSouthWest()) < 400) m.flyTo([o.s.lat, o.s.lng], Math.max(m.getZoom(), 15), { duration: .9 }); else m.flyToBounds(b, Object.assign(fPad(), { maxZoom: 15, duration: 1 })); } } catch {}
       if (back || seg.length < 2) { paintDone(o); return; }
       goMk = L.marker(seg[0], { pane: 'tsGo', interactive: false, icon: L.divIcon({ className: 'ts-go', iconSize: [18, 18], iconAnchor: [9, 9], html: '<b></b>' + (fa >= 0 ? '<i class="tp-sh"></i><span class="tp"><svg viewBox="0 0 24 24"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/></svg></span>' : '') }) }).addTo(m);
       let flyLy = null; if (fa >= 0) { flyLy = L.polyline(seg.slice(fa, fb + 1), { pane: 'tsDone', color: '#fff', weight: 2.5, opacity: .75, dashArray: '2 9', lineCap: 'round', interactive: false }).addTo(m); }   /* 갈 하늘길은 흰 점선 */
       // 길 길이에 맞춰 점이 달려요(1.1~2.2초), 지나간 만큼 길이 그날 색으로 채워져요
       const L0 = [0]; for (let j = 1; j < seg.length; j++) L0.push(L0[j - 1] + L.latLng(seg[j - 1]).distanceTo(seg[j])); const tot = L0[L0.length - 1] || 1;
-      const dur = fa >= 0 ? 4200 : Math.min(2200, Math.max(1100, 600 + tot / 20)), st = performance.now() + (moveCam ? 350 : 0);
+      const dur = fa >= 0 ? 4200 : wideAt && rv ? wideAt : Math.min(2200, Math.max(1100, 600 + tot / 20)), st = performance.now() + (moveCam ? 350 : 0);
       const step = now => { if (t !== tok || !mapEl.isConnected) return; const f = Math.max(0, Math.min(1, (now - st) / dur)), e = f < .5 ? 2 * f * f : 1 - Math.pow(-2 * f + 2, 2) / 2, want = e * tot;
         let j = 1; while (j < L0.length - 1 && L0[j] < want) j++; const a = seg[j - 1], b2 = seg[j], r = L0[j] > L0[j - 1] ? (want - L0[j - 1]) / (L0[j] - L0[j - 1]) : 1;
         const p = [a[0] + (b2[0] - a[0]) * r, a[1] + (b2[1] - a[1]) * r]; goMk.setLatLng(p); paintDone({ di: o.di, s: { te: t0 } }, fa < 0 || j <= fa ? [...seg.slice(0, j), p] : j <= fb ? seg.slice(0, fa + 1) : seg.slice(fb, j).concat([p]), fa >= 0 && j > fa ? (j <= fb ? seg.slice(fa, j).concat([p]) : seg.slice(fa, fb + 1)) : null);
@@ -23350,7 +23364,7 @@ async function viewTripStory(x) {
       for (const r of body.querySelectorAll('[data-k]')) { if (r.getBoundingClientRect().top < lim) k = r.dataset.k; else break; } go(k); };
     let raf = 0; const onSc = () => { if (raf) return; raf = requestAnimationFrame(() => { raf = 0; pick(); }); };
     addEventListener('scroll', onSc, { passive: true });
-    follow = { show: k => { cur = '\u0000'; touchAt = 0; go(k); }, get cur() { return cur; }, refit: () => { if (Date.now() - touchAt < 4000) return; const o = stopOf(cur); try { if (o) m.setView([o.s.lat, o.s.lng], m.getZoom(), { animate: false }); else if (m._tsAll && m._tsAll.length) m.fitBounds(m._tsAll, { padding: [36, 36], maxZoom: 15 }); } catch {} }, redo: () => { const k = cur; cur = null; tok++; if (goMk) { goMk.remove(); goMk = null; } if (k) { mark(k); paintDone(stopOf(k)); cur = k; } }, go, pick };
+    follow = { show: k => { cur = '\u0000'; touchAt = 0; go(k); }, get cur() { return cur; }, get hold() { return holdMs; }, refit: () => { if (Date.now() - touchAt < 4000) return; const o = stopOf(cur); try { if (o) m.setView([o.s.lat, o.s.lng], m.getZoom(), { animate: false }); else if (m._tsAll && m._tsAll.length) m.fitBounds(m._tsAll, { padding: [36, 36], maxZoom: 15 }); } catch {} }, redo: () => { const k = cur; cur = null; tok++; hoodCache.clear(); runCache.clear(); if (goMk) { goMk.remove(); goMk = null; } if (k) { mark(k); paintDone(stopOf(k)); cur = k; } }, go, pick };
   }
   await phPrep(D.flatMap(d => d.sp.map(s => s.ph)));
   drawAll();

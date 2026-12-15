@@ -4964,6 +4964,33 @@ await test('경로 보기 · 비행 구간은 곧은 줄 대신 둥근 하늘길
   noErr(page, '비행 하늘길');
 });
 
+// ─── 판 -603: 경로 보기 동네 단위 ───
+await test('경로 보기 · 같은 동네 안에선 지도가 가만히, 기차로 다른 동네로 가면 넓게 보였다가 새 동네로 들어가요 (판 -603)', async page => {
+  await page.goto(BASE + '?my=1'); await sleep(400);
+  await page.evaluate(async () => { const set = (k, v) => localStorage.setItem(k, JSON.stringify(v)), t0 = Date.now() - 4 * 864e5, tr = [];
+    const A = [34.6650, 135.5000], B = [35.0030, 135.7700];
+    for (let i = 0; i <= 60; i++) tr.push([A[0] + i * 0.0001, A[1] + i * 0.0001, t0 + i * 60e3]);   /* 난바에서 걸음 */
+    for (let i = 1; i <= 40; i++) tr.push([A[0] + .006 + (B[0] - A[0] - .006) * i / 40, A[1] + .006 + (B[1] - A[1] - .006) * i / 40, t0 + (60 + i) * 60e3]);   /* 기차 */
+    for (let i = 1; i <= 60; i++) tr.push([B[0] + i * 0.0001, B[1] + i * 0.0001, t0 + (100 + i) * 60e3]);   /* 교토에서 걸음 */
+    set('track:hd1', tr); set('walkAlbum:hd1', 'album_hd'); set('walkMode:hd1', 'travel'); set('trackName:hd1', '오사카 2일차');
+    set('albums', [{ id: 'album_hd', name: '오사카', days: ['hd1'], last: Date.now() - 864e5 }]);
+    const cv = document.createElement('canvas'); cv.width = 64; cv.height = 48;
+    const add = async (ts, la, ln, c) => { const x = cv.getContext('2d'); x.fillStyle = c; x.fillRect(0, 0, 64, 48); const b = await new Promise(z => cv.toBlob(z, 'image/jpeg', .9)); const f = new File([b], 'p.jpg', { type: 'image/jpeg', lastModified: ts }); f.mdLL = [la, ln]; await __T.photoAddFiles(['hd1'], [f]); };
+    const P = [[2, A, 0], [50, A, .005], [110, B, 0], [155, B, .0055]];
+    for (const [j, c, dd] of P) for (let i = 0; i < 4; i++) await add(t0 + (j + i * 3) * 60e3, c[0] + dd, c[1] + dd, '#' + j % 10 + i + '7'); });
+  await page.goto(BASE + '?my=1&t=album_hd'); await sleep(1800);
+  const r = await page.evaluate(async () => { const w = z => new Promise(y => setTimeout(y, z)), o = {}, m = () => window.__tsMap;
+    document.querySelector('.ts-map .fs-btn').click(); await w(1000); const C = () => document.querySelectorAll('.rv-c'); o.n = C().length;
+    C()[0].click(); await w(2200); C()[1].click(); await w(2600); const zA = m().getZoom(); C()[1].click(); await w(300);
+    o.zA = zA; C()[2].click(); await w(1400); o.zWide = m().getZoom(); await w(3600); o.zB = m().getZoom(); o.bKm = Math.round(m().getCenter().distanceTo([35.006, 135.773]) / 1000 * 10) / 10;
+    C()[3].click(); await w(2400); o.zB2 = m().getZoom(); C()[0].click(); await w(1400); o.zBack = m().getZoom(); o.backKm = Math.round(m().getCenter().distanceTo([34.668, 135.503]) / 100) / 10; return o; });
+  ok(r.n >= 4 && r.zWide < r.zA - 1.5, '다른 동네로 가는 동안은 넓게 보여요: ' + JSON.stringify(r));
+  ok(r.zB > r.zWide + 1.5 && r.bKm < 2, '닿으면 새 동네(교토)로 들어가요: ' + JSON.stringify(r));
+  ok(r.zB2 === r.zB, '같은 동네 안에선 지도가 그대로예요: ' + JSON.stringify(r));
+  ok(r.zBack > r.zWide + 1.5 && r.backKm < 2, '뒤로 넘기면 멀리 안 빠지고 바로 그 동네로(점검자): ' + JSON.stringify(r));
+  noErr(page, '동네 단위');
+});
+
 // ─── 판 -596: 경로 보기(사용자 '경로보기 전용 모드를 따로 두는 건 어떨까?' → '해봐') ───
 await test('여행 결과 화면 · 지도를 누르면 경로 보기(화면 가득 지도 + 곳 카드), 넘기면 지도가 따라가고 뒤로 닫혀요 (판 -596)', async page => {
   await page.goto(BASE + '?my=1'); await sleep(400);
