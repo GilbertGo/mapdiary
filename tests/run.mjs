@@ -4956,8 +4956,11 @@ await test('경로 보기 · 비행 구간은 곧은 줄 대신 둥근 하늘길
   const r = await page.evaluate(async () => { const w = z => new Promise(y => setTimeout(y, z)), o = {};
     document.querySelector('.ts-map .fs-btn').click(); await w(1200); document.querySelectorAll('.rv-c')[1].click(); await w(2200);
     const g = document.querySelector('.ts-go'); o.plane = !!(g && g.classList.contains('pl')); const tp = g && g.querySelector('.tp'); o.lift = tp ? /translateY\(-[1-9]/.test(tp.style.transform) : false;
-    await w(3500); o.sky = [...document.querySelectorAll('.leaflet-tsDone-pane path')].some(p => (p.getAttribute('stroke') || '').toUpperCase() === '#FFD27A'); return o; });
+    o.ins = !!document.querySelector('.rv-ins .leaflet-overlay-pane path'); o.zFly = window.__tsMap.getZoom(); await w(3500); o.sky = [...document.querySelectorAll('.leaflet-tsDone-pane path')].some(p => (p.getAttribute('stroke') || '').toUpperCase() === '#FFD27A');
+    await w(1800); const mm = window.__tsMap; o.zLand = mm.getZoom(); o.landKm = Math.round(mm.getCenter().distanceTo([34.672, 135.41]) / 1000); return o; });
   ok(r.plane && r.lift && r.sky, '비행기가 하늘길 위로 떠오르고, 지나온 하늘길이 빛나요: ' + JSON.stringify(r));
+  ok(r.ins, '왼쪽 위 작은 지도에 지금 보는 곳이 표시돼요: ' + JSON.stringify(r));
+  ok(r.zLand > r.zFly + 2 && r.landKm < 40, '내려앉으면 지도가 도착한 지역(오사카)으로 한 번 들어가요: ' + JSON.stringify(r));
   noErr(page, '비행 하늘길');
 });
 
