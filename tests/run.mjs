@@ -11,7 +11,7 @@ import { chromium } from 'playwright';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const LEAF = path.join(ROOT, 'tests/node_modules/leaflet/dist');
-const EXPOSE = ['planFindSheet', 'diagData', 'tsMoveApply', 'guestSig', 'gLocLang', 'gDirUrl', 'planGo', 'planLegGo', 'naverOpen', 'planNoGTr', 'planAct', 'planActSeen', 'planActMiss', 'recNameAt', 'stayPlanTick', 'stayPlanFind', 'photoPlanAdd', 'photoWhere', 'fileOpen', 'gfDay', 'gDetDay', 'gCapDay', 'G_CAP_TILL', 'failSheet', 'acctDel', 'cloudVids', 'locOk', 'acctDelSheet', 'playMoveSheet', 'backupWrite', 'planPrepSheet', 'planDocSheet', 'planDocRows', 'planKml', 'planKmlSheet', 'planMakeSheet', 'planGuideSheet', 'planPrepList', 'GV', 'vidLive', 'uiNewCheck', 'bigNear', 'areaName', 'phStayed', 'cityShort', 'regionOf', 'cityKey', 'tsOwnName', 'tsCardMemo', 'momentPick', 'aiPickFor', 'recUpdate', 'sdPairs', 'sdDo', 'sdUndo', 'koHzWrap', 'planWhoTxt', 'planMeMark', 'planBookApply', 'planStayDups', 'PG', 'gShareQuery', 'gKind', 'gDay', 'planPkg', 'planAutoVisit', 'wishInPlan', 'planDayWin', 'planVisitScan', 'planSeenK', 'gPrice', 'pdocSync', 'planMoveUnit', 'planDaySum', 'wishAll', 'wishBack', 'wishPasteNames', 'wishAdd', 'wishShareNames', 'wishSrcOf', 'phMoving', 'vidAuto', 'phAutoDay', 'phGoneTsAdd', 'gvVidUp', 'gvVidUrl', 'vidShrink', 'recapAi', 'revPick', 'askCfg', 'askOpen', 'askReady', 'planAgencyOf', 'planTextStart', 'planBasicParse', 'planImportSheet', 'recvSus', 'galTime', 'tsFixFind', 'tsFixUndo', 'carLike', 'bindFind', 'bindMake', 'bindUndo', 'recDaysSet', 'recapSel', 'recapPlan', 'recapOpen', 'photoBook', 'toast', 'phStarSet', 'phGoneTsOf', 'phBest', 'phPrep', 'phFeat', 'tsFixLine', 'phPickList', 'kanaKo', 'jaRead', 'stayKo', 'famKr', 'postRevName', 'backupSave', 'heroFit', 'phEdge', 'phEdgeMake', 'phPreUndo', 'satWire', 'jsAll', 'jsSugs', 'pastTrips', 'albumHeal', 'tsGet', 'tsLoad', 'albumJoin', 'albumJoinUndo', 'joinCands', 'filmAutoSec', 'pfOpen', 'albSugs', 'sugAll', 'tripScanRun', 'pfAlb', 'albumSplitUndo', 'tripFind', 'albumsMergeIn', 'tsLegKind', 'updNote', 'ptSimplify', 'lsRoom', 'trackModesCalc', 'ls', 'lsUse', 'tripGeoThin', 'pfRead', 'pfFind', 'tripHome', 'planNameNear', 'famPick', 'tsDayData', 'tsTidy', 'addPhotos', 'phDedupe', 'tsSame', 'tripPhotoPick', 'photoDayOf', 'photoAddFiles', 'cloudSync', 'recSig', 'recPack', 'planOwnNear', 'planOwnHero', 'planRealDay', 'planDayOfTs', 'planSeenT', 'planDone', 'tripLocEnd', 'photoReplace', 'photoPlace', 'modeGrid', 'crewGet', 'photoLive', 'icoSvg', 'mateAdd', 'mateList', 'mateDel', 'mateBig', 'origFind', 'origGet', 'origCfg', 'sealRaw', 'openRaw', 'albumDayN', 'dayNameFix', 'albumPlan', 'spotMarkers', 'nmDeclutter', 'gapFill', 'gapUndo', 'trackGaps', 'hzKind', 'planRealSegs', 'tripAutoEnsure', 'albumRoll', 'planPast', 'mapHzArgs', 'destFx', 'cardDistStats', 'trackStats', 'recApply', 'permSheet', 'koNameInfo', 'koPlaceCC', 'koHanjaLoad', 'expWho', 'planAskName', 'permOf', 'permIsV', 'trSet', 'planPhotos', 'filmTripRange', 'filmInset', 'filmAutoStyle', 'photoPut', 'photoDel', 'photoList', 'planSave', 'planDel', 'planAll', 'planMerge', 'errSheet', 'trackAdd', 'trackLoad', 'trackModes', 'flyFlags', 'planCopy', 'planPack', 'planUnpack', 'backupMake', 'backupLoad', 'goneMark', 'recMerge', 'trRoom', 'autoFix', 'autoSt', 'expCalc', 'expGuess', 'decoSync', 'planHeroAll', 'planHeroTake', 'tripMeSync', 'trLocOne', 'trLoginNeed', 'permIsV0', 'ptMake', 'ptOpen', 'ptWallTs', 'ptRoute', 'cRecordSheet', 'filmSplitSel', 'filmSplitAt', 'filmDirector', 'filmPhotoPlace', 'filmAt', 'FILM_STYLES', 'filmAiHero', 'vtGet', 'koHanjaWire', 'filmPath', 'filmCoverG', 'stepDayFeed', 'guestLink', 'guestDrop', 'shrinkImage', 'mapTiles', 'showPhoto', 'galleryOffer', 'stepSample', 'stepShake', 'gapAuto', 'photoPtsFill', 'ptFixDays', 'permAskW', 'destSightPts', 'planLegMode', 'planLegInfo', 'planLegAuto', 'planGTrParse', 'planOsmRailFrom', 'planRtGet', 'planTrGet', 'planRtKey', 'gPlaceView', 'gLinkParse', 'gLinkOf', 'gNameClean', 'trGet', 'planWeather', 'planNextIdx', 'wlAll', 'wishCat', 'wlIsList', 'wlNameFromShare', 'wlPasteList', 'wishGoUrl', 'wishInTrip', 'wlColParse', 'wlIsCol', 'coverId', 'coverPrep', 'galSync', 'galSyncLine', 'phGet', 'phSim', 'recvFind', 'recvLine', 'recvInsert', 'recvPlace', 'recvSheet', 'rcvGlow', 'phTimeHow', 'photoSaveBlob', 'exifStamp', 'famExif', 'savePhotos'];
+const EXPOSE = ['planFindSheet', 'gsGoneDo', 'diagData', 'tsMoveApply', 'guestSig', 'gLocLang', 'gDirUrl', 'planGo', 'planLegGo', 'naverOpen', 'planNoGTr', 'planAct', 'planActSeen', 'planActMiss', 'recNameAt', 'stayPlanTick', 'stayPlanFind', 'photoPlanAdd', 'photoWhere', 'fileOpen', 'gfDay', 'gDetDay', 'gCapDay', 'G_CAP_TILL', 'failSheet', 'acctDel', 'cloudVids', 'locOk', 'acctDelSheet', 'playMoveSheet', 'backupWrite', 'planPrepSheet', 'planDocSheet', 'planDocRows', 'planKml', 'planKmlSheet', 'planMakeSheet', 'planGuideSheet', 'planPrepList', 'GV', 'vidLive', 'uiNewCheck', 'bigNear', 'areaName', 'phStayed', 'cityShort', 'regionOf', 'cityKey', 'tsOwnName', 'tsCardMemo', 'momentPick', 'aiPickFor', 'recUpdate', 'sdPairs', 'sdDo', 'sdUndo', 'koHzWrap', 'planWhoTxt', 'planMeMark', 'planBookApply', 'planStayDups', 'PG', 'gShareQuery', 'gKind', 'gDay', 'planPkg', 'planAutoVisit', 'wishInPlan', 'planDayWin', 'planVisitScan', 'planSeenK', 'gPrice', 'pdocSync', 'planMoveUnit', 'planDaySum', 'wishAll', 'wishBack', 'wishPasteNames', 'wishAdd', 'wishShareNames', 'wishSrcOf', 'phMoving', 'vidAuto', 'phAutoDay', 'phGoneTsAdd', 'gvVidUp', 'gvVidUrl', 'vidShrink', 'recapAi', 'revPick', 'askCfg', 'askOpen', 'askReady', 'planAgencyOf', 'planTextStart', 'planBasicParse', 'planImportSheet', 'recvSus', 'galTime', 'tsFixFind', 'tsFixUndo', 'carLike', 'bindFind', 'bindMake', 'bindUndo', 'recDaysSet', 'recapSel', 'recapPlan', 'recapOpen', 'photoBook', 'toast', 'phStarSet', 'phGoneTsOf', 'phBest', 'phPrep', 'phFeat', 'tsFixLine', 'phPickList', 'kanaKo', 'jaRead', 'stayKo', 'famKr', 'postRevName', 'backupSave', 'heroFit', 'phEdge', 'phEdgeMake', 'phPreUndo', 'satWire', 'jsAll', 'jsSugs', 'pastTrips', 'albumHeal', 'tsGet', 'tsLoad', 'albumJoin', 'albumJoinUndo', 'joinCands', 'filmAutoSec', 'pfOpen', 'albSugs', 'sugAll', 'tripScanRun', 'pfAlb', 'albumSplitUndo', 'tripFind', 'albumsMergeIn', 'tsLegKind', 'updNote', 'ptSimplify', 'lsRoom', 'trackModesCalc', 'ls', 'lsUse', 'tripGeoThin', 'pfRead', 'pfFind', 'tripHome', 'planNameNear', 'famPick', 'tsDayData', 'tsTidy', 'addPhotos', 'phDedupe', 'tsSame', 'tripPhotoPick', 'photoDayOf', 'photoAddFiles', 'cloudSync', 'recSig', 'recPack', 'planOwnNear', 'planOwnHero', 'planRealDay', 'planDayOfTs', 'planSeenT', 'planDone', 'tripLocEnd', 'photoReplace', 'photoPlace', 'modeGrid', 'crewGet', 'photoLive', 'icoSvg', 'mateAdd', 'mateList', 'mateDel', 'mateBig', 'origFind', 'origGet', 'origCfg', 'sealRaw', 'openRaw', 'albumDayN', 'dayNameFix', 'albumPlan', 'spotMarkers', 'nmDeclutter', 'gapFill', 'gapUndo', 'trackGaps', 'hzKind', 'planRealSegs', 'tripAutoEnsure', 'albumRoll', 'planPast', 'mapHzArgs', 'destFx', 'cardDistStats', 'trackStats', 'recApply', 'permSheet', 'koNameInfo', 'koPlaceCC', 'koHanjaLoad', 'expWho', 'planAskName', 'permOf', 'permIsV', 'trSet', 'planPhotos', 'filmTripRange', 'filmInset', 'filmAutoStyle', 'photoPut', 'photoDel', 'photoList', 'planSave', 'planDel', 'planAll', 'planMerge', 'errSheet', 'trackAdd', 'trackLoad', 'trackModes', 'flyFlags', 'planCopy', 'planPack', 'planUnpack', 'backupMake', 'backupLoad', 'goneMark', 'recMerge', 'trRoom', 'autoFix', 'autoSt', 'expCalc', 'expGuess', 'decoSync', 'planHeroAll', 'planHeroTake', 'tripMeSync', 'trLocOne', 'trLoginNeed', 'permIsV0', 'ptMake', 'ptOpen', 'ptWallTs', 'ptRoute', 'cRecordSheet', 'filmSplitSel', 'filmSplitAt', 'filmDirector', 'filmPhotoPlace', 'filmAt', 'FILM_STYLES', 'filmAiHero', 'vtGet', 'koHanjaWire', 'filmPath', 'filmCoverG', 'stepDayFeed', 'guestLink', 'guestDrop', 'shrinkImage', 'mapTiles', 'showPhoto', 'galleryOffer', 'stepSample', 'stepShake', 'gapAuto', 'photoPtsFill', 'ptFixDays', 'permAskW', 'destSightPts', 'planLegMode', 'planLegInfo', 'planLegAuto', 'planGTrParse', 'planOsmRailFrom', 'planRtGet', 'planTrGet', 'planRtKey', 'gPlaceView', 'gLinkParse', 'gLinkOf', 'gNameClean', 'trGet', 'planWeather', 'planNextIdx', 'wlAll', 'wishCat', 'wlIsList', 'wlNameFromShare', 'wlPasteList', 'wishGoUrl', 'wishInTrip', 'wlColParse', 'wlIsCol', 'coverId', 'coverPrep', 'galSync', 'galSyncLine', 'phGet', 'phSim', 'recvFind', 'recvLine', 'recvInsert', 'recvPlace', 'recvSheet', 'rcvGlow', 'phTimeHow', 'photoSaveBlob', 'exifStamp', 'famExif', 'savePhotos'];
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.json': 'application/json', '.webmanifest': 'application/json', '.txt': 'text/plain; charset=utf-8' };
 
 // 저장소를 /mapdiary/ 주소로 띄움 (GitHub Pages와 같은 모양)
@@ -5377,7 +5377,18 @@ await test('동영상 저절로 · 지난 여행도 그 날 하루 동영상을 
     const f2 = await __T.vidAuto(['vf1'], 'vf1');   // 방금 찾았으니 아직 안 찾음
     const S9 = JSON.parse(localStorage.getItem('vidScan')); S9.vf1 = now - 31 * 60e3; set('vidScan', S9);
     const f3 = await __T.vidAuto(['vf1'], 'vf1'), fN = (await __T.photoList('vf1')).filter(p => p.v).length;
-    window.__fresh = { f1: f1 && f1.n, f2, f3: f3 && f3.n, fN };
+    // 판 -602 사진첩에서 나눈 동영상: 조각들은 원본과 찍은 시각이 같아요 → 길이가 다르면 다른 동영상(하나는 이미 MPD에 있어도 다른 조각을 넣음)
+    const ts9 = now - 4.8 * H; await __T.photoPut({ id: 'vsp1', t: 'vf1', ts: ts9, lat: 34.665, lng: 135.505, v: 1, dur: 5, blob: vid, thumb: '' });
+    G.push({ uri: 'sp_a', ts: ts9, name: 's1.mp4', type: 'video/mp4', v: 1, dur: 5200, size: 2048 }, { uri: 'sp_b', ts: ts9, name: 's2.mp4', type: 'video/mp4', v: 1, dur: 6100, size: 2048 });
+    const S8 = JSON.parse(localStorage.getItem('vidScan')); S8.vf1 = now - 31 * 60e3; set('vidScan', S8);
+    const f4 = await __T.vidAuto(['vf1'], 'vf1'), sp = (await __T.photoList('vf1')).filter(p => p.v && Math.abs(p.ts - ts9) < 3000).length;
+    // 판 -602 점검자: 원본을 먼저 뺐어도(지운 표시에 길이가 남음) 같은 시각 조각은 들어오고, 길이 없는 예전 지운 표시는 그대로 막아요
+    const ts7 = now - 4.6 * H, ts6 = now - 4.7 * H; await __T.photoPut({ id: 'vsq', t: 'vf1', ts: ts7, lat: 34.665, lng: 135.505, v: 1, dur: 11, blob: vid, thumb: '' }); await __T.photoDel('vsq');
+    const tomb = (__T.ls.get('phGoneTs', {}) || {}).vsq; const GT = __T.ls.get('phGoneTs', {}); GT.old6 = ['vf1', ts6]; __T.ls.set('phGoneTs', GT);
+    G.push({ uri: 'sq_a', ts: ts7, name: 'q1.mp4', type: 'video/mp4', v: 1, dur: 4000, size: 2048 }, { uri: 'sq_b', ts: ts7, name: 'q2.mp4', type: 'video/mp4', v: 1, dur: 7000, size: 2048 }, { uri: 'old_c', ts: ts6, name: 'q3.mp4', type: 'video/mp4', v: 1, dur: 3000, size: 2048 });
+    const S7 = JSON.parse(localStorage.getItem('vidScan')); S7.vf1 = now - 31 * 60e3; set('vidScan', S7);
+    await __T.vidAuto(['vf1'], 'vf1'); const LQ = (await __T.photoList('vf1')).filter(p => p.v), sq = LQ.filter(p => Math.abs(p.ts - ts7) < 3000).length, o6 = LQ.filter(p => Math.abs(p.ts - ts6) < 3000).length;
+    window.__fresh = { f1: f1 && f1.n, f2, f3: f3 && f3.n, fN, f4: f4 && f4.n, sp, tomb, sq, o6 };
     localStorage.removeItem('vidScan'); const a3 = await __T.vidAuto(['vd1', 'vd2'], 'album_v505');   // 다시 찾아도 겹침 없음
     const A = JSON.parse(localStorage.getItem('vidAdded:album_v505')); for (const [id] of A.ids) await __T.photoDel(id);
     localStorage.removeItem('vidScan'); const a4 = await __T.vidAuto(['vd1', 'vd2'], 'album_v505');   // 뺀 건 다시 안 넣음
@@ -5390,6 +5401,8 @@ await test('동영상 저절로 · 지난 여행도 그 날 하루 동영상을 
   ok(r.a5 && r.a5.old === 1, '예전 앱이면 새 앱 안내: ' + JSON.stringify(r));
   const fr = await page.evaluate(() => window.__fresh);
   ok(fr && fr.f1 === 1 && (fr.f2 == null || fr.f2.n === undefined) && fr.f3 === 1 && fr.fN === 2, '판 -599 여행 중엔 30분 뒤 새로 찍은 동영상도 들어와요: ' + JSON.stringify(fr));
+  ok(fr.f4 === 1 && fr.sp === 2, '판 -602 사진첩에서 나눈 동영상(같은 찍은 시각·다른 길이)도 빠짐없이 들어와요: ' + JSON.stringify(fr));
+  ok(Array.isArray(fr.tomb) && fr.tomb[3] === 11 && fr.sq === 2 && fr.o6 === 0, '판 -602 점검자: 원본을 먼저 빼도 나눈 조각은 들어오고(지운 표시에 길이), 길이 없는 예전 지운 표시는 막아요: ' + JSON.stringify(fr));
   // 여행 결과 화면: 동영상이 ▶ 길이와 함께
   await page.evaluate(async () => { const vid = new Blob([new Uint8Array(64)], { type: 'video/mp4' }); const cv = document.createElement('canvas'); cv.width = 32; cv.height = 24; cv.getContext('2d').fillRect(0, 0, 32, 24);
     const D = 864e5, m = new Date(); m.setHours(0, 0, 0, 0); const d0 = m.getTime() - 30 * D, H = 3600e3, th = cv.toDataURL('image/jpeg');
@@ -5570,7 +5583,7 @@ await test('여행 대표 사진은 사진을 보고 고르고 사진이 늘어�
   ok(r.c === 'cv7', '직접 고른 대표 사진이 늘 먼저: ' + r.c);
 });
 
-await test('사진첩과 맞추기: 편집한 동영상도 새 모습으로 · 새 번호(예전 것은 묘비) · 대표 사진 따라감 · 되돌리기 · 사본으로 저장 · 처음 맞대도 크기가 다르면 (판 -590)', async page => {
+await test('사진첩과 맞추기: 편집한 동영상도 새 모습으로 · 새 번호(예전 것은 묘비) · 대표 사진 따라감 · 되돌리기 · 나눈 동영상 · 처음 맞대도 크기가 다르면 (판 -590)', async page => {
   await page.goto(BASE + '?my=1'); await sleep(600);
   const r = await page.evaluate(async () => {
     const set = (k, v) => localStorage.setItem(k, JSON.stringify(v)), id = 'walk_gv1', t0 = new Date('2025-11-02T10:00:00+09:00').getTime(), tr = [];
@@ -5582,11 +5595,16 @@ await test('사진첩과 맞추기: 편집한 동영상도 새 모습으로 · �
     const shot = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
     await __T.photoPut({ id: 'v4', t: id, ts: vts + 18e4, lat: 34.69, lng: 135.5, v: 1, dur: 4, blob: vb(7000), thumb: shot(64, 36).toDataURL('image/jpeg', .8) });   // 처음 맞대는데 돌리기만(크기 같음)
     set('walkCover:' + id, 'v1');
-    // 판 -597 사본으로 저장(찍은 시각이 원본 + 6초): v5는 사본이 아직 MPD에 없음, v6은 사본(v6c)이 이미 따로 들어와 있음
+    // 판 -602: 시각이 조금 다른 짧은 동영상은 사본으로 짐작하지 않음(v5·v6·v6c 그대로) · v8은 사진첩에서 둘로 나눔(조각 v8a는 이미 MPD에, 다른 조각은 아직)
     await __T.photoPut({ id: 'v5', t: id, ts: vts + 24e4, lat: 34.69, lng: 135.5, v: 1, dur: 11, blob: vb(9000), thumb: '' });
     await __T.photoPut({ id: 'v6', t: id, ts: vts + 30e4, lat: 34.69, lng: 135.5, v: 1, dur: 11, blob: vb(11000), thumb: '', m: '기차 창밖', star: 1 });
     await __T.photoPut({ id: 'v6c', t: id, ts: vts + 30e4 + 6000, lat: 34.69, lng: 135.5, gs: 1, v: 1, dur: 5, blob: vb(6000), thumb: '' });
     await __T.photoPut({ id: 'v7', t: id, ts: vts + 36e4, lat: 34.69, lng: 135.5, v: 1, dur: 11, blob: vb(13000), thumb: '' });
+    await __T.photoPut({ id: 'v8', t: id, ts: vts + 42e4, lat: 34.69, lng: 135.5, v: 1, dur: 11, blob: vb(15000), thumb: '', m: '나누기 전', star: 1 });
+    await __T.photoPut({ id: 'v8a', t: id, ts: vts + 42e4, lat: 34.69, lng: 135.5, gs: 1, v: 1, dur: 5, blob: vb(5100), thumb: '' });
+    // 판 -602 점검자: v9는 다른 사람·기기가 같은 때 찍은 짧은 동영상(사진첩엔 더 긴 내 동영상) · v10은 일행이 보낸 동영상 → 둘 다 '지운 것' 아님
+    await __T.photoPut({ id: 'v9', t: id, ts: vts + 48e4, lat: 34.69, lng: 135.5, v: 1, dur: 5, blob: vb(16000), thumb: '' });
+    await __T.photoPut({ id: 'v10', t: id, ts: vts + 54e4, lat: 34.69, lng: 135.5, v: 1, dur: 11, blob: vb(17000), thumb: '', rcv: 1, by: '민준' });
     set('walkPhOrder:' + id, ['v3', 'v1', 'v2']); set('pbHide:' + id, ['v2']); set('tsMv:' + id, { v1: 'leg', v3: 'with:v1' });
     let gal = { gm: 1, vid: true, items: [] }; const sizes = {};
     const tall = await new Promise(z => shot(36, 64).toBlob(z, 'image/jpeg', .8));
@@ -5598,33 +5616,40 @@ await test('사진첩과 맞추기: 편집한 동영상도 새 모습으로 · �
     gal.items = [mk('c://1', vts, 1400, vts + 10 * 60000), mk('c://2', vts + 6e4, 3000, vts + 6e4 + 2000), mk('c://2b', vts + 6e4 + 500, 2500, vts + 4 * 36e5), mk('c://3', vts + 12e4, 4200, vts + 5 * 36e5), mk('c://4', vts + 18e4, 7000, vts + 5 * 36e5),
       Object.assign(mk('c://5', vts + 24e4, 9000, vts + 24e4 + 2000), { dur: 11000 }), Object.assign(mk('c://5b', vts + 24e4 + 6000, 4000, vts + 6 * 36e5), { dur: 5000 }),
       Object.assign(mk('c://6', vts + 30e4, 11000, vts + 30e4 + 2000), { dur: 11000 }), Object.assign(mk('c://6b', vts + 30e4 + 6000, 6000, vts + 6 * 36e5), { dur: 5000 }),
-      Object.assign(mk('c://7', vts + 36e4, 13000, vts + 36e4 + 2000), { dur: 11000 }), Object.assign(mk('c://7b', vts + 36e4 + 8000, 8000, vts + 6 * 36e5), { dur: 6000 })];   // v7: 원본 끝을 넘는 동영상(이어 찍음·일행) — 사본 아님
+      Object.assign(mk('c://7', vts + 36e4, 13000, vts + 36e4 + 2000), { dur: 11000 }), Object.assign(mk('c://7b', vts + 36e4 + 8000, 8000, vts + 6 * 36e5), { dur: 6000 }),
+      Object.assign(mk('c://8a', vts + 42e4, 5100, vts + 6 * 36e5), { dur: 5000 }), Object.assign(mk('c://8b', vts + 42e4, 5200, vts + 6 * 36e5), { dur: 6000 }),
+      Object.assign(mk('c://9', vts + 48e4, 30000, vts + 48e4 + 2000), { dur: 20000 }), Object.assign(mk('c://10', vts + 54e4, 6100, vts + 54e4 + 2000), { dur: 5000 })];   // v8 원본은 없어지고 같은 시각 조각 둘   // v7: 원본 끝을 넘는 동영상(이어 찍음·일행) — 사본 아님
     const R = await __T.galSync([id], id, true);
     const L = await __T.photoList(id), vid = L.filter(p => p.v), sz = vid.map(p => p.blob.size).sort((a, b) => a - b);
     const n1 = vid.find(p => p.blob.size === 1400) || {};
     const old1 = await __T.phGet('v1'), cover = JSON.parse(localStorage.getItem('walkCover:' + id));
     const ord = JSON.parse(localStorage.getItem('walkPhOrder:' + id)), hid = JSON.parse(localStorage.getItem('pbHide:' + id)), mvv = JSON.parse(localStorage.getItem('tsMv:' + id));
+    const split = { v8ask: (R.gone || []).includes('v8'), v8still: !!(await __T.phGet('v8')), v8a: !!(await __T.phGet('v8a')), notGone: !(R.gone || []).includes('v8a'), other: !(R.gone || []).includes('v9') && !(R.gone || []).includes('v10') && !!(await __T.phGet('v9')) };
     const v6c = await __T.phGet('v6c'), span = { v7: !!(await __T.phGet('v7')), v5gone: !(await __T.phGet('v5')), n5: vid.filter(p => p.blob.size === 4000).map(p => p.ts - vts), v6gone: !(await __T.phGet('v6')), v6c: v6c && [v6c.m, v6c.star, !v6c.gs], tomb: Object.values(__T.ls.get('phGoneTs', {})).some(v => Array.isArray(v) && Math.abs(v[1] - (vts + 30e4)) < 3000) };
-    const idOf = sz => (vid.find(p => p.blob.size === sz) || {}).id, turned = !(await __T.phGet('v4')), moved = ord.join() === [idOf(4200), idOf(1400), idOf(2500)].join() && hid[0] === idOf(2500) && mvv[idOf(1400)] === 'leg' && mvv[idOf(4200)] === 'with:' + idOf(1400);
+    const idOf = sz => (vid.find(p => p.blob.size === sz) || {}).id, turned = !(await __T.phGet('v4')), moved = ord.join() === [idOf(4200), idOf(1400), 'v2'].join() && hid[0] === 'v2' && mvv[idOf(1400)] === 'leg' && mvv[idOf(4200)] === 'with:' + idOf(1400);
     const tsFree = !Object.values(__T.ls.get('phGoneTs', {})).some(v => Array.isArray(v) && Math.abs(v[1] - vts) < 3000);
     const mount = document.createElement('div'); document.body.append(mount); await __T.galSyncLine([id], id, mount);
     const line = [...document.querySelectorAll('.js-line')].map(x => x.textContent).find(x => /편집한/.test(x)) || '';
+    const goneLine = [...document.querySelectorAll('.js-line')].map(x => x.textContent).find(x => /사진첩에서 지운/.test(x)) || '';
     const undo = [...document.querySelectorAll('.js-line .a')].find(b => b.textContent === '되돌리기' && /편집한/.test(b.parentElement.textContent)); undo && undo.click(); await new Promise(z => setTimeout(z, 900));
     const back = (await __T.photoList(id)).filter(p => p.v).map(p => p.blob.size).sort((a, b) => a - b);
     await __T.galSync([id], id, true); const back2 = (await __T.photoList(id)).filter(p => p.v).map(p => p.blob.size).sort((a, b) => a - b);
-    return { ed0: R0 && R0.ed.length, ed: R && R.ed.length, edV: R && R.edV, sz, n1: { ts: n1.ts, m: n1.m, star: n1.star, dur: n1.dur, gm: n1.gm > 0 }, old1: !!old1, coverNew: cover === n1.id, moved, turned, span, tsFree, line, back, back2 };
+    return { ed0: R0 && R0.ed.length, ed: R && R.ed.length, edV: R && R.edV, sz, n1: { ts: n1.ts, m: n1.m, star: n1.star, dur: n1.dur, gm: n1.gm > 0 }, old1: !!old1, coverNew: cover === n1.id, moved, turned, span, split, goneLine, tsFree, line, back, back2 };
   });
   console.log(JSON.stringify(r));
   ok(r.ed0 === 0, '처음 맞댈 땐 크기가 같으면 아무것도 안 바꿔요: ' + r.ed0);
-  ok(r.span.v7, '원본 끝을 넘어가는 동영상은 사본으로 안 봐요(점검 1·2)'); ok(r.span.v5gone && JSON.stringify(r.span.n5) === '[246000]' && r.span.v6gone && JSON.stringify(r.span.v6c) === '["기차 창밖",1,true]' && r.span.tomb, '판 -597 사본으로 저장(시각이 다름): 사본으로 바꾸거나, 따로 들어온 사본만 남기고 메모·별표·자리를 옮기고 원본은 다시 안 들어와요: ' + JSON.stringify(r.span));
-  ok(r.ed === 6 && r.edV === 6 && JSON.stringify(r.sz) === '[1400,2500,4000,4200,6000,7000,13000]' && r.turned, '돌린 동영상·사본으로 저장한 동영상·크기가 바뀐 동영상·처음 맞대는데 돌리기만 한 동영상을 새 모습으로 바꿔요: ' + JSON.stringify([r.ed, r.sz]));
+  ok(r.span.v7 && !r.span.v5gone && !r.span.v6gone && r.span.v6c && JSON.stringify(r.span.n5) === '[]', '판 -602 시각이 조금 다른 짧은 동영상은 사본으로 보지 않아 아무것도 안 지워요: ' + JSON.stringify(r.span));
+  ok(/사진첩에서 지운 동영상 1개를 MPD에서도 뺐어요/.test(r.goneLine), '판 -602 지운 원본 동영상은 묻지 않고 빼고 맨 위 줄로 알려요: ' + r.goneLine);
+  ok(r.split.v8ask && r.split.v8still && r.split.v8a && r.split.notGone && r.split.other, '판 -602 사진첩에서 나눈 동영상: 사진첩에 없는 원본은 저절로 안 지우고 \'지운 것\'으로 물어봐요(처음 보는 동영상이어도), 조각은 그대로: ' + JSON.stringify(r.split));
+  if (0) ok(r.span.v5gone && JSON.stringify(r.span.n5) === '[246000]' && r.span.v6gone && JSON.stringify(r.span.v6c) === '["기차 창밖",1,true]' && r.span.tomb, '판 -597 사본으로 저장(시각이 다름): 사본으로 바꾸거나, 따로 들어온 사본만 남기고 메모·별표·자리를 옮기고 원본은 다시 안 들어와요: ' + JSON.stringify(r.span));
+  ok(r.ed === 3 && r.edV === 3 && JSON.stringify(r.sz) === '[1400,3000,4200,5100,6000,7000,9000,11000,13000,15000,16000,17000]' && r.turned, '돌린 동영상·크기가 바뀐 동영상·처음 맞대는데 돌리기만 한 동영상은 새 모습으로, 같은 시각 둘·나눈 원본은 저절로 안 바꿔요: ' + JSON.stringify([r.ed, r.sz]));
   ok(r.n1.ts > 0 && r.n1.m === '기차' && r.n1.star === 1 && r.n1.gm, '시각·메모·별표는 그대로: ' + JSON.stringify(r.n1));
   ok(!r.old1 && r.coverNew && r.tsFree, '예전 것은 새 번호로 바뀌고(묘비), 대표 사진이 따라가고, 같은 시각이 막히지 않아요: ' + JSON.stringify([r.old1, r.coverNew, r.tsFree]));
   ok(r.moved, '사진 차례·포토북 뺀 것·옮긴 자리도 새 번호로 따라가요(점검 2)');
-  ok(/동영상 6개를/.test(r.line), '맨 위 줄에 동영상이라고 알려요: ' + r.line);
-  ok(JSON.stringify(r.back) === '[1000,3000,5000,6000,7000,9000,11000,13000]' && JSON.stringify(r.back2) === '[1000,3000,5000,6000,7000,9000,11000,13000]', '되돌리면 예전 파일로 돌아오고 다시 안 바꿔요: ' + JSON.stringify([r.back, r.back2]));
+  ok(/동영상 3개를/.test(r.line), '맨 위 줄에 동영상이라고 알려요: ' + r.line);
+  ok(JSON.stringify(r.back) === '[1000,3000,5000,5100,6000,7000,9000,11000,13000,16000,17000]' && JSON.stringify(r.back2) === '[1000,3000,5000,5100,6000,7000,9000,11000,13000,16000,17000]', '되돌리면 예전 파일로 돌아오고 다시 안 바꿔요: ' + JSON.stringify([r.back, r.back2]));
 });
-await test('사진첩과 맞추기: 편집한 사진은 바꾸고 · 지운 사진은 물어보고 빼고 되돌리기 · 많이 지우면 그대로 · 일부만 허락이면 안 봄 · MPD 카메라 사진 빼기 (판 -574)', async page => {
+await test('사진첩과 맞추기: 편집한 사진은 바꾸고 · 지운 사진은 묻지 않고 빼고 되돌리기 · 많이 지우면 그대로 · 일부만 허락이면 안 봄 · MPD 카메라 사진 빼기 (판 -574)', async page => {
   await page.goto(BASE + '?my=1'); await sleep(600);
   const r = await page.evaluate(async () => {
     const set = (k, v) => localStorage.setItem(k, JSON.stringify(v)), id = 'walk_gs1', t0 = new Date('2025-11-01T10:00:00+09:00').getTime(), tr = [];
@@ -5646,17 +5671,26 @@ await test('사진첩과 맞추기: 편집한 사진은 바꾸고 · 지운 사�
     // 줄과 창
     const mount = document.createElement('div'); document.body.append(mount); await __T.galSyncLine([id], id, mount);
     const lines = [...document.querySelectorAll('.js-line')].map(x => x.textContent);
-    const see = [...document.querySelectorAll('.js-line .a')].find(b => b.textContent === '보기'); see && see.click(); await new Promise(z => setTimeout(z, 300));
-    const sheetN = document.querySelectorAll('.gs-grid .gs-c').length; const go = [...document.querySelectorAll('.sheet .btn.primary')].find(b => /빼기/.test(b.textContent)); go && go.click(); await new Promise(z => setTimeout(z, 800));
+    const sheetN = document.querySelectorAll('.sheet .gs-grid').length;   // 판 -602 묻는 창 없이 바로 빼요
     const after = (await __T.photoList(id)).map(p => p.id).sort();
     const undo = [...document.querySelectorAll('.js-line .a')].find(b => b.textContent === '되돌리기' && /뺐어요/.test(b.parentElement.textContent)); undo && undo.click(); await new Promise(z => setTimeout(z, 800));
     const back = (await __T.photoList(id)).length;
     // 되살린 사진은 새 번호라 다음 맞대기에서 또 '지운 사진'으로 뜨지 않아요
     const R1 = await __T.galSync([id], id, true);
+    const noBack = (JSON.parse(localStorage.getItem('gsNo:' + id) || '[]')).length;   // 판 -602 점검자: 되살린 새 번호도 다시 안 빼게 적어 둠
+    // 판 -602 점검자: 예전에 맞대 본 결과(오래됨)로는 빼지 않아요 — 그새 사진첩에 되살렸으면 그대로
+    gal.items = [0, 1, 2, 3, 4, 5, 6, 7].map(i => mk(i)); await __T.galSync([id], 'k5', true); gal.items = [0, 1, 2, 3, 4, 5, 7].map(i => mk(i)); const R5 = await __T.galSync([id], 'k5', true);
+    localStorage.setItem('gsRes:k5', JSON.stringify(Object.assign({}, R5, { at: Date.now() - 20 * 60e3 }))); localStorage.setItem('gsAt', JSON.stringify(Object.assign(JSON.parse(localStorage.getItem('gsAt') || '{}'), { k5: Date.now() - 60e3 })));
+    gal.items = [0, 1, 2, 3, 4, 5, 6, 7].map(i => mk(i));   // 사진첩 휴지통에서 되살림
+    const n5a = (await __T.photoList(id)).length, mount5 = document.createElement('div'); document.body.append(mount5); await __T.galSyncLine([id], 'k5', mount5);
+    const stale = { gone: R5.gone.length, kept: (await __T.photoList(id)).length === n5a };
+    // 판 -602 점검자: 두 화면이 같이 빼도 되돌리기 목록에 같은 사진이 두 번 안 들어가요
+    const L6 = (await __T.photoList(id)).slice(0, 1); const [d1, d2] = await Promise.all([__T.gsGoneDo(L6, 'k6'), __T.gsGoneDo(L6, 'k6')]);
+    const U6 = await __T.trGet('gsUndo:k6'), dup = { d: d1 + d2, u: (U6 && U6.gone || []).length };
     // 많이 지움(절반 넘게) → 묻지 않음
     gal.items = [0, 1, 2, 3, 4, 5, 6, 7].map(i => mk(i)); await __T.galSync([id], 'k2', true); gal.items = [0, 1].map(i => mk(i)); const R2 = await __T.galSync([id], 'k2', true);
     gal = { gm: 1, vid: true, part: true, items: [] }; const R3 = await __T.galSync([id], 'k3', true);
-    return { first: R0 && R0.gone.length, ed0: R0 && R0.ed.length, again: R1 && R1.gone.length, gone: R.gone.slice().sort(), ed: R.ed, gm: g3.gm, col, fav: !!g4.fav, lines, sheetN, after, back, many: R2 && R2.many, part: R3 };
+    return { first: R0 && R0.gone.length, ed0: R0 && R0.ed.length, again: R1 && R1.gone.length, gone: R.gone.slice().sort(), ed: R.ed, gm: g3.gm, col, fav: !!g4.fav, lines, sheetN, after, back, many: R2 && R2.many, part: R3, noBack, stale, dup };
   });
   console.log(JSON.stringify(r));
   ok(r.first === 0 && r.ed0 === 0, '처음 맞댈 때는 아무것도 지운 것·편집한 것으로 보지 않아요(판 -575): ' + JSON.stringify([r.first, r.ed0]));
@@ -5665,9 +5699,12 @@ await test('사진첩과 맞추기: 편집한 사진은 바꾸고 · 지운 사�
   ok(r.again === 0, '되살린 사진이 또 지운 사진으로 뜨지 않아요(판 -575): ' + r.again);
   ok(r.ed.includes('g3') && r.gm > 0 && r.col[0] > 150 && r.col[1] < 120, '편집한 사진은 새 모습으로 바꿔요: ' + JSON.stringify([r.ed, r.col]));
   ok(r.fav, '사진첩 즐겨찾기를 알아요');
-  ok(r.lines.some(t => /편집한 사진 1장/.test(t)) && r.lines.some(t => /지운 사진 2장/.test(t)), '맨 위 한 줄로 알려요: ' + JSON.stringify(r.lines));
-  ok(r.sheetN === 2 && !r.after.includes('g2') && !r.after.includes('g5') && r.after.length === 8, '보기 → 빼기는 누를 때만 그 사진만 빼요: ' + JSON.stringify(r.after));
+  ok(r.lines.some(t => /편집한 사진 1장/.test(t)) && r.lines.some(t => /지운 사진 2장을 MPD에서도 뺐어요/.test(t)), '맨 위 한 줄로 알려요: ' + JSON.stringify(r.lines));
+  ok(r.sheetN === 0 && !r.after.includes('g2') && !r.after.includes('g5') && r.after.length === 8, '판 -602 사진첩에서 지운 사진은 묻지 않고 그 사진만 빼요: ' + JSON.stringify(r.after));
   ok(r.back === 10, '빼기 되돌리기: ' + r.back);
+  ok(r.noBack >= 4, '판 -602 되살린 사진(새 번호)도 다시 빼지 않게 적어 둬요: ' + r.noBack);
+  ok(r.stale.gone === 1 && r.stale.kept, '판 -602 오래된 맞대기 결과로는 빼지 않고 다시 맞대 봐요(사진첩에 되살린 사진은 그대로): ' + JSON.stringify(r.stale));
+  ok(r.dup.d === 1 && r.dup.u === 1, '판 -602 같이 두 번 빼도 한 번만·되돌리기 목록에 한 번만: ' + JSON.stringify(r.dup));
   ok(r.many === 1, '절반 넘게 사라지면 용량 비우기로 보고 묻지 않아요');
   ok(r.part === null, "'일부 사진만 허락'이면 맞대 보지 않아요");
 });
