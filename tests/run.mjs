@@ -4967,8 +4967,8 @@ await test('경로 보기 · 비행 구간은 곧은 줄 대신 둥근 하늘길
 // ─── 판 -604: 여행 결과 지도 지명은 한글 한 줄 ───
 await test('여행 결과 지도 · 漢 설정을 켜 둬도 지명은 한글 한 줄(첫 화면과 같게) (판 -604)', async page => {
   await page.goto(BASE + '?my=1'); await sleep(300);
-  const r = await page.evaluate(async () => { const src = await (await fetch(location.pathname)).text(); return { line: /mdTileLayer\(\{ keep: true, sat: true, ko: true \}\)/.test(src), args: JSON.stringify(__T.mapHzArgs ? __T.mapHzArgs({ ko: true }) : null) }; });
-  ok(r.line, '여행 결과 지도가 한글 한 줄(ko)로 그려져요: ' + JSON.stringify(r));
+  const r = await page.evaluate(async () => { const src = await (await fetch(location.pathname)).text(); return { line: /mdTileLayer\(\{\s*keep:\s*true,\s*sat:\s*true,\s*ko:\s*true\s*\}\)/.test(src), args: JSON.stringify(__T.mapHzArgs ? __T.mapHzArgs({ ko: true }) : null) }; });
+  ok(r.line && (r.args === 'null' || r.args === '["kr","off"]'), '여행 결과 지도가 한글 한 줄(ko)로 그려져요: ' + JSON.stringify(r));
   noErr(page, '여행 결과 지명');
 });
 
