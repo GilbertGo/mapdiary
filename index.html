@@ -20815,6 +20815,8 @@ async function photoPtsFill(t) {
 //   구간 = 그 사진 앞뒤로 진짜 기록 점이거나 사진 자리(3분 안 사진 60m 안)인 점 사이. 앱이 채운 점만 바꾸고(진짜 기록 점은 그대로), 한 구간은 한 번만(fillFix:), 되돌리기는 예전 '길 채우기 되돌리기'
 function fillOkPh(r) { return Number.isFinite(r.lat) && Number.isFinite(r.lng) && !r.gs && !r.mv && !r.rcv && !r.nt && (!r.tq || r.tq === 'exif'); }
 async function fillRefit(t) {
+  if (!window.mdNativePhotos && !fillRefit.lab) return 0;   // 사진첩 사진으로 채운 점도 다시 넣을 수 있는 앱에서만(웹·PC에서 하면 그 점이 빠진 채 클라우드로 올라감)
+  if (ls.get('gapAutoOff:' + t, false) || isGone(t)) return 0;
   const tr = trackLoad(t); if (tr.length < 3) return 0;
   let ph = []; try { ph = (await photoList(t)).filter(fillOkPh).map(r => ({ lat: r.lat, lng: r.lng, ts: r.ts, v: isVid(r) })).sort((a, b) => a.ts - b.ts); } catch { return 0; }
   if (!ph.length) return 0;
@@ -20828,24 +20830,28 @@ async function fillRefit(t) {
     let ia = j - 1, ib = j; while (ia > 0 && !anch(tr[ia])) ia--; while (ib < tr.length - 1 && !anch(tr[ib])) ib++;
     const A = tr[ia], B = tr[ib], sec = Math.max(1, (B[2] - A[2]) / 1000), via = dist(A[0], A[1], x.lat, x.lng) + dist(x.lat, x.lng, B[0], B[1]);
     if (via / sec > 70) continue;   // 시속 250km 넘게 돌아가야 하면 사진 위치가 튄 것
+    if (B[2] - A[2] > 6 * 3600e3) continue;   // 너무 긴 구간은 길 찾기가 수십 번이라 안 함
     const key = A[2] + '_' + B[2]; if (done.includes(key) || wins.some(w => w.key === key)) continue;
     wins.push({ key, A, B });
   }
   if (!wins.length) return 0;
   const st = {}, add = [], cut = [];
   for (const w of wins) { const { A, B } = w;
-    let mid = ph.filter(x => !x.v && x.ts > A[2] && x.ts < B[2]);
-    if (!mid.length) mid = ph.filter(x => x.ts > A[2] && x.ts < B[2]);
+    let mid = ph.filter(x => x.ts > A[2] && x.ts < B[2]);   // 동영상도 진짜 위치라 같이(어긋난 게 동영상일 수 있음)
     try { mid = mid.concat((await galBetween(A[2], B[2])).filter(x => x.lat != null && !x.nt && x.ts > A[2] && x.ts < B[2]).map(x => ({ lat: x.lat, lng: x.lng, ts: x.ts }))); } catch {}
     mid.sort((x, y) => x.ts - y.ts); mid = mid.filter((x, k) => !k || dist(x.lat, x.lng, mid[k - 1].lat, mid[k - 1].lng) > 30);
+    if (mid.length > 40) continue;
     const path = await ptTrack([{ lat: A[0], lng: A[1], ts: A[2] }, ...mid, { lat: B[0], lng: B[1], ts: B[2] }], st);
-    add.push(...path.slice(1, -1).filter(q => q[2] > A[2] && q[2] < B[2]).map(q => [q[0], q[1], q[2], null, q[4] ?? null, null, 1])); cut.push([A[2], B[2]]); }
+    if (st.off) break;   // 길 찾기가 안 되면 곧은 줄로 덮지 않고 다음에 다시(fillFix에도 안 적음)
+    w.ok = 1; add.push(...path.slice(1, -1).filter(q => q[2] > A[2] && q[2] < B[2]).map(q => [q[0], q[1], q[2], null, q[4] ?? null, null, 1])); cut.push([A[2], B[2]]); }
+  if (!cut.length) return 0;
   const cur = trackLoad(t), nt = cur.filter(q => !(q[6] === 1 && cut.some(c => q[2] > c[0] && q[2] < c[1]))).concat(add).sort((p, q) => p[2] - q[2]);
   if (!ls.set('track:' + t, nt)) return 0;
-  ls.set('fillFix:' + t, done.concat(wins.map(w => w.key)).slice(-40));
+  ls.set('fillFix:' + t, done.concat(wins.filter(w => w.ok).map(w => w.key)).slice(-40));
+  const nOk = cut.length;
   if (!ls.get('gapUndo:' + t, null)) ls.set('gapUndo:' + t, true);
   try { syncPush(); } catch {} try { if (cloudUser) cloudSync(true); } catch {}
-  return wins.length;
+  return nOk;
 }
 var gapAutoBusy = false;
 async function gapAuto() {
@@ -23050,7 +23056,7 @@ async function viewTripStory(x) {
   const mvAp = L => tsMoveApply(L, ls.get('tsMv:' + aid, null));   // 판 -586 사람이 옮긴 사진 자리
   let D = dayNums(mvAp(mkD()));
   if (!GV && ids.length) setTimeout(() => phDedupe(a.days || ids), 700);   // 판 -430 겹친 같은 사진 정리
-  if (!GV && ids.length && !LAB_QUIET && navigator.onLine) setTimeout(async () => { let n = 0; for (const t of (a.days || ids)) { const k = 'rfSeen:' + t; if (sessionStorage.getItem(k)) continue; try { sessionStorage.setItem(k, 1); } catch {} try { n += await fillRefit(t); } catch {} } if (n) toast(`사진과 안 맞던 길 ${n}곳을 사진대로 다시 그렸어요 · 다시 열면 보여요`); }, 2500);   // 판 -607 지난 여행도(gapAuto는 10일 안만), 보고 있는 화면은 안 바꿈
+  if (!GV && ids.length && !LAB_QUIET && navigator.onLine && window.mdNativePhotos) setTimeout(async () => { if (gapAutoBusy) return; gapAutoBusy = true; let n = 0; for (const t of (a.days || ids)) { const k = 'rfSeen:' + t; if (sessionStorage.getItem(k)) continue; try { sessionStorage.setItem(k, 1); } catch {} try { n += await fillRefit(t); } catch {} } gapAutoBusy = false; if (n) toast(`사진과 안 맞던 길 ${n}곳을 사진대로 다시 그렸어요 · 다시 열면 보여요`); }, 2500);   // 판 -607 지난 여행도(gapAuto는 10일 안만), 보고 있는 화면은 안 바꿈
   const live = ls.get('walkNow', null), isLive = ids.includes(live);
   const DOW = '일월화수목금토', hm = (ts, tz) => { const d = tzAt(ts, tz), h = d.getHours(); return `${h < 12 ? '오전' : '오후'} ${h % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}`; };
   // 판 -586 사진 크게 보기 ⋯ '다른 곳으로 옮기기': 앞 곳 · 뒤 곳 · 여기부터 새 곳 · 걸으며 찍은 사진 · 처음대로 — 고르면 바로 옮기고 아래 '되돌리기'

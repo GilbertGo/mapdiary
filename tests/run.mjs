@@ -462,7 +462,20 @@ await test('끊긴 길 저절로 채우기', async page => {
 
 // 판 -607: 앱이 사진으로 채운 길이 그 뒤 들어온 사진(진짜 위치)과 크게 어긋나면 그 구간만 사진까지 넣어 다시 채움(진짜 기록 점은 그대로, 한 번만)
 await test('(판 -607) 사진과 어긋난 채운 길 다시 그리기', async page => {
+  let osrm = 1;   // 길 찾기 흉내: 두 점을 곧게(waypoints 0m), osrm=0이면 서버 오류
+  await page.route(u => u.hostname === 'routing.openstreetmap.de', r => { if (!osrm) return r.abort();
+    const m = /\/(-?[\d.]+),(-?[\d.]+);(-?[\d.]+),(-?[\d.]+)/.exec(r.request().url()), c = m.slice(1).map(Number), d = Math.hypot((c[3] - c[1]) * 110540, (c[2] - c[0]) * 91400);
+    return r.fulfill({ contentType: 'application/json', body: JSON.stringify({ routes: [{ distance: d, geometry: { coordinates: [[c[0], c[1]], [(c[0] + c[2]) / 2, (c[1] + c[3]) / 2], [c[2], c[3]]] } }], waypoints: [{ distance: 0 }, { distance: 0 }] }) }); });
   await page.goto(BASE); await sleep(1000);
+  const off0 = await page.evaluate(async () => {   // 앱이 아니면(웹·PC) 안 함, 서버가 안 되면 곧은 줄로 덮지 않고 다음에 다시
+    const id = 'walk_rf0', t0 = Date.now() - 5 * 3600e3, M = 60e3; localStorage.setItem('track:' + id, JSON.stringify([[34.68, 135.53, t0, 20, 1], [34.676, 135.512, t0 + 11 * M, null, 0, null, 1], [34.659, 135.511, t0 + 19 * M, null, 0, null, 1], [34.65, 135.50, t0 + 27 * M, 20, 1]]));
+    const cv = document.createElement('canvas'); cv.width = 8; cv.height = 8; const b = await new Promise(r => cv.toBlob(r, 'image/jpeg'));
+    await __T.photoPut({ id: 'rf0', t: id, ts: t0 + 12 * M, lat: 34.6459, lng: 135.5203, blob: b, thumb: '' });
+    const web = await __T.fillRefit(id); __T.fillRefit.lab = true; return { web, id };
+  });
+  osrm = 0; const off1 = await page.evaluate(async id => ({ n: await __T.fillRefit(id), len: JSON.parse(localStorage.getItem('track:' + id)).length, done: localStorage.getItem('fillFix:' + id) }), off0.id); osrm = 1;
+  const off2 = await page.evaluate(async id => ({ n: await __T.fillRefit(id) }), off0.id);
+  ok(off0.web === 0 && off1.n === 0 && off1.len === 4 && !off1.done && off2.n === 1, '웹은 안 하고, 길 찾기가 안 되면 그대로 두었다가 되면 다시 그려요: ' + JSON.stringify([off0, off1, off2]));
   const r = await page.evaluate(async () => {
     const id = 'walk_rf1', t0 = Date.now() - 5 * 3600e3, M = 60e3, set = (k, v) => localStorage.setItem(k, JSON.stringify(v));
     set('track:' + id, [[34.6900, 135.5400, t0 - 10 * M, 20, 1], [34.6809, 135.5340, t0, 20, 1],
@@ -472,17 +485,19 @@ await test('(판 -607) 사진과 어긋난 채운 길 다시 그리기', async p
     const cv = document.createElement('canvas'); cv.width = 8; cv.height = 8; const b = await new Promise(r => cv.toBlob(r, 'image/jpeg'));
     await __T.photoPut({ id: 'rf1', t: id, ts: t0 + 12 * M, lat: 34.6459, lng: 135.5203, blob: b, thumb: '' });   // 데라다초 순환선 위(채운 길과 2km 넘게 어긋남)
     await __T.photoPut({ id: 'rf2', t: id, ts: t0 + 27 * M, lat: 34.6502, lng: 135.5009, blob: b, thumb: '' });   // 채운 길 위 사진(구간 끝)
+    await __T.photoPut({ id: 'rf4', t: id, ts: t0 + 20 * M, lat: 34.6470, lng: 135.5120, blob: b, thumb: '', v: 1, dur: 4 });   // 동영상(진짜 위치)도 길에 들어가요
     await __T.photoPut({ id: 'rf3', t: id, ts: t0 + 40 * M, lat: 34.6290, lng: 135.4895, blob: b, thumb: '', gs: 1 });   // 짐작 자리는 안 봄
     const n = await __T.fillRefit(id), a = JSON.parse(localStorage.getItem('track:' + id)), n2 = await __T.fillRefit(id);
     let j = 1; const tx = t0 + 12 * M; while (a[j][2] < tx) j++; const p = a[j - 1], q = a[j], u = (tx - p[2]) / (q[2] - p[2]);
     const la = p[0] + (q[0] - p[0]) * u, ln = p[1] + (q[1] - p[1]) * u, off = Math.round(Math.hypot((la - 34.6459) * 110540, (ln - 135.5203) * 91400));
     const old = a.some(z => Math.abs(z[1] - 135.512) < 0.0004 && Math.abs(z[0] - 34.676) < 0.0004);
+    const vid = a.some(z => z[2] === t0 + 20 * M && Math.abs(z[0] - 34.647) < 0.0002);
     const real = a.filter(z => z[6] !== 1).length, keep35 = a.some(z => z[2] === t0 + 35 * M);
     __T.gapUndo(id); const c = JSON.parse(localStorage.getItem('track:' + id));
-    return { n, n2, off, old, real, keep35, sorted: a.every((z, k) => !k || z[2] >= a[k - 1][2]), undo: c.length };
+    return { n, n2, off, old, vid, real, keep35, sorted: a.every((z, k) => !k || z[2] >= a[k - 1][2]), undo: c.length };
   });
   ok(r.n === 1 && r.n2 === 0, '어긋난 구간 하나를 한 번만 다시 그려요: ' + JSON.stringify(r));
-  ok(r.off < 80 && !r.old && r.sorted, '다시 그린 길이 사진 자리를 지나고 예전 돌아간 길은 없어요: ' + JSON.stringify(r));
+  ok(r.off < 80 && !r.old && r.sorted && r.vid, '다시 그린 길이 사진 자리를 지나고 예전 돌아간 길은 없어요: ' + JSON.stringify(r));
   ok(r.real === 3 && r.keep35, '진짜 기록 점과 구간 밖 채운 점은 그대로예요: ' + JSON.stringify(r));
   ok(r.undo === 3, '길 채우기 되돌리기로 진짜 기록 점만 남아요: ' + JSON.stringify(r));
 });
