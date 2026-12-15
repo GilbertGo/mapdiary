@@ -4983,10 +4983,11 @@ await test('경로 보기 · 같은 동네 안에선 지도가 가만히, 기차
     document.querySelector('.ts-map .fs-btn').click(); await w(1000); const C = () => document.querySelectorAll('.rv-c'); o.n = C().length;
     C()[0].click(); await w(2200); C()[1].click(); await w(2600); const zA = m().getZoom(); C()[1].click(); await w(300);
     o.zA = zA; C()[2].click(); await w(1400); o.zWide = m().getZoom(); await w(3600); o.zB = m().getZoom(); o.bKm = Math.round(m().getCenter().distanceTo([35.006, 135.773]) / 1000 * 10) / 10;
-    C()[3].click(); await w(2400); o.zB2 = m().getZoom(); return o; });
+    C()[3].click(); await w(2400); o.zB2 = m().getZoom(); C()[0].click(); await w(1400); o.zBack = m().getZoom(); o.backKm = Math.round(m().getCenter().distanceTo([34.668, 135.503]) / 100) / 10; return o; });
   ok(r.n >= 4 && r.zWide < r.zA - 1.5, '다른 동네로 가는 동안은 넓게 보여요: ' + JSON.stringify(r));
   ok(r.zB > r.zWide + 1.5 && r.bKm < 2, '닿으면 새 동네(교토)로 들어가요: ' + JSON.stringify(r));
   ok(r.zB2 === r.zB, '같은 동네 안에선 지도가 그대로예요: ' + JSON.stringify(r));
+  ok(r.zBack > r.zWide + 1.5 && r.backKm < 2, '뒤로 넘기면 멀리 안 빠지고 바로 그 동네로(점검자): ' + JSON.stringify(r));
   noErr(page, '동네 단위');
 });
 
