@@ -5015,9 +5015,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.12.16-606-airstop';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.12.16-607-refit';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "경로 보기에서 비행기 안에서 찍은 사진 곳은 내려앉지 않고 하늘에 떠 있다가 이어서 날아가요 · 여행 결과 화면 맨 위에 사진 보기와 경로 보기 단추가 생겼어요 (누르거나 왼쪽으로 밀면 경로 보기) · 여행 결과 지도의 지명은 한글 한 줄로만 보여요 (오사카·나가사키처럼) · 경로 보기는 동네 단위로 보여요 — 버스나 기차로 다른 동네로 가면 그 길을 넓게 보인 뒤 새 동네로 들어가고, 걸어 다닌 길이 크게 보여요 · 휴대폰 사진첩에서 동영상을 나누면 나눈 동영상들이 MPD 여행에도 모두 들어와요 · 사진첩에서 지운 사진·동영상은 여행을 열 때 MPD에서도 저절로 빠지고 맨 위 줄에서 되돌릴 수 있어요(이 여행 사진을 절반 넘게 지웠으면 그대로 둬요) · 같은 때 찍은 동영상도 길이로 가려서 빠지지 않아요 · 지난 판의 사본 짐작은 뺐어요";
+const UI_NOTES = "사진으로 채운 길이 나중에 들어온 사진 위치와 크게 어긋나면 그 구간을 사진대로 다시 그려요(먼 곳에 갔다 오는 길이 없어져요) · 경로 보기에서 비행기 안에서 찍은 사진 곳은 내려앉지 않고 하늘에 떠 있다가 이어서 날아가요 · 여행 결과 화면 맨 위에 사진 보기와 경로 보기 단추가 생겼어요 (누르거나 왼쪽으로 밀면 경로 보기) · 여행 결과 지도의 지명은 한글 한 줄로만 보여요 (오사카·나가사키처럼) · 경로 보기는 동네 단위로 보여요 — 버스나 기차로 다른 동네로 가면 그 길을 넓게 보인 뒤 새 동네로 들어가고, 걸어 다닌 길이 크게 보여요 · 휴대폰 사진첩에서 동영상을 나누면 나눈 동영상들이 MPD 여행에도 모두 들어와요 · 사진첩에서 지운 사진·동영상은 여행을 열 때 MPD에서도 저절로 빠지고 맨 위 줄에서 되돌릴 수 있어요(이 여행 사진을 절반 넘게 지웠으면 그대로 둬요) · 같은 때 찍은 동영상도 길이로 가려서 빠지지 않아요 · 지난 판의 사본 짐작은 뺐어요";
 // 판 -531: 쓰는 사람에게 띄울 큰 변화 한 줄(새 기능·화면이 크게 바뀜일 때만). 비우면 새 판 창을 안 띄움 — 작은 고침·개발 이야기는 여기 쓰지 말 것
 const UI_BIG = '';
 window.MPD_VER = UI_VER;
@@ -20810,6 +20810,49 @@ async function photoPtsFill(t) {
   try { syncPush(); } catch {}
   return add.length;
 }
+// 판 -607 (사용자 오사카 3일차 '오사카순환선' 사진 '이 사진 앞 뒤로 경로가 이상하게 보여. 먼곳에 갔다가돌아와. 실제와 달라'): 기록이 꺼져 앱이 사진으로 채운 길([6]=1)이
+//   그 뒤 들어온 사진(진짜 위치)과 300m 넘게 어긋나면(채울 땐 그 사진이 없었음 → 찻길로 서쪽을 돌아 그렸고 사진은 데라다초 순환선 위) 그 구간을 사진까지 넣어 다시 채워요.
+//   구간 = 그 사진 앞뒤로 진짜 기록 점이거나 사진 자리(3분 안 사진 60m 안)인 점 사이. 앱이 채운 점만 바꾸고(진짜 기록 점은 그대로), 한 구간은 한 번만(fillFix:), 되돌리기는 예전 '길 채우기 되돌리기'
+function fillOkPh(r) { return Number.isFinite(r.lat) && Number.isFinite(r.lng) && !r.gs && !r.mv && !r.rcv && !r.nt && (!r.tq || r.tq === 'exif'); }
+async function fillRefit(t) {
+  if (!window.mdNativePhotos && !fillRefit.lab) return 0;   // 사진첩 사진으로 채운 점도 다시 넣을 수 있는 앱에서만(웹·PC에서 하면 그 점이 빠진 채 클라우드로 올라감)
+  if (ls.get('gapAutoOff:' + t, false) || isGone(t)) return 0;
+  const tr = trackLoad(t); if (tr.length < 3) return 0;
+  let ph = []; try { ph = (await photoList(t)).filter(fillOkPh).map(r => ({ lat: r.lat, lng: r.lng, ts: r.ts, v: isVid(r) })).sort((a, b) => a.ts - b.ts); } catch { return 0; }
+  if (!ph.length) return 0;
+  const done = ls.get('fillFix:' + t, []), anch = q => q[6] !== 1 || ph.some(x => Math.abs(x.ts - q[2]) <= 180000 && dist(x.lat, x.lng, q[0], q[1]) <= 60);
+  const wins = []; let j = 1;
+  for (const x of ph) {
+    if (x.ts <= tr[0][2] || x.ts >= tr[tr.length - 1][2]) continue;
+    while (j < tr.length - 1 && tr[j][2] < x.ts) j++;
+    const a = tr[j - 1], b = tr[j]; if (a[6] !== 1 || b[6] !== 1) continue;
+    if (ptSegM([x.lat, x.lng], a, b) <= 300) continue;
+    let ia = j - 1, ib = j; while (ia > 0 && !anch(tr[ia])) ia--; while (ib < tr.length - 1 && !anch(tr[ib])) ib++;
+    const A = tr[ia], B = tr[ib], sec = Math.max(1, (B[2] - A[2]) / 1000), via = dist(A[0], A[1], x.lat, x.lng) + dist(x.lat, x.lng, B[0], B[1]);
+    if (via / sec > 70) continue;   // 시속 250km 넘게 돌아가야 하면 사진 위치가 튄 것
+    if (B[2] - A[2] > 6 * 3600e3) continue;   // 너무 긴 구간은 길 찾기가 수십 번이라 안 함
+    const key = A[2] + '_' + B[2]; if (done.includes(key) || wins.some(w => w.key === key)) continue;
+    wins.push({ key, A, B });
+  }
+  if (!wins.length) return 0;
+  const st = {}, add = [], cut = [];
+  for (const w of wins) { const { A, B } = w;
+    let mid = ph.filter(x => x.ts > A[2] && x.ts < B[2]);   // 동영상도 진짜 위치라 같이(어긋난 게 동영상일 수 있음)
+    try { mid = mid.concat((await galBetween(A[2], B[2])).filter(x => x.lat != null && !x.nt && x.ts > A[2] && x.ts < B[2]).map(x => ({ lat: x.lat, lng: x.lng, ts: x.ts }))); } catch {}
+    mid.sort((x, y) => x.ts - y.ts); mid = mid.filter((x, k) => !k || dist(x.lat, x.lng, mid[k - 1].lat, mid[k - 1].lng) > 30);
+    if (mid.length > 40) continue;
+    const path = await ptTrack([{ lat: A[0], lng: A[1], ts: A[2] }, ...mid, { lat: B[0], lng: B[1], ts: B[2] }], st);
+    if (st.off) break;   // 길 찾기가 안 되면 곧은 줄로 덮지 않고 다음에 다시(fillFix에도 안 적음)
+    w.ok = 1; add.push(...path.slice(1, -1).filter(q => q[2] > A[2] && q[2] < B[2]).map(q => [q[0], q[1], q[2], null, q[4] ?? null, null, 1])); cut.push([A[2], B[2]]); }
+  if (!cut.length) return 0;
+  const cur = trackLoad(t), nt = cur.filter(q => !(q[6] === 1 && cut.some(c => q[2] > c[0] && q[2] < c[1]))).concat(add).sort((p, q) => p[2] - q[2]);
+  if (!ls.set('track:' + t, nt)) return 0;
+  ls.set('fillFix:' + t, done.concat(wins.filter(w => w.ok).map(w => w.key)).slice(-40));
+  const nOk = cut.length;
+  if (!ls.get('gapUndo:' + t, null)) ls.set('gapUndo:' + t, true);
+  try { syncPush(); } catch {} try { if (cloudUser) cloudSync(true); } catch {}
+  return nOk;
+}
 var gapAutoBusy = false;
 async function gapAuto() {
   if (gapAutoBusy || GV || LAB_QUIET || !navigator.onLine) return; gapAutoBusy = true;
@@ -20817,16 +20860,17 @@ async function gapAuto() {
     const now = Date.now(), cur = ls.get('walkNow', null), ids = new Set(cur ? [cur] : []);
     for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (!k || !k.startsWith('track:')) continue; const t = k.slice(6); if (ids.has(t)) continue;
       try { const tr = ls.get(k, []); if (tr.length && now - tr[tr.length - 1][2] < 10 * 864e5) ids.add(t); } catch {} }   // 판 -407: 3일 → 10일(5일 여행 첫날도, 사진 넣기 photoLive와 같게)
-    const tried = ls.get('gapTried', {}); let n = 0, np = 0;
+    const tried = ls.get('gapTried', {}); let n = 0, np = 0, nf = 0;
     for (const t of ids) {
       if (ls.get('gapAutoOff:' + t, false) || isGone(t)) continue;
+      try { nf += await fillRefit(t); } catch {}
       try { np += await photoPtsFill(t); } catch {}
       const tr = trackLoad(t), gs = trackGaps(tr).filter(i => !(tried[t] || []).includes(tr[i - 1][2])); if (!gs.length) continue;
       tried[t] = (tried[t] || []).concat(gs.map(i => tr[i - 1][2])).slice(-60); ls.set('gapTried', tried);
       try { const r = await gapFill(t); n += r.n || 0; } catch {}
     }
     for (const t of ids) if (!isGone(t)) try { await photoReplace(t); } catch {}   // 판 -407: 길이 채워졌으면 짐작한 사진 자리도 새 길 위로
-    if (n || np) { toast([n ? `끊긴 길 ${n}곳을 채웠어요` : '', np ? `사진 찍은 곳 ${np}곳을 길에 넣었어요` : ''].filter(Boolean).join(' · ')); dispatchEvent(new Event('track-changed')); }
+    if (n || np || nf) { toast([n ? `끊긴 길 ${n}곳을 채웠어요` : '', nf ? `사진과 안 맞던 길 ${nf}곳을 사진대로 다시 그렸어요` : '', np ? `사진 찍은 곳 ${np}곳을 길에 넣었어요` : ''].filter(Boolean).join(' · ')); dispatchEvent(new Event('track-changed')); }
   } finally { gapAutoBusy = false; }
 }
 // 판 -403 (사용자 장가계 다녀와서 '사진 안 보여' — 여행 5일 동안 기록에 사진이 한 장도 없었음): 그 시간 사진 넣기(galleryOffer)가 '끝내기' 때만 돌아서
@@ -23012,6 +23056,7 @@ async function viewTripStory(x) {
   const mvAp = L => tsMoveApply(L, ls.get('tsMv:' + aid, null));   // 판 -586 사람이 옮긴 사진 자리
   let D = dayNums(mvAp(mkD()));
   if (!GV && ids.length) setTimeout(() => phDedupe(a.days || ids), 700);   // 판 -430 겹친 같은 사진 정리
+  if (!GV && ids.length && !LAB_QUIET && navigator.onLine && window.mdNativePhotos) setTimeout(async () => { if (gapAutoBusy) return; gapAutoBusy = true; let n = 0; for (const t of (a.days || ids)) { const k = 'rfSeen:' + t; if (sessionStorage.getItem(k)) continue; try { sessionStorage.setItem(k, 1); } catch {} try { n += await fillRefit(t); } catch {} } gapAutoBusy = false; if (n) toast(`사진과 안 맞던 길 ${n}곳을 사진대로 다시 그렸어요 · 다시 열면 보여요`); }, 2500);   // 판 -607 지난 여행도(gapAuto는 10일 안만), 보고 있는 화면은 안 바꿈
   const live = ls.get('walkNow', null), isLive = ids.includes(live);
   const DOW = '일월화수목금토', hm = (ts, tz) => { const d = tzAt(ts, tz), h = d.getHours(); return `${h < 12 ? '오전' : '오후'} ${h % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}`; };
   // 판 -586 사진 크게 보기 ⋯ '다른 곳으로 옮기기': 앞 곳 · 뒤 곳 · 여기부터 새 곳 · 걸으며 찍은 사진 · 처음대로 — 고르면 바로 옮기고 아래 '되돌리기'
