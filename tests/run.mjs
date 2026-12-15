@@ -4969,7 +4969,7 @@ await test('경로 보기 · 비행기 안에서 찍은 곳에선 내려앉지 �
     for (let i = 0; i < 60; i++) tr.push([37.4602 + i * 0.0002, 126.4407 + i * 0.0002, t0 + i * 60e3]);
     for (let i = 0; i < 200; i++) tr.push([34.4320 + i * 0.002, 135.2304 + i * 0.0015, t0 + (180 + i) * 60e3]);
     set('track:fa1', tr); set('walkAlbum:fa1', 'album_fa'); set('walkMode:fa1', 'travel'); set('trackName:fa1', '오사카 1일차');
-    set('walkSpots:fa1', [{ k: 'star', n: '비행 중', lat: 35.9, lng: 130.9, ts: t0 + 110 * 60e3, te: t0 + 114 * 60e3 }]);
+    set('walkSpots:fa1', [{ k: 'star', n: '비행 중', lat: 35.9, lng: 130.9, ts: t0 + 110 * 60e3, te: t0 + 114 * 60e3 }, { k: 'star', n: '창밖 구름', lat: 35.8, lng: 131.2, ts: t0 + 117 * 60e3, te: t0 + 118 * 60e3 }]);
     set('albums', [{ id: 'album_fa', name: '오사카', days: ['fa1'], last: Date.now() - 864e5 }]);
     const cv = document.createElement('canvas'); cv.width = 64; cv.height = 48;
     const add = async (ts, la, ln, c) => { const x = cv.getContext('2d'); x.fillStyle = c; x.fillRect(0, 0, 64, 48); const b = await new Promise(z => cv.toBlob(z, 'image/jpeg', .9)); const f = new File([b], 'p.jpg', { type: 'image/jpeg', lastModified: ts }); f.mdLL = [la, ln]; await __T.photoAddFiles(['fa1'], [f]); };
@@ -4980,10 +4980,14 @@ await test('경로 보기 · 비행기 안에서 찍은 곳에선 내려앉지 �
     document.querySelectorAll('.ts-seg button')[1].click(); await w(1200); const C = () => [...document.querySelectorAll('.rv-c')]; o.n = C().length; o.names = C().map(c => c.textContent.slice(0, 12));
     const mid = C().findIndex(c => c.textContent.includes('비행 중')); o.mid = mid; if (mid < 1) return o;
     C()[mid].click(); await w(5600); o.hover = lift(); o.z = window.__tsMap.getZoom();
-    C()[mid + 1].click(); await w(700); o.startUp = lift(); await w(5200); o.landed = lift(); return o; });
+    C()[mid + 1].click(); await w(700); o.chain0 = lift(); await w(5000); o.chain = lift();   /* 점검자: 하늘 위 곳이 둘 이어져도(30km) 내려앉지 않음 */
+    C()[mid + 2].click(); await w(700); o.startUp = lift(); await w(5200); o.landed = lift();
+    C()[mid].click(); await w(900); o.backHover = lift(); return o; });
   ok(r.mid >= 1, '비행 중 곳 카드가 있어요: ' + JSON.stringify(r));
   ok(r.hover !== null && r.hover < -25 && r.z < 9.5, '비행기 안 곳에 닿아도 비행기는 하늘에 떠 있고 지도는 하늘길 전체 그대로: ' + JSON.stringify(r));
+  ok(r.chain0 !== null && r.chain0 < -25 && r.chain !== null && r.chain < -25, '비행기 안 곳이 둘 이어져도 그 사이는 하늘에 떠 있어요: ' + JSON.stringify(r));
   ok(r.startUp !== null && r.startUp < -20 && (r.landed === null || r.landed > -5), '다음 곳으로는 떠 있는 채로 출발해 내려앉아요: ' + JSON.stringify(r));
+  ok(r.backHover !== null && r.backHover < -25, '뒤로 넘겨 비행기 안 곳에 와도 비행기가 떠 있어요: ' + JSON.stringify(r));
   noErr(page, '비행 중 곳');
 });
 
