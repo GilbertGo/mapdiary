@@ -1779,7 +1779,10 @@ await (async () => {
     const ok = await new Promise(res => { try { const t = db.transaction('kv', 'readwrite'), st = t.objectStore('kv'); mv.forEach((k, i) => { if (vals[i] != null && !BIG.has(k)) st.put(vals[i], k); }); t.oncomplete = () => res(true); t.onerror = t.onabort = () => res(false); } catch { res(false); } });
     if (ok) mv.forEach((k, i) => { if (!BIG.has(k) && vals[i] != null) BIG.set(k, vals[i]); try { o.del.call(localStorage, k); } catch {} }); }
   let extra = null; const ex = () => extra || (extra = [...BIG.keys()]);
-  const put = (k, v) => { try { const t = db.transaction('kv', 'readwrite'); v == null ? t.objectStore('kv').delete(k) : t.objectStore('kv').put(v, k); t.onerror = t.onabort = () => { if (v != null && BIG.get(k) === v) { try { o.set.call(localStorage, k, v); BIG.delete(k); extra = null; } catch {} } }; } catch {} };
+  // 판 -616: 쓰자마자 화면을 다시 불러오면(합치기·되돌리기·시각 고치기 뒤 location.reload) 쓰던 것이 버려져 길만 예전대로였음 → 바로 마무리(commit)하고, 기다릴 곳은 window.bigIdle()
+  let pend = 0, waits = []; const dec = () => { if (!--pend) { const w = waits; waits = []; w.forEach(f => f()); } };
+  window.bigIdle = () => new Promise(res => { if (!pend) return res(); waits.push(res); setTimeout(res, 8000); });
+  const put = (k, v) => { try { const t = db.transaction('kv', 'readwrite'); v == null ? t.objectStore('kv').delete(k) : t.objectStore('kv').put(v, k); pend++; let d = 0; const fin = () => { if (!d) { d = 1; dec(); } }; t.addEventListener('complete', fin); t.addEventListener('abort', fin); try { t.commit && t.commit(); } catch {} t.onerror = t.onabort = () => { if (v != null && BIG.get(k) === v) { try { o.set.call(localStorage, k, v); BIG.delete(k); extra = null; } catch {} } }; } catch {} };
   P.getItem = function (k) { if (this === localStorage && BIG_RX.test(k = String(k)) && BIG.has(k)) return BIG.get(k); return o.get.call(this, k); };
   P.setItem = function (k, v) { if (this === localStorage && BIG_RX.test(k = String(k))) { v = String(v); if (!BIG.has(k)) extra = null; BIG.set(k, v); put(k, v); try { o.del.call(this, k); } catch {} return; } return o.set.call(this, k, v); };
   P.removeItem = function (k) { if (this === localStorage && BIG_RX.test(k = String(k)) && BIG.has(k)) { BIG.delete(k); extra = null; put(k, null); } return o.del.call(this, k); };
@@ -2418,6 +2421,8 @@ async function tsFixFind(days) {
   for (const d of days) for (const p of await photoList(d).catch(() => [])) all.push(p);
   let g = []; if (rg && window.mdNativePhotos && window.mdNativePhotos.range) try { g = (await galBetween(rg[0], rg[1])).filter(x => x.ots && Math.abs(x.ts - x.ots) > 10 * 60000); } catch {}
   for (const p of all) { if (p.v || p.ots) continue; const x = g.find(x => Math.abs(x.ots - p.ts) < 3000); if (x) out.push({ p, ts: x.ts, tq: x.tq }); }
+  // 판 -616 길과 맞대 보니 정확히 몇 시간 어긋난 사진(판 -430 전에 넣은 외국 사진)
+  const SL = slipFind(all, trackLoad); if (SL) for (const [p, ts] of SL.m) { if (out.some(o => o.p.id === p.id)) continue; const C = SL.cut[p.t] || [], i = C.findIndex(c => p.ts > c[0] - 2000 && p.ts <= c[1] + 2000); out.push({ p, ts, tq: 'slip', slip: SL.k, cut: i >= 0 ? C[i] : undefined }); }
   // 판 -485 사진첩에서 못 알아봐도(예전 앱·시각이 지워진 사진) 받은 때 시각으로 다녀온 곳에 다시 놓인 사진
   for (const r of recvSus(all, c => trackLoad((all.find(q => q === c) || c).t))) if (!out.some(o => o.p.id === r.x.id)) out.push({ p: r.x, ts: r.ts, tq: 'near', cut: r.cut });
   return out;
@@ -2427,15 +2432,20 @@ async function tsFixLine(t, mount) {
   const own = joinOwn(t), A = albumGet(own), days = phPickDays(A ? A.days || [] : [t]);
   let L = []; try { L = await tsFixFind(days); } catch {} if (!L.length || !mount.isConnected) return;
   const key = own + '|' + L.map(x => x.p.id).sort().join(',').slice(0, 300); if ((ls.get('tsFixNo', []) || []).includes(key)) return;
+  const SLP = L.find(x => x.slip);   // 판 -616
   const row = el('div', { class: 'js-line' },
-    el('span', { text: `받은 사진 ${L.length}장이 받은 시각에 놓여 있어요 · 찍은 차례로 옮길까요?${L.some(x => x.cut) ? ' (화면엔 벌써 찍은 자리로 보여요)' : ''}` }),
-    el('button', { type: 'button', class: 'a', text: '옮기기', onclick: async e => { e.target.disabled = true; const done = [];
-      for (const x of L) { try { if (await photoPut({ ...x.p, ts: x.ts, ots: x.p.ts, tq: x.tq || 'near' }) !== false) done.push([x.p.id, x.p.t, x.p.ts]); } catch {} }
+    el('span', { text: SLP ? `사진 ${L.filter(x => x.slip).length}장의 시각이 실제와 ${slipTxt(SLP.slip)} 달라요 · 이 화면엔 맞게 보여요` : `받은 사진 ${L.length}장이 받은 시각에 놓여 있어요 · 찍은 차례로 옮길까요?${L.some(x => x.cut) ? ' (화면엔 벌써 찍은 자리로 보여요)' : ''}` }),
+    el('button', { type: 'button', class: 'a', text: SLP ? '사진 시각도 고치기' : '옮기기', onclick: async e => { e.target.disabled = true; const done = [];
+      for (const x of L) { try { if (await photoPut(x.slip ? { ...x.p, ts: x.ts, tq: 'slip' } : { ...x.p, ts: x.ts, ots: x.p.ts, tq: x.tq || 'near' }) !== false) done.push([x.p.id, x.p.t, x.p.ts]); } catch {} }
       const cut = {};   // 판 -485 받은 사진을 따라 사진으로 그린 길이 그 자리로 되돌아간 조각도 빼요(되돌리기에 남김)
       if (done.length) for (const x of L) if (x.cut && done.some(d => d[0] === x.p.id)) { const tr = trackLoad(x.p.t), keep = recvTrim(tr, [x.cut]); if (keep.length >= 2 && keep.length < tr.length) { const gone = tr.filter(p => !keep.includes(p)); if (ls.set('track:' + x.p.t, keep)) (cut[x.p.t] = cut[x.p.t] || []).push(...gone); } }
       if (!done.length) { e.target.disabled = false; return failSheet('사진 차례를 옮기지 못했어요', '휴대폰 저장 공간이 모자라거나 사진을 저장하지 못했어요', ['잠시 뒤 다시 눌러 주세요', '그래도 안 되면 알려 주세요(오류 기록은 저절로 보내요)']); }
-      ls.set('tsFixUndo', { own, L: done, cut, at: Date.now() }); try { window.mpdErr && window.mpdErr(`받은 사진 차례: ${done.length}장`); } catch {} try { syncPush(); } catch {}
-      dispatchEvent(new Event('photo-changed')); toastLater(`받은 사진 ${done.length}장을 찍은 차례로 옮겼어요${done.length < L.length ? ` · ${L.length - done.length}장은 저장이 안 돼 그대로예요` : ''} · 되돌리기: ⋯ → 사진 차례 되돌리기`); location.reload(); } }),
+      const spU = [];   // 판 -616 사진에서 남긴 이름표도 같은 만큼
+      { const ok = new Set(done.map(d => d[0])); for (const d of new Set(L.filter(x => x.slip && ok.has(x.p.id)).map(x => x.p.t))) { const ps = await photoList(d).catch(() => []), l0 = ls.get('walkSpots:' + d, []) || [];
+          const l1 = slipSpots(l0, L.filter(x => x.slip && x.p.t === d && ok.has(x.p.id)).map(x => ({ old: +x.p.ts, ts: x.ts, lat: x.p.lat, lng: x.p.lng })), ps.filter(p => !ok.has(p.id)));
+          const ch = l1.filter(s => s && s._s0 != null).map(s => [d, s._s0, s.ts, s.n]); if (ch.length && ls.set('walkSpots:' + d, l1.map(s => { if (!s || s._s0 == null) return s; const q = { ...s }; delete q._s0; return q; }))) spU.push(...ch); } }
+      ls.set('tsFixUndo', { own, L: done, cut, sp: spU, at: Date.now() }); try { window.mpdErr && window.mpdErr(`받은 사진 차례: ${done.length}장`); } catch {} try { syncPush(); } catch {}
+      dispatchEvent(new Event('photo-changed')); toastLater(`${SLP ? `사진 ${done.length}장의 시각을 바로잡았어요` : `받은 사진 ${done.length}장을 찍은 차례로 옮겼어요`}${done.length < L.length ? ` · ${L.length - done.length}장은 저장이 안 돼 그대로예요` : ''} · 되돌리기: ⋯ → 사진 차례 되돌리기`); if (window.bigIdle) await window.bigIdle(); location.reload(); } }),
     el('button', { type: 'button', class: 'x', 'aria-label': '이 안내 숨기기', text: '✕', onclick: () => { ls.set('tsFixNo', [...(ls.get('tsFixNo', []) || []), key].slice(-200)); row.remove(); } }));
   mount.after(row);
 }
@@ -2443,7 +2453,10 @@ async function tsFixUndo() {
   const U = ls.get('tsFixUndo', null); if (!U) return null;
   for (const [id, rec, ts] of U.L) { try { const p = (await photoList(rec)).find(q => q.id === id); if (p) { const q = { ...p, ts }; delete q.ots; delete q.tq; await photoPut(q); } } catch {} }
   for (const [id, pts] of Object.entries(U.cut || {})) { const tr = trackLoad(id).concat(pts).sort((a, b) => a[2] - b[2]); ls.set('track:' + id, tr); }   // 판 -485 뺀 길도 제자리
-  ls.set('tsFixUndo', null); try { syncPush(); } catch {} dispatchEvent(new Event('photo-changed')); return U.own;
+  // 점검 1: 되돌린 사진은 사진첩 시각과 다시 어긋나니 '사진첩에서 본 사진' 표시를 지워요(안 지우면 사진첩 맞추기가 '지운 사진'으로 보고 빼 버림)
+  { const id = new Set(U.L.map(x => String(x[0]))); for (const k of new Set([U.own, ...U.L.map(x => x[1])])) { const g = await trGet('gsSeen:' + k); if (!g) continue; let c = 0; for (const i of Object.keys(g)) if (id.has(i)) { delete g[i]; c++; } if (c) await trSet('gsSeen:' + k, g); } }
+  for (const [d, t0, t1, n] of U.sp || []) { const l = ls.get('walkSpots:' + d, []) || [], s = l.find(q => q && q.un && +q.ts === t1 && q.n === n); if (s) { if (s.te) s.te = +s.te + (t0 - t1); s.ts = t0; ls.set('walkSpots:' + d, l); } }   // 판 -616
+  ls.set('tsFixUndo', null); try { syncPush(); } catch {} dispatchEvent(new Event('photo-changed')); if (window.bigIdle) await window.bigIdle(); return U.own;
 }
 function jsSugs() { const no = new Set(ls.get('jsNo', []) || []); return jsAll().filter(x => !no.has(x.k)); }
 function jsCard() {
@@ -2678,18 +2691,39 @@ const isVid = r => !!(r && r.v);
 async function photoImgs(t) { return (await photoList(t)).filter(r => !r.v); }
 const VID_MAX = 300 * 1024 * 1024;   // 이보다 큰 동영상은 안 넣어요(휴대폰 저장 공간)
 // 동영상 첫 장면(0.5초쯤)을 그림으로: 목록·지도 동그라미에 써요. 못 읽으면 ▶ 그림
-function videoPoster(file, max) {
+// 판 -616 (사용자 장가계 캡처 — 동영상 다섯 개가 까만 네모 ▶): 브라우저가 9초 안에 못 풀면 ▶ 그림이 그대로 저장됐음 → 휴대폰이 뽑아 주는 첫 장면(galSmall)으로 한 번 더
+async function videoPoster(file, max, wait) {
+  const r = await videoPoster0(file, max, wait); if (!r.blank || !file || !file.mdUri) return r;
+  const u = await galPoster(file.mdUri, max); return u ? { url: u, dur: r.dur } : r;
+}
+async function galPoster(uri, max) { try { const b = await galSmall(uri, max); if (!b || !/^image\//.test(b.type || '') || b.size > 5e6) return ''; const c = await shrinkImage(b, max, 'url', .72); return /^data:image\//.test(c || '') ? c : ''; } catch { return ''; } }
+// 못 뽑아 ▶ 그림으로 남은 첫 장면인가(짙은 남색 바탕 + 가운데 흰 세모)
+async function vidBlank(th) { if (!th || typeof th !== 'string' || th.length > 5000 || !/^data:image/.test(th)) return false;
+  try { const im = new Image(); im.src = th; await im.decode(); if (im.naturalWidth !== im.naturalHeight) return false; const c = document.createElement('canvas'); c.width = c.height = 20; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0, 20, 20);
+    const at = (x, y) => g.getImageData(x, y, 1, 1).data, nv = d => Math.abs(d[0] - 28) < 14 && Math.abs(d[1] - 43) < 14 && Math.abs(d[2] - 58) < 14, w = at(10, 10); return nv(at(1, 1)) && nv(at(18, 2)) && nv(at(2, 18)) && nv(at(18, 18)) && w[0] > 220 && w[2] > 220; } catch { return false; } }
+// 이미 그렇게 남은 동영상은 그 여행을 열 때 이 휴대폰에 있는 동영상에서 첫 장면만 다시 뽑아요(동영상·시각·자리는 그대로, 한 번 켠 동안 한 번)
+async function vidPosterFix(list) {
+  if (GV || vidPosterFix.busy) return 0; vidPosterFix.busy = true; let n = 0; const S = vidPosterFix.seen || (vidPosterFix.seen = new Set());
+  try { for (const p of list || []) { if (!isVid(p) || S.has(p.id) || !(p.blob || window.mdNativePhotos) || !(await vidBlank(p.thumb))) continue;
+      let u = ''; if (window.mdNativePhotos) try { const t = +p.ots || +p._ts0 || +p.ts, r = await galRange(t - 3000, t + 3000), x = (r.items || []).find(x => x && x.v && x.uri && Math.abs(x.ts - t) < 3000 && vdDurOk(p, x)); if (x) u = await galPoster(x.uri, 320); } catch {}
+      if (!u && p.blob) { const r = await videoPoster0(p.blob, 320, 25000); if (!r.blank) u = r.url; }
+      S.add(p.id); if (!u) continue; const now = await phGet(p.id); if (!now) continue;   // 화면 사본이 아니라 저장된 것을 다시 읽어 그 칸만
+      try { if (await photoPut({ ...now, thumb: u }) !== false) n++; } catch {} } } finally { vidPosterFix.busy = false; }
+  if (n) dispatchEvent(new Event('photo-changed')); return n;
+}
+const VID_DARK = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4 3"><rect width="4" height="3" fill="#2B3440"/></svg>');   // 첫 장면이 없을 때 여행 화면 바탕(▶는 화면이 하나만 그림)
+function videoPoster0(file, max, wait) {
   return new Promise(res => {
     const v = document.createElement('video'), u = URL.createObjectURL(file); let done = false;
-    const fin = (url, dur) => { if (done) return; done = true; URL.revokeObjectURL(u); v.removeAttribute('src'); v.load(); res({ url, dur }); };
+    const fin = (url, dur, bl) => { if (done) return; done = true; URL.revokeObjectURL(u); v.removeAttribute('src'); v.load(); res(bl ? { url, dur, blank: 1 } : { url, dur }); };
     const blank = () => { const c = document.createElement('canvas'); c.width = c.height = max; const g = c.getContext('2d'); g.fillStyle = '#1C2B3A'; g.fillRect(0, 0, max, max);
       g.fillStyle = '#fff'; g.beginPath(); g.moveTo(max * .4, max * .3); g.lineTo(max * .72, max * .5); g.lineTo(max * .4, max * .7); g.closePath(); g.fill(); return c.toDataURL('image/jpeg', .7); };
     v.muted = true; v.playsInline = true; v.preload = 'auto';
-    v.onloadeddata = () => { try { v.currentTime = Math.min(0.5, (v.duration || 1) / 2); } catch { fin(blank(), v.duration); } };
+    v.onloadeddata = () => { try { v.currentTime = Math.min(0.5, (v.duration || 1) / 2); } catch { fin(blank(), v.duration, 1); } };
     v.onseeked = () => { try { const s = Math.min(1, max / Math.max(v.videoWidth, v.videoHeight)), c = document.createElement('canvas');
       c.width = Math.max(1, Math.round(v.videoWidth * s)); c.height = Math.max(1, Math.round(v.videoHeight * s)); c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
-      fin(c.toDataURL('image/jpeg', .72), v.duration); } catch { fin(blank(), v.duration); } };
-    v.onerror = () => fin(blank(), 0); setTimeout(() => fin(blank(), v.duration || 0), 9000);
+      fin(c.toDataURL('image/jpeg', .72), v.duration); } catch { fin(blank(), v.duration, 1); } };
+    v.onerror = () => fin(blank(), 0, 1); setTimeout(() => fin(blank(), v.duration || 0, 1), wait || 9000);
     v.src = u;
   });
 }
@@ -2705,6 +2739,8 @@ function phGoneAdd(ids, more) {
 }
 async function photoPut(rec) {
   if (rec && phIsGone(rec.id)) return;   // 지운 사진은 어디서 와도 다시 안 넣어요
+  // 판 -616 점검 2: 화면에서만 바로잡은 사본(시각 _tsS·기록 _tsT)에 메모·자리를 고쳐 저장해도 시각과 기록은 저장된 것 그대로
+  if (rec && (rec._tsS != null || rec._tsT != null || rec._ts0 != null || rec._tqv)) { const q = Object.assign({}, rec); if (q._tsS != null) q.ts = q._tsS; if (q._tsT != null) q.t = q._tsT; delete q._tsS; delete q._tsT; delete q._ts0; delete q._tqv; rec = q; }
   const db = await photoDb();
   return new Promise((res, rej) => { const tx = db.transaction('photos', 'readwrite'); tx.objectStore('photos').put(rec); tx.oncomplete = res; tx.onerror = () => rej(tx.error); });
 }
@@ -2753,7 +2789,7 @@ async function galRange(a, b, bucket) {
 function galThumb(img, x, max) { if (!x.v) { img.src = window.Capacitor && Capacitor.convertFileSrc ? Capacitor.convertFileSrc(x.uri) : x.uri; return img; }
   galSmall(x.uri, max || 320).then(b => { if (b && /^image\//.test(b.type || 'image/')) img.src = URL.createObjectURL(b); }).catch(() => {}); return img; }
 async function galFile(x) { if (x.v) { const b = await window.mdNativePhotos.blob(x.uri), t = x.type || b.type || 'video/mp4';   // 판 -487 동영상은 원본
-    const f = new File([b], String(x.name || 'video.mp4'), { type: /^video\//.test(t) ? t : 'video/mp4', lastModified: x.ts }); f.mdTs = x.ts; if (x.ots && Math.abs(x.ots - x.ts) > 2000) f.mdOts = x.ots; if (x.tq) f.mdTq = String(x.tq); if (x.nt) f.mdNt = 1; if (x.lat != null) f.mdLL = [x.lat, x.lng]; if (+x.dur > 0) f.mdDur = +x.dur; return f; }   // 판 -602 점검자: 사진첩이 준 길이(ms)도
+    const f = new File([b], String(x.name || 'video.mp4'), { type: /^video\//.test(t) ? t : 'video/mp4', lastModified: x.ts }); f.mdTs = x.ts; if (x.ots && Math.abs(x.ots - x.ts) > 2000) f.mdOts = x.ots; if (x.tq) f.mdTq = String(x.tq); if (x.nt) f.mdNt = 1; if (x.lat != null) f.mdLL = [x.lat, x.lng]; if (+x.dur > 0) f.mdDur = +x.dur; f.mdUri = x.uri; return f; }   // 판 -602 점검자: 사진첩이 준 길이(ms)도
   const b = await galSmall(x.uri), sm = b.type === 'image/jpeg' && window.mdNativePhotos.small;
   const f = new File([b], String(x.name || 'photo.jpg').replace(sm ? /\.(hei[cf]|png|webp)$/i : /$^/, '.jpg'), { type: b.type || x.type || 'image/jpeg', lastModified: x.ts }); f.mdTs = x.ts; if (x.ots && Math.abs(x.ots - x.ts) > 2000) f.mdOts = x.ots; if (x.tq) f.mdTq = String(x.tq); if (x.nt) f.mdNt = 1; if (x.lat != null) f.mdLL = [x.lat, x.lng]; return f; }
 // 판 -444 📌 사진 줄 (사용자 '사진129의 가운데 사진이 자동선택되게해. 손가락으로 한 번 누르면 그 사진이 가운데 오도록 움직이고' · '사진순서 바꾸라는 얘기 아니야'):
@@ -2801,6 +2837,70 @@ function exifUtc(d) { const m = /^(\d{4}):(\d\d):(\d\d)[ T](\d\d):(\d\d):(\d\d)/
 //   직접 찍은 사진은 1000분의 1초까지)라 공항 뒤 '해변'이 생겼음. 사진 속 시각을 못 읽는 경우(예전 앱·시각이 지워진 사진)도 알아보게:
 //   초가 딱 떨어지고 + 같은 자리(300m)에 먼저 직접 찍은 사진이 있고 + 그 사이 1.5km 넘게 다른 곳에 다녀왔고 + 그때 그 자리에 직접 찍은 사진·실제 GPS가 없으면
 //   받은 사진으로 보고 그 자리 마지막 직접 찍은 사진 바로 뒤로. gal: 사진첩 목록(galTime) — ots 칸을 안 봄
+// 판 -616 (사용자 장가계 3일차 캡처 '뒤죽박죽' — 점심 사진이 절벽 동영상 사이에, 같은 식당이 2분 차이 두 카드): 판 -430 전에 넣은 외국 사진은 찍은 곳 시차를 안 보고
+//   휴대폰 시간대로 읽어서 정확히 1시간 어긋난 채 남아 있었음(동영상·GPS 길은 맞음. 실제 장가계: 제 시각 자리에 길이 없고 1시간 뒤엔 길이 사진 자리 1~10m)
+//   → 사진의 진짜 위치를 실제 GPS 길(고도 있는 점)과 맞대 보고, 30분 단위로 밀었을 때 뚜렷이 맞으면(8장·3곳 넘게, 맞댄 사진 80% 넘게, 제 시각이 맞는 사진의 5배 넘게) 그 지역(300km) 사진만 밀어요.
+//   제 시각에 이미 길 위에 있는 사진(새로 넣은 것)은 그대로. 돌려줌: { k(ms), m: Map(사진 → 새 시각), cut: { 기록: [[a, b]] } — 틀린 시각 사진을 따라 앱이 채운 길 조각 } 또는 null. 자료는 안 바꿈
+// 점검 6·9: 나라가 섞인 여행은 지역(300km)마다 따로 보고, 민 만큼이 집(휴대폰) 시간대와 그곳 시간대의 차이와 맞을 때만(중국·일본·베트남·우리나라는 딱, 그 밖은 경도로 2시간 안) — 일행 사진·시계가 틀린 사진을 시차로 잘못 보지 않게
+function slipHome(ids) { const o = z => { try { const d = new Date(1.79e12), f = t => new Date(d.toLocaleString('en-US', t ? { timeZone: t } : {})).getTime(); return (f(z) - f('UTC')) / 3600e3; } catch { return null; } };
+  return [...new Set([devTz(), 'Asia/Seoul', ...ids.map(t => ls.get('walkTz:' + t, null))].filter(Boolean).map(o).filter(x => x != null))]; }
+function slipOkK(k, la, ln, home) { const kd = famKr(la, ln) ? 9 : ({ cn: 8, jp: 9, vn: 7 })[hzKind(la, ln)], h = k / 3600e3; return home.some(o => kd != null ? Math.abs(h - (o - kd)) < 0.01 : Math.abs(h - (o - ln / 15)) <= 2); }
+function slipFind(L, trOf) {
+  const R = [], ok = p => p && Number.isFinite(p.lat) && Number.isFinite(p.lng);
+  for (const p of (L || [])) { if (!ok(p)) continue; const g = R.find(g => dist(g[0].lat, g[0].lng, p.lat, p.lng) < 300000); g ? g.push(p) : R.push([p]); }
+  let out = null; const TR = {}, home = slipHome([...new Set((L || []).map(p => p && p.t).filter(Boolean))]);
+  for (const g of R) { const r = slipFind1(g, t => TR[t] || (TR[t] = trOf(t) || []), home); if (!r) continue;
+    if (!out) out = { k: r.k, n: r.m.size, m: new Map(), cut: {} }; if (r.m.size > out.n) { out.k = r.k; out.n = r.m.size; }
+    r.m.forEach((v, p) => out.m.set(p, v)); for (const t in r.cut) out.cut[t] = (out.cut[t] || []).concat(r.cut[t]); }
+  return out;
+}
+// 화면에서만 바로잡은 사본: _ts0 = 밀기 전 시각, _tsS = 저장된 시각(사본이 photoPut으로 가도 문지기가 저장된 시각으로 되돌림)
+function slipApply(L, SL) { return SL ? L.map(p => SL.m.has(p) ? Object.assign({}, p, { ts: SL.m.get(p), _ts0: +p.ts, _tsS: p.ts, _tqv: 'slip' }) : p) : L; }
+// 하루 기록 화면: 여러 날 여행의 하루면 여행 전체로 맞대 봐요
+async function slipView(t) { const L = await photoList(t); try { const own = joinOwn(t), all = own !== t ? await photoList(own) : L, SL = slipFind(all, trackLoad); if (!SL) return L; const m = new Map([...SL.m].map(([p, ts]) => [p.id, ts]));
+    if (!L.some(p => m.has(p.id))) return L; return phOrdered(t, L.map(p => m.has(p.id) ? Object.assign({}, p, { ts: m.get(p.id), _ts0: +p.ts, _tsS: p.ts, _tqv: 'slip' }) : p).sort((a, b) => a.ts - b.ts)); } catch { return L; } }
+function slipFind1(L, trOf, home) {
+  const ids = [...new Set((L || []).map(p => p && p.t).filter(Boolean))], TR = {}, G = [];
+  for (const t of ids) { TR[t] = trOf(t) || []; for (const q of TR[t]) if (Number.isFinite(q[3]) && q[6] !== 1) G.push(q); }
+  const P = (L || []).filter(p => p && !p.v && Number.isFinite(p.lat) && Number.isFinite(p.lng) && !p.gs && !p.mv && !p.ots && !p.tq && !p.rcv && !p.nt && !p.cam && Number.isFinite(+p.ts));
+  if (P.length < 8 || G.length < 50) return null; G.sort((a, b) => a[2] - b[2]);
+  // 그 시각 길에서 얼마나 떨어졌나(m): 앞뒤 10분 안 점, 서 있어서 점이 없으면 앞뒤 점이 같은 자리(150m)일 때. 길이 없으면 null
+  const off = (p, x) => { let lo = 0, hi = G.length; while (lo < hi) { const m = (lo + hi) >> 1; if (G[m][2] < x) lo = m + 1; else hi = m; }
+    const a = G[lo - 1], b = G[lo], still = a && b && b[2] - a[2] < 3 * 3600e3 && dist(a[0], a[1], b[0], b[1]) < 150; let r = null;
+    for (const q of [a, b]) if (q && (still || Math.abs(q[2] - x) < 10 * 60000)) { const d = dist(q[0], q[1], p.lat, p.lng); if (r == null || d < r) r = d; } return r; };
+  const D0 = new Map(P.map(p => [p, off(p, +p.ts)])); let best = null;
+  if (P.filter(p => { const d = D0.get(p); return d == null || d > 500; }).length < 8) return null;   // 대부분 제자리면 더 볼 것 없음
+  for (let h = -28; h <= 28; h++) { if (!h) continue; const k = h * 30 * 60000; let win = [], lose = 0, seen = 0, hit = 0;
+    for (const p of P) { const d0 = D0.get(p), d = off(p, +p.ts + k); if (d != null) { seen++; if (d < 200) hit++; }
+      if (d != null && d < 200 && d0 != null && d0 > 500) win.push(p); else if (d0 != null && d0 < 200 && (d == null || d > 500)) lose++; }
+    if (win.length < 8 || win.length < lose * 5 || hit < seen * 0.8 || (best && win.length <= best.win.length)) continue;
+    if (!slipOkK(k, win[0].lat, win[0].lng, home)) continue;
+    const pl = []; for (const p of win) if (!pl.some(q => dist(q.lat, q.lng, p.lat, p.lng) < 500)) pl.push(p); if (pl.length < 3) continue;
+    best = { k, win, pl }; }
+  if (!best) return null;
+  const k = best.k, vids = (L || []).filter(p => p && p.v && Number.isFinite(p.lat) && !p.gs), m = new Map();
+  // 점검 4: 길로 가릴 수 있는 사진은 길로(제 시각이 200m 안이면 거의 그대로, 벗어나 있으면 민 쪽이 더 가까울 때만), 길이 없어 못 가리는 사진은 시간이 가장 가까운(앞뒤 6시간) 가려진 사진들을 따라감
+  const J = [], un = [];
+  for (const p of P) { const d0 = D0.get(p), d = off(p, +p.ts + k), byV = x => vids.some(v => Math.abs(+v.ts - x) < 3 * 60000 && dist(v.lat, v.lng, p.lat, p.lng) < 100);
+    let y = null; if (d0 != null && d0 < 200) y = !(d == null || d > 3 * d0 + 60 || (byV(+p.ts) && !byV(+p.ts + k))); else if (d0 != null && d != null) y = d < d0; else if (d != null && d < 200) y = true; else if (d0 != null && d0 <= 500) y = false;
+    if (y == null) un.push(p); else { J.push([+p.ts, y]); if (y) m.set(p, +p.ts + k); } }
+  J.sort((a, b) => a[0] - b[0]);
+  for (const p of un) { let a = null, b = null; for (const j of J) { if (j[0] <= +p.ts) a = j; else { b = j; break; } } const N = [a, b].filter(j => j && Math.abs(j[0] - p.ts) < 6 * 3600e3); if (N.length && (N.every(j => j[1]) || (N.some(j => j[1]) && J.filter(j => j[1]).length > J.length * 0.8))) m.set(p, +p.ts + k); }
+  if (!m.size) return null;
+  const cut = {}, old = {}; for (const p of m.keys()) (old[p.t] = old[p.t] || []).push(+p.ts);
+  for (const t of Object.keys(old)) { const tr = TR[t]; for (let i = 0; i < tr.length; i++) { if (tr[i][6] !== 1) continue; let j = i; while (j + 1 < tr.length && tr[j + 1][6] === 1) j++;
+      if (tr.slice(i, j + 1).some(q => old[t].some(x => Math.abs(x - q[2]) < 2000))) (cut[t] = cut[t] || []).push([tr[i][2] - 1, tr[j][2]]); i = j; } }
+  return { k, m, cut };
+}
+// 사람이 사진에서 남긴 이름표(fr·ph)는 그 사진 시각으로 적혀 있어서 사진과 같이 밀어요. moved = [{ old, ts, lat, lng }], ps = 그날 사진(지금 보이는 시각). 밀린 이름표는 _s0에 예전 시각
+function slipSpots(list, moved, ps) {
+  if (!moved || !moved.length) return list;
+  return (list || []).map(s => { if (!s || !s.un || s.sz || !(s.fr || s.ph) || !Number.isFinite(+s.ts)) return s; const a = +s.ts - 60000, b = (+s.te || +s.ts) + 60000, nr = p => Number.isFinite(p.lat) && dist(p.lat, p.lng, +s.lat, +s.lng) < 500;
+    const M = moved.filter(p => p.old >= a && p.old <= b && nr(p)); if (!M.length) return s;
+    if ((ps || []).filter(p => p.ts >= a && p.ts <= b && nr(p)).length >= M.length) return s;   // 바로잡힌 시각으로 새로 남긴 이름
+    const k = M[0].ts - M[0].old; return Object.assign({}, s, { ts: +s.ts + k, ...(s.te ? { te: +s.te + k } : {}), _s0: +s.ts }); });
+}
+const slipTxt = k => { const h = Math.abs(k) / 3600e3, a = Math.floor(h); return (a ? a + '시간' : '') + (h > a ? (a ? ' ' : '') + '30분' : ''); };
 function recvSus(L, trOf, gal) {
   const P = L.filter(x => x && Number.isFinite(x.lat) && Number.isFinite(x.lng) && !x.gs && !x.v).sort((a, b) => a.ts - b.ts);
   const own = P.filter(x => x.ts % 1000 !== 0); if (own.length < 5 || own.length < P.length * 0.3) return [];
@@ -3273,12 +3373,12 @@ function photoWhere(r) {
 function recNameAt(id, x, g) {
   // 판 -589 (사용자 '장소 이름 남기기. 너무 어렵다 · 이름 남긴 후 변화가 없어'): 여행 결과 카드에서 바로 남기면(x.fr) 저절로 남은 머묾은 안 건드리고
   //   그 카드 사진 시각·자리로 이름표(fr) 하나만 — 카드 묶음(tsTidy)이 그 카드에 붙여요. 같은 카드에 다시 남기면 그 이름표만 바꿈
-  const L = ls.get('walkSpots:' + id, []), te = x.te || x.ts, gap = s => Math.max(0, s.ts - te, x.ts - (s.te || s.ts));
+  const L = ls.get('walkSpots:' + id, []), te = x.te || x.ts, gap = s => { const k = x.sl && s.un && !s.sz && (s.fr || s.ph) ? x.sl : 0; return Math.max(0, s.ts + k - te, x.ts - ((s.te || s.ts) + k)); };   // 판 -616 sl: 화면에서 바로잡은 만큼(예전 이름표는 밀어서 견줌)
   const old = x.fr ? L.find(s => s.fr && gap(s) === 0 && dist(+s.lat, +s.lng, x.lat, x.lng) < 300)
     : L.filter(s => s.k === 'stay' && Number.isFinite(+s.lat) && dist(+s.lat, +s.lng, x.lat, x.lng) < 150).filter(s => gap(s) < 3 * 3600e3).sort((a, b) => gap(a) - gap(b))[0];   // 점검자 2: 시간이 딱 안 맞아도 150m 안 가장 가까운 시각의 들른 곳
   const n0 = old ? { n: old.n, un: old.un, gid: old.gid } : null;
   if (old) { old.n = g.n; old.un = 1; if (g.gid) old.gid = g.gid; }
-  else L.push(Object.assign({ k: 'stay', n: g.n, un: 1, lat: +(+x.lat).toFixed(6), lng: +(+x.lng).toFixed(6), ts: x.ts, te }, g.gid ? { gid: g.gid } : {}, x.ph ? { ph: 1 } : {}, x.fr ? { fr: 1 } : {}));
+  else L.push(Object.assign({ k: 'stay', n: g.n, un: 1, lat: +(+x.lat).toFixed(6), lng: +(+x.lng).toFixed(6), ts: x.ts, te }, g.gid ? { gid: g.gid } : {}, x.ph ? { ph: 1 } : {}, x.fr ? { fr: 1 } : {}, x.sl ? { sz: 1 } : {}));   // sz: 바로잡힌 시각으로 남긴 이름이라 다시 안 밂
   if (!ls.set('walkSpots:' + id, L)) return false;   // 저장이 안 되면 ls.set이 '안 됐어요' 창
   const named = () => { try { dispatchEvent(new CustomEvent('rec-named', { detail: id })); } catch {} };   // 판 -589: 여행 결과가 곧바로 다시 그려 이름이 보여요(되돌릴 때도)
   named();
@@ -3294,7 +3394,7 @@ function recNameAt(id, x, g) {
   document.body.append(bar); toastT = setTimeout(() => bar.remove(), 7000);   // spots-changed는 안 보냄(기록 화면이 다시 불러와 되돌리기 줄이 사라짐)
   return true;
 }
-function photoRecName(r) { if (!r.t) return; planFindSheet(null, -1, null, null, '', { lat: +r.lat, lng: +r.lng, n: '사진 찍은 곳', pick: g => recNameAt(r.t, { lat: +r.lat, lng: +r.lng, ts: r.ts, ph: 1, fr: 1 }, g) }); }   // 판 -589: 여행 결과에선 그 사진이 든 카드 제목으로
+function photoRecName(r) { if (!r.t) return; planFindSheet(null, -1, null, null, '', { lat: +r.lat, lng: +r.lng, n: '사진 찍은 곳', pick: g => recNameAt(r.t, { lat: +r.lat, lng: +r.lng, ts: r.ts, ph: 1, fr: 1, sl: r._ts0 != null ? r.ts - r._ts0 : 0 }, g) }); }   // 판 -589: 여행 결과에선 그 사진이 든 카드 제목으로
 function photoPlanAdd(r) {   // 판 -557: 사진 찍은 곳 둘레 구글 가게 → 여행 계획(사진 기록의 계획 → 지금·앞으로 가는 계획)
   const at = { lat: +r.lat, lng: +r.lng, n: '사진 찍은 곳' };
   const open = p => { let k = -1; try { const s0 = planDate(p, 0); if (r.ts && s0) { const dd = tzAt(r.ts, r.t ? recTz(r.t) : null); dd.setHours(0, 0, 0, 0); k = Math.round((dd - s0) / 864e5); } } catch {}
@@ -3311,6 +3411,7 @@ function photoPlanAdd(r) {   // 판 -557: 사진 찍은 곳 둘레 구글 가게
 function phTimeHow(r) {
   if (!r || r.ts == null || r.ts === '' || !isFinite(+r.ts)) return '';
   const q = String(r._tqv || r.tq || '');
+  if (q === 'slip') return '사진 시각이 시차만큼 어긋나 있어 다닌 길에 맞춰 바로잡음';   // 판 -616
   if (q === 'near') return '받은 사진 같아 같은 자리 사진 바로 뒤로 짐작';
   if (q === 'route') return '사진 속 시각이 없어 다닌 길 사이로 짐작';
   if (q === 'rcv-scene') return '사진 속 시각이 없어 같은 장면 사진 옆으로 짐작';
@@ -5088,9 +5189,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.12.17-615-sumcover';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.12.17-616-slip';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "여행 요약에서 표지와 같은 장면이 날 카드에 또 나오지 않게 했어요 · 여행을 열면 한 장짜리 요약이 먼저 보여요. 하루짜리와 며칠짜리와 긴 여행에 맞게 좋은 사진을 골라요 · 사진 보기와 경로 보기는 큰 단추로 들어가고 뒤로 가면 요약으로 와요 · 날 카드를 누르면 그날 사진으로 바로 가요 · 포토북 단추를 여행 요약에 꺼내 놓았어요 · 안내 줄은 요약 맨 아래에 작게 보여요 · 비행 장면은 지금 사진과 비행기만 보이고 비행기가 사진을 안 가려요 · 경로 보기를 열 때 새 지도가 작게 남던 것을 고쳤어요 · 경로 보기 지도를 새로 그렸어요. 도시 여행은 밝은 그림 지도, 자전거와 걷기 여행은 위성 지도 · 겹친 사진은 옆으로 벌리고 찍은 자리와 선으로 이어요 · 앞으로 갈 길은 점선이에요 · 여행 결과 위성 지도에서 고속도로와 고가도로 선을 빼서 주황 선은 다닌 길만 보이고 가까이 봐도 영어 주소와 편의점 글자가 안 덮어요 · 동영상만 있는 곳도 지도 동그라미에 첫 장면이 보여요 · 앱을 다시 켰을 때 예전 판으로 돌아가던 것을 고쳤어요 · 사진첩에서 지워서 MPD에서도 뺀 사진·동영상을 맨 위 줄 '보기'로 그림으로 볼 수 있어요 · 다시 넣을 것만 골라 되살리거나 모두 되살릴 수 있어요";
+const UI_NOTES = "외국에서 찍은 사진이 시차만큼 어긋난 자리에 섞여 보이던 여행을 찍은 때와 자리에 맞게 보여요 · 남겨 둔 곳 이름도 사진을 따라가요 · 첫 장면이 안 보이던 동영상은 여행을 열면 다시 뽑아요 · 여행 요약에서 표지와 같은 장면이 날 카드에 또 나오지 않게 했어요 · 여행을 열면 한 장짜리 요약이 먼저 보여요. 하루짜리와 며칠짜리와 긴 여행에 맞게 좋은 사진을 골라요 · 사진 보기와 경로 보기는 큰 단추로 들어가고 뒤로 가면 요약으로 와요 · 날 카드를 누르면 그날 사진으로 바로 가요 · 포토북 단추를 여행 요약에 꺼내 놓았어요 · 안내 줄은 요약 맨 아래에 작게 보여요 · 비행 장면은 지금 사진과 비행기만 보이고 비행기가 사진을 안 가려요 · 경로 보기를 열 때 새 지도가 작게 남던 것을 고쳤어요 · 경로 보기 지도를 새로 그렸어요. 도시 여행은 밝은 그림 지도, 자전거와 걷기 여행은 위성 지도 · 겹친 사진은 옆으로 벌리고 찍은 자리와 선으로 이어요 · 앞으로 갈 길은 점선이에요 · 여행 결과 위성 지도에서 고속도로와 고가도로 선을 빼서 주황 선은 다닌 길만 보이고 가까이 봐도 영어 주소와 편의점 글자가 안 덮어요 · 동영상만 있는 곳도 지도 동그라미에 첫 장면이 보여요 · 앱을 다시 켰을 때 예전 판으로 돌아가던 것을 고쳤어요 · 사진첩에서 지워서 MPD에서도 뺀 사진·동영상을 맨 위 줄 '보기'로 그림으로 볼 수 있어요 · 다시 넣을 것만 골라 되살리거나 모두 되살릴 수 있어요";
 // 판 -531: 쓰는 사람에게 띄울 큰 변화 한 줄(새 기능·화면이 크게 바뀜일 때만). 비우면 새 판 창을 안 띄움 — 작은 고침·개발 이야기는 여기 쓰지 말 것
 const UI_BIG = '';
 window.MPD_VER = UI_VER;
@@ -13162,8 +13263,11 @@ async function pbSource(t, plan) {
     if (['hike', 'trek', 'walk', 'run', 'bike', 'backpack'].includes(d.mk) && !d.made && tr.length > 1) try { const st = trackStats(tr, d.car); if ((st.walk || 0) >= 0.3 * (st.d || 1)) d.fw = st.walk || 0; } catch {} }
   // 판 -491 (사용자 큐슈 포토북 링크 '바닷가 사진이 아직도 맨 끝에 있나? 원래 공항 사진이 맨 끝에 왔어야'): 여행 결과 화면(판 -485 rcvFix)처럼
   //   일행에게 받은 사진(받은 때 시각)을 찍은 자리 차례로 — 포토북에서만(자료는 그대로). 받은 링크에서도 같게(guestPut이 ots·tq·gs를 실어 보냄)
+  // 판 -616 시차만큼 어긋난 사진도 같게(화면에서만)
+  try { const SL = slipFind(allPh.map(p => p.rec).concat(days.flatMap(d => d.vids.map(v => v.rec))), trackLoad); if (SL) for (const d of days) { for (const p of d.ph) if (SL.m.has(p.rec)) { p.ts = SL.m.get(p.rec); p.rec = Object.assign({}, p.rec, { ts: p.ts, _ts0: p.rec.ts, _tsS: p.rec.ts, _tqv: 'slip' }); }
+      if (SL.cut[d.id]) d.segs = d.segs.map(tr => recvTrim(tr, SL.cut[d.id])).filter(s => s.length > 1); d.ph.sort((a, b) => a.ts - b.ts); } } catch {}
   try { const R = recvSus(allPh.map(p => p.rec), c => trackLoad(c.t)), m = new Map(R.map(r => [r.x.id, r.ts]));
-    if (m.size) for (const d of days) for (const p of d.ph) if (m.has(p.rec.id)) { p.ts = m.get(p.rec.id); p.rec = Object.assign({}, p.rec, { ts: p.ts, _tqv: 'near' }); } } catch {}   // 판 -587 크게 보기도 옮긴 시각·까닭으로
+    if (m.size) for (const d of days) for (const p of d.ph) if (m.has(p.rec.id)) { p.ts = m.get(p.rec.id); p.rec = Object.assign({}, p.rec, { ts: p.ts, _tsS: p.rec._tsS ?? p.rec.ts, _tqv: 'near' }); } } catch {}   // 판 -587 크게 보기도 옮긴 시각·까닭으로
   // 판 -484 (사용자 태안 포토북 — 같은 10월 17일이 DAY 1·2·3, 이틀 여행이 '3박 4일'): 기록 하나 = 하루가 아니라 같은 날짜 기록은 한 날로 합쳐요
   days.sort((a, b) => a.date - b.date);
   const dkey = d => d.date.toDateString(), MD = [];
@@ -20915,7 +21019,7 @@ async function photoPtsFill(t) {
 // 판 -607 (사용자 오사카 3일차 '오사카순환선' 사진 '이 사진 앞 뒤로 경로가 이상하게 보여. 먼곳에 갔다가돌아와. 실제와 달라'): 기록이 꺼져 앱이 사진으로 채운 길([6]=1)이
 //   그 뒤 들어온 사진(진짜 위치)과 300m 넘게 어긋나면(채울 땐 그 사진이 없었음 → 찻길로 서쪽을 돌아 그렸고 사진은 데라다초 순환선 위) 그 구간을 사진까지 넣어 다시 채워요.
 //   구간 = 그 사진 앞뒤로 진짜 기록 점이거나 사진 자리(3분 안 사진 60m 안)인 점 사이. 앱이 채운 점만 바꾸고(진짜 기록 점은 그대로), 한 구간은 한 번만(fillFix:), 되돌리기는 예전 '길 채우기 되돌리기'
-function fillOkPh(r) { return Number.isFinite(r.lat) && Number.isFinite(r.lng) && !r.gs && !r.mv && !r.rcv && !r.nt && (!r.tq || r.tq === 'exif'); }
+function fillOkPh(r) { return Number.isFinite(r.lat) && Number.isFinite(r.lng) && !r.gs && !r.mv && !r.rcv && !r.nt && (!r.tq || r.tq === 'exif' || r.tq === 'slip'); }
 async function fillRefit(t) {
   if (!window.mdNativePhotos && !fillRefit.lab) return 0;   // 사진첩 사진으로 채운 점도 다시 넣을 수 있는 앱에서만(웹·PC에서 하면 그 점이 빠진 채 클라우드로 올라감)
   if (ls.get('gapAutoOff:' + t, false) || isGone(t)) return 0;
@@ -22747,7 +22851,7 @@ function tsDayData(id, z0, phs, trX, win) {
   const ps = phs.filter(p => p.t === id && inW(p.ts)).sort((p, q) => p.ts - q.ts);
   const MV = phMoving(ps.filter(p => !p.gs && !isVid(p)).concat(ps.filter(p => isVid(p) && !p.gs))), mvOf = p => MV.has(p.id);   // 판 -508 움직이며 찍은 사진은 들른 곳을 만들지 않고 이동 줄에
   // 들른 곳(저절로 남은 곳·별표), 같은 이름이 이어지거나 150m 안이면 한 곳
-  let sp = (ls.get('walkSpots:' + id, []) || []).filter(s => s && Number.isFinite(s.lat) && Number.isFinite(s.lng) && Number.isFinite(+s.ts) && inW(+s.ts)).map(s => Object.assign({}, s, { ts: +s.ts, te: +s.te || +s.ts })).sort((p, q) => p.ts - q.ts);
+  let sp = slipSpots(ls.get('walkSpots:' + id, []) || [], ps.filter(p => p._ts0 != null).map(p => ({ old: p._ts0, ts: p.ts, lat: p.lat, lng: p.lng })), ps.filter(p => p._ts0 == null)).filter(s => s && Number.isFinite(s.lat) && Number.isFinite(s.lng) && Number.isFinite(+s.ts) && inW(+s.ts)).map(s => Object.assign({}, s, { ts: +s.ts, te: +s.te || +s.ts })).sort((p, q) => p.ts - q.ts);
   const FR = sp.filter(s => s.fr || (s.ph && s.un && s.k === 'stay')); sp = sp.filter(s => !FR.includes(s));   // 판 -594: 사진에서 남긴 이름(ph)도 이름표 — 카드는 사진으로 만들고 이름은 그 사진이 든 카드에   // 판 -589 점검자 1: 카드 이름표(fr)는 카드 만들기·사진 나누기에 안 들어가요 — tsTidy 끝(tsFrAttach)에서 그 카드 제목으로만
   // 판 -581 (사용자 오사카 1일차 캡처 '이 사진 섞여있어' · '이상하지?' — 스키야키집 카드에 저녁 내내 도톤보리 거리·카페·골목 사진이, 호텔 카드에 쿠시카츠 사진이):
   //   예전엔 150m 안 들른 곳이 차례로 이어지면 몇 시간 떨어져 있어도 한 곳(6:39~밤)으로 합쳐, 그 긴 시간 사진이 다 그 곳으로 갔어요
@@ -23156,9 +23260,12 @@ async function viewTripStory(x) {
   let phs = await photoList(aid);   // 판 -505 동영상도(큰 사진·숫자는 사진만)
   const phOnly = () => phs.filter(p => !isVid(p));
   // 판 -485 받은 때 시각으로 다녀온 곳에 다시 놓인 받은 사진은 화면에서만 찍은 자리 차례로, 그 사진 따라 되돌아간 사진 길도 화면에서만 빼요(기록은 '옮기기'를 눌러야)
-  const rcvCut = {}, rcvFix = L => { for (const k in rcvCut) delete rcvCut[k]; try { const R = recvSus(L, c => trackLoad(c.t));   /* 판 -491 받은 링크도(ots·tq·gs를 실어 보냄) */ if (!R.length) return L; const m = new Map(R.map(r => [r.x, r]));
-    R.forEach(r => (rcvCut[r.x.t] = rcvCut[r.x.t] || []).push(r.cut)); return L.map(p => m.has(p) ? Object.assign({}, p, { ts: m.get(p).ts, _tqv: 'near' }) : p); } catch { return L; } };
+  const rcvCut = {}, rcvFix = L => { for (const k in rcvCut) delete rcvCut[k];
+    try { const SL = slipFind(L, trackLoad); if (SL) { L = slipApply(L, SL); for (const t in SL.cut) rcvCut[t] = SL.cut[t].slice(); } } catch {}   // 판 -616 시차만큼 어긋난 사진
+    try { const R = recvSus(L, c => trackLoad(c.t));   /* 판 -491 받은 링크도(ots·tq·gs를 실어 보냄) */ if (!R.length) return L; const m = new Map(R.map(r => [r.x, r]));
+    R.forEach(r => (rcvCut[r.x.t] = rcvCut[r.x.t] || []).push(r.cut)); return L.map(p => m.has(p) ? Object.assign({}, p, { ts: m.get(p).ts, _tsS: p._tsS ?? p.ts, _tqv: 'near' }) : p); } catch { return L; } };
   phs = rcvFix(phs);
+  const vBlank = new Set(), vbScan = async () => { for (const p of phs) if (isVid(p) && p.thumb && !vBlank.has(p.thumb) && await vidBlank(p.thumb)) vBlank.add(p.thumb); }; await vbScan();   // 판 -616
   const trOf = id => rcvCut[id] ? recvTrim(trackLoad(id), rcvCut[id]) : trackLoad(id);
   // 판 -449 (사용자 큐슈 여행 캡처 둘 '이 두개가 안 맞네 · 인천공항사진이 두번째에선 안 보여'): 길(점 2개 넘음)이 있는 날만 결과 화면에 넣어서,
   //   사진만 있고 길이 없는 날(인천공항에서 찍고 비행기 탄 날 등)의 사진이 빠졌음 → 길이 없으면 그날 사진 찍은 자리를 차례로 이어 길 대신 써요(화면에서만, 기록은 안 바꿈)
@@ -23171,7 +23278,7 @@ async function viewTripStory(x) {
   const tsYmd = ts => { const d = tzAt(ts, z0); return d.getFullYear() * 1e4 + d.getMonth() * 100 + d.getDate(); }, joinTo = {};
   (a.days || []).forEach(id => { if (trackLoad(id).length >= 2) return; const q = phs.filter(p => p.t === id); if (!q.length) return;
     const k = tsYmd(q[0].ts), to = (a.days || []).find(o => o !== id && trackLoad(o).length >= 2 && tsYmd(trackLoad(o)[0][2]) === k); if (to) joinTo[id] = to; });
-  if (Object.keys(joinTo).length) phs = phs.map(p => joinTo[p.t] ? Object.assign({}, p, { t: joinTo[p.t] }) : p);
+  if (Object.keys(joinTo).length) phs = phs.map(p => joinTo[p.t] ? Object.assign({}, p, { t: joinTo[p.t], _tsT: p.t }) : p);
   const TR = {}; (a.days || []).forEach(id => { TR[id] = joinTo[id] ? [] : dayTr(id); });
   const ids = (a.days || []).filter(id => TR[id].length >= 2).sort((p, q) => TR[p][0][2] - TR[q][0][2]);
   const mkD = () => { if (one && ids.length === 1) { const tr = TR[ids[0]], G = [];
@@ -23184,6 +23291,7 @@ async function viewTripStory(x) {
     const c = {}; L.forEach(d => { c[d.dn] = (c[d.dn] || 0) + 1; }); L.forEach(d => { d.multi = c[d.dn] > 1; }); return L; };
   const mvAp = L => tsMoveApply(L, ls.get('tsMv:' + aid, null));   // 판 -586 사람이 옮긴 사진 자리
   let D = dayNums(mvAp(mkD()));
+  if (!GV && ids.length) setTimeout(() => vidPosterFix(phs), 4000);   // 판 -616
   if (!GV && ids.length) setTimeout(() => phDedupe(a.days || ids), 700);   // 판 -430 겹친 같은 사진 정리
   if (!GV && ids.length && !LAB_QUIET && navigator.onLine && window.mdNativePhotos) setTimeout(async () => { if (gapAutoBusy) return; gapAutoBusy = true; let n = 0; for (const t of (a.days || ids)) { const k = 'rfSeen:' + t; if (sessionStorage.getItem(k)) continue; try { sessionStorage.setItem(k, 1); } catch {} try { n += await fillRefit(t); } catch {} } gapAutoBusy = false; if (n) toast(`사진과 안 맞던 길 ${n}곳을 사진대로 다시 그렸어요 · 다시 열면 보여요`); }, 2500);   // 판 -607 지난 여행도(gapAuto는 10일 안만), 보고 있는 화면은 안 바꿈
   const live = ls.get('walkNow', null), isLive = ids.includes(live);
@@ -23400,7 +23508,7 @@ async function viewTripStory(x) {
   //   '고른 사진 = 지도 찍은 곳' 목적은 넘기다 멈춘 가운데 사진이 저절로 골라지는 것(판 -444)과 크게 본 화면 작은 지도로 살림
   const tap = (p, all) => function () { tapP = p; tapT = Date.now(); tsSel(p, this); showPhoto(p, all, GV ? undefined : aid, mvOpt); };
   // 판 -505 동영상도 여행 결과에: 첫 장면(thumb)에 ▶ 길이, 누르면 바로 크게 재생(판 -531)
-  const tsSrc = p => isVid(p) ? (p.thumb || '') : phSrc(p);
+  const tsSrc = p => isVid(p) ? (p.thumb && !vBlank.has(p.thumb) ? p.thumb : VID_DARK) : phSrc(p);   // 판 -616 첫 장면을 못 뽑은 ▶ 그림(3KB)은 안 씀(▶가 둘로 겹쳐 보였음)
   const tsTile = (p, attrs) => isVid(p) ? vidLive(el('span', Object.assign({ class: 'ts-v vbox' }, attrs), el('img', { src: tsSrc(p), alt: '동영상', loading: 'lazy', decoding: 'async' }), el('i', { text: '▶ ' + fmtVidDur(p.dur) })), p)
     : el('img', Object.assign({ src: phSrc(p), 'data-pid': p.id, alt: '사진', loading: 'lazy', decoding: 'async' }, attrs));
   const strip = (ps, all, sm) => { if (!ps.length) return null; const sh = ps.slice(0, 12);
@@ -23440,7 +23548,7 @@ async function viewTripStory(x) {
           //   이름 있는 카드는 이름을 누르면 바꾸기. 받은 링크(GV)는 보기만
           const nameIt = GV ? null : () => { const R = s.ph.filter(p => Number.isFinite(p.lat) && Number.isFinite(p.lng) && !p.gs), T = s.ph.map(p => p.ts);
             const la = R.length ? R.map(p => +p.lat).sort((x, y) => x - y)[R.length >> 1] : s.lat, ln = R.length ? R.map(p => +p.lng).sort((x, y) => x - y)[R.length >> 1] : s.lng;
-            planFindSheet(null, -1, null, null, '', { lat: la, lng: ln, n: '사진 찍은 곳', title: nm0 ? `'${nm0}' 이름 바꾸기` : '이곳 이름 남기기', pick: g => recNameAt(d.id, { lat: la, lng: ln, ts: Math.min(...T), te: Math.max(...T), fr: 1 }, g) }); };
+            planFindSheet(null, -1, null, null, '', { lat: la, lng: ln, n: '사진 찍은 곳', title: nm0 ? `'${nm0}' 이름 바꾸기` : '이곳 이름 남기기', pick: g => recNameAt(d.id, { lat: la, lng: ln, ts: Math.min(...T), te: Math.max(...T), fr: 1, sl: ((s.ph || []).map(p => p._ts0 != null ? p.ts - p._ts0 : 0).sort((a, b) => Math.abs(b) - Math.abs(a))[0]) || 0 }, g) }); };
           const nm = nm0 ? el(nameIt ? 'button' : 'b', { class: 'sc-nm' + (nameIt ? ' tap' : ''), text: nm0, onclick: nameIt }) : nameIt ? el('button', { class: 'sc-add', text: '📍 이곳 이름 남기기', onclick: nameIt }) : null;
           const pic = (p, cls, n, fit) => { const bx = el('div', { class: cls }), ig = el('img', { src: tsSrc(p), ...(isVid(p) ? {} : { 'data-pid': p.id }), alt: isVid(p) ? '동영상' : '사진', loading: 'lazy', decoding: 'async', onclick: stepTap(p, di, i) }); bx.append(fit ? heroFit(ig, bx) : ig); if (isVid(p) && !n) { bx.classList.add('vbox'); vidLive(bx, p); bx.append(el('i', { class: 'sc-play', text: '▶ ' + fmtVidDur(p.dur) })); } if (n) bx.append(el('span', { class: 'sc-n', text: `+${n}` })); return bx; };
           rows.push(el('div', { class: 'ts-sc', 'data-k': `${di}-${i}` }, el('div', { class: 'sc-big' + (nm0 ? '' : ' nn') }, pic(p0, 'sc-im', 0, true), nm),
@@ -23698,7 +23806,7 @@ async function viewTripStory(x) {
     { let d0 = null; mapEl.addEventListener('pointerdown', e => { d0 = rv ? null : { x: e.clientX, y: e.clientY, t: Date.now() }; }, { passive: true });
       mapEl.addEventListener('pointerup', e => { const d = d0; d0 = null; if (!d || rv || Date.now() - d.t > 600 || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 12) return;
         if (e.target.closest && e.target.closest('.fs-btn, .leaflet-control-attribution a')) return; setTimeout(() => { if (!rv) rvOpen(); }, 0); }, { passive: true }); } setTimeout(() => { if (mapEl.isConnected) { m.invalidateSize(); drawMap(); follow && follow.pick(); } }, 300); }, 0);
-  const re = async () => { if (!hero.isConnected) return removeEventListener('photo-changed', re); phs = rcvFix(await photoList(aid)); if (Object.keys(joinTo).length) phs = phs.map(p => joinTo[p.t] ? Object.assign({}, p, { t: joinTo[p.t] }) : p); D = dayNums(mvAp(one ? mkD() : ids.map(id => tsTidy(tsDayData(id, z0, phs, trackLoad(id).length < 2 ? dayTr(id) : trOf(id)))))); paintTop(); paintGo(); paintActs(); await phPrep(D.flatMap(d => d.sp.map(s => s.ph))); drawAll(); paintSum(); drawMap(); rvRedo(); if (!rv && rcvShow()) rcvGlow(); };
+  const re = async () => { if (!hero.isConnected) return removeEventListener('photo-changed', re); phs = rcvFix(await photoList(aid)); await vbScan(); if (Object.keys(joinTo).length) phs = phs.map(p => joinTo[p.t] ? Object.assign({}, p, { t: joinTo[p.t], _tsT: p.t }) : p); D = dayNums(mvAp(one ? mkD() : ids.map(id => tsTidy(tsDayData(id, z0, phs, trackLoad(id).length < 2 ? dayTr(id) : trOf(id)))))); paintTop(); paintGo(); paintActs(); await phPrep(D.flatMap(d => d.sp.map(s => s.ph))); drawAll(); paintSum(); drawMap(); rvRedo(); if (!rv && rcvShow()) rcvGlow(); };
   addEventListener('photo-changed', re);
   { let s0 = null;   /* 판 -605 사진 보기에서 왼쪽으로 밀면 경로 보기(옆으로 넘는 사진 줄·화면 끝 뒤로 가기 몸짓은 빼고) */
     page.addEventListener('touchstart', e => { s0 = null; if (rv || mode !== 'ph' || e.touches.length !== 1) return; const t = e.touches[0]; if (t.clientX < 28 || t.clientX > innerWidth - 28) return;
@@ -23958,7 +24066,7 @@ async function viewMyOne(t) {
     const phTap = (r, ps, e) => { phSel(r, true); showPhoto(r, ps, GV || isVid(r) ? undefined : t); };   // 판 -531 한 번 누르면 바로 크게(지도는 그 사진 찍은 곳으로)
     if (!gal._mid) { gal._mid = 1; stripAuto(gal, id => { const r = (phAll || []).find(q => String(q.id) === id); if (r && (!phSelR || phSelR.id !== r.id)) phSel(r, true); }); }
     const drawPh = async () => {   // 사진을 더하거나 지우거나 위치를 바꾸면 다시 그려요
-      const ps = await photoList(t); phAll = ps;
+      const ps = await slipView(t); phAll = ps;
       phBox.style.display = ps.length || !GV ? '' : 'none'; phHd.textContent = ps.length ? `${ps.some(isVid) ? '사진·동영상' : '사진'} ${ps.length}` : '사진'; phN.textContent = '눌러서 크게'; vNote.style.display = ps.some(isVid) ? '' : 'none'; phSave.style.display = ps.length ? '' : 'none'; phN.style.display = ps.length ? '' : 'none'; phSave.textContent = ps.some(isVid) ? `⬇ 사진·동영상 ${ps.length}개 모두 휴대폰에 저장` : `⬇ 사진 ${ps.length}장 모두 휴대폰에 저장`;
       gal.replaceChildren(...ps.map(r => isVid(r) ? el('span', { class: 'gv', 'data-pid': r.id, onclick: function () { phTap(r, ps, this); } }, el('img', { src: r.thumb, alt: '동영상' }), el('i', { text: '▶ ' + fmtVidDur(r.dur) }))
         : el('img', { src: phSrc(r), alt: '사진', 'data-pid': r.id, loading: 'lazy', decoding: 'async', onclick: function () { phTap(r, ps, this); } })),
