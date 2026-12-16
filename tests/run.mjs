@@ -2852,7 +2852,7 @@ await test('여행 중에도 오늘·지난 날 실제로 다닌 곳이 맨 위�
     localStorage.setItem('trackName:walk_n562', JSON.stringify('오사카 시험 2일차'));
     localStorage.setItem('walkSpots:walk_n562', JSON.stringify([{ k: 'stay', un: 1, n: '쿠시카츠 다루마', lat: 34.67, lng: 135.5, ts: tA + (tB - tA) * .1, te: tA + (tB - tA) * .5 }]));
     localStorage.setItem('walkNow', JSON.stringify('walk_n562'));
-    a.early = (tB - tA) * .4 < 6 * 60e3;   /* 판 -612: 자정 뒤 15분 안엔 5분 넘는 머묾을 만들 수 없음(앱 탓 아님) */ a.t2 = tx(__T.planRealDay(P(), 1)); localStorage.removeItem('walkNow'); return a; });
+    a.early = (tB - tA) * .4 < 11 * 60e3;   /* 판 -612: 자정 뒤 30분 안엔 10분 넘는 머묾(계획에 없던 곳 기준)을 만들 수 없음(앱 탓 아님) */ a.t2 = tx(__T.planRealDay(P(), 1)); localStorage.removeItem('walkNow'); return a; });
   ok(/그날 기록/.test(r.y || '') && /기록 보기/.test(r.y), '여행 중 지난 날도 그날 기록 한 줄(판 -565): ' + r.y);
   ok(/오늘은 아직 MPD 기록이 없어요/.test(r.t || ''), '오늘 기록이 없으면 그렇다고: ' + r.t);
   ok(r.f === null, '앞날엔 실제 칸이 없어야: ' + r.f);
@@ -5038,17 +5038,22 @@ await test('경로 보기 · 비행기 안에서 찍은 곳에선 내려앉지 �
     const cv = document.createElement('canvas'); cv.width = 64; cv.height = 48;
     const add = async (ts, la, ln, c) => { const x = cv.getContext('2d'); x.fillStyle = c; x.fillRect(0, 0, 64, 48); const b = await new Promise(z => cv.toBlob(z, 'image/jpeg', .9)); const f = new File([b], 'p.jpg', { type: 'image/jpeg', lastModified: ts }); f.mdLL = [la, ln]; await __T.photoAddFiles(['fa1'], [f]); };
     for (let i = 0; i < 4; i++) await add(t0 + (10 + i * 5) * 60e3, 37.4605, 126.4410, '#3a6');
+    await add(t0 + 111 * 60e3, 35.9, 130.9, '#36a');
     for (let i = 0; i < 4; i++) await add(t0 + (300 + i * 5) * 60e3, 34.4320 + 120 * 0.002, 135.2304 + 120 * 0.0015, '#a63'); });
-  await page.goto(BASE + '?my=1&t=album_fa'); await sleep(1800);
+  await page.goto(BASE + '?my=1&t=album_fa'); await sleep(1800); if (process.env.SHOT) await page.exposeFunction('__shot', () => page.screenshot({ path: process.env.SHOT }));
   const r = await page.evaluate(async () => { const w = z => new Promise(y => setTimeout(y, z)), o = {}, lift = () => { const g = document.querySelector('.ts-go'), tp = g && g.querySelector('.tp'); return g && g.classList.contains('pl') && tp ? +((tp.style.transform.match(/translateY\((-?[\d.]+)px/) || [])[1] || 0) : null; };
     document.querySelectorAll('.ts-seg button')[1].click(); await w(1200); const C = () => [...document.querySelectorAll('.rv-c')]; o.n = C().length; o.names = C().map(c => c.textContent.slice(0, 12));
     const mid = C().findIndex(c => c.textContent.includes('비행 중')); o.mid = mid; if (mid < 1) return o;
-    C()[mid].click(); await w(5600); o.hover = lift(); o.z = window.__tsMap.getZoom();
+    C()[mid].click(); await w(5600); o.hover = lift(); o.z = window.__tsMap.getZoom(); { const V = [...document.querySelectorAll('.ts-map .ts-pin')].filter(e => getComputedStyle(e).visibility !== 'hidden'); o.vis = V.length; o.lbs = document.querySelectorAll('.ts-pin .lb').length;
+      const c = V.find(e => e.classList.contains('cur') && e.classList.contains('ts-pp')), b = c && c.querySelector('b').getBoundingClientRect(), p = document.querySelector('.ts-go .tp').getBoundingClientRect(); o.gap = b ? Math.round(p.top - b.bottom) : null; }
+    if (window.__shot) await window.__shot();
+    { const c = document.querySelector('.ts-pp.cur'), m = window.__tsMap, p0 = m.latLngToContainerPoint([35.9, 130.9]); m.panBy([0, p0.y - 150], { animate: false }); await w(900); const b = c.querySelector('b').getBoundingClientRect(), p = document.querySelector('.ts-go .tp').getBoundingClientRect(); o.low = Math.round(Math.max(p.top - b.bottom, b.top - p.bottom)); }
     C()[mid + 1].click(); await w(700); o.chain0 = lift(); await w(5000); o.chain = lift();   /* 점검자: 하늘 위 곳이 둘 이어져도(30km) 내려앉지 않음 */
     C()[mid + 2].click(); await w(700); o.startUp = lift(); await w(5200); o.landed = lift();
     C()[mid].click(); await w(900); o.backHover = lift(); return o; });
   ok(r.mid >= 1, '비행 중 곳 카드가 있어요: ' + JSON.stringify(r));
   ok(r.hover !== null && r.hover < -25 && r.z < 9.5, '비행기 안 곳에 닿아도 비행기는 하늘에 떠 있고 지도는 하늘길 전체 그대로: ' + JSON.stringify(r));
+  ok(r.vis === 1 && r.lbs === 0 && r.gap !== null && r.gap > -14, '판 -613 나라가 보일 만큼 멀면 지금 사진만, 비행기가 사진을 안 가려요: ' + JSON.stringify(r)); ok(r.low > -14, '위에 자리가 없으면 사진은 아래로: ' + JSON.stringify(r));
   ok(r.chain0 !== null && r.chain0 < -25 && r.chain !== null && r.chain < -25, '비행기 안 곳이 둘 이어져도 그 사이는 하늘에 떠 있어요: ' + JSON.stringify(r));
   ok(r.startUp !== null && r.startUp < -20 && (r.landed === null || r.landed > -5), '다음 곳으로는 떠 있는 채로 출발해 내려앉아요: ' + JSON.stringify(r));
   ok(r.backHover !== null && r.backHover < -25, '뒤로 넘겨 비행기 안 곳에 와도 비행기가 떠 있어요: ' + JSON.stringify(r));
