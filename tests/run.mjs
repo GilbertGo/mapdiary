@@ -5205,7 +5205,7 @@ await test('앱 새 판 받기 · 받아 둔 판 폴더가 없으면 표시를 �
 });
 
 // ─── 판 -609: 다음에 켤 판이 지워진 폴더를 가리켜 APK 속 예전 판으로 돌아가지 않게 ───
-await test('앱 새 판 받기 · 받아 둔 판이 없어도 다음에 켤 판은 지금 판 폴더, native가 받은 web/ 폴더도 받아 둔 판으로 봐요 (판 -609)', async page => {
+await test('앱 새 판 받기 · 받아 둔 판이 없어도 다음에 켤 판은 지금 판 폴더(지워질 수 있는 폴더를 가리키지 않아요) (판 -609)', async page => {
   await page.goto(BASE + '?my=1'); await sleep(300);
   const r = await page.evaluate(async () => {
     const files = {}, calls = [];
@@ -5218,17 +5218,17 @@ await test('앱 새 판 받기 · 받아 둔 판이 없어도 다음에 켤 판�
     const txt = await (await fetch(window.MD_WEB_BASE + 'index.html?u=' + Date.now(), { cache: 'no-store' })).text();
     const H = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(txt)))].map(b => b.toString(16).padStart(2, '0')).join('');
     window.MD_APP = { h: H }; dispatchEvent(new Event('pointerdown'));
-    files['web/' + H.slice(0, 16) + '/index.html'] = 'cur';   // 지금 판은 앱 속 native.js가 받은 web/ 폴더에
+    files['web/' + H.slice(0, 16) + '/index.html'] = 'cur'; files['web/' + H.slice(0, 16) + '/native.js'] = 'n';   // 지금 판은 앱 속 native.js가 받은 web/ 폴더에
     localStorage.setItem('mdWebNext', 'b'.repeat(64)); localStorage.removeItem('mdUpAt');   // 없는 폴더를 가리키는 받아 둠 표시
     await __T.recUpdate(true);
     const a = { next: calls.filter(c => c[0] === 'next').map(c => c[1]), web: calls.filter(c => c[0] === 'web').length, nx: localStorage.getItem('mdWebNext') };
-    calls.length = 0; const Z = 'c'.repeat(64); files['web/' + Z.slice(0, 16) + '/index.html'] = 'next'; localStorage.setItem('mdWebNext', Z); localStorage.removeItem('mdUpAt');
+    calls.length = 0; const Z = 'c'.repeat(64); files['web/' + Z.slice(0, 16) + '/index.html'] = 'next'; localStorage.setItem('mdWebNext', Z); localStorage.removeItem('mdUpAt');   // 점검자: native가 받은 web/ 판(예전 APK cleanWeb이 지울 수 있음)은 받아 둔 판으로 안 씀
     await __T.recUpdate(true);
     const b = { next: calls.filter(c => c[0] === 'next').map(c => c[1]), nx: localStorage.getItem('mdWebNext') };
     return { H: H.slice(0, 16), a, b, Z: Z.slice(0, 16) };
   });
   ok(r.a.next.length >= 1 && r.a.next.every(x => x.includes('/web/' + r.H)) && r.a.web === 0 && r.a.nx === null, '받아 둔 판이 없으면 다음에 켤 판 = 지금 판 폴더: ' + JSON.stringify(r.a));
-  ok(r.b.nx === 'c'.repeat(64) && r.b.next.some(x => x.includes('/web/' + r.Z)), 'native가 받은 web/ 폴더도 받아 둔 판으로 그대로: ' + JSON.stringify(r.b));
+  ok(!r.b.next.some(x => x.includes('/web/' + r.Z)) && r.b.next.some(x => x.includes('/web/' + r.H)), 'web/에만 있는 받아 둔 판은 가리키지 않고 지금 판 폴더로: ' + JSON.stringify(r.b));
   noErr(page, '새 판 지키기');
 });
 
