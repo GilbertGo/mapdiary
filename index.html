@@ -2844,12 +2844,15 @@ function exifUtc(d) { const m = /^(\d{4}):(\d\d):(\d\d)[ T](\d\d):(\d\d):(\d\d)/
 // 점검 6·9: 나라가 섞인 여행은 지역(300km)마다 따로 보고, 민 만큼이 집(휴대폰) 시간대와 그곳 시간대의 차이와 맞을 때만(중국·일본·베트남·우리나라는 딱, 그 밖은 경도로 2시간 안) — 일행 사진·시계가 틀린 사진을 시차로 잘못 보지 않게
 function slipHome(ids) { const o = z => { try { const d = new Date(1.79e12), f = t => new Date(d.toLocaleString('en-US', t ? { timeZone: t } : {})).getTime(); return (f(z) - f('UTC')) / 3600e3; } catch { return null; } };
   return [...new Set([devTz(), 'Asia/Seoul', ...ids.map(t => ls.get('walkTz:' + t, null))].filter(Boolean).map(o).filter(x => x != null))]; }
-function slipOkK(k, la, ln, home) { const kd = famKr(la, ln) ? 9 : ({ cn: 8, jp: 9, vn: 7 })[hzKind(la, ln)], h = k / 3600e3; return home.some(o => kd != null ? Math.abs(h - (o - kd)) < 0.01 : Math.abs(h - (o - ln / 15)) <= 2); }
+function slipOkK(k, la, ln, home) { const kd = famKr(la, ln) ? 9 : ({ cn: 8, jp: 9, vn: 7 })[hzKind(la, ln)], h = k / 3600e3; return home.some(o => (kd != null && Math.abs(h - (o - kd)) < 0.01) || (kd !== 9 || !famKr(la, ln) ? Math.abs(h) >= 2 && Math.abs(h - (o - ln / 15)) <= 3 : false)); }   // 2차 점검 1: 나라 짐작(글자용 네모)이 거칠어 경도로도 봄(서유럽 여름 3시간까지), 경도로만 맞으면 2시간 넘게 어긋났을 때만
 function slipFind(L, trOf) {
   const R = [], ok = p => p && Number.isFinite(p.lat) && Number.isFinite(p.lng);
   for (const p of (L || [])) { if (!ok(p)) continue; const g = R.find(g => dist(g[0].lat, g[0].lng, p.lat, p.lng) < 300000); g ? g.push(p) : R.push([p]); }
   let out = null; const TR = {}, home = slipHome([...new Set((L || []).map(p => p && p.t).filter(Boolean))]);
-  for (const g of R) { const r = slipFind1(g, t => TR[t] || (TR[t] = trOf(t) || []), home); if (!r) continue;
+  const trG = t => TR[t] || (TR[t] = trOf(t) || []), RS = R.map(g => slipFind1(g, trG, home)), ks = [...new Set(RS.filter(Boolean).map(r => r.k))];
+  // 2차 점검 2: 하루에 멀리 옮겨 사진이 몇 장뿐인 지역은, 다른 지역에서 확인된 만큼 밀었을 때 길과 맞으면 같이
+  R.forEach((g, i) => { if (!RS[i]) for (const k of ks) if (!RS[i]) RS[i] = slipFind1(g, trG, home, k); });
+  for (const r of RS) { if (!r) continue;
     if (!out) out = { k: r.k, n: r.m.size, m: new Map(), cut: {} }; if (r.m.size > out.n) { out.k = r.k; out.n = r.m.size; }
     r.m.forEach((v, p) => out.m.set(p, v)); for (const t in r.cut) out.cut[t] = (out.cut[t] || []).concat(r.cut[t]); }
   return out;
@@ -2859,23 +2862,23 @@ function slipApply(L, SL) { return SL ? L.map(p => SL.m.has(p) ? Object.assign({
 // 하루 기록 화면: 여러 날 여행의 하루면 여행 전체로 맞대 봐요
 async function slipView(t) { const L = await photoList(t); try { const own = joinOwn(t), all = own !== t ? await photoList(own) : L, SL = slipFind(all, trackLoad); if (!SL) return L; const m = new Map([...SL.m].map(([p, ts]) => [p.id, ts]));
     if (!L.some(p => m.has(p.id))) return L; return phOrdered(t, L.map(p => m.has(p.id) ? Object.assign({}, p, { ts: m.get(p.id), _ts0: +p.ts, _tsS: p.ts, _tqv: 'slip' }) : p).sort((a, b) => a.ts - b.ts)); } catch { return L; } }
-function slipFind1(L, trOf, home) {
+function slipFind1(L, trOf, home, kF) {
   const ids = [...new Set((L || []).map(p => p && p.t).filter(Boolean))], TR = {}, G = [];
   for (const t of ids) { TR[t] = trOf(t) || []; for (const q of TR[t]) if (Number.isFinite(q[3]) && q[6] !== 1) G.push(q); }
   const P = (L || []).filter(p => p && !p.v && Number.isFinite(p.lat) && Number.isFinite(p.lng) && !p.gs && !p.mv && !p.ots && !p.tq && !p.rcv && !p.nt && !p.cam && Number.isFinite(+p.ts));
-  if (P.length < 8 || G.length < 50) return null; G.sort((a, b) => a[2] - b[2]);
+  if (!P.length || (kF == null && P.length < 8) || G.length < 50) return null; G.sort((a, b) => a[2] - b[2]);
   // 그 시각 길에서 얼마나 떨어졌나(m): 앞뒤 10분 안 점, 서 있어서 점이 없으면 앞뒤 점이 같은 자리(150m)일 때. 길이 없으면 null
   const off = (p, x) => { let lo = 0, hi = G.length; while (lo < hi) { const m = (lo + hi) >> 1; if (G[m][2] < x) lo = m + 1; else hi = m; }
     const a = G[lo - 1], b = G[lo], still = a && b && b[2] - a[2] < 3 * 3600e3 && dist(a[0], a[1], b[0], b[1]) < 150; let r = null;
     for (const q of [a, b]) if (q && (still || Math.abs(q[2] - x) < 10 * 60000)) { const d = dist(q[0], q[1], p.lat, p.lng); if (r == null || d < r) r = d; } return r; };
   const D0 = new Map(P.map(p => [p, off(p, +p.ts)])); let best = null;
-  if (P.filter(p => { const d = D0.get(p); return d == null || d > 500; }).length < 8) return null;   // 대부분 제자리면 더 볼 것 없음
-  for (let h = -28; h <= 28; h++) { if (!h) continue; const k = h * 30 * 60000; let win = [], lose = 0, seen = 0, hit = 0;
+  if (kF == null && P.filter(p => { const d = D0.get(p); return d == null || d > 500; }).length < 8) return null;   // 대부분 제자리면 더 볼 것 없음
+  for (let h = -28; h <= 28; h++) { if (!h) continue; const k = h * 30 * 60000; if (kF != null && k !== kF) continue; let win = [], lose = 0, seen = 0, hit = 0;
     for (const p of P) { const d0 = D0.get(p), d = off(p, +p.ts + k); if (d != null) { seen++; if (d < 200) hit++; }
       if (d != null && d < 200 && d0 != null && d0 > 500) win.push(p); else if (d0 != null && d0 < 200 && (d == null || d > 500)) lose++; }
-    if (win.length < 8 || win.length < lose * 5 || hit < seen * 0.8 || (best && win.length <= best.win.length)) continue;
+    if (win.length < (kF != null ? 1 : 8) || win.length < lose * (kF != null ? 2 : 5) || hit < seen * 0.8 || (best && win.length <= best.win.length)) continue;
     if (!slipOkK(k, win[0].lat, win[0].lng, home)) continue;
-    const pl = []; for (const p of win) if (!pl.some(q => dist(q.lat, q.lng, p.lat, p.lng) < 500)) pl.push(p); if (pl.length < 3) continue;
+    const pl = []; for (const p of win) if (!pl.some(q => dist(q.lat, q.lng, p.lat, p.lng) < 500)) pl.push(p); if (kF == null && pl.length < 3) continue;
     best = { k, win, pl }; }
   if (!best) return null;
   const k = best.k, vids = (L || []).filter(p => p && p.v && Number.isFinite(p.lat) && !p.gs), m = new Map();
