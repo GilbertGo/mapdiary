@@ -23085,9 +23085,8 @@ async function sumPick(im, n, cover, B = [1.15, 1.33, 1.33], ms = 6000) {
   const SV = new Map(C.map(p => [p, sc(p)])), S = C.slice().sort((a, b) => SV.get(b) - SV.get(a) || a.ts - b.ts), out = [];
   // 마지막 한 칸은 그날 가장 여러 번 찍은 장면(숲길에서 다 같이, 간판 앞 단체 사진처럼 하늘이 안 보여 점수가 낮던 것)
   const S2 = n >= 2 ? S.filter(p => rep.get(p) >= 3).sort((a, b) => rep.get(b) - rep.get(a) || SV.get(b) - SV.get(a)) : [];
-  for (const lv of [0, 1, 2, 3]) for (const p of S) { if (out.length >= n - (lv === 0 && S2.length ? 1 : 0)) break; if (out.includes(p)) continue;
-    if (cover && p.id === cover.id && lv < 3) continue; if (lv < 2 && cover && (Math.abs(p.ts - cover.ts) < 6e5 || (cf && sim(p, cover) >= 0.74))) continue;   // 판 -615 표지와 10분 안에 찍은 것도 같은 장면으로(실제 오사카: 표지와 1일차 큰 사진이 같은 공항 사진)
-   
+  for (const lv of [0, 1, 1.5, 2, 3]) for (const p of S) { if (out.length >= n - (lv === 0 && S2.length ? 1 : 0)) break; if (out.includes(p)) continue;
+    if (cover && p.id === cover.id && lv < 3) continue; if (lv < 2 && cover && ((lv < 1.5 && Math.abs(p.ts - cover.ts) < 6e5) || (cf && sim(p, cover) >= 0.74))) continue;   // 판 -615 표지와 10분 안에 찍은 것도 같은 장면으로(실제 오사카: 표지와 1일차 큰 사진이 같은 공항 사진). 그날이 다 10분 안이면 닮은 것만 거름(1.5)
     if (lv < 2 && out.some(q => sim(p, q) >= (lv ? 0.74 : 0.68))) continue; if (lv < 1 && out.some(q => Math.abs(q.ts - p.ts) < 6e5)) continue; out.push(p);
     if (S2.length && out.length === n - 1) { const b = S2.find(q => !out.includes(q) && !(cover && q.id === cover.id) && !(cover && Math.abs(q.ts - cover.ts) < 6e5) && !(cf && sim(q, cover) >= 0.74) && out.every(o => sim(q, o) < 0.74 && Math.abs(o.ts - q.ts) >= 6e5)); if (b) out.push(b); } }
   // 큰 칸(맨 앞)엔 사람이 덜 잘리고 점수 좋은 것
@@ -23340,7 +23339,7 @@ async function viewTripStory(x) {
   function rcvShow() { let nw = []; try { nw = JSON.parse(sessionStorage.getItem('rcvNew') || '[]') || []; } catch {} if (!nw.some(id => phs.some(p => p.id === id))) return false; phEnter(); page.classList.add('m-new'); return true; }   // 이 여행에 방금 넣은 받은 사진이면 바로 그 사진으로(되돌리기 줄도 위에)
   { const top = noteAt; const jl = jsLine(aid); if (jl) top.after(jl); else sdLine(aid, top); if (!isLive) { edgeLine(aid, top); tsFixLine(aid, top); } vidLine((a.days || []).length ? a.days : [aid], aid, top); galSyncLine((a.days || []).length ? a.days : [aid], aid, top); recvLine((a.days || []).length ? a.days : [aid], aid, top); rcvGlow(); }   // 판 -465 · 판 -473 앞뒤 날 · 판 -476 받은 사진 차례 · 판 -614 안내 줄은 요약 맨 아래에 작게(사용자가 표지 아래 안내 줄을 지우는 표시)
   // 판 -614 요약 가운데: 하루 여행 = 좋은 사진 넷 · 2~5일 = 하루에 카드 한 장(사진 셋 + 직접 남긴 곳 이름) · 6일 넘으면 하루 사진 한 장씩 두 줄. 사진 1~2장인 날은 작은 한 줄, 없는 날은 뺌. 짐작한 이름은 안 씀
-  //   고른 사진은 'sumPick:{여행}'(기기에만)에 두고 그대로(그날 사진이 두 배가 되거나 ★·표지가 바뀌면 그날만 다시)
+  //   고른 사진은 'sumPick:{여행}'(기기에만)에 두고 그대로(그날 사진이 두 배가 되거나 ★가 바뀌면 그날만, 표지가 바뀌면 모두 다시)
   const SUM_K = 'sumPick:' + aid; let sumTok = 0;
   const sumDays = () => { const G = []; D.forEach(d => { let g = G[G.length - 1]; if (!g || g.dn !== d.dn) G.push(g = { dn: d.dn, d0: d.d0, D: [], ps: [] }); g.D.push(d); });
     G.forEach(g => { const m = new Map(); g.D.forEach(d => [...(d.restB || []), ...d.sp.flatMap(s => s.ph || []), ...(d.legs || []).flatMap(l => (l && l.ph) || []), ...(d.rest || [])].forEach(p => m.set(p.id, p))); g.ps = [...m.values()].sort((p, q) => p.ts - q.ts); g.im = g.ps.filter(p => !isVid(p)); g.vd = g.ps.filter(isVid);

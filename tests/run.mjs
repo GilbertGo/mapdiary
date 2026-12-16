@@ -5105,8 +5105,17 @@ await test('여행 요약 · 표지 + 사진/경로 보기 + 날마다 좋은 �
   const see = async id => { await page.goto(BASE + '?my=1&t=album_' + id); await sleep(2200); return page.evaluate(() => { const V = s => [...document.querySelectorAll(s)].filter(e => e.getClientRects().length), P = V('.sm-p img').map(i => i.dataset.pid);
     return { go: V('.ts-go2 button').map(b => b.textContent).join('|'), d: V('.sm-d').length, row: V('.sm-d.row').length, g: V('.sm-i').length, n: P.length, uq: new Set(P).size, hero: (document.querySelector('.ts-hero img') || { dataset: {} }).dataset.pid, P, tl: V('.ts-tl').length, seg: V('.ts-seg').length, map: V('.ts-map').some(e => e.getBoundingClientRect().right > 0), act: V('.ts-acts > *').map(e => e.textContent).join('|'), tx: document.querySelector('.ts-sum').textContent, wide: document.documentElement.scrollWidth <= innerWidth, sm: (document.querySelector('.ts-head small') || {}).textContent }; }); };
   const a = await see('s1'); ok(a.d === 0 && a.g === 4 && a.uq === 4 && !a.P.includes(a.hero) && /2025년 3월 1일/.test(a.sm), '하루 여행: 날 카드 없이 좋은 사진 넷(표지와 다른 사진), 표지에 날짜: ' + JSON.stringify(a));
-  const cv = await page.evaluate(async () => { const L = await __T.photoList('album_s1'), t0 = 1.7e12, mk = (i, m) => ({ ...L[i], id: 'cv' + i, ts: t0 + m * 6e4 }), P = [mk(0, 0), mk(1, 1), mk(2, 2), mk(3, 40), mk(4, 80), mk(5, 120), mk(6, 160)]; return (await __T.sumPick(P, 3, P[0])).R.map(x => x[0]); });
-  ok(cv.length === 3 && !cv.includes('cv0') && !cv.includes('cv1') && !cv.includes('cv2'), '표지와 10분 안에 찍은 같은 장면은 날 카드에 안 나와요(판 -615): ' + cv.join());
+  // 판 -615: 표지(0)와 몇 분 사이인데 그림은 안 닮은(0.74 아래) 하늘 좋은 사진(1)이 점수 1등이어도 날 카드엔 10분 밖 것이, 모두 10분 안이면 안 닮은 것이 먼저
+  const cv = await page.evaluate(async () => {
+    const L = await __T.photoList('album_s1'), pic = (sky, seed) => { const c = document.createElement('canvas'); c.width = 64; c.height = 48; const g = c.getContext('2d'); g.fillStyle = '#777'; g.fillRect(0, 0, 64, 48); if (sky) { g.fillStyle = '#5aa0ee'; g.fillRect(0, 0, 64, 24); }
+      for (let k = 0; k < 14; k++) { g.fillStyle = `hsl(${(seed * 67 + k * 5) % 360} 55% ${25 + (k * 31 + seed * 17) % 50}%)`; g.fillRect((k * 23 + seed * 19) % 60, 24 + (k * 7 + seed * 5) % 20, 12, 9); } return c.toDataURL('image/jpeg', 0.95); };
+    const mk = (id, sky, seed, m) => ({ ...L[0], id, thumb: pic(sky, seed), blob: null, ts: 1.7e12 + m * 6e4 });
+    const A = [mk('a0', 0, 1, 0), mk('a1', 1, 2, 2), mk('a2', 0, 3, 40), mk('a3', 0, 4, 80), mk('a4', 0, 5, 120)], B = [mk('b0', 1, 1, 0), mk('b1', 1, 1, 1), mk('b2', 1, 1, 2), mk('b3', 1, 1, 3), mk('b4', 0, 6, 4), mk('b5', 0, 7, 5), mk('b6', 0, 8, 6)];
+    const s = async (a, b) => __T.phSim(await __T.phFeat(a), await __T.phFeat(b)), r = async (P, n) => (await __T.sumPick(P, n, P[0])).R.map(x => x[0]);
+    return { A: await r(A, 3), B: await r(B, 2), sa: await s(A[0], A[1]), sb: await s(B[0], B[1]), sc: await s(B[0], B[4]) }; });
+  ok(cv.sa < 0.74 && cv.sb > 0.74 && cv.sc < 0.74, '시험 사진이 뜻대로예요: ' + JSON.stringify(cv));
+  ok(cv.A.length === 3 && !cv.A.includes('a1') && !cv.A.includes('a0'), '표지와 10분 안에 찍은 같은 장면은 날 카드에 안 나와요(판 -615): ' + cv.A.join());
+  ok(cv.B.length === 2 && cv.B.every(x => /b[456]/.test(x)), '그날 사진이 모두 표지와 10분 안이면 안 닮은 것부터예요(판 -615): ' + cv.B.join());
   const b = await see('s3'); ok(b.go === '사진 보기|경로 보기' && b.d === 3 && b.row === 1 && b.g === 0 && b.n === 7 && b.uq === 7 && !b.tl && !b.seg && !b.map && b.act === '여행 영상|포토북' && b.wide, '며칠 여행: 하루 카드 한 장, 사진 둘인 날은 작은 줄, 없는 날은 빼고, 사진 줄·지도·맨 위 단추는 안 보임: ' + JSON.stringify(b));
   ok(/내가 쓴 식당/.test(b.tx) && !/짐작한/.test(b.tx), '직접 남긴 이름만: ' + b.tx);
   const nav = await page.evaluate(async () => { const w = z => new Promise(y => setTimeout(y, z)), pg = () => document.querySelector('.ts-page').classList.contains('m-ph') ? 'ph' : 'sum', o = {}, H = document.documentElement;
