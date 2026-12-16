@@ -4185,16 +4185,20 @@ await test('여행 사진 고르기 · 시작부터 끝까지 모두 보이고 �
 await test('위성 지도 · 지명 글자 아래에 깔고 아주 가까이 당기면 사라짐 · 여행 결과 화면만 (판 -466·-467)', async page => {
   await page.goto(BASE + '?my=1'); await sleep(400);
   const r = await page.evaluate(() => {
-    const layers = [{ id: 'water', type: 'fill' }, { id: 'road', type: 'line' }, { id: 'highway-shield', type: 'symbol', layout: { 'icon-image': 'x' } }, { id: 'label_village', type: 'symbol' }];
-    const log = { add: null, paint: {} }, ev = {};
+    const layers = [{ id: 'water', type: 'fill' }, { id: 'road', type: 'line' }, { id: 'highway-shield', type: 'symbol', layout: { 'icon-image': 'x' } }, { id: 'bridge_motorway', type: 'line' }, { id: 'building', type: 'fill' }, { id: 'boundary_2', type: 'line' }, { id: 'label_other', type: 'symbol' }, { id: 'md_amenity', type: 'symbol' }, { id: 'md_peak13', type: 'symbol' }, { id: 'label_village', type: 'symbol' }];
+    const log = { add: null, paint: {}, hide: [] }, ev = {};
     const mm = { isStyleLoaded: () => false, once: (e, f) => { ev[e] = f; }, getStyle: () => ({ layers }), getSource: () => null, getLayer: () => null,
-      addSource: () => {}, addLayer: (l, before) => { log.add = [l.id, before, JSON.stringify(l.paint['raster-opacity'])]; }, setPaintProperty: (id, k, v) => { log.paint[id + '.' + k] = JSON.stringify(v); } };
-    __T.satWire(mm, null); const before = !!log.add; ev.idle && ev.idle(); __T.satWire(mm, null);
-    return { before, waits: Object.keys(ev), log };
+      addSource: () => {}, addLayer: (l, before) => { log.add = [l.id, before, JSON.stringify(l.paint['raster-opacity'])]; }, setPaintProperty: (id, k, v) => { log.paint[id + '.' + k] = JSON.stringify(v); }, setLayoutProperty: (id, k, v) => { if (k === 'visibility' && v === 'none') log.hide.push(id); } };
+    let at = { lat: 34.67, lng: 135.5 }, mv = null; const lm = { getCenter: () => at, on: (e, f) => { mv = f; } };
+    __T.satWire(mm, lm); const before = !!log.add; ev.idle && ev.idle(); __T.satWire(mm, lm);
+    const jp = Object.assign({}, log.paint); at = { lat: 29.1, lng: 110.4 }; mv(); const cn = Object.assign({}, log.paint); at = { lat: 35.1, lng: 129.04 }; mv(); const kr = Object.assign({}, log.paint);
+    return { before, waits: Object.keys(ev), log: Object.assign(log, { paint: jp }), cn, kr };
   });
   ok(!r.before && r.waits.includes('idle'), '지도가 아직 그리는 중이면 기다렸다가(idle) 깔아요: ' + JSON.stringify(r.waits));
   ok(r.log.add && r.log.add[0] === 'mdsat' && r.log.add[1] === 'highway-shield' && r.log.add[2] === '1', '위성은 첫 글자 층 아래, 늘 보임(판 -469): ' + JSON.stringify(r.log.add));
-  ok(r.log.paint['label_village.text-color'] === '"#ffffff"' && /13.5,0,14.5,1/.test(r.log.paint['highway-shield.text-opacity'] || ''), '지명은 흰 글씨, 도로 번호는 위성일 때 숨김: ' + JSON.stringify(r.log.paint));
+  ok(r.log.hide.includes('bridge_motorway') && r.log.hide.includes('building') && !r.log.hide.some(i => /label_village|highway-shield|boundary_2|mdsat|water|^road$/.test(i)), '판 -611 위성 위로 올라오는 고가도로·건물은 숨기고 글자·나라 경계와 위성 아래 층(위성이 늦을 때 보일 지도)은 남겨요: ' + JSON.stringify(r.log.hide));
+  ok(r.log.paint['label_village.text-color'] === '"#ffffff"' && /13.5,0,14.5,\["case".*name:ko.*,1,0\]/.test(r.log.paint['highway-shield.text-opacity'] || '') && /丁目/.test(r.log.paint['label_other.text-opacity'] || '') && r.log.paint['md_amenity.text-opacity'] === '0' && /14.5,1\]$/.test(r.log.paint['md_peak13.text-opacity'] || '') && !r.log.paint['label_village.text-opacity'], '지명은 흰 글씨, 도로 번호는 위성일 때 숨김: ' + JSON.stringify(r.log.paint));
+  for (const k of ['cn', 'kr']) ok(/13.5,0,14.5,1\]$/.test(r[k]['highway-shield.text-opacity']) && r[k]['label_other.text-opacity'] === '1', '일본 밖(중국·우리나라)에선 이름을 안 거름: ' + k);
   const src = await page.evaluate(() => [...document.scripts].map(s => s.textContent).join('\n'));
   ok(/c\.style\.zIndex = '2'/.test(src), '판 -468 선명한 지도(위성)는 밑에 남긴 그림 지도 위에'); ok((src.match(/sat: true/g) || []).length === 1 && /mdTileLayer\(\{ keep: true, sat: true(, ko: true)? \}\)/.test(src), '위성은 여행 결과 화면 지도 하나에만(판 -604 한글 한 줄 ko 함께)');
   noErr(page, '위성 지도');
@@ -4945,6 +4949,24 @@ await test('여행 결과 화면 · 곳 카드, 이름 없는 들른 곳은 제�
   ok(r.big && !r.sv && /\/\s*5$/.test(r.cnt), '곳 카드 사진을 누르면 바로 크게, 그곳 사진 5장만 넘겨 봄(한 곳 화면 안 거침): ' + JSON.stringify(r));
   ok(!r.fol && r.off, '판 -605 사진 보기에선 넘겨도 지도가 안 따라가요(따라가기는 경로 보기에서, 판 -596 시험): ' + JSON.stringify(r));
   noErr(page, '한 곳 화면');
+});
+
+// ─── 판 -611: 동영상만 있는 곳의 지도 동그라미(사용자 오사카 경로 보기 캡처 — 사진 없는 흰 동그라미) ───
+await test('여행 결과 지도 · 동영상만 있는 곳은 첫 장면 동그라미, 첫 장면도 없으면 작은 점 (판 -611)', async page => {
+  await page.goto(BASE + '?my=1'); await sleep(400);
+  await page.evaluate(async () => { const set = (k, v) => localStorage.setItem(k, JSON.stringify(v)), t0 = Date.now() - 4 * 864e5, tr = [];
+    for (let i = 0; i <= 400; i++) tr.push([34.60 + i * 0.001, 135.50, t0 + i * 60e3]);
+    set('track:vp1', tr); set('walkAlbum:vp1', 'album_vp'); set('walkMode:vp1', 'travel'); set('trackName:vp1', '오사카 1일차');
+    set('albums', [{ id: 'album_vp', name: '오사카', days: ['vp1'], last: Date.now() - 864e5 }]);
+    const cv = document.createElement('canvas'); cv.width = 64; cv.height = 48; cv.getContext('2d').fillRect(0, 0, 64, 48); const th = cv.toDataURL('image/jpeg', .8);
+    const vb = () => new Blob([new Uint8Array(64)], { type: 'video/mp4' });
+    set('walkSpots:vp1', [60, 240].map((m, i) => ({ lat: 34.60 + m * 0.001, lng: 135.50, ts: t0 + m * 60e3, te: t0 + (m + 20) * 60e3, k: 'stay', n: 'A' + i, un: 1 })));
+    for (const [g, m, thumb] of [['a', 60, th], ['b', 240, '']]) for (let i = 0; i < 3; i++)
+      await __T.photoPut({ id: 'vp' + g + i, t: 'vp1', ts: t0 + (m + 2 + i * 6) * 60e3, lat: 34.60 + m * 0.001, lng: 135.50, v: 1, dur: 4, blob: vb(), thumb }); });
+  await page.goto(BASE + '?my=1&t=album_vp'); await sleep(1800);
+  const r = await page.evaluate(() => ({ pp: [...document.querySelectorAll('.ts-map .ts-pp b')].map(b => b.style.backgroundImage.slice(0, 16)), dots: document.querySelectorAll('.ts-map .ts-pd').length, pbg: document.querySelectorAll('.ts-map [data-pbg]').length }));
+  ok(r.pp.length >= 1 && r.pp.every(x => /^url\("data:image/.test(x)) && r.dots >= 1 && !r.pbg, '동영상 파일을 그림으로 넣어 빈 동그라미가 되면 안 돼요: ' + JSON.stringify(r));
+  noErr(page, '동영상 곳 동그라미');
 });
 
 // ─── 판 -595: 지도 접기(사용자 '지도가 재밌는 점도 있지만, 사진 보는데 방해도 되네') ───

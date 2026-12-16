@@ -4524,19 +4524,29 @@ function satWire(mm, lm) {
   if (!mm || mm._mdSat) return; mm._mdSat = true;
   // 판 -469 (사용자 레온 시내 캡처 — 가까이 보면 위성이 반쯤 투명해져 회색 일반 지도가 비침, 앞서 '그냥 계속 위성지도 보이게 해봐'): 줌에 따라 바꾸지 않고 늘 위성
   const Z = (a) => a;
+  const KO = ['any', ['has', 'name:ko'], ['all', ['has', 'name'], ['>=', ['get', 'name'], '가'], ['<', ['get', 'name'], '\ud7a4']]];
   const go = () => { try {
     const L0 = mm.getStyle().layers, sym = L0.find(l => l.type === 'symbol');
     if (!mm.getSource('mdsat')) mm.addSource('mdsat', { type: 'raster', tiles: [SAT_URL], tileSize: 256, maxzoom: 19, attribution: '' });
     if (!mm.getLayer('mdsat')) mm.addLayer({ id: 'mdsat', type: 'raster', source: 'mdsat', paint: { 'raster-opacity': Z(1, 0), 'raster-fade-duration': 200 } }, sym && sym.id);
     for (const l of L0) {
       if (l.type === 'fill-extrusion') { try { mm.setPaintProperty(l.id, 'fill-extrusion-opacity', Z(0, 0.6)); } catch {} continue; }
-      if (l.type !== 'symbol') continue;
+      // 판 -611 (사용자 오사카 경로 보기 캡처 '보기가 참 안 좋다 · 특히 주황색 선 무슨 의미야?'): 밑그림은 첫 글자 층(일방통행 화살표) 뒤에 다리·고가도로 층이 또 있어
+      //   위성 위로 고가도로만 주황·노랑 토막으로 올라와 다닌 길과 헷갈렸음 → 위성일 땐 첫 글자 층 뒤의 선·면은 나라 경계만 남기고 숨김(주황은 다닌 길뿐). 앞쪽 층은 위성이 덮으니 그대로 둠 — 숨기면 위성이 늦거나 못 올 때 밑의 그림 지도가 비침
+      if (l.type !== 'symbol') { if (l.id !== 'boundary_2' && L0.indexOf(l) > L0.indexOf(sym)) try { mm.setLayoutProperty(l.id, 'visibility', 'none'); } catch {} continue; }
       mm.setPaintProperty(l.id, 'text-color', Z('#ffffff', '#3a3a3a'));
       mm.setPaintProperty(l.id, 'text-halo-color', Z('rgba(0,0,0,0.65)', 'rgba(255,255,255,0.9)'));
       mm.setPaintProperty(l.id, 'text-halo-width', 1.5);
-      if (!/place|label_(city|town|village|other|state|country)|water_name/.test(l.id)) mm.setPaintProperty(l.id, 'text-opacity', ['interpolate', ['linear'], ['zoom'], 13.5, 0, 14.5, 1]);   // 넓게 볼 땐 도로 번호·가게 이름 숨김
+      if (/md_contour/.test(l.id)) try { mm.setLayoutProperty(l.id, 'visibility', 'none'); } catch {}   // 등고선은 위성에 덮여 숫자만 남았음
       if (l.layout && l.layout['icon-image'] != null) try { mm.setPaintProperty(l.id, 'icon-opacity', Z(0, 1)); } catch {}
     }
+    // 글자 보이기: 넓게 볼 땐 도로 번호·가게 이름 숨김. 판 -611 일본에선 가까이서도 한글 이름 있는 곳만(편의점·길 영어 이름·번지 주소 丁目·화장실 글자가 위성을 덮었음)
+    //   우리나라·중국 등은 그대로(중국 이름은 글자만 한자 읽기로 바꿔서 자료에 한글이 없음) → 지금 보는 곳이 일본인지에 따라 바꿈
+    let jp0 = null; const names = () => { let jp = false; try { const c = lm && lm.getCenter(); jp = !!c && c.lat > 24 && c.lat < 46 && c.lng > 128.9 && c.lng < 146.5 && !famKr(c.lat, c.lng); } catch {} if (jp === jp0) return; jp0 = jp;
+      for (const l of L0) { if (l.type !== 'symbol' || /md_contour/.test(l.id)) continue;
+        try { if (l.id === 'label_other') mm.setPaintProperty(l.id, 'text-opacity', jp ? ['case', ['in', '丁目', ['coalesce', ['get', 'name'], '']], 0, 1] : 1);
+          else if (!/place|label_(city|town|village|state|country)|water_name/.test(l.id)) mm.setPaintProperty(l.id, 'text-opacity', jp && l.id === 'md_amenity' ? 0 : ['interpolate', ['linear'], ['zoom'], 13.5, 0, 14.5, jp && !/^md_peak/.test(l.id) ? ['case', KO, 1, 0] : 1]); } catch {} } };
+    names(); try { lm && lm.on('moveend', names); } catch {}
     try { lm && lm.attributionControl && lm.attributionControl.addAttribution('위성 © Esri'); } catch {}
   } catch (e) { try { window.mpdErr && window.mpdErr('위성 지도: ' + (e && e.message || e)); } catch {} } };
   if (mm.isStyleLoaded()) go(); else mm.once('idle', go);   // load는 이미 지났을 수 있어 idle을 기다림
@@ -5016,9 +5026,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.12.16-610-updkeep';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.12.16-611-satroads';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "앱을 다시 켰을 때 예전 판으로 돌아가던 것을 고쳤어요 · 사진첩에서 지워서 MPD에서도 뺀 사진·동영상을 맨 위 줄 '보기'로 그림으로 볼 수 있어요 · 다시 넣을 것만 골라 되살리거나 모두 되살릴 수 있어요";
+const UI_NOTES = "여행 결과 위성 지도에서 고속도로와 고가도로 선을 빼서 주황 선은 다닌 길만 보이고 가까이 봐도 영어 주소와 편의점 글자가 안 덮어요 · 동영상만 있는 곳도 지도 동그라미에 첫 장면이 보여요 · 앱을 다시 켰을 때 예전 판으로 돌아가던 것을 고쳤어요 · 사진첩에서 지워서 MPD에서도 뺀 사진·동영상을 맨 위 줄 '보기'로 그림으로 볼 수 있어요 · 다시 넣을 것만 골라 되살리거나 모두 되살릴 수 있어요";
 // 판 -531: 쓰는 사람에게 띄울 큰 변화 한 줄(새 기능·화면이 크게 바뀜일 때만). 비우면 새 판 창을 안 띄움 — 작은 고침·개발 이야기는 여기 쓰지 말 것
 const UI_BIG = '';
 window.MPD_VER = UI_VER;
@@ -23227,7 +23237,8 @@ async function viewTripStory(x) {
       runs.filter(r => r.k !== 'g' && r.k !== 'f').forEach(r => L.polyline(r.pts, { color: '#FFFFFF', weight: 7, opacity: 0.85 }).addTo(ly));
       runs.forEach(r => L.polyline(r.pts, RUN_STYLE[r.k]).addTo(ly)); flyMarks(ly, runs);
       d.sp.forEach((s, i) => { const p = s.ph.length ? spBig(s) : null, go = () => { const r = body.querySelector(`[data-k="${di}-${i}"]`); if (r) r.scrollIntoView({ behavior: 'smooth', block: 'center' }); };
-        const ic = p ? L.divIcon({ className: 'ts-pin ts-pp', iconSize: [42, 42], iconAnchor: [21, 21], html: `<b data-pbg="${String(p.id).replace(/[^\w-]/g, '')}" style="background-image:url('${phSrc(p)}')"></b>` })
+        const pv = p && isVid(p), bg = (p ? (pv ? (p.thumb || (s.ph.find(q => q.thumb) || {}).thumb || '') : phSrc(p)) : '').replace(/["'<>\\]/g, '');   /* 판 -611 동영상만 있는 곳은 첫 장면으로(예전엔 동영상 파일을 그림으로 넣어 빈 동그라미), 그림이 없으면 작은 점 */
+        const ic = bg || (p && !pv) ? L.divIcon({ className: 'ts-pin ts-pp', iconSize: [42, 42], iconAnchor: [21, 21], html: `<b${pv ? '' : ` data-pbg="${String(p.id).replace(/[^\w-]/g, '')}"`} style="background-image:url('${bg}')"></b>` })
           : L.divIcon({ className: 'ts-pin ts-pd', iconSize: [14, 14], iconAnchor: [7, 7], html: '<b></b>' });
         pins[`${di}-${i}`] = L.marker([s.lat, s.lng], { icon: ic, zIndexOffset: p ? 500 : 0 }).on('click', () => rv ? rv.to(`${di}-${i}`) : rvOpen(`${di}-${i}`) || go()).addTo(ly); (p ? B : B2).push([s.lat, s.lng]); });
       if (!d.sp.length) R.forEach(q => B2.push(q)); });
