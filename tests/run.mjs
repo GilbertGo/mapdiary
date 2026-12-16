@@ -2852,7 +2852,7 @@ await test('여행 중에도 오늘·지난 날 실제로 다닌 곳이 맨 위�
     localStorage.setItem('trackName:walk_n562', JSON.stringify('오사카 시험 2일차'));
     localStorage.setItem('walkSpots:walk_n562', JSON.stringify([{ k: 'stay', un: 1, n: '쿠시카츠 다루마', lat: 34.67, lng: 135.5, ts: tA + (tB - tA) * .1, te: tA + (tB - tA) * .5 }]));
     localStorage.setItem('walkNow', JSON.stringify('walk_n562'));
-    a.early = (tB - tA) * .4 < 6 * 60e3;   /* 판 -612: 자정 뒤 15분 안엔 5분 넘는 머묾을 만들 수 없음(앱 탓 아님) */ a.t2 = tx(__T.planRealDay(P(), 1)); localStorage.removeItem('walkNow'); return a; });
+    a.early = (tB - tA) * .4 < 11 * 60e3;   /* 판 -612: 자정 뒤 30분 안엔 10분 넘는 머묾(계획에 없던 곳 기준)을 만들 수 없음(앱 탓 아님) */ a.t2 = tx(__T.planRealDay(P(), 1)); localStorage.removeItem('walkNow'); return a; });
   ok(/그날 기록/.test(r.y || '') && /기록 보기/.test(r.y), '여행 중 지난 날도 그날 기록 한 줄(판 -565): ' + r.y);
   ok(/오늘은 아직 MPD 기록이 없어요/.test(r.t || ''), '오늘 기록이 없으면 그렇다고: ' + r.t);
   ok(r.f === null, '앞날엔 실제 칸이 없어야: ' + r.f);
