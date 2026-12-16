@@ -23358,17 +23358,24 @@ async function viewTripStory(x) {
       if (g0 && g1) { const pre = d.tr.filter(q => q[2] >= g0.s.te && q[2] <= f0.s.ts), post = d.tr.filter(q => q[2] >= fN.s.te && q[2] <= g1.s.ts);
         const A = pre.length ? [pre[pre.length - 1][0], pre[pre.length - 1][1]] : [g0.s.lat, g0.s.lng], tA = pre.length ? pre[pre.length - 1][2] : g0.s.te;
         const B = post.length ? [post[0][0], post[0][1]] : [g1.s.lat, g1.s.lng], tB = post.length ? post[0][2] : g1.s.ts;
-        if (tB > tA && L.latLng(A).distanceTo(B) > 50000) { const arc = flyArc(A, B, 180, .3), us = new Map(); let lu = 0;
-          for (let x = f0; x; x = x === fN ? null : nbOf(x)[1]) { let u = Math.max(.05, Math.min(.95, (x.s.ts - tA) / (tB - tA))); if (u < lu + .03) u = Math.min(.97, lu + .03); us.set(x.i, u); lu = u; }
-          const at = u => { const f = Math.max(0, Math.min(1, u)) * (arc.length - 1), i = Math.floor(f), r = f - i, a = arc[i], b = arc[Math.min(arc.length - 1, i + 1)]; return [a[0] + (b[0] - a[0]) * r, a[1] + (b[1] - a[1]) * r]; };
-          const slice = (u1, u2) => { const n = arc.length - 1, out = [at(u1)]; for (let i = Math.floor(u1 * n) + 1; i < u2 * n; i++) out.push(arc[i]); out.push(at(u2)); return out; };
-          C = { g0, g1, f0, fN, A, B, tA, tB, us, at, slice }; } }
+        if (tB > tA && L.latLng(A).distanceTo(B) > 50000) {   /* 점검자: 하늘길이 비행기 안 사진 자리를 지나게(떠 있는 비행기 = 그 곳 핀 자리) — 공항·사진 자리를 잇는 부드러운 곡선 */
+          const air = []; for (let x = f0; x; x = x.i === fN.i ? null : nbOf(x)[1]) air.push(x);
+          const P = [A, ...air.map(x => [x.s.lat, x.s.lng]), B], kx = Math.cos((A[0] + B[0]) / 2 * Math.PI / 180), Q = P.map(q => [q[1] * kx, q[0]]), arc = [], ki = [0];
+          for (let k = 0; k < Q.length - 1; k++) { const p0 = Q[Math.max(0, k - 1)], p1 = Q[k], p2 = Q[k + 1], p3 = Q[Math.min(Q.length - 1, k + 2)];
+            for (let i = k ? 1 : 0; i <= 40; i++) { const t = i / 40, t2 = t * t, t3 = t2 * t, f = (a, b, c, d) => .5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (-a + 3 * b - 3 * c + d) * t3); arc.push([f(p0[1], p1[1], p2[1], p3[1]), f(p0[0], p1[0], p2[0], p3[0]) / kx]); }
+            ki.push(arc.length - 1); }
+          const cum = [0]; for (let i = 1; i < arc.length; i++) cum.push(cum[i - 1] + L.latLng(arc[i - 1]).distanceTo(arc[i])); const tot = cum[cum.length - 1] || 1, us = new Map();
+          air.forEach((x, q) => us.set(x.i, cum[ki[q + 1]] / tot));
+          const at = u => { const w = Math.max(0, Math.min(1, u)) * tot; let i = 1; while (i < cum.length - 1 && cum[i] < w) i++; const r = cum[i] > cum[i - 1] ? (w - cum[i - 1]) / (cum[i] - cum[i - 1]) : 1, a = arc[i - 1], b = arc[i]; return [a[0] + (b[0] - a[0]) * r, a[1] + (b[1] - a[1]) * r]; };
+          const slice = (u1, u2) => { const out = [at(u1)], w1 = u1 * tot, w2 = u2 * tot; for (let i = 0; i < arc.length; i++) if (cum[i] > w1 && cum[i] < w2) out.push(arc[i]); out.push(at(u2)); return out; };
+          C = { key: 'ch' + f0.di + '-' + f0.i, g0, g1, f0, fN, A, B, tA, tB, us, at, slice, all: arc }; } }
       chainCache.set(key, C); return C; };
     let planeAng = null;
     const runCache = new Map(); const dayRuns = (d, di, pts) => { const key = di + ':' + pts.length; let r = runCache.get(key); if (r) return r;
       r = { runs: [[pts[0]]], arcs: [] }; for (let j = 1; j < pts.length; j++) { if (isFlyJump(d, j, pts[j - 1], pts[j])) { r.arcs.push(flyArc(pts[j - 1], pts[j], 48, .3)); r.runs.push([pts[j]]); } else r.runs[r.runs.length - 1].push(pts[j]); }
       if (runCache.size > 400) runCache.clear(); runCache.set(key, r); return r; };   /* 점검자: 매 그림마다 다시 셈하지 않게 */
     const paintDone = (o, extra, sky) => { if (doneLy) doneLy.remove(); doneLy = L.layerGroup().addTo(m); if (!o) return;
+      if (!sky && o.i != null && o.d && inAir(o)) { const C0 = chainOf(o); if (C0 && C0.us.has(o.i)) sky = C0.slice(0, C0.us.get(o.i)); }   /* 하늘 위 곳에 멈춰 있을 때도 지나온 하늘길 주황 */
       if (sky && sky.length > 1) { L.polyline(sky, { pane: 'tsDone', color: '#FFB547', weight: 14, opacity: .22, interactive: false }).addTo(doneLy); L.polyline(sky, { pane: 'tsDone', color: '#FFD27A', weight: 4, opacity: .95, interactive: false }).addTo(doneLy); }   /* 판 -601 지나온 하늘길은 빛나는 주황 */
       D.forEach((d, di) => { const pts = di < o.di ? d.tr.map(q => [q[0], q[1]]) : di === o.di ? cutPts(d, o.s.te) : null; if (!pts || pts.length < 2) return;
         const c = DAYC[di % DAYC.length], fly = d.modes && d.modes.includes && null; void fly;
@@ -23393,9 +23400,11 @@ async function viewTripStory(x) {
       hoodCache.set(key, H); return H; };
     const hoodOf = (d, di, c) => { const H = hoodsOf(d, di); let best = null, bd = 3000; for (const h of H) for (const z of h.pts) { const dd = z.distanceTo(c); if (dd <= bd) { bd = dd; best = h; } } return best; };
     let wideAt = 0, holdMs = 3600;
-    const camDay = (o, seg, fly, t, back, endAir) => { const sb = L.latLngBounds(seg.length > 1 ? seg : [[o.s.lat, o.s.lng]]), opt = Object.assign(fPad(), { maxZoom: 16 }), here = L.latLng(o.s.lat, o.s.lng), hd = hoodOf(o.d, o.di, here), hk = hd ? hd.key : o.di + ':' + here.lat.toFixed(3);
+    const camDay = (o, seg, fly, t, back, endAir, CH) => { const sb = L.latLngBounds(seg.length > 1 ? seg : [[o.s.lat, o.s.lng]]), opt = Object.assign(fPad(), { maxZoom: 16 }), here = L.latLng(o.s.lat, o.s.lng), hd = hoodOf(o.d, o.di, here), hk = hd ? hd.key : o.di + ':' + here.lat.toFixed(3);
       const hoodFit = () => { const fb = hd ? L.latLngBounds(hd.b.getSouthWest(), hd.b.getNorthEast()).extend(here) : L.latLngBounds([here]); m.flyToBounds(fb, Object.assign(Object.assign(fPad(), { maxZoom: 16 }), { duration: 1.3 })); dayZ = Math.min(16, m.getBoundsZoom(fb, false, L.point(80, 260))); };
       wideAt = 0; holdMs = 3600; if (o.s.lat == null || o.s.lng == null) return;
+      if (fly && CH) { holdMs = 6600; if (endAir) { if (dayK !== CH.key) m.flyToBounds(L.latLngBounds(CH.all), Object.assign(opt, { maxZoom: 9, duration: 1 })); dayK = CH.key; return; }   /* 점검자: 하늘 위 곳마다 화면을 다시 맞추지 않고 하늘길 전체 한 번 */
+        if (dayK !== CH.key) m.flyToBounds(L.latLngBounds(CH.all), Object.assign(opt, { maxZoom: 9, duration: 1 })); dayK = CH.key; setTimeout(() => { if (t === tok && rv && Date.now() - touchAt > 3000) hoodFit(); }, 4700); return; }
       if (fly && endAir) { holdMs = 6600; dayK = hk; const n = nbOf(o)[1], fb2 = L.latLngBounds(sb.getSouthWest(), sb.getNorthEast()); if (n) fb2.extend([n.s.lat, n.s.lng]); m.flyToBounds(fb2, Object.assign(opt, { maxZoom: 9, duration: 1 })); return; }   /* 판 -606 하늘 위 곳: 동네로 들어가지 않고 하늘길 전체를 그대로 */
       if (fly) { holdMs = 6600; dayK = hk; m.flyToBounds(sb, Object.assign(opt, { maxZoom: 9, duration: 1 })); setTimeout(() => { if (t === tok && rv && Date.now() - touchAt > 3000) hoodFit(); }, 4700); return; }   /* 판 -601 비행은 하늘길 전체를 보이고, 내려앉으면 도착한 동네로 한 번 */
       if (hk !== dayK) { const old = dayK; dayK = hk;
@@ -23423,22 +23432,25 @@ async function viewTripStory(x) {
         if (bj > 0) { const pre = thin(seg.slice(0, bj), []), post = thin(seg.slice(bj), []), arcP = flyArc(pre[pre.length - 1], post[0], 72, .3); seg = [...pre.slice(0, -1), ...arcP, ...post.slice(1)]; fa = pre.length - 1; fb = fa + arcP.length - 1; }
         else seg = thin(seg, []); }
       const back = prev && (prev.di > o.di || (prev.di === o.di && prev.i > o.i));   // 위로 되돌아갈 땐 달리기 없이 바로
-      const pN = nbOf(o)[0], startAir = !back && prev && pN && prev.di === o.di && prev.i === pN.i && inAir(prev), endAir = !back && inAir(o) && (fa >= 0 || startAir);   /* 판 -606 하늘 위에서 멈춤·하늘 위에서 출발(바로 앞 곳에서 올 때만) */
+      const pN = nbOf(o)[0]; let startAir = !back && prev && pN && prev.di === o.di && prev.i === pN.i && inAir(prev), endAir = !back && inAir(o) && (fa >= 0 || startAir);   /* 판 -606 하늘 위에서 멈춤·하늘 위에서 출발(바로 앞 곳에서 올 때만) */
       if (startAir && endAir && fa < 0 && seg.length > 1) { fa = 0; fb = seg.length - 1; }   /* 하늘 위 곳끼리: 그 사이 모두 하늘 */
       let CH = null, ua = 0, ub = 1;
-      if (startAir || endAir) { CH = chainOf(endAir ? o : prev);
-        if (CH && endAir && !CH.us.has(o.i)) CH = null; if (CH && startAir && !CH.us.has(prev.i)) CH = null;
-        if (CH) { const uP = startAir ? CH.us.get(prev.i) : 0, uO = endAir ? CH.us.get(o.i) : 1; ua = uP; ub = uO;
+      if (!back) { const sameD = prev && prev.di === o.di; CH = inAir(o) ? chainOf(o) : sameD && inAir(prev) ? chainOf(prev) : null;   /* 점검자: 카드를 건너뛰어도 같은 하늘길 위에서 이어서 */
+        const pIn = !!(CH && sameD && CH.us.has(prev.i)), oIn = !!(CH && CH.us.has(o.i));
+        if (CH && !pIn && sameD && prev.s.te > CH.tA) CH = null; if (CH && (pIn || oIn)) { startAir = pIn; endAir = oIn; } else CH = null; }
+      { if (CH) { const uP = startAir ? CH.us.get(prev.i) : 0, uO = endAir ? CH.us.get(o.i) : 1; ua = uP; ub = uO;
           if (startAir && endAir) { seg = CH.slice(uP, uO); fa = 0; fb = seg.length - 1; }
-          else if (endAir) { const g = segI.filter(ix => o.d.tr[ix][2] <= CH.tA).map(ix => [o.d.tr[ix][0], o.d.tr[ix][1]]); if (prev && prev.di === o.di && prev.i === CH.g0.i) g.unshift([prev.s.lat, prev.s.lng]);
+          else if (endAir) { const g = segI.filter(ix => o.d.tr[ix][2] <= CH.tA).map(ix => [o.d.tr[ix][0], o.d.tr[ix][1]]); if (prev && prev.di === o.di && prev.s.te <= o.s.ts) g.unshift([prev.s.lat, prev.s.lng]);
             const gt = thin(g, []), arcS = CH.slice(0, uO), same = gt.length && L.latLng(gt[gt.length - 1]).distanceTo(arcS[0]) < 5; seg = gt.concat(same ? arcS.slice(1) : arcS); fa = same ? gt.length - 1 : gt.length; fb = seg.length - 1; }
           else { const g = segI.filter(ix => o.d.tr[ix][2] >= CH.tB).map(ix => [o.d.tr[ix][0], o.d.tr[ix][1]]); g.push([o.s.lat, o.s.lng]); const arcS = CH.slice(uP, 1), gt = thin(g, []);
             seg = arcS.concat(gt.length && L.latLng(gt[0]).distanceTo(arcS[arcS.length - 1]) < 5 ? gt.slice(1) : gt); fa = 0; fb = arcS.length - 1; } } }
       paintDone(back ? o : { di: o.di, s: { te: t0 } });
       const moveCam = Date.now() - touchAt > 4000;
-      if (moveCam) try { if (rv) camDay(o, seg, fa >= 0, t, !!(prev && prev.di === o.di && prev.s.ts > o.s.ts) || !!(prev && prev.di > o.di), endAir); else { const b = L.latLngBounds(seg.length > 1 ? seg : [[o.s.lat, o.s.lng]]); if (b.getNorthEast().distanceTo(b.getSouthWest()) < 400) m.flyTo([o.s.lat, o.s.lng], Math.max(m.getZoom(), 15), { duration: .9 }); else m.flyToBounds(b, Object.assign(fPad(), { maxZoom: 15, duration: 1 })); } } catch {}
+      if (moveCam) try { if (rv) camDay(o, seg, fa >= 0, t, !!(prev && prev.di === o.di && prev.s.ts > o.s.ts) || !!(prev && prev.di > o.di), endAir, CH); else { const b = L.latLngBounds(seg.length > 1 ? seg : [[o.s.lat, o.s.lng]]); if (b.getNorthEast().distanceTo(b.getSouthWest()) < 400) m.flyTo([o.s.lat, o.s.lng], Math.max(m.getZoom(), 15), { duration: .9 }); else m.flyToBounds(b, Object.assign(fPad(), { maxZoom: 15, duration: 1 })); } } catch {}
       if (back || seg.length < 2) { paintDone(o);
-        if (back && inAir(o)) { const C2 = chainOf(o), hp = C2 && C2.us.has(o.i) ? C2.at(C2.us.get(o.i)) : [o.s.lat, o.s.lng]; goMk = L.marker(hp, { pane: 'tsGo', interactive: false, icon: L.divIcon({ className: 'ts-go pl', iconSize: [18, 18], iconAnchor: [9, 9], html: '<b></b><i class="tp-sh" style="transform:scale(.55);opacity:.2"></i><span class="tp" style="transform:translateY(-34px) rotate(' + (planeAng == null ? 0 : planeAng).toFixed(1) + 'deg) scale(1.7)"><svg viewBox="0 0 24 24"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/></svg></span>' }) }).addTo(m); }   /* 점검자: 뒤로 와도 하늘 위 곳엔 비행기가 떠 있게 */
+        if (back && inAir(o)) { const C2 = chainOf(o), u2 = C2 && C2.us.has(o.i) ? C2.us.get(o.i) : null, hp = u2 != null ? C2.at(u2) : [o.s.lat, o.s.lng], al = u2 != null ? plat(u2) : 1;
+          if (u2 != null) { const q1 = m.latLngToContainerPoint(C2.at(u2 - .02)), q2 = m.latLngToContainerPoint(C2.at(u2 + .02)); if (Math.hypot(q2.x - q1.x, q2.y - q1.y) > .5) planeAng = Math.atan2(q2.y - q1.y, q2.x - q1.x) * 180 / Math.PI + 90; }   /* 점검자: 뒤로 와도 앞으로 왔을 때와 같은 높이·방향 */
+          goMk = L.marker(hp, { pane: 'tsGo', interactive: false, icon: L.divIcon({ className: 'ts-go pl', iconSize: [18, 18], iconAnchor: [9, 9], html: '<b></b><i class="tp-sh" style="transform:scale(' + (1 - al * .45).toFixed(3) + ');opacity:' + (.45 - al * .25).toFixed(2) + '"></i><span class="tp" style="transform:translateY(' + (-al * 34).toFixed(1) + 'px) rotate(' + (planeAng == null ? 0 : planeAng).toFixed(1) + 'deg) scale(' + (1 + al * .7).toFixed(3) + ')"><svg viewBox="0 0 24 24"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/></svg></span>' }) }).addTo(m); }   /* 점검자: 뒤로 와도 하늘 위 곳엔 비행기가 떠 있게 */
         return; }
       goMk = L.marker(seg[0], { pane: 'tsGo', interactive: false, icon: L.divIcon({ className: 'ts-go', iconSize: [18, 18], iconAnchor: [9, 9], html: '<b></b>' + (fa >= 0 ? '<i class="tp-sh"></i><span class="tp"><svg viewBox="0 0 24 24"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/></svg></span>' : '') }) }).addTo(m);
       let flyLy = null; if (fa >= 0) { flyLy = L.polyline(CH ? CH.slice(ua, 1) : seg.slice(fa, fb + 1), { pane: 'tsDone', color: '#fff', weight: 2.5, opacity: .75, dashArray: '2 9', lineCap: 'round', interactive: false }).addTo(m); }   /* 갈 하늘길은 흰 점선 */
@@ -23449,12 +23461,12 @@ async function viewTripStory(x) {
       const posAt = w => { let q = 1; while (q < L0.length - 1 && L0[q] < w) q++; const r0 = L0[q] > L0[q - 1] ? (w - L0[q - 1]) / (L0[q] - L0[q - 1]) : 1; return [seg[q - 1][0] + (seg[q][0] - seg[q - 1][0]) * r0, seg[q - 1][1] + (seg[q][1] - seg[q - 1][1]) * r0]; };
       const step = now => { if (t !== tok || !mapEl.isConnected) return; const f = Math.max(0, Math.min(1, (now - st) / dur)), e = f < .5 ? 2 * f * f : 1 - Math.pow(-2 * f + 2, 2) / 2, want = e * tot;
         let j = 1; while (j < L0.length - 1 && L0[j] < want) j++; const a = seg[j - 1], b2 = seg[j], r = L0[j] > L0[j - 1] ? (want - L0[j - 1]) / (L0[j] - L0[j - 1]) : 1;
-        const p = [a[0] + (b2[0] - a[0]) * r, a[1] + (b2[1] - a[1]) * r]; goMk.setLatLng(p); paintDone({ di: o.di, s: { te: t0 } }, fa < 0 || j <= fa ? [...seg.slice(0, j), p] : j <= fb ? seg.slice(0, fa + 1) : seg.slice(fb, j).concat([p]), fa >= 0 && j > fa ? (j <= fb ? seg.slice(fa, j).concat([p]) : seg.slice(fa, fb + 1)) : null);
+        const p = [a[0] + (b2[0] - a[0]) * r, a[1] + (b2[1] - a[1]) * r]; goMk.setLatLng(p); paintDone({ di: o.di, s: { te: t0 } }, fa < 0 || j <= fa ? [...seg.slice(0, j), p] : j <= fb ? seg.slice(0, fa + 1) : seg.slice(fb, j).concat([p]), CH ? (j > fa ? CH.slice(0, ua + (ub - ua) * Math.max(0, Math.min(1, (want - L0[fa]) / ((L0[fb] - L0[fa]) || 1)))) : ua > 0 ? CH.slice(0, ua) : null) : fa >= 0 && j > fa ? (j <= fb ? seg.slice(fa, j).concat([p]) : seg.slice(fa, fb + 1)) : null);
         if (fa >= 0) { const ge = goMk.getElement(), inF = (j > fa && j <= fb) || (endAir && j > fb) || (startAir && j <= fa); if (ge) { ge.classList.toggle('pl', inF); if (inF) { const u = (want - L0[fa]) / ((L0[fb] - L0[fa]) || 1), uc = j > fb ? 1 : j <= fa ? 0 : Math.max(0, Math.min(1, u)), alt = CH ? plat(ua + (ub - ua) * uc) : startAir && endAir ? 1 : endAir ? Math.sin(Math.PI / 2 * uc) : startAir ? Math.cos(Math.PI / 2 * uc) : Math.sin(Math.PI * uc);
           const dl = Math.max(30, (L0[fb] - L0[fa]) * .04), w1 = Math.max(L0[fa], Math.min(L0[fb], want) - dl), w2 = Math.min(L0[fb], Math.max(L0[fa], want) + dl), pa = m.latLngToContainerPoint(posAt(w1)), pb = m.latLngToContainerPoint(posAt(w2)), tgt = Math.hypot(pb.x - pa.x, pb.y - pa.y) > .5 ? Math.atan2(pb.y - pa.y, pb.x - pa.x) * 180 / Math.PI + 90 : planeAng;   /* 판 -607b 머리는 앞뒤 4% 길로 보고 천천히 돎(떨림 없게) */
-          if (tgt != null) planeAng = planeAng == null ? tgt : planeAng + ((tgt - planeAng + 540) % 360 - 180) * .16; const ang = planeAng || 0;
+          const kk = 1 - Math.pow(.84, Math.max(.5, Math.min(4, (now - (step.lt || now - 16.7)) / 16.7))); step.lt = now; if (tgt != null) planeAng = planeAng == null ? tgt : planeAng + ((tgt - planeAng + 540) % 360 - 180) * kk; const ang = planeAng || 0;   /* 점검자: 화면 빠르기(60·120Hz)와 상관없이 같은 빠르기로 돎 */
           const pl = ge.querySelector('.tp'), sh = ge.querySelector('.tp-sh'); if (pl) pl.style.transform = `translateY(${(-alt * 34).toFixed(1)}px) rotate(${ang.toFixed(1)}deg) scale(${(1 + alt * .7).toFixed(3)})`; if (sh) { sh.style.transform = `scale(${(1 - alt * .45).toFixed(3)})`; sh.style.opacity = (.45 - alt * .25).toFixed(2); } } } }
-        if (f < 1) requestAnimationFrame(step); else { paintDone(o); if (flyLy) flyLy.remove(); if (!endAir) setTimeout(() => { if (t === tok && goMk) { goMk.remove(); goMk = null; } }, 700); } };   /* 하늘 위 곳이면 비행기가 그대로 떠 있음 */
+        if (f < 1) requestAnimationFrame(step); else { paintDone(o); if (flyLy) { if (endAir && CH) flyLy.setLatLngs(CH.slice(ub, 1)); else flyLy.remove(); } if (!endAir) setTimeout(() => { if (t === tok && goMk) { goMk.remove(); goMk = null; } }, 700); } };   /* 하늘 위 곳이면 비행기가 그대로 떠 있음 */
       if (flyLy) { const fl = flyLy, tk = t; const chk = () => { if (tk !== tok || !mapEl.isConnected) fl.remove(); else if (fl._map) setTimeout(chk, 400); }; setTimeout(chk, 400); }
       requestAnimationFrame(step); };
     // 지금 곳 = 지도 바로 아래 줄을 지난 카드 중 가장 아래 것

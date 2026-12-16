@@ -5052,10 +5052,13 @@ await test('경로 보기 · 비행기 안 곳을 지날 때 비행기가 떨리
     const tick = () => { if (!run) return; const a = ang(); if (a != null && last != null) o.dA.push(Math.abs(((a - last + 540) % 360) - 180)); last = a; requestAnimationFrame(tick); };
     document.querySelectorAll('.ts-seg button')[1].click(); await w(1200); const mid = C().findIndex(c => c.textContent.includes('비행 중')); o.mid = mid; if (mid < 1) return o;
     C()[mid - 1].click(); await w(3500); requestAnimationFrame(tick);
-    C()[mid].click(); await w(5200); C()[mid + 1].click(); await w(5200); C()[mid + 2].click(); await w(5000); run = false;
+    const gap = () => { const g = document.querySelector('.ts-go'), c = document.querySelector('.leaflet-marker-icon.cur'); if (!g || !c) return null; const a = g.getBoundingClientRect(), b = c.getBoundingClientRect(); return Math.round(Math.hypot(a.x + a.width / 2 - b.x - b.width / 2, a.y + a.height / 2 - b.y - b.height / 2)); };
+    C()[mid].click(); await w(5200); o.gap1 = gap(); C()[mid + 1].click(); await w(5200); o.gap2 = gap(); C()[mid + 2].click(); await w(5000); run = false;
+    C()[mid - 1].click(); await w(3000); C()[mid + 1].click(); await w(400); const g0 = document.querySelector('.ts-go'); o.skipStart = g0 ? Math.round(window.__tsMap.latLngToContainerPoint(window.__tsMap.getCenter()).x) : null; await w(5200); o.gap3 = gap();
     o.max = Math.max(...o.dA); o.frames = o.dA.length; return o; });
   ok(r.mid >= 1 && r.frames > 60, '비행 장면을 지나가요: ' + JSON.stringify({ mid: r.mid, frames: r.frames }));
   ok(r.max < 14, '비행기 머리가 한 프레임에 크게 돌지 않아요(떨림 없음): 가장 큰 ' + r.max);
+  ok(r.gap1 != null && r.gap1 < 24 && r.gap2 != null && r.gap2 < 24 && r.gap3 != null && r.gap3 < 24, '하늘에 떠 있는 비행기는 그 곳 핀 자리에(건너뛰어 와도): ' + JSON.stringify([r.gap1, r.gap2, r.gap3]));
   noErr(page, '하늘길 하나');
 });
 
