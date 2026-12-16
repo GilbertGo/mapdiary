@@ -5839,7 +5839,14 @@ await test('사진첩과 맞추기: 편집한 사진은 바꾸고 · 지운 사�
     const lines = [...document.querySelectorAll('.js-line')].map(x => x.textContent);
     const sheetN = document.querySelectorAll('.sheet .gs-grid').length;   // 판 -602 묻는 창 없이 바로 빼요
     const after = (await __T.photoList(id)).map(p => p.id).sort();
-    const undo = [...document.querySelectorAll('.js-line .a')].find(b => b.textContent === '되돌리기' && /뺐어요/.test(b.parentElement.textContent)); undo && undo.click(); await new Promise(z => setTimeout(z, 800));
+    // 판 -609 '보기' → 뺀 것을 그림으로 → 하나 골라 되살리고, 남은 것 모두 되살리기
+    const see = [...document.querySelectorAll('.js-line .a')].find(b => b.textContent === '보기' && /뺐어요/.test(b.parentElement.textContent)); see && see.click(); await new Promise(z => setTimeout(z, 500));
+    const gvN = document.querySelectorAll('.gs-rv .gs-c').length, gvImg = [...document.querySelectorAll('.gs-rv .gs-c img')].every(i => !!i.getAttribute('src'));
+    document.querySelector('.gs-rv .gs-c') && document.querySelector('.gs-rv .gs-c').click(); const one = [...document.querySelectorAll('.sheet .btn.primary')].find(b => /고른 1개 되살리기/.test(b.textContent)); one && one.click(); await new Promise(z => setTimeout(z, 800));
+    const mid = (await __T.photoList(id)).length, rowLeft = [...document.querySelectorAll('.js-line')].some(x => /1개를 MPD에서도 뺐어요/.test(x.textContent));
+    const see2 = [...document.querySelectorAll('.js-line .a')].find(b => b.textContent === '보기'); see2 && see2.click(); await new Promise(z => setTimeout(z, 500));
+    const undo = [...document.querySelectorAll('.sheet .btn.primary')].find(b => /모두 되살리기/.test(b.textContent)); undo && undo.click(); await new Promise(z => setTimeout(z, 800));
+    window.__gv609 = { gvN, gvImg, mid, rowLeft, one: !!one, undo: !!undo };
     const back = (await __T.photoList(id)).length;
     // 되살린 사진은 새 번호라 다음 맞대기에서 또 '지운 사진'으로 뜨지 않아요
     const R1 = await __T.galSync([id], id, true);
@@ -5868,6 +5875,8 @@ await test('사진첩과 맞추기: 편집한 사진은 바꾸고 · 지운 사�
   ok(r.lines.some(t => /편집한 사진 1장/.test(t)) && r.lines.some(t => /지운 사진 2장을 MPD에서도 뺐어요/.test(t)), '맨 위 한 줄로 알려요: ' + JSON.stringify(r.lines));
   ok(r.sheetN === 0 && !r.after.includes('g2') && !r.after.includes('g5') && r.after.length === 8, '판 -602 사진첩에서 지운 사진은 묻지 않고 그 사진만 빼요: ' + JSON.stringify(r.after));
   ok(r.back === 10, '빼기 되돌리기: ' + r.back);
+  const g609 = await page.evaluate(() => window.__gv609);
+  ok(g609 && g609.gvN === 2 && g609.gvImg && g609.one && g609.mid === 9 && g609.rowLeft && g609.undo, '판 -609 뺀 것 보기: 그림 2개 · 하나만 골라 되살리면 하나 남은 줄 · 나머지 모두 되살리기: ' + JSON.stringify(g609));
   ok(r.noBack >= 4, '판 -602 되살린 사진(새 번호)도 다시 빼지 않게 적어 둬요: ' + r.noBack);
   ok(r.stale.gone === 1 && r.stale.kept, '판 -602 오래된 맞대기 결과로는 빼지 않고 다시 맞대 봐요(사진첩에 되살린 사진은 그대로): ' + JSON.stringify(r.stale));
   ok(r.dup.d === 1 && r.dup.u === 1, '판 -602 같이 두 번 빼도 한 번만·되돌리기 목록에 한 번만: ' + JSON.stringify(r.dup));
