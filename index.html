@@ -5016,9 +5016,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.12.16-609-goneview';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.12.16-610-updkeep';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "사진첩에서 지워서 MPD에서도 뺀 사진·동영상을 맨 위 줄 '보기'로 그림으로 볼 수 있어요 · 다시 넣을 것만 골라 되살리거나 모두 되살릴 수 있어요";
+const UI_NOTES = "앱을 다시 켰을 때 예전 판으로 돌아가던 것을 고쳤어요 · 사진첩에서 지워서 MPD에서도 뺀 사진·동영상을 맨 위 줄 '보기'로 그림으로 볼 수 있어요 · 다시 넣을 것만 골라 되살리거나 모두 되살릴 수 있어요";
 // 판 -531: 쓰는 사람에게 띄울 큰 변화 한 줄(새 기능·화면이 크게 바뀜일 때만). 비우면 새 판 창을 안 띄움 — 작은 고침·개발 이야기는 여기 쓰지 말 것
 const UI_BIG = '';
 window.MPD_VER = UI_VER;
@@ -19432,6 +19432,8 @@ var REC_UP_T0 = Date.now();
 //   없으면 표시를 지우고 다시 받음, 있으면 '다음에 켤 때 이 폴더'를 다시 적어 둠. 지금 판·받아 둔 판이 아닌 webn/ 폴더는 이 화면이 지움
 function updPlug() { const C = window.Capacitor, P = n => C && ((C.Plugins && C.Plugins[n]) || (C.registerPlugin && C.registerPlugin(n))); return { FS: P('Filesystem'), MA: P('MdApp') }; }
 async function updHas(FS, h) { if (!h) return ''; const d = 'webn/' + h.slice(0, 16); try { await FS.stat({ path: d + '/index.html', directory: 'DATA' }); return d; } catch { return ''; } }
+// 판 -610: 지금 판 폴더(webn/ 또는 앱 속 native.js가 받은 web/ — 둘 다 native.js까지 다 써진 것만). 지금 판 폴더는 어느 판 native cleanWeb·updClean도 안 지움
+async function updCur(FS, h) { if (!h) return ''; for (const b of ['webn/', 'web/']) { const d = b + h.slice(0, 16); try { await FS.stat({ path: d + '/index.html', directory: 'DATA' }); await FS.stat({ path: d + '/native.js', directory: 'DATA' }); return d; } catch {} } return ''; }
 async function updPath(FS, dir) { const { uri } = await FS.getUri({ path: dir, directory: 'DATA' }); return decodeURIComponent(uri.replace(/^file:\/\//, '')); }
 async function updClean(FS, keep) { try { const { files } = await FS.readdir({ path: 'webn', directory: 'DATA' }); for (const f of files || []) { const n = f.name || f; if (!keep.some(h => h && h.startsWith(n))) await FS.rmdir({ path: 'webn/' + n, directory: 'DATA', recursive: true }).catch(() => {}); } } catch {} }
 async function recUpdate(force) {
@@ -19444,6 +19446,7 @@ async function recUpdate(force) {
     const nx = localStorage.getItem('mdWebNext'), nxDir = nx && nx !== APP.h ? await updHas(FS, nx) : '';
     if (nx && nx !== APP.h && !nxDir) { localStorage.removeItem('mdWebNext'); localStorage.removeItem('mdWebNextV'); window.mpdErr && window.mpdErr('새 판 받기: 받아 둔 판 폴더가 없어 다시 받아요'); }
     else if (nxDir) await MA.setWebNext({ path: await updPath(FS, nxDir) });   // native.js가 web/ 폴더로 바꿔 적어 두었어도 다시 webn/로
+    if (!nxDir) { const cur = await updCur(FS, APP.h); if (cur) await MA.setWebNext({ path: await updPath(FS, cur) }); }   // 판 -610 (사용자 '뭐지? 과거로 돌아갔어'): 받아 둔 새 판이 없으면 '다음에 켤 때'도 지금 판 폴더로 다시 적어 둠 — 지워진 폴더를 가리키면 APK 속 예전 판으로 돌아감
     const at = +localStorage.getItem('mdUpAt') || 0;
     if (!force && nxDir && Date.now() - at < 10 * 60000) return;   // 받아 둔 판이 있고 10분 안에 확인했으면 또 받지 않음(화면을 옮길 때마다 1.8MB를 받지 않게)
     step = '받기'; const r = await fetch(WEB + 'index.html?u=' + Date.now(), { cache: 'no-store' }); if (!r.ok) return;
@@ -19462,9 +19465,8 @@ async function recUpdate(force) {
       await FS.writeFile({ path: dir + '/index.html', data: html, directory: 'DATA', encoding: 'utf8', recursive: true });   // index.html은 맨 끝에(이게 있어야 '받아 둔 판'으로 봐요)
     }
     const path = await updPath(FS, dir);
-    updClean(FS, [APP.h, h]);
     if (fresh && !MD_TOUCHED && !document.querySelector('.sheet-bg')) { step = '바꾸기'; try { sessionStorage.setItem('mdBack', location.search + location.hash); sessionStorage.setItem('mdToast', `새 판${vn}으로 바꿨어요` + (ls.get('walkNow', null) ? ' · 기록은 그대로 이어져요' : '')); } catch {} await MA.setWeb({ path }); return; }
-    step = '다음 판'; await MA.setWebNext({ path }); localStorage.setItem('mdWebNext', h); try { localStorage.setItem('mdWebNextV', m ? m[1] : ''); localStorage.removeItem('mdUpErr'); } catch {}
+    step = '다음 판'; await MA.setWebNext({ path }); localStorage.setItem('mdWebNext', h); updClean(FS, [APP.h, h]);   /* 점검자: 지우기는 다음 판을 적은 뒤에 */ try { localStorage.setItem('mdWebNextV', m ? m[1] : ''); localStorage.removeItem('mdUpErr'); } catch {}
     if (!had) toast(`새 판${vn}을 받아 뒀어요 · 앱을 다시 켜면 바뀌어요`);
   } catch (e) { try { window.mpdErr && window.mpdErr('새 판 받기(' + step + '): ' + (e && e.message || e)); localStorage.setItem('mdUpErr', step + ' · ' + String(e && e.message || e).slice(0, 60)); } catch {} }
 }
