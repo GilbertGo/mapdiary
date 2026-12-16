@@ -1167,7 +1167,7 @@ html.ts-on .ts-mapw:has(.map-full){position:relative;z-index:auto}html.ts-on .ts
 .rv-play{position:absolute;z-index:2;right:max(34px,calc(50vw - 194px));bottom:calc(54px + env(safe-area-inset-bottom,0px));width:52px;height:52px;border:none;border-radius:50%;background:#E4572E;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 10px rgba(0,0,0,.3);cursor:pointer}.rv-play svg{width:20px;height:20px;fill:#fff}.rv-none{color:#fff;text-align:center;font:600 14px Pretendard,sans-serif;padding:16px}
 /* 판 -612 경로 보기: 밝은 그림 지도(도시)·위성(걷고 타는 여행), 그날 길·사진만, 겹친 사진은 벌려서 선으로 */
 html.ts-light.ts-route .ts-seg{background:#fff;backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:0 2px 10px rgba(21,32,43,.18)}html.ts-light.ts-route .ts-seg button{color:#4D5862}html.ts-light.ts-route .ts-seg button.on{background:#15202B;color:#fff}html.ts-light .rv-bar{background:none}html.ts-light .rv-none{color:#15202B}
-html.ts-route .ts-map.ts-fol .leaflet-overlay-pane,html.ts-route .ts-map.ts-fol .leaflet-marker-icon:not(.ts-pin):not(.ts-go){opacity:0!important}html.ts-route .ts-map.ts-fol .leaflet-marker-icon:not(.ts-pin):not(.ts-go),html.ts-route .ts-map.ts-fol .ts-pin.oth{visibility:hidden;pointer-events:none}
+html.ts-route .ts-map.ts-fol .leaflet-overlay-pane,html.ts-route .ts-map.ts-fol .leaflet-marker-icon:not(.ts-pin):not(.ts-go){opacity:0!important}html.ts-route .ts-map.ts-fol .leaflet-marker-icon:not(.ts-pin):not(.ts-go),html.ts-route .ts-map.ts-fol .ts-pin.oth,html.ts-route .ts-map.ts-fol .ts-pin.wd{visibility:hidden;pointer-events:none}
 html.ts-route .ts-map.ts-fol .ts-pin b{flex:none;transform:translate(var(--dx,0),var(--dy,0));opacity:1}html.ts-route .ts-map.ts-fol .ts-pp b{width:var(--sz,42px);height:var(--sz,42px);box-sizing:border-box;transition:transform .3s,width .3s,height .3s}
 html.ts-route .ts-map.ts-fol .ts-pin.cur b{border-color:#1D9EC0;border-width:4px;box-shadow:0 4px 14px rgba(0,0,0,.35)}html.ts-route .ts-map.ts-fol .ts-pd.cur b{width:26px;height:26px;background:#E4572E;border:4px solid #fff;box-shadow:0 0 0 4px #1D9EC0,0 4px 14px rgba(0,0,0,.35)}
 .ts-pin .ld,.ts-pin .dt,.ts-pin .lb{display:none;position:absolute}html.ts-route .ts-pin.sp .ld{display:block;left:50%;top:50%;height:2px;margin-top:-1px;background:#fff;box-shadow:0 0 0 1px rgba(20,37,59,.4);transform-origin:0 50%;pointer-events:none}html.ts-route .ts-pin.sp .dt{display:block;left:50%;top:50%;width:9px;height:9px;margin:-5.5px;box-sizing:content-box;border-radius:50%;background:#fff;border:1px solid rgba(0,0,0,.35);pointer-events:none}html.ts-light.ts-route .ts-pin.sp .ld{background:#5B6670;height:1.5px;box-shadow:none}html.ts-light.ts-route .ts-pin.sp .dt{width:6px;height:6px;margin:-5px;border:2px solid #5B6670}html.ts-route .ts-pin.cur.sp .dt{width:10px;height:10px;margin:-7px;background:#E4572E;border:2px solid #fff}
@@ -4609,13 +4609,16 @@ function mdTileLayer(opt) {
       // 판 -369 (사용자: 받은 링크·앱에서 지도가 빈 베이지 칸): 예전엔 선명한 지도가 자료를 받든 못 받든 1.5초 뒤 그림 지도를 치워 빈 칸이 남았어요
       //   → 선명한 지도 자료가 실제로 들어온 뒤에만 그림 지도를 치우고, 12초가 지나도 안 들어오면 선명한 지도를 빼고 그림 지도를 그대로 둬요(오류 기록에도 남김)
       const mm = ly.getMaplibreMap && ly.getMaplibreMap(); let got = false;
+      // 판 -613: 작은 지도가 화면 가득으로 커질 때(경로 보기) 느린 기기에선 선명한 지도가 작은 크기 그대로라 나머지에 예전 그림 지도가 보였음 → 크기가 다르면 바로 맞춤
+      const fitGl = () => { try { if (!ly._map || !mm) return; const z = mm.getContainer(), c = mm.getCanvas(); if (Math.abs(c.clientWidth - z.clientWidth) > 2 || Math.abs(c.clientHeight - z.clientHeight) > 2) mm.resize(); } catch {} };
+      m.on('resize', () => { [60, 400, 1200].forEach(t => setTimeout(fitGl, t)); });
       // 판 -402 (사용자 장가계 캡처: 11:13 선명한 지도 → 11:14 줄이니 다시 그림 지도): 예전엔 '조각을 다 받았나'(isSourceLoaded)까지 봐서 로밍처럼 느리면
       //   그리고 있는 지도도 '못 받음'으로 보고 12초 뒤 숨겼어요 → 받은 조각에 그릴 거리가 있으면 받은 것으로, 'idle'만이 아니라 조각이 들어올 때마다 확인
       const has = () => { try { return ['water', 'place', 'transportation', 'landcover'].some(sl => mm.querySourceFeatures('openmaptiles', { sourceLayer: sl }).length); } catch { return false; } };
       // 판 -401 (사용자 장가계 4일차 첫 화면 캡처 '지도가 왜 이렇게 됐어?' — 그림 지도에 중국 글자): 판 -394에서 첫 화면도 중국 이름 읽기를 붙였는데, 그 일이
       //   선명한 지도가 자료를 받는 중에 같이 돌아 12초 안에 못 그리면 선명한 지도를 아예 빼 버렸어요 → 이름 읽기는 자료가 들어온 뒤(ly._mdOk)에만,
       //   12초가 지나도 빼지 않고 숨겨 두었다가 늦게라도 자료가 오면 다시 보여요
-      const ok = () => { if (got) return; got = true; ly._mdOk = true; if (opt && opt.sat) satWire(mm, m); else if (opt && opt.light) lightWire(mm); try { const c = ly.getContainer && ly.getContainer(); if (c) { c.style.opacity = ''; c.style.zIndex = '2'; } } catch {}   // 판 -468 keep일 때 밑에 남긴 그림 지도(zIndex 1)가 선명한 지도 위를 덮었음 → 선명한 지도를 위로 try { ly._mdKick && ly._mdKick(); } catch {}
+      const ok = () => { if (got) return; got = true; ly._mdOk = true; fitGl(); if (opt && opt.sat) satWire(mm, m); else if (opt && opt.light) lightWire(mm); try { const c = ly.getContainer && ly.getContainer(); if (c) { c.style.opacity = ''; c.style.zIndex = '2'; } } catch {}   // 판 -468 keep일 때 밑에 남긴 그림 지도(zIndex 1)가 선명한 지도 위를 덮었음 → 선명한 지도를 위로 try { ly._mdKick && ly._mdKick(); } catch {}
         if (!(opt && opt.keep)) setTimeout(() => { if (base._map) m.removeLayer(base); }, 300); };
       if (mm) { mm.on('idle', () => { if (has()) ok(); }); let hx = 0; mm.on('sourcedata', e => { if (got || hx || !e || e.sourceId !== 'openmaptiles') return; hx = setTimeout(() => { hx = 0; if (has()) ok(); }, 600); }); mm.on('error', e => { try { window.mpdErr && window.mpdErr('지도: ' + String(e && e.error && e.error.message || e && e.message || e).slice(0, 120)); } catch {} }); }
       setTimeout(() => { if (got || !ly._map) return; if (has()) return ok(); try { window.mpdErr && window.mpdErr('지도: 12초 지나도 선명한 지도 자료를 못 받아 그림 지도로'); } catch {}
@@ -5063,9 +5066,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.12.16-612-citymap';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.12.17-613-flightmap';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "경로 보기 지도를 새로 그렸어요. 도시 여행은 밝은 그림 지도, 자전거와 걷기 여행은 위성 지도 · 겹친 사진은 옆으로 벌리고 찍은 자리와 선으로 이어요 · 앞으로 갈 길은 점선이에요 · 여행 결과 위성 지도에서 고속도로와 고가도로 선을 빼서 주황 선은 다닌 길만 보이고 가까이 봐도 영어 주소와 편의점 글자가 안 덮어요 · 동영상만 있는 곳도 지도 동그라미에 첫 장면이 보여요 · 앱을 다시 켰을 때 예전 판으로 돌아가던 것을 고쳤어요 · 사진첩에서 지워서 MPD에서도 뺀 사진·동영상을 맨 위 줄 '보기'로 그림으로 볼 수 있어요 · 다시 넣을 것만 골라 되살리거나 모두 되살릴 수 있어요";
+const UI_NOTES = "비행 장면은 지금 사진과 비행기만 보이고 비행기가 사진을 안 가려요 · 경로 보기를 열 때 새 지도가 작게 남던 것을 고쳤어요 · 경로 보기 지도를 새로 그렸어요. 도시 여행은 밝은 그림 지도, 자전거와 걷기 여행은 위성 지도 · 겹친 사진은 옆으로 벌리고 찍은 자리와 선으로 이어요 · 앞으로 갈 길은 점선이에요 · 여행 결과 위성 지도에서 고속도로와 고가도로 선을 빼서 주황 선은 다닌 길만 보이고 가까이 봐도 영어 주소와 편의점 글자가 안 덮어요 · 동영상만 있는 곳도 지도 동그라미에 첫 장면이 보여요 · 앱을 다시 켰을 때 예전 판으로 돌아가던 것을 고쳤어요 · 사진첩에서 지워서 MPD에서도 뺀 사진·동영상을 맨 위 줄 '보기'로 그림으로 볼 수 있어요 · 다시 넣을 것만 골라 되살리거나 모두 되살릴 수 있어요";
 // 판 -531: 쓰는 사람에게 띄울 큰 변화 한 줄(새 기능·화면이 크게 바뀜일 때만). 비우면 새 판 창을 안 띄움 — 작은 고침·개발 이야기는 여기 쓰지 말 것
 const UI_BIG = '';
 window.MPD_VER = UI_VER;
@@ -23461,15 +23464,16 @@ async function viewTripStory(x) {
     const mark = k => { for (const [kk, mk] of Object.entries(pins)) { const e = mk.getElement && mk.getElement(); if (!e) continue; e.classList.toggle('cur', kk === k); e.classList.toggle('oth', !!(rv && k && kk.split('-')[0] !== k.split('-')[0])); mk.setZIndexOffset(kk === k ? 4000 : (e.classList.contains('ts-pp') ? 500 : 0)); }
       mapEl.classList.toggle('ts-fol', !!k); lay(k); };
     // 판 -612 겹친 사진 벌리기(경로 보기): 화면에서 겹치는 그날 사진 동그라미를 옆으로 밀고, 찍은 자리엔 점 + 이어 주는 선. 사람이 남긴 이름(tsOwnName)은 빈 자리가 있을 때만 옆에
-    const lay = k => { const els = []; for (const [kk, mk] of Object.entries(pins)) { const e = mk.getElement && mk.getElement(); if (!e) continue; e.classList.remove('sp'); e.style.removeProperty('--dx'); e.style.removeProperty('--dy'); e.style.removeProperty('--sz'); const lb = e.querySelector('.lb'); if (lb) lb.remove(); if (rv && k && !e.classList.contains('oth')) els.push({ kk, mk, e }); }
+    const lay = k => { const els = [], wide = m.getZoom() < 8, co = stopOf(k), air = !!(co && inAir(co));   /* 판 -613: 비행처럼 나라가 보일 만큼 멀면 지금 사진만(하루 사진이 바다에 흩어졌음), 비행기 안이면 사진을 비행기 위로 */
+      for (const [kk, mk] of Object.entries(pins)) { const e = mk.getElement && mk.getElement(); if (!e) continue; e.classList.remove('sp'); e.classList.toggle('wd', !!(rv && k && wide && kk !== k)); e.style.removeProperty('--dx'); e.style.removeProperty('--dy'); e.style.removeProperty('--sz'); const lb = e.querySelector('.lb'); if (lb) lb.remove(); if (rv && k && !e.classList.contains('oth') && !e.classList.contains('wd')) els.push({ kk, mk, e }); }
       if (!rv || !k || !els.length) return; const sz = m.getSize(), bh = rv.bar ? rv.bar.offsetHeight : 240, X0 = 8, X1 = sz.x - 8, Y0 = 66, Y1 = sz.y - bh - 6; const n0 = els.filter(q => q.e.classList.contains('ts-pp')).length, r0 = n0 > 16 ? 15 : n0 > 10 ? 19 : 23;
       for (const q of els) if (q.e.classList.contains('ts-pp')) q.e.style.setProperty('--sz', (q.kk === k ? (Y1 - Y0 < 160 ? 52 : 84) : Y1 - Y0 < 160 ? 26 : r0 * 2) + 'px');   /* 점검자: 카드 밑·낮은 화면이라 벌리기에서 빠진 것도 크기는 맞게 */
       if (Y1 - Y0 < 120) return;
       const A = els.map(q => { const p = m.latLngToContainerPoint(q.mk.getLatLng()), pp = q.e.classList.contains('ts-pp'); return Object.assign(q, { ox: p.x, oy: p.y, x: p.x, y: p.y, pp, cur: q.kk === k }); }).filter(q => q.ox > X0 && q.ox < X1 && q.oy > Y0 && q.oy < Y1);
-      A.forEach((q, i) => { q.r = !q.pp ? (q.cur ? 15 : 8) : q.cur ? (Y1 - Y0 < 160 ? 26 : 42) : Y1 - Y0 < 160 ? 13 : r0; if (q.pp) { q.x += Math.cos(i * 2.4) * .5; q.y += Math.sin(i * 2.4) * .5; } if (q.pp && q.cur) q.y -= q.r + 14; });
+      const up = air ? 62 : 14; A.forEach((q, i) => { q.r = !q.pp ? (q.cur ? 15 : 8) : q.cur ? (Y1 - Y0 < 160 ? 26 : 42) : Y1 - Y0 < 160 ? 13 : r0; if (q.pp) { q.x += Math.cos(i * 2.4) * .5; q.y += Math.sin(i * 2.4) * .5; } if (q.pp && q.cur) q.y -= q.r + up; });
       const mv = A.filter(q => q.pp), fx = A.filter(q => !q.pp), c = A.find(q => q.cur && q.pp); if (c) fx.push({ x: c.ox, y: c.oy, r: 8 });
       const fit = q => { q.x = Math.max(X0 + q.r, Math.min(X1 - q.r, q.x)); q.y = Math.max(Y0 + q.r, Math.min(Y1 - q.r, q.y)); };
-      for (let it = 0; it < 220; it++) { if (it < 170) for (const q of mv) { q.x += (q.ox - q.x) * .03; q.y += ((q.cur ? q.oy - q.r - 14 : q.oy) - q.y) * .03; }
+      for (let it = 0; it < 220; it++) { if (it < 170) for (const q of mv) { q.x += (q.ox - q.x) * .03; q.y += ((q.cur ? q.oy - q.r - up : q.oy) - q.y) * .03; }
         for (let i = 0; i < mv.length; i++) { const a = mv[i]; for (let j = i + 1; j < mv.length; j++) { const b = mv[j], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || .01, o = a.r + b.r + 7 - d; if (o <= 0) continue; const wa = a.cur ? .2 : b.cur ? .8 : .5; a.x -= dx / d * o * wa; a.y -= dy / d * o * wa; b.x += dx / d * o * (1 - wa); b.y += dy / d * o * (1 - wa); }
           for (const f of fx) { const dx = a.x - f.x, dy = a.y - f.y, d = Math.hypot(dx, dy) || .01, o = a.r + f.r + 3 - d; if (o > 0 && !(f.x === a.ox && f.y === a.oy && !a.cur)) { a.x += dx / d * o; a.y += dy / d * o; } } }
         mv.forEach(fit); }

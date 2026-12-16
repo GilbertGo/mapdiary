@@ -5038,17 +5038,21 @@ await test('경로 보기 · 비행기 안에서 찍은 곳에선 내려앉지 �
     const cv = document.createElement('canvas'); cv.width = 64; cv.height = 48;
     const add = async (ts, la, ln, c) => { const x = cv.getContext('2d'); x.fillStyle = c; x.fillRect(0, 0, 64, 48); const b = await new Promise(z => cv.toBlob(z, 'image/jpeg', .9)); const f = new File([b], 'p.jpg', { type: 'image/jpeg', lastModified: ts }); f.mdLL = [la, ln]; await __T.photoAddFiles(['fa1'], [f]); };
     for (let i = 0; i < 4; i++) await add(t0 + (10 + i * 5) * 60e3, 37.4605, 126.4410, '#3a6');
+    await add(t0 + 111 * 60e3, 35.9, 130.9, '#36a');
     for (let i = 0; i < 4; i++) await add(t0 + (300 + i * 5) * 60e3, 34.4320 + 120 * 0.002, 135.2304 + 120 * 0.0015, '#a63'); });
-  await page.goto(BASE + '?my=1&t=album_fa'); await sleep(1800);
+  await page.goto(BASE + '?my=1&t=album_fa'); await sleep(1800); if (process.env.SHOT) await page.exposeFunction('__shot', () => page.screenshot({ path: process.env.SHOT }));
   const r = await page.evaluate(async () => { const w = z => new Promise(y => setTimeout(y, z)), o = {}, lift = () => { const g = document.querySelector('.ts-go'), tp = g && g.querySelector('.tp'); return g && g.classList.contains('pl') && tp ? +((tp.style.transform.match(/translateY\((-?[\d.]+)px/) || [])[1] || 0) : null; };
     document.querySelectorAll('.ts-seg button')[1].click(); await w(1200); const C = () => [...document.querySelectorAll('.rv-c')]; o.n = C().length; o.names = C().map(c => c.textContent.slice(0, 12));
     const mid = C().findIndex(c => c.textContent.includes('비행 중')); o.mid = mid; if (mid < 1) return o;
-    C()[mid].click(); await w(5600); o.hover = lift(); o.z = window.__tsMap.getZoom();
+    C()[mid].click(); await w(5600); o.hover = lift(); o.z = window.__tsMap.getZoom(); { const V = [...document.querySelectorAll('.ts-map .ts-pin')].filter(e => getComputedStyle(e).visibility !== 'hidden'); o.vis = V.length; o.lbs = document.querySelectorAll('.ts-pin .lb').length;
+      const c = V.find(e => e.classList.contains('cur') && e.classList.contains('ts-pp')), b = c && c.querySelector('b').getBoundingClientRect(), p = document.querySelector('.ts-go .tp').getBoundingClientRect(); o.gap = b ? Math.round(p.top - b.bottom) : null; }
+    if (window.__shot) await window.__shot();
     C()[mid + 1].click(); await w(700); o.chain0 = lift(); await w(5000); o.chain = lift();   /* 점검자: 하늘 위 곳이 둘 이어져도(30km) 내려앉지 않음 */
     C()[mid + 2].click(); await w(700); o.startUp = lift(); await w(5200); o.landed = lift();
     C()[mid].click(); await w(900); o.backHover = lift(); return o; });
   ok(r.mid >= 1, '비행 중 곳 카드가 있어요: ' + JSON.stringify(r));
   ok(r.hover !== null && r.hover < -25 && r.z < 9.5, '비행기 안 곳에 닿아도 비행기는 하늘에 떠 있고 지도는 하늘길 전체 그대로: ' + JSON.stringify(r));
+  ok(r.vis === 1 && r.lbs === 0 && r.gap !== null && r.gap > -14, '판 -613 나라가 보일 만큼 멀면 지금 사진만, 비행기가 사진을 안 가려요: ' + JSON.stringify(r));
   ok(r.chain0 !== null && r.chain0 < -25 && r.chain !== null && r.chain < -25, '비행기 안 곳이 둘 이어져도 그 사이는 하늘에 떠 있어요: ' + JSON.stringify(r));
   ok(r.startUp !== null && r.startUp < -20 && (r.landed === null || r.landed > -5), '다음 곳으로는 떠 있는 채로 출발해 내려앉아요: ' + JSON.stringify(r));
   ok(r.backHover !== null && r.backHover < -25, '뒤로 넘겨 비행기 안 곳에 와도 비행기가 떠 있어요: ' + JSON.stringify(r));
