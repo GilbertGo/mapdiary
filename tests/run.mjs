@@ -4200,7 +4200,7 @@ await test('위성 지도 · 지명 글자 아래에 깔고 아주 가까이 당
   ok(r.log.paint['label_village.text-color'] === '"#ffffff"' && /13.5,0,14.5,\["case".*name:ko.*,1,0\]/.test(r.log.paint['highway-shield.text-opacity'] || '') && /丁目/.test(r.log.paint['label_other.text-opacity'] || '') && r.log.paint['md_amenity.text-opacity'] === '0' && /14.5,1\]$/.test(r.log.paint['md_peak13.text-opacity'] || '') && !r.log.paint['label_village.text-opacity'], '지명은 흰 글씨, 도로 번호는 위성일 때 숨김: ' + JSON.stringify(r.log.paint));
   for (const k of ['cn', 'kr']) ok(/13.5,0,14.5,1\]$/.test(r[k]['highway-shield.text-opacity']) && r[k]['label_other.text-opacity'] === '1', '일본 밖(중국·우리나라)에선 이름을 안 거름: ' + k);
   const src = await page.evaluate(() => [...document.scripts].map(s => s.textContent).join('\n'));
-  ok(/c\.style\.zIndex = '2'/.test(src), '판 -468 선명한 지도(위성)는 밑에 남긴 그림 지도 위에'); ok((src.match(/sat: true/g) || []).length === 1 && /mdTileLayer\(\{ keep: true, sat: true(, ko: true)? \}\)/.test(src), '위성은 여행 결과 화면 지도 하나에만(판 -604 한글 한 줄 ko 함께)');
+  ok(/c\.style\.zIndex = '2'/.test(src), '판 -468 선명한 지도(위성)는 밑에 남긴 그림 지도 위에'); ok((src.match(/sat: (true|outd)/g) || []).length === 1 && /mdTileLayer\(\{ keep: true, sat: outd, light: !outd, ko: true \}\)/.test(src), '위성은 여행 결과 화면 지도 하나에만, 걷고 타는 여행일 때(판 -612)');
   noErr(page, '위성 지도');
 });
 
