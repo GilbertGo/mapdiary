@@ -5146,6 +5146,19 @@ await test('대표 사진 · 하루 기록도 첫 화면·내 MPD·기록 화면
   const seen = await page.evaluate(() => { const P = [...Array(60)].map((_, i) => ({ id: 'q' + i, t: 'walk_q', ts: i })); localStorage.setItem('coverAuto:walk_q', JSON.stringify({ id: 'q3', n: 60 })); const a = __T.cvShow('walk_q', P).id; localStorage.setItem('coverAuto:walk_q', JSON.stringify({ id: 'q9', n: 60, v: 2 })); const b = __T.cvShow('walk_q', P).id; localStorage.setItem('walkCover:walk_q', '"q20"'); const c = __T.cvShow('walk_q', P).id; localStorage.removeItem('walkCover:walk_q'); localStorage.removeItem('coverAuto:walk_q'); return [a, b, c].join(); });
   ok(seen === 'q3,q3,q20', '보고 있는 목록의 사진은 저절로 안 바뀌고 직접 고르면 바로: ' + seen);
 });
+await test('대표 사진 · 방 안 물건 사진 두 장만 대표에서 한 번 풀고, 다른 직접 고른 대표는 그대로, 되돌리기 (판 -623)', async page => {
+  await page.goto(BASE + '?my=1'); await sleep(400);
+  await page.evaluate(async () => { const set = (k, v) => localStorage.setItem(k, JSON.stringify(v)), T0 = new Date('2025-04-01T09:00:00+09:00').getTime(), days = [];
+    const pic = k => { const c = document.createElement('canvas'); c.width = 80; c.height = 60; const g = c.getContext('2d'); if (k) { g.fillStyle = '#b9783f'; g.fillRect(0, 0, 80, 60); g.fillStyle = '#8a5528'; for (let i = 0; i < 9; i++) g.fillRect(i * 8, 10 + i * 4, 5, 22); } else { g.fillStyle = '#6fa8ea'; g.fillRect(0, 0, 80, 24); g.fillStyle = '#4d7a45'; g.fillRect(0, 24, 80, 36); g.fillStyle = '#d9a184'; g.fillRect(34, 30, 9, 10); } return c; };
+    for (let d = 0; d < 2; d++) { const id = 'walk_f' + d, t0 = T0 + d * 864e5, tr = []; for (let i = 0; i < 40; i++) tr.push([29.1 + i * 2e-3, 110.4 + d * .05, t0 + i * 6e4, 30, 1]); set('track:' + id, tr); set('walkMode:' + id, 'travel'); set('walkTz:' + id, 'Asia/Seoul'); set('walkAlbum:' + id, 'album_f'); days.push(id);
+      for (let k = 0; k < 5; k++) { const c = pic(k === 2), b = await new Promise(z => c.toBlob(z, 'image/jpeg', .9)); await __T.photoPut({ id: d === 1 && k === 2 ? 't8kj44f9g6' : id + '_' + k, t: id, ts: t0 + k * 5e5, lat: 29.1 + k * 1e-2, lng: 110.4 + d * .05, blob: b, thumb: c.toDataURL('image/jpeg', .9) }); } }
+    set('albums', [{ id: 'album_f', name: '장가계', days, createdAt: T0 }]); set('walkCover:album_f', 't8kj44f9g6'); set('cvKeep:album_f', 't8kj44f9g6'); set('walkCover:walk_f0', 'walk_f0_1'); set('coverAuto:album_f', { id: 't8kj44f9g6', n: 10 }); localStorage.removeItem('cvFree623'); });
+  await page.goto(BASE + '?my=1&t=album_f'); await page.waitForFunction(() => window.__tsSy && window.__tsSy.state.done && document.querySelector('.mv-undo button'), null, { timeout: 12000 });
+  await page.reload(); await page.waitForFunction(() => window.__tsSy && window.__tsSy.state.done && document.querySelector('.mv-undo button'), null, { timeout: 12000 });   // 한 번 놓쳐도 다시 뜸
+  const r = await page.evaluate(async () => { const h = () => document.querySelector('.sy-up img').dataset.pid, o = { h1: h(), wc: localStorage.getItem('walkCover:album_f'), other: localStorage.getItem('walkCover:walk_f0') }; document.querySelector('.mv-undo button').click(); await new Promise(z => setTimeout(z, 600)); o.h2 = h(); return o; });
+  ok(r.h1 !== 't8kj44f9g6' && !r.wc && r.other === '"walk_f0_1"' && r.h2 === 't8kj44f9g6', '그 사진만 풀고 되돌리기도 돼요: ' + JSON.stringify(r));
+  await page.reload(); await page.waitForFunction(() => window.__tsSy && window.__tsSy.state.done, null, { timeout: 12000 }); ok(await page.evaluate(() => document.querySelector('.sy-up img').dataset.pid) === 't8kj44f9g6', '되돌린 뒤엔 다시 안 풀어요');
+});
 await test('여행 요약 한 장 · 대표 사진 + 간 나라 지도 + 돋보기 길 위 사진, 넘기거나 내리지 않고 다 보이고, 사진·경로로 들어갔다 뒤로 오면 요약 (판 -618)', async page => {
   await page.goto(BASE + '?my=1'); await sleep(400);
   await page.evaluate(async () => { const set = (k, v) => localStorage.setItem(k, JSON.stringify(v)), T0 = new Date('2025-03-01T09:00:00+09:00').getTime(), al = [];
