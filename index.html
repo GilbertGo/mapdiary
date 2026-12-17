@@ -1201,8 +1201,8 @@ html.ts-on .ts-lg>i{position:absolute;left:-30px;top:-3px;margin:0;width:24px;he
 html.ts-on .ts-ph img,html.ts-on .ts-ph.sm img,html.ts-on .ts-lg .ts-ph img,html.ts-on .ts-cd .ts-ph img{width:112px;height:112px;border-radius:12px}   /* 판 -433 사용자 '별로다. 사진크기 줄이고 같게해': 모든 사진 112px 네모 한 크기 */   /* 판 -432 사용자 '그냥 다 같은 크기가 좋지않나? → 해봐': 이동 중 사진도 머문 곳 사진과 같은 크기 */
 html.ts-on .ts-rest{margin:0 0 14px;padding:0}html.ts-on .ts-dmore{display:inline-block;margin:0 0 6px;font:600 13px Pretendard,sans-serif;color:#8A96A0}
 .ts-night{display:flex;align-items:center;gap:8px;margin:14px 0 4px;padding:10px 14px;border-radius:14px;background:#1F2A44;color:#E8ECF5;font:600 14px Pretendard,sans-serif}.ts-night>i{font-style:normal}
-[data-msg]:has(.tg-del),a[href*="my=1&t="],a.n-rc,a.hp-row,[data-pid],[data-hp]{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}.hold{opacity:.6;transition:opacity .25s}
-html:not(.gv) .ts-tl [data-day]{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;transition:opacity .25s}.ts-tl [data-day].hold{opacity:.55}
+[data-msg]:has(.tg-del),a[href*="my=1&t="],a.n-rc,a.hp-row,html.hold-ok [data-pid],html.hold-ok [data-hp]{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}.hold{opacity:.6;transition:opacity .25s}
+html.hold-ok .ts-tl [data-day]:not(p){-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;transition:opacity .25s}.ts-tl [data-day].hold{opacity:.55}html.hold-ok .ts-tl .sc-m,html.hold-ok .ts-tl .ts-st p{-webkit-user-select:text;user-select:text}
 .ts-empty{margin:0 0 12px;font:500 13.5px Pretendard,sans-serif;color:#8A96A0}
 html.ts-on .ts-more{margin:14px 0 8px;background:none;justify-content:center;gap:6px;color:#8A96A0;font-size:13.5px}
 /* 기록 보기 새 디자인 (2026-11-15 시안 ②): 밝은 지도 위로 흰 판 · 큰 숫자 셋 · 동그라미 단추 넷 · 숫자는 한 색 */
@@ -5693,12 +5693,20 @@ async function guestAuto(t) {
 // 기록을 지우면 보낸 링크도 서버에서 지워요(본문·사진 모두)
 async function guestDrop(t) {
   const all = ls.get('guestLinks', {}) || {}, st = all[t]; if (!st) return;
-  delete all[t]; ls.set('guestLinks', all);
-  try { await fsDel(`rooms/${st.r}/m/h`); for (let i = 0; i < (st.mn || 1); i++) await fsDel(`rooms/${st.r}/m/${i}`);
-    for (const q of Object.values(st.ph || {})) for (let i = 0; i < (q.n || 1); i++) await fsDel(`rooms/${st.r}/p/${q.h}_${i}`); } catch {}
-  for (const q of Object.values(st.vd || {})) if (q && q.vs) try { await vidStore('DELETE', q.vs); } catch {}   // 판 -504 동영상도
-  await origDel(st.r); origSave(st.r, null);   // 판 -399 원본 창구의 그 방도 통째로
+  // 판 -620: 지우는 중 화면이 바뀌거나 인터넷이 끊기면 서버에 사진이 남았음 → 할 일로 적어 두고 다 지울 때까지 다음에 켤 때 이어서
+  ls.set('guestDropQ', [...(ls.get('guestDropQ', []) || []), { r: st.r, mn: st.mn, ph: st.ph, vd: st.vd, at: Date.now() }]); delete all[t]; ls.set('guestLinks', all);
+  await guestDropRun();
 }
+async function guestDropRun() {
+  if (GV || guestDropRun.on || !navigator.onLine) return; guestDropRun.on = true;
+  try { for (const st of ls.get('guestDropQ', []) || []) { let ok = true; const go = async f => { try { await f(); } catch { ok = false; } };
+      await go(() => fsDel(`rooms/${st.r}/m/h`)); for (let i = 0; i < (st.mn || 1); i++) await go(() => fsDel(`rooms/${st.r}/m/${i}`));
+      for (const q of Object.values(st.ph || {})) for (let i = 0; i < (q.n || 1); i++) await go(() => fsDel(`rooms/${st.r}/p/${q.h}_${i}`));
+      for (const q of Object.values(st.vd || {})) if (q && q.vs) await go(() => vidStore('DELETE', q.vs));   // 판 -504 동영상도
+      await origDel(st.r); if (ok || Date.now() - st.at > 30 * 864e5) { origSave(st.r, null); ls.set('guestDropQ', (ls.get('guestDropQ', []) || []).filter(x => x.r !== st.r)); } } }   // 판 -399 원본 창구의 그 방도 통째로
+  finally { guestDropRun.on = false; }
+}
+setTimeout(() => { guestDropRun().catch(() => {}); }, 6000);
 // 사진을 지우면 그 사진이 든 링크를 다시 올려요(본문의 작은 그림까지 빠지게)
 function guestPhGone(id) {
   const all = ls.get('guestLinks', {}) || {};
@@ -7607,9 +7615,9 @@ function goneAdd(ids) { if (!ids.length) return; const g = goneAll(), day = Math
 function goneMark(ids) { goneAdd(ids); }
 // 다른 기기에서 지운 기록을 이 휴대폰에서도 지워요(사진·별표 포함, 여행 묶음에서도 빼요)
 async function recWipe(id, quiet) {   // quiet(판 -540): 다른 기기에서 지운 기록을 따라 지울 땐 사진 묘비를 새로 만들지 않아요(그 기기가 이미 남김 — 합치기로 옮긴 사진까지 지우지 않게)
+  const aid = ls.get('walkAlbum:' + id, null), al = aid && albumGet(aid);   // 판 -620: 칸을 지우기 전에(예전엔 늘 비어 있어 여행에 지운 날 번호가 남았음)
   for (const p of await photoList(id)) await photoDel(p.id, quiet);
   MD_KEYS.forEach(k => { try { localStorage.removeItem(k + id); } catch {} });
-  const aid = ls.get('walkAlbum:' + id, null), al = aid && albumGet(aid);
   if (al) { al.days = al.days.filter(z => z !== id); if (al.days.length) albumSave(al); else ls.set('albums', albumsLoad().filter(a => a.id !== aid)); }
 }
 // recHeld = { 기록ID: { src, at } }: '예전에 받았는데 지금 길이 없음'은 지운 것 같지만 확정하지 않아요(명시적으로 지운 이력이 없으니까).
@@ -19788,8 +19796,11 @@ async function phEdge(days, H0) {   // H0: 판 -483 집 자리(주면 '집에서
   let g1 = [], g2 = [];
   try { g1 = (await galBetween(Rf[0] - nb * 864e5, Rf[0], true)).filter(x => x && x.uri); } catch { return null; }   // 판 -487 동영상도
   if (Rl[1] < Date.now()) try { g2 = (await galBetween(Rl[1], Math.min(Date.now(), Rl[1] + EDGE_A * 864e5), true)).filter(x => x && x.uri); } catch {}
+  { const G = phGoneTsOf(), no = x => !G.some(h => Math.abs(h - x.ts) < 3000 || (x.ots && Math.abs(h - x.ots) < 3000)); g1 = g1.filter(no); g2 = g2.filter(no); }   // 판 -620 지운 사진은 다시 권하지 않음
   if (!g1.length && !g2.length) return null;
-  const mine = new Set(days), busy = new Set(pastTrips().filter(x => !x.album && !mine.has(x.t) && x.info && x.info.startAt).map(x => ptDay(x.info.startAt, recTz(x.t))));
+  const mine = new Set(days), busy = new Set(pastTrips().filter(x => !x.album && !mine.has(x.t) && x.info && x.info.startAt)
+    .map(x => ptDay(x.info.startAt, recTz(x.t))));
+  dayGoneList(ls.get('walkAlbum:' + f, null)).forEach(o => (o.d || []).forEach(k => busy.add(k)));   // 판 -620 일부러 지운 날도 안 권함(되돌리기는 ⋯)
   let H = H0 || null; if (!H) try { await tsLoad(); const S = tsGet(); if (S && S.geo && S.geo.length >= 5) H = tripHome(S.geo); } catch {}
   const pts = []; for (const d of days) { const tr = trackLoad(d), st = Math.max(1, Math.floor(tr.length / 40)); for (let i = 0; i < tr.length; i += st) pts.push(tr[i]); }
   const far = L => L.some(x => x.lat != null && !(H && dist(H[0], H[1], x.lat, x.lng) <= 40000) && ((H && dist(H[0], H[1], x.lat, x.lng) > 40000) || (!H0 && pts.some(q => dist(q[0], q[1], x.lat, x.lng) < 300000))));   // 판 -582 점검자 2: 집 40km 안 사진은 늘 '여행 쪽 아님'
@@ -23245,54 +23256,70 @@ function sumMap(box, o) {
 //   지운 날은 이 휴대폰에만 30일 남겨 되돌릴 수 있어요(mpdTrip kv 'dayDel:{번호}' = 기록 글자·사진 통째, 목록은 ls 'dayGone:{여행}').
 //   남기지 못하면 아무것도 안 지움. 묘비는 예전 번호에 그대로 두고 되돌릴 땐 새 번호로 — 다른 기기·클라우드에서 저절로 살아나지 않게
 var DAY_KEEP = 30 * 864e5, DAY_X = ['gapUndo:', 'gapAutoOff:', 'fillFix:'];
-function dayGoneList(aid) { const L = ls.get('dayGone:' + aid, []); return Array.isArray(L) ? L.filter(o => o && o.k && Date.now() - o.at < DAY_KEEP) : []; }
+function dayGoneAll() { const L = ls.get('dayGone', []); return Array.isArray(L) ? L.filter(o => o && o.k) : []; }
+function dayGoneList(aid) { const a = aid && albumGet(aid); if (!a) return []; const D = new Set(a.days || []);   // 합쳐서 여행 번호가 바뀌면 같이 있던 날로 찾아요
+  return dayGoneAll().filter(o => Date.now() - o.at < DAY_KEEP && (o.aid === aid || (!albumGet(o.aid) && (o.sib || []).some(d => D.has(d))))); }
+async function dayDelAsk(aid, ids, nm) {   // 파일이 이 휴대폰에 없는(창고 주소만) 동영상은 남겨 둘 수 없어 그때만 물어요
+  let far = 0; for (const id of ids) far += (await photoList(id)).filter(p => isVid(p) && !p.blob).length;
+  if (far && !confirm(`다른 휴대폰에서 넣은 동영상 ${far}개는 지우면 되돌릴 수 없어요. 지울까요?`)) return null;
+  return dayDelDo(aid, ids, nm);
+}
 async function dayDelDo(aid, ids, nm) {
   const a = albumGet(aid); ids = ids.filter(id => a && a.days.includes(id)); if (!ids.length || ids.length >= a.days.length || dayDelDo.on) return null;
   if (ids.includes(ls.get('walkNow', null))) return null;
   dayDelDo.on = true;
   try {
-    const snap = {}, ph = []; let seen = 0;
-    for (const id of ids) { for (const k of [...MD_KEYS, ...DAY_X]) { const v = localStorage.getItem(k + id); if (v != null) (snap[id] = snap[id] || {})[k] = v; } for (const p of await photoList(id)) { ph.push(p); seen++; } }
+    const snap = {}, ph = [], M = {}, P = {}, dk = new Set();
+    for (const id of ids) { M[id] = 'walk_' + rid(8); for (const k of [...MD_KEYS, ...DAY_X]) { const v = localStorage.getItem(k + id); if (v != null) (snap[id] = snap[id] || {})[k] = v; }
+      const L = await photoList(id), t0 = (trackLoad(id)[0] || [])[2] || (L[0] && +L[0].ts); if (t0) dk.add(ptDay(t0, recTz(id))); for (const p of L) { ph.push(p); P[String(p.id)] = rid(10); } }
     const k = rid(10), bad = why => { failSheet(`${nm}을(를) 지우지 않았어요`, why, ['휴대폰 저장 공간을 비운 뒤 다시 해 주세요', '그래도 안 되면 알려 주세요(오류 기록은 저절로 보내요)']); return null; };
-    if (!(await trSetOk('dayDel:' + k, { aid, ids, snap, ph, cover: ls.get('walkCover:' + aid, null) }))) return bad('되돌리기에 쓸 자료를 휴대폰에 저장하지 못했어요(저장 칸이 가득 찼을 수 있어요). 아무것도 바뀌지 않았어요.');
-    if (!ls.set('dayGone:' + aid, [...dayGoneList(aid), { k, nm, at: Date.now(), n: seen }])) { await trDel('dayDel:' + k); return null; }   // ls.set이 '안 됐어요' 창을 띄워요
-    const now = albumGet(aid);
-    if (!albumSave({ ...now, days: now.days.filter(d => !ids.includes(d)) })) { ls.set('dayGone:' + aid, dayGoneList(aid).filter(o => o.k !== k)); await trDel('dayDel:' + k); return null; }
-    goneMark(ids); cloudForget(ids); ids.forEach(id => { if (rxMiss(id)) rxSet(id, null); guestDrop(id).catch(() => {}); });
-    // 사진 묘비는 한 번에(한 장씩 photoDel이면 보낸 여행 링크를 장수만큼 다시 올림), 파일은 조용히
-    phGoneAdd(ph.map(p => p.id)); { const T = {}; ph.forEach(r => { if (+r.ts > 0) T[String(r.id)] = isVid(r) && +r.dur > 0 ? [r.t, +r.ts, +r.ots > 0 ? +r.ots : 0, +r.dur] : +r.ots > 0 ? [r.t, +r.ts, +r.ots] : [r.t, +r.ts]; }); phGoneTsAdd(T); }
+    const off = async () => { ls.set('dayGone', dayGoneAll().filter(o => o.k !== k)); await trDel('dayDel:' + k); return null; };
+    // M·P = 되돌릴 때 쓸 새 번호: 미리 정해 두면 되돌리다 끊겨 다시 해도 두 벌이 안 생겨요
+    if (!(await trSetOk('dayDel:' + k, { aid, ids, snap, ph, M, P, cover: ls.get('walkCover:' + aid, null) }))) return bad('되돌리기에 쓸 자료를 휴대폰에 저장하지 못했어요(저장 칸이 가득 찼을 수 있어요). 아무것도 바뀌지 않았어요.');
+    const now = albumGet(aid), left = now.days.filter(d => !ids.includes(d));
+    if (!ls.set('dayGone', [...dayGoneAll(), { k, aid, nm, at: Date.now(), n: ph.length, d: [...dk], sib: left, part: 1 }])) return off();   // ls.set이 '안 됐어요' 창을 띄워요
+    if (!albumSave({ ...now, days: left })) return off();
+    // 여기부터 기록 칸까지는 쉬지 않고 한 번에(사진을 지우다 앱이 꺼져도 지운 날이 목록에 다시 나타나지 않게)
+    goneMark(ids); cloudForget(ids); phGoneAdd(ph.map(p => p.id));   // 사진 묘비도 한 번에(한 장씩이면 보낸 여행 링크를 장수만큼 다시 올림)
+    { const T = {}; ph.forEach(r => { if (+r.ts > 0) T[String(r.id)] = isVid(r) && +r.dur > 0 ? [r.t, +r.ts, +r.ots > 0 ? +r.ots : 0, +r.dur] : +r.ots > 0 ? [r.t, +r.ts, +r.ots] : [r.t, +r.ts]; }); phGoneTsAdd(T); }
+    for (const id of ids) { if (rxMiss(id)) rxSet(id, null); for (const q of [...MD_KEYS, ...DAY_X]) { try { localStorage.removeItem(q + id); } catch {} } guestDrop(id).catch(() => {}); }
     for (const p of ph) await photoDel(p.id, true);
-    for (const id of ids) for (const q of [...MD_KEYS, ...DAY_X]) { try { localStorage.removeItem(q + id); } catch {} }
+    ls.set('dayGone', dayGoneAll().map(o => { if (o.k === k) delete o.part; return o; }));
     try { syncPush(); } catch {} return k;
   } finally { dayDelDo.on = false; }
 }
-async function dayDelUndo(aid, k) {
-  if (dayDelDo.on) return false; dayDelDo.on = true;
+async function dayDelUndo(aid, k) {   // 되돌렸으면 { lost: 못 되돌린 동영상 수 }, 아니면 null
+  if (dayDelDo.on) return null; dayDelDo.on = true;
   try {
     const U = await trGet('dayDel:' + k), a = albumGet(aid);
-    if (!U || !a) { failSheet('지운 날을 되돌리지 못했어요', U ? '이 여행이 없어졌어요' : '되돌릴 자료가 이 휴대폰에 남아 있지 않아요(지운 휴대폰에서만, 30일 동안 되돌릴 수 있어요)', ['지운 휴대폰에서 다시 해 주세요', '그래도 안 되면 알려 주세요(오류 기록은 저절로 보내요)']); return false; }
-    const M = {}, P = new Map((U.ph || []).map(p => [String(p.id), rid(10)])), made = [], madeP = []; U.ids.forEach(id => { M[id] = 'walk_' + rid(8); });
+    if (!U || !a) { failSheet('지운 날을 되돌리지 못했어요', U ? '이 여행이 없어졌어요' : '되돌릴 자료가 이 휴대폰에 남아 있지 않아요(지운 휴대폰에서만, 30일 동안 되돌릴 수 있어요)', ['지운 휴대폰에서 다시 해 주세요', '그래도 안 되면 알려 주세요(오류 기록은 저절로 보내요)']); return null; }
+    const M = U.M, P = new Map(Object.entries(U.P)), made = [], madeP = [], keep = (U.ph || []).filter(p => !(isVid(p) && !p.blob));
     // 사진 번호가 든 칸(사진 차례·대표·남긴 이름)도 새 번호로
     const re = v => { try { const f = x => Array.isArray(x) ? x.map(f) : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).map(([i, y]) => [i, f(y)])) : typeof x === 'string' && P.has(x) ? P.get(x) : x; return JSON.stringify(f(JSON.parse(v))); } catch { return v; } };
     try {
-      for (const id of U.ids) for (const [q, v] of Object.entries(U.snap[id] || {})) { localStorage.setItem(q + M[id], ['walkPhOrder:', 'walkCover:', 'walkSpots:'].includes(q) ? re(v) : v); made.push(q + M[id]); }
-      for (const p of U.ph || []) { const n = Object.assign({}, p, { id: P.get(String(p.id)), t: M[p.t] || p.t }); if (n.blob) { delete n._vs; delete n.vt; delete n.z; } await photoPut(n); madeP.push(n.id); }
+      for (const p of keep) { const n = Object.assign({}, p, { id: P.get(String(p.id)), t: M[p.t] || p.t }); delete n._vs; delete n.vt; delete n.z; await photoPut(n); madeP.push(n.id); }
+      for (const id of U.ids) for (const [q, v] of Object.entries(U.snap[id] || {})) { made.push(q + M[id]); localStorage.setItem(q + M[id], q === 'walkAlbum:' ? JSON.stringify(aid) : ['walkPhOrder:', 'walkCover:', 'walkSpots:'].includes(q) ? re(v) : v); }
       const now = albumGet(aid), at = id => { const t = trackLoad(id); return (t[0] && t[0][2]) || ((U.ph || []).find(p => M[p.t] === id) || {}).ts || 0; };
-      if (!albumSave({ ...now, days: [...now.days, ...U.ids.map(id => M[id])].sort((x, y) => at(x) - at(y)) })) throw new Error('albums');
+      if (!albumSave({ ...now, days: [...new Set([...now.days, ...U.ids.map(id => M[id])])].sort((x, y) => at(x) - at(y)) })) throw new Error('albums');
     } catch (e) { made.forEach(q => { try { localStorage.removeItem(q); } catch {} }); for (const i of madeP) await photoDel(i, true);
-      failSheet('지운 날을 되돌리지 못했어요', '휴대폰 저장 칸이 모자라요. 아무것도 바뀌지 않았어요.', ['휴대폰 저장 공간을 비운 뒤 여행 ⋯ → 지운 날 되돌리기를 눌러 주세요', '그래도 안 되면 알려 주세요(오류 기록은 저절로 보내요)']); return false; }
-    { const T = phGoneTsAll(); (U.ph || []).forEach(p => { delete T[String(p.id)]; }); ls.set('phGoneTs', T); }   // 같은 시각 사진이 막히지 않게(번호 묘비는 그대로)
-    for (const p of U.ph || []) gsCoverMove(Object.assign({}, p, { t: M[p.t] || p.t }), P.get(String(p.id)));   // 여행 대표 사진·옮긴 자리·포토북도
-    if (U.cover && P.has(String(U.cover)) && [null, U.cover].includes(ls.get('walkCover:' + aid, null))) ls.set('walkCover:' + aid, P.get(String(U.cover)));
-    ls.set('dayGone:' + aid, dayGoneList(aid).filter(o => o.k !== k)); await trDel('dayDel:' + k);
-    try { syncPush(); } catch {} return true;
+      failSheet('지운 날을 되돌리지 못했어요', '휴대폰 저장 칸이 모자라요. 아무것도 바뀌지 않았어요.', ['휴대폰 저장 공간을 비운 뒤 여행 ⋯ → 지운 날 되돌리기를 눌러 주세요', '그래도 안 되면 알려 주세요(오류 기록은 저절로 보내요)']); return null; }
+    { const T = phGoneTsAll(); keep.forEach(p => { delete T[String(p.id)]; }); ls.set('phGoneTs', T); }   // 같은 시각 사진이 막히지 않게(번호 묘비는 그대로)
+    for (const p of keep) gsCoverMove(Object.assign({}, p, { t: M[p.t] || p.t }), P.get(String(p.id)));   // 여행 대표 사진·옮긴 자리·포토북도
+    if (U.cover && keep.some(p => String(p.id) === String(U.cover)) && [null, U.cover].includes(ls.get('walkCover:' + aid, null))) ls.set('walkCover:' + aid, P.get(String(U.cover)));
+    ls.set('dayGone', dayGoneAll().filter(o => o.k !== k)); await trDel('dayDel:' + k);
+    try { syncPush(); } catch {} return { lost: (U.ph || []).length - keep.length };
   } finally { dayDelDo.on = false; }
 }
-async function dayDelClean() {   // 30일 지난 것·없어진 여행 것은 비움
-  if (GV) return; const ks = []; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith('dayGone:')) ks.push(k); }
-  for (const k of ks) { const all = ls.get(k, []) || [], aid = k.slice(8), keep = albumGet(aid) ? dayGoneList(aid) : [], has = new Set(keep.map(o => o.k));
-    for (const o of all) if (o && !has.has(o.k)) await trDel('dayDel:' + o.k); if (!keep.length) localStorage.removeItem(k); else if (keep.length !== all.length) ls.set(k, keep); }
+async function dayDelClean() {   // 30일 지난 것·주인 없는 자료를 비우고, 사진을 지우다 끊긴 것은 마저
+  if (GV || dayDelDo.on) return; dayDelDo.on = true;
+  try { const all = dayGoneAll(), keep = all.filter(o => Date.now() - o.at < DAY_KEEP), has = new Set(keep.map(o => 'dayDel:' + o.k));
+    if (keep.length !== all.length) ls.set('dayGone', keep);
+    const db = await trDb(), ks = await new Promise(z => { const q = db.transaction('kv').objectStore('kv').getAllKeys(); q.onsuccess = () => z(q.result || []); q.onerror = () => z([]); });
+    for (const k of ks) if (String(k).startsWith('dayDel:') && !has.has(k)) await trDel(k);
+    for (const o of keep) if (o.part) { const U = await trGet('dayDel:' + o.k); if (U && U.ids.every(isGone)) for (const p of U.ph || []) await photoDel(p.id, true); ls.set('dayGone', dayGoneAll().map(x => { if (x.k === o.k) delete x.part; return x; })); }
+  } finally { dayDelDo.on = false; }
 }
+async function dayGoneDrop(aid) { for (const o of dayGoneList(aid)) { ls.set('dayGone', dayGoneAll().filter(x => x.k !== o.k)); await trDel('dayDel:' + o.k); } }
 setTimeout(() => { dayDelClean().catch(() => {}); }, 20000);
 // 꾹 누르기(0.5초): 다른 앱처럼 그 칸의 메뉴. 손가락이 움직이거나 화면이 넘어가면 취소, 컴퓨터는 오른쪽 단추. 뜬 뒤 손을 뗄 때의 누름은 먹어요
 function holdMenu(box, pick, open) {
@@ -23312,9 +23339,13 @@ function holdMenu(box, pick, open) {
 async function recDelAsk(t) {
   const A = albumGet(t), ids = A ? (A.days || []) : [t], name = (A ? A.name : ls.get('trackName:' + t, '')) || '이 기록';
   if (ids.includes(ls.get('walkNow', null))) { toast('기록 중인 MPD는 먼저 끝내야 지울 수 있어요'); return false; }
+  { const w = A ? null : ls.get('walkAlbum:' + t, null), W = w && albumGet(w);   // 여행의 하루는 꾹 누르기와 같은 길 — 묻지 않고 지우고 30일 안에 되돌리기
+    if (W && W.days.includes(t) && W.days.length > 1) { const t0 = (trackLoad(t)[0] || [])[2], d = t0 ? tzAt(t0, recTz(t)) : null;
+      if (!(await dayDelAsk(w, [t], d ? `${d.getMonth() + 1}월 ${d.getDate()}일 ${'일월화수목금토'[d.getDay()]}` : name))) return false;
+      toastLater(`'${name}'을(를) 지웠어요 · 되돌리기: ${W.name} ⋯ → 지운 날 되돌리기`); return true; } }
   if (!confirm(`'${name}'${A ? ` 여행(${ids.length}일치 기록)` : ''}을(를) 이 휴대폰에서 지울까요? 사진과 별표도 함께 지워지고, 되돌릴 수 없어요.\n(이미 보낸 지도 링크나 모임방에 올린 MPD는 그대로 남아요)`)) return false;
-  for (const o of ls.get('dayGone:' + t, []) || []) await trDel('dayDel:' + o.k);
-  ['tsMv:', 'sumPick:', 'sumPh:', 'dayGone:'].forEach(k => { try { localStorage.removeItem(k + t); } catch {} });
+  if (A) await dayGoneDrop(t);
+  ['tsMv:', 'sumPick:', 'sumPh:'].forEach(k => { try { localStorage.removeItem(k + t); } catch {} });
   guestDrop(t); cloudForget(ids); goneMark(ids); ids.forEach(id => { if (rxMiss(id)) rxSet(id, null); });   // 시계·다른 앱이 다시 보내도 되살아나지 않게 · 판 -360 보낸 링크도 서버에서
   const own = A ? null : ls.get('walkAlbum:' + t, null);   // 칸을 지우기 전에 읽어요(예전엔 지운 뒤 읽어 여행 묶음에 지운 날 번호가 남았음)
   for (const id of ids) { for (const p of await photoList(id)) await photoDel(p.id); MD_KEYS.forEach(k => { try { localStorage.removeItem(k + id); } catch {} }); }
@@ -23349,6 +23380,7 @@ function planMetaSheet(p, done) {
 function planDelAsk(p) { if (!confirm(`'${p.name}' 계획을 지울까요?`)) return false; planDel(p.id); return true; }
 function holdPlan(id) { const p = planGet(id); if (!p) return;
   holdRows(p.name, [permIsV(p) ? null : ['이름 · 날짜 고치기', () => planMetaSheet(p, () => location.reload())], ['이 계획 지우기', () => { if (planDelAsk(p)) { toastLater(`'${p.name}' 계획을 지웠어요`); location.reload(); } }, true]]); }
+if (!GV) document.documentElement.classList.add('hold-ok');
 if (!GV) holdMenu(document, t => {
   if (!t || !t.closest || t.closest('.sheet-bg,.pbw-book,input,textarea,select,.leaflet-container')) return null;
   const ph = t.closest('[data-hp],[data-pid]'); if (ph) return { k: 'ph', id: ph.dataset.hp || ph.dataset.pid, rows: [ph] };
@@ -23454,17 +23486,19 @@ async function viewTripStory(x) {
   //   예전 화면 ⋯(viewMyOne moreSheet)의 여행에 쓰는 항목을 그대로 · 메모는 여행 화면에 안 보여 뺌 · '사진 넣기'를 더함(예전엔 예전 화면 사진 줄 '+'에만 있었음)
   // 판 -620 날짜 칸(사진·단추 빼고 그날 어디나)을 꾹 누르면 '수정하기 · 이날 지우기'. 하루뿐인 여행·한 기록에 여러 날이면 하루만 지울 수 없어 여행 메뉴(⋯)
   const dayRecs = n => { const S = new Set(D.filter(d => d.dn === n).map(d => d.id)); for (const [id, to] of Object.entries(joinTo)) if (S.has(to)) S.add(id); return [...S]; };
-  const dayBack = async k => { if (await dayDelUndo(aid, k)) { toastLater('지운 날을 되돌렸어요'); location.reload(); } };
+  const dayBack = async k => { const r = await dayDelUndo(aid, k); if (r) { toastLater('지운 날을 되돌렸어요' + (r.lost ? ` · 다른 휴대폰에서 넣은 동영상 ${r.lost}개는 빠졌어요` : '')); location.reload(); } };
   const dayBackOpen = () => { const L = dayGoneList(aid); if (L.length === 1) return dayBack(L[0].k);
     const sb = labSheet('지운 날 되돌리기', ...L.map(o => el('button', { class: 'n-row', type: 'button', style: 'width:100%;border:none;font:inherit;font-weight:600;text-align:left;cursor:pointer;padding:13px 16px', onclick: () => { sb.remove(); dayBack(o.k); } }, el('span', { style: 'flex:1', text: o.nm }), el('span', { style: 'font-size:12.5px;font-weight:500;color:#8B95A1', text: o.n ? `사진 ${o.n}장` : '' })))); };
+  const dayNm = n => { const d = D.find(q => q.dn === n).d0; return `${ymd(d)} ${DOW[d.getDay()]}`; };
+  const dayKill = async n => { const nm = dayNm(n), k = await dayDelAsk(aid, dayRecs(n), nm); if (!k) return; try { sessionStorage.setItem('dayDelBar', JSON.stringify({ aid, k, nm, n })); } catch {} location.reload(); };
+  const dayPick = () => { const N = [...new Set(D.map(d => d.dn))], now = ls.get('walkNow', null); holdRows('어느 날을 지울까요?', N.filter(n => !dayRecs(n).includes(now)).map(n => { const P = phs.filter(p => dayRecs(n).includes(p.t)).length; return [`${n}일차 · ${dayNm(n)}`, () => dayKill(n), false, P ? `사진·동영상 ${P}개` : '사진 없음']; })); };   // 꾹 누르기를 모르는 사람도(⋯)
   const dayMenu = n => { const L = D.filter(d => d.dn === n); if (!L.length) return; const last = Math.max(...D.map(d => d.dn));
     if (one || last < 2) return tripMore();
     const recs = dayRecs(n), nm = `${n}일차 · ${ymd(L[0].d0)} ${DOW[L[0].d0.getDay()]}`; if (recs.includes(ls.get('walkNow', null))) return toast('기록 중인 날이에요. 기록을 끝낸 뒤에 고치거나 지워 주세요');
-    const P = phs.filter(p => recs.includes(p.t)), nV = P.filter(isVid).length, nP = P.length - nV, far = P.filter(p => isVid(p) && !p.blob).length, E = L.map(d => pastTrips().find(y => y.t === d.id)).filter(Boolean);
+    const P = phs.filter(p => recs.includes(p.t)), nV = P.filter(isVid).length, nP = P.length - nV, E = L.map(d => pastTrips().find(y => y.t === d.id)).filter(Boolean);
     holdRows(nm, [...E.map(y => ['수정하기', () => editMD(y), false, E.length > 1 ? String(ls.get('trackName:' + y.t, '') || '') : '']),
       ['이날 지우기', async () => {
-        if (far && !confirm(`다른 휴대폰에서 넣은 동영상 ${far}개는 지우면 되돌릴 수 없어요. 지울까요?`)) return;   // 파일이 이 휴대폰에 없어(창고 주소만) 남겨 둘 수 없음
-        const k = await dayDelDo(aid, recs, nm); if (!k) return; try { sessionStorage.setItem('dayDelBar', JSON.stringify({ aid, k, nm, n })); } catch {} location.reload();
+        await dayKill(n);
       }, true, ['다닌 길', nP ? `사진 ${nP}장` : '', nV ? `동영상 ${nV}개` : ''].filter(Boolean).join(' · ') + (nP || nV ? ' · 사진첩 원본은 그대로예요' : '')]]); };
   const tripMore = () => {
     const t = aid, ids = (a.days || []).length ? a.days : [aid], name = info.name;
@@ -23491,6 +23525,7 @@ async function viewTripStory(x) {
         gapDays.length ? go('끊긴 길 채우기', gapGo, false, `기록이 끊겨 곧은 줄로 이어진 ${gapDays.reduce((q, d) => q + d[1], 0)}곳을 그때 찍은 사진 위치와 걷는 길로`) : null,
         (M => M && Object.keys(M).length)(U('tsMv:' + t)) ? go('옮긴 사진 모두 처음대로', () => { const m0 = U('tsMv:' + t), n = Object.keys(m0).length; if (ls.set('tsMv:' + t, {})) { dispatchEvent(new Event('photo-changed')); mvUndoBar(m0, `옮긴 사진 ${n}장을 앱이 나눈 자리로 되돌렸어요`); } }, false, '사진 크게 보기 ⋯ 다른 곳으로 옮기기로 바꾼 것') : null,   // 판 -586
         undoDays.length ? go('길 채우기 되돌리기', () => { undoDays.forEach(gapUndo); toastLater('채우기 전 길로 되돌렸어요'); location.reload(); }) : null,
+        !one && new Set(D.map(d => d.dn)).size > 1 ? go('하루만 지우기', () => dayPick(), false, '날짜 칸을 꾹 눌러도 돼요') : null,   // 판 -620
         dayGoneList(t).length ? go('지운 날 되돌리기', () => dayBackOpen(), false, dayGoneList(t).map(o => o.nm).join(', ').slice(0, 60)) : null,   // 판 -620
         !one && !live && ids.length >= 2 ? go('여행 나누기', () => albumSplitOpen(t), false, '두 여행이 하나로 묶였을 때 날짜에서 둘로') : null,
         !live && joinCands(t).length >= 2 ? go('여행으로 합치기', () => albumJoinOpen(t), false, '따로 된 날들을 여행 하나로') : null,
@@ -23933,7 +23968,7 @@ async function viewTripStory(x) {
         if (e.target.closest && e.target.closest('.fs-btn, .leaflet-control-attribution a')) return; setTimeout(() => { if (!rv) rvOpen(); }, 0); }, { passive: true }); } setTimeout(() => { if (mapEl.isConnected) { m.invalidateSize(); drawMap(); follow && follow.pick(); } }, 300); }, 0);
   const re = async () => { if (!page.isConnected) return removeEventListener('photo-changed', re); phs = rcvFix(await photoList(aid)); if (Object.keys(joinTo).length) phs = phs.map(p => joinTo[p.t] ? Object.assign({}, p, { t: joinTo[p.t] }) : p); D = dayNums(mvAp(one ? mkD() : ids.map(id => tsTidy(tsDayData(id, z0, phs, trackLoad(id).length < 2 ? dayTr(id) : trOf(id)))))); await phPrep(D.flatMap(d => d.sp.map(s => s.ph))); drawAll(); paintSum(); drawMap(); rvRedo(); if (!rv && rcvShow()) rcvGlow(); };
   addEventListener('photo-changed', re);
-  if (!GV) { holdMenu(body, t => { const r = t.closest && t.closest('[data-day]'); if (!r || t.closest('img,video,button,.ts-v,.sc-im')) return null; const n = +r.dataset.day; return { n, rows: [...body.querySelectorAll(`[data-day="${n}"]`)] }; }, h => dayMenu(h.n));
+  if (!GV) { holdMenu(body, t => { const r = t.closest && t.closest('[data-day]'); if (!r || t.closest('img,video,button,.ts-v,.sc-im,.sc-m,.ts-st p')) return null; const n = +r.dataset.day; return { n, rows: [...body.querySelectorAll(`[data-day="${n}"]`)] }; }, h => dayMenu(h.n));
     try { const B = JSON.parse(sessionStorage.getItem('dayDelBar') || 'null'); if (B && B.aid === aid) { sessionStorage.removeItem('dayDelBar'); undoBar(`${B.nm} 지웠어요`, () => dayBack(B.k));
       setTimeout(() => { const H = [...body.querySelectorAll('.ts-dl')], h = H.find(e => +e.dataset.dn >= B.n) || H[H.length - 1]; if (h && !rv && h.getClientRects().length) scrollTo({ top: Math.max(0, h.getBoundingClientRect().top + scrollY - innerHeight * .35), behavior: 'auto' }); }, 900); } } catch {} }   // 지운 자리로(이어서 다음 날도 지울 수 있게, 맨 위로 튀지 않게)
   { let s0 = null;   /* 판 -605 사진 보기에서 왼쪽으로 밀면 경로 보기(옆으로 넘는 사진 줄·화면 끝 뒤로 가기 몸짓은 빼고) */
