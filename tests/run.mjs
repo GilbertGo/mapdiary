@@ -5516,6 +5516,39 @@ await test('여행 결과 화면 · 길 없이 사진만 있는 날(출발 공�
   noErr(page, '길 없는 날');
 });
 
+// ─── 판 -629: 이동 중 사진도 빠짐없이 ───
+await test('여행 사진 화면 · 이동 중에 찍은 사진이 12장을 넘어도 모두 보여요 (판 -629)', async page => {
+  await page.goto(BASE + '?my=1'); await sleep(400);
+  await page.evaluate(async () => {
+    const set = (k, v) => localStorage.setItem(k, JSON.stringify(v)), t0 = new Date('2026-03-10T09:00:00+09:00').getTime(), tr = [];
+    for (let i = 0; i <= 120; i++) tr.push([33.30 + i * 0.0005, 126.40 + i * 0.0005, t0 + i * 60e3]);
+    set('track:sa', tr); set('walkMode:sa', 'travel'); set('walkTz:sa', 'Asia/Seoul'); set('walkAlbum:sa', 'album_sa');
+    set('track:sb', tr.map(q => [q[0], q[1], q[2] + 864e5])); set('walkMode:sb', 'travel'); set('walkTz:sb', 'Asia/Seoul'); set('walkAlbum:sb', 'album_sa');
+    set('albums', [{ id: 'album_sa', name: '이동 사진', days: ['sa', 'sb'], last: Date.now() }]);
+    const cv = document.createElement('canvas'); cv.width = 64; cv.height = 48; const x = cv.getContext('2d'), F = [];
+    for (let i = 0; i < 30; i++) { const k = 5 + i * 2; x.fillStyle = `rgb(${i * 8},${255 - i * 8},90)`; x.fillRect(0, 0, 64, 48); const b = await new Promise(z => cv.toBlob(z, 'image/jpeg', .9)); const f = new File([b], i + '.jpg', { type: 'image/jpeg', lastModified: t0 + k * 60e3 }); f.mdLL = [33.30 + k * 0.0005, 126.40 + k * 0.0005]; F.push(f); }
+    await __T.photoAddFiles(['sa', 'sb'], F);
+  });
+  await page.goto(BASE + '?my=1&t=album_sa&all=1'); await page.waitForSelector('.ts-dl', { timeout: 15000, state: 'attached' }); await sleep(1500);
+  const r = await page.evaluate(async () => { const all = (await __T.photoList('sa')).map(p => String(p.id)), S = new Set([...document.querySelectorAll('.ts-body [data-pid], .ts-ph [data-pid], .ts-sc [data-pid]')].map(e => e.dataset.pid));
+    return { all: all.length, miss: all.filter(i => !S.has(i)).length, row: Math.max(...[...document.querySelectorAll('.ts-ph')].map(b => b.querySelectorAll('[data-pid]').length)), plus: document.querySelectorAll('.ts-ph-n').length }; });
+  ok(r.all === 30 && r.row > 12 && r.miss === 0 && r.plus === 0, '사진 30장이 하나도 빠짐없이 보여요: ' + JSON.stringify(r));
+  await page.evaluate(() => { const b = [...document.querySelectorAll('.ts-ph')].sort((p, q) => q.children.length - p.children.length)[0]; b.lastElementChild.scrollIntoView({ block: 'center', inline: 'center' }); }); await sleep(900);
+  ok(await page.evaluate(() => { const b = [...document.querySelectorAll('.ts-ph')].sort((p, q) => q.children.length - p.children.length)[0], im = b.lastElementChild; return im.complete && im.naturalWidth > 0; }), '줄 맨 끝 사진도 넘기면 그림이 보여요');
+  noErr(page, '이동 중 사진 모두');
+});
+
+await test('기록 찾기 · 기록이 50개를 넘어도 모두 나와요 (판 -629)', async page => {
+  await page.goto(BASE + '?my=1'); await sleep(400);
+  await page.evaluate(() => { const set = (k, v) => localStorage.setItem(k, JSON.stringify(v)), t0 = Date.now() - 200 * 864e5;
+    for (let i = 0; i < 70; i++) { set('track:q' + i, [[37.5, 127, t0 + i * 864e5], [37.501, 127.001, t0 + i * 864e5 + 6e5], [37.502, 127.002, t0 + i * 864e5 + 12e5]]); set('walkMode:q' + i, 'walk'); set('trackName:q' + i, '산책 ' + i); } });
+  await page.goto(BASE + '?my=1'); await sleep(1200);
+  await page.click('[aria-label="기록 찾기"]'); await page.waitForSelector('input[type=search]'); await sleep(300);
+  const r = await page.evaluate(() => { const b = document.querySelector('input[type=search]').closest('.sheet'); return { n: b.querySelectorAll('.c-ev a').length, tx: b.innerText.match(/전체 (\d+)개/)?.[1] }; });
+  ok(r.n === 70 && +r.tx === 70, '적힌 수만큼 목록에도 다 나와요: ' + JSON.stringify(r));
+  noErr(page, '기록 찾기 모두');
+});
+
 // ─── 판 -450: 오래 머문 시간이 섞여도 차로 간 길은 차 ───
 await test('여행 결과 화면 · 오래 머문 뒤 차로 간 이동은 차, 시간은 움직인 시간 (판 -450)', async page => {
   await page.goto(BASE + '?my=1'); await sleep(300);
