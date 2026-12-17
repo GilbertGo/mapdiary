@@ -34,7 +34,7 @@ const BASE = `http://127.0.0.1:${server.address().port}/mapdiary/`;
 const MQTT_STUB = `window.mqtt={connect(){const h={};const c={connected:false,on(e,f){(h[e]=h[e]||[]).push(f);return c},subscribe(){return c},unsubscribe(){return c},publish(){return c},end(){return c},removeListener(){return c}};return c}};`;
 const KAKAO_STUB = `window.Kakao={init(){},isInitialized(){return true},Share:{sendDefault(){},uploadImage(){return Promise.reject(new Error('test'))}}};`;
 
-const browser = await chromium.launch();
+const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
 async function newPage() {
   const ctx = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 390, height: 844 }, locale: 'ko-KR', timezoneId: 'Asia/Seoul' });
   await ctx.route('**/*', route => {
@@ -4940,7 +4940,7 @@ await test('여행 결과 화면 · 곳 카드, 이름 없는 들른 곳은 제�
     const L = (await __T.photoList('sv1')).sort((a, b) => a.ts - b.ts); L[1].m = '생일파티'; await __T.photoPut(L[1]); });   // 판 -580 사진 한 줄 메모
   await page.goto(BASE + '?my=1&t=album_sv&all=1'); await sleep(1800);
   const r = await page.evaluate(async () => { const cards = [...document.querySelectorAll('.ts-sc')], w = z => new Promise(y => setTimeout(y, z));
-    const o = { n: cards.length, when: cards.map(c => (c.querySelector('.sc-when') || {}).textContent || ''), names: cards.map(c => (c.querySelector('.sc-nm') || {}).textContent || ''), more: (cards[0].querySelector('.sc-n') || {}).textContent, small: cards[0].querySelectorAll('.sc-two img').length };
+    const o = { n: cards.length, when: cards.map(c => (c.querySelector('.sc-when') || {}).textContent || ''), names: cards.map(c => (c.querySelector('.sc-nm') || {}).textContent || ''), memo: (cards[0].querySelector('.sc-memo') || {}).textContent, more: (cards[0].querySelector('.sc-n') || {}).textContent, small: cards[0].querySelectorAll('.sc-two img').length };
     const img = cards[0].querySelector('.sc-big img'); img.click(); await w(500);
     o.big = !!document.querySelector('img[alt="찍은 사진"]'); o.sv = !!document.querySelector('.ts-sv'); o.cnt = (document.body.innerText.match(/\d+\s*\/\s*5\b/) || [''])[0];
     history.back(); await w(500); [...document.querySelectorAll('body > div')].forEach(d => { if (d.querySelector('img[alt="찍은 사진"]')) d.remove(); });
@@ -4948,10 +4948,47 @@ await test('여행 결과 화면 · 곳 카드, 이름 없는 들른 곳은 제�
     const c2 = document.querySelector('.ts-sc[data-k="0-1"]'); scrollTo(0, c2.getBoundingClientRect().top + scrollY - 380); await w(500);
     o.fol = document.querySelector('.ts-map').classList.contains('ts-fol'); o.cur = document.querySelectorAll('.ts-pin.cur').length; o.go = document.querySelectorAll('.ts-go').length; o.done = document.querySelectorAll('.leaflet-tsDone-pane path').length;
     scrollTo(0, 0); await w(500); o.off = !document.querySelector('.ts-map').classList.contains('ts-fol') && !document.querySelector('.ts-pin.cur'); return o; });
-  ok(r.n === 2 && r.names[0] === '' && r.names[1] === '' && r.small === 4 && r.more === undefined && /· “생일파티”$/.test(r.when[0]) && !/“/.test(r.when[1]), '곳 카드(큰 사진+작은 사진 모두, 사진 한 줄 메모는 시각 옆(판 -581), +n 없음(판 -508), 이름 없는 곳 제목 비움): ' + JSON.stringify(r));
+  ok(r.n === 2 && r.names[0] === '' && r.names[1] === '' && r.small === 4 && r.more === undefined && r.memo === '“생일파티”' && !/“/.test(r.when[1]), '곳 카드(큰 사진+작은 사진 모두, 사진 한 줄 메모는 시각 아래(판 -631), +n 없음(판 -508), 이름 없는 곳 제목 비움): ' + JSON.stringify(r));
   ok(r.big && !r.sv && /\/\s*5$/.test(r.cnt), '곳 카드 사진을 누르면 바로 크게, 그곳 사진 5장만 넘겨 봄(한 곳 화면 안 거침): ' + JSON.stringify(r));
   ok(!r.fol && r.off, '판 -605 사진 보기에선 넘겨도 지도가 안 따라가요(따라가기는 경로 보기에서, 판 -596 시험): ' + JSON.stringify(r));
   noErr(page, '한 곳 화면');
+});
+
+// ─── 판 -631: 여행 결과 곳 카드 사진은 안 잘리고, 사진 위에 단추가 없음 (사용자 '사진을 어떻게 넣는거야. 보기 싫다') ───
+await test('여행 결과 곳 카드 · 사진 통째로, 이름 남기기는 사진 밑, 작은 칸은 얼굴 자리 (판 -631)', async page => {
+  await page.goto(BASE + '?my=1'); await sleep(400);
+  await page.evaluate(async () => { const set = (k, v) => localStorage.setItem(k, JSON.stringify(v)), t0 = Date.now() - 4 * 864e5, tr = [];
+    for (let i = 0; i <= 420; i++) tr.push([34.60 + i * 0.001, 135.50, t0 + i * 60e3, 10]);
+    set('track:wp1', tr); set('walkAlbum:wp1', 'album_wp'); set('walkMode:wp1', 'travel'); set('trackName:wp1', '나들이 1일차');
+    set('albums', [{ id: 'album_wp', name: '나들이', days: ['wp1'], last: Date.now() - 864e5 }]);
+    const mk = async (w, h, fy, hue) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, `hsl(${hue},45%,62%)`); g.addColorStop(1, `hsl(${hue},40%,28%)`); x.fillStyle = g; x.fillRect(0, 0, w, h);
+      const R = Math.min(w, h) * 0.26, X = w / 2, Y = h * fy; x.fillStyle = '#e0a884'; x.beginPath(); x.ellipse(X, Y, R * .82, R, 0, 0, 7); x.fill(); x.fillStyle = '#2a1c16'; x.beginPath(); x.ellipse(X, Y - R * .75, R * .85, R * .4, 0, 0, 7); x.fill(); for (const s of [-1, 1]) { x.beginPath(); x.arc(X + s * R * .32, Y - R * .05, R * .08, 0, 7); x.fill(); } x.lineWidth = R * .06; x.beginPath(); x.arc(X, Y + R * .3, R * .3, .3, 2.8); x.stroke();
+      const th = document.createElement('canvas'), k = 160 / Math.max(w, h); th.width = w * k; th.height = h * k; th.getContext('2d').drawImage(c, 0, 0, th.width, th.height); return { blob: await new Promise(z => c.toBlob(z, 'image/jpeg', .85)), thumb: th.toDataURL('image/jpeg', .8) }; };
+    // 곳마다: 세로 셀카 한 장 · 세로+가로 두 장 · 아주 긴 사진(9:19) · 파노라마 · 여러 장(얼굴이 아래쪽)
+    const G = [[[960, 1280, .62]], [[960, 1280, .6], [1280, 960, .5]], [[592, 1280, .5]], [[1280, 400, .5]], [[960, 1280, .75], [960, 1280, .8], [960, 1280, .8], [1280, 960, .5], [960, 1280, .25]]];
+    set('walkSpots:wp1', G.map((_, g) => ({ lat: 34.60 + (30 + g * 80) * 0.001, lng: 135.50, ts: t0 + (30 + g * 80) * 60e3, te: t0 + (50 + g * 80) * 60e3, k: 'stay', ...(g === 1 ? { n: '냇가 식당', un: 1 } : {}) })));
+    for (let g = 0; g < G.length; g++) for (let i = 0; i < G[g].length; i++) { const [w, h, fy] = G[g][i]; await __T.photoPut({ id: `wp${g}_${i}`, t: 'wp1', ts: t0 + (32 + g * 80 + i * 3) * 60e3, lat: 34.60 + (30 + g * 80) * 0.001, lng: 135.50, ...(g === 0 ? { m: '오랜만에 다 같이 나와서 고기도 굽고 하루 종일 웃다가 온 날 https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' } : {}), ...await mk(w, h, fy, 100 + g * 50 + i * 20) }); } });
+  await page.goto(BASE + '?my=1&t=album_wp&all=1'); await sleep(1500);
+  const look = (capH = 60) => page.evaluate(async capH => { const w = z => new Promise(y => setTimeout(y, z)); for (const c of document.querySelectorAll('.ts-sc')) { c.scrollIntoView({ block: 'center' }); await w(250); }
+    const L = [...document.querySelectorAll('.ts-sc .sc-big img')].map(i => { const b = i.parentNode, s = getComputedStyle(i), r = i.naturalWidth / i.naturalHeight, q = i.clientWidth / i.clientHeight; return { id: i.dataset.pid, cut: s.objectFit === 'cover' && Math.abs(r / q - 1) > .03, blank: s.objectFit === 'contain' && Math.abs(r / q - 1) > .03 && !b.classList.contains('hfit'), h: i.clientHeight, w: i.clientWidth, full: i.clientWidth >= i.closest('.ts-sc').clientWidth - 1 }; });
+    const hit = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
+    const over = [...document.querySelectorAll('.ts-sc .sc-add')].filter(a => [...a.closest('.ts-sc').querySelectorAll('img')].some(i => hit(a.getBoundingClientRect(), i.getBoundingClientRect()))).length;
+    const small = [...document.querySelectorAll('.ts-sc .sc-two img')].map(i => ({ id: i.dataset.pid, w: i.clientWidth, h: i.clientHeight, pos: i.style.objectPosition, ar: i.naturalWidth / i.naturalHeight }));
+    const cap = [...document.querySelectorAll('.ts-sc .sc-cap')].every(c => c.clientHeight <= capH) && [...document.querySelectorAll('.ts-sc .sc-when')].every(e => e.scrollWidth <= e.clientWidth + 1);
+    return { L, over, cap, adds: document.querySelectorAll('.ts-sc .sc-add').length, nm: [...document.querySelectorAll('.ts-sc .sc-nm')].map(e => e.textContent), small, wide: document.documentElement.scrollWidth - innerWidth }; }, capH);
+  const r = await look();
+  if (process.env.SHOT) for (const g of [0, 1, 2, 3, 4]) { await page.evaluate(g => { const i = document.querySelector(`.ts-sc img[data-pid^="wp${g}_"]`); i.closest('.ts-sc').scrollIntoView({ block: 'center' }); }, g); await sleep(300); await page.screenshot({ path: `${process.env.SHOT}${g}.png` }); }
+  ok(r.L.length >= 6 && r.L.every(x => !x.cut && !x.blank && x.full && x.h <= 844 * .62 + 1), '큰 사진은 안 잘리고 화면보다 길지 않아요: ' + JSON.stringify(r.L));
+  ok(r.L.some(x => x.id === 'wp0_0' && x.h > x.w * 1.3), '세로 사진은 세로 칸: ' + JSON.stringify(r.L));
+  ok(r.adds === 4 && r.over === 0 && r.nm.join() === '냇가 식당', '이름 남기기 단추가 사진을 안 덮어요: ' + JSON.stringify(r));
+  ok(r.small.length === 4 && r.small.every(x => Math.abs(x.w - x.h) < 2) && r.small.some(x => x.ar < 1 && parseFloat(x.pos.split(' ')[1]) > 60), '작은 칸은 같은 네모, 얼굴이 아래면 아래쪽을 남겨요: ' + JSON.stringify(r.small));
+  ok(r.cap, '긴 메모가 있어도 시각·단추 줄은 한 줄');
+  ok(r.wide <= 0, '옆으로 안 넘쳐요: ' + r.wide);
+  await page.setViewportSize({ width: 320, height: 640 }); await page.reload(); await sleep(1500); const n = await look(92);   // 아주 좁은 화면·큰 글꼴에선 단추가 다음 줄로 내려가도 됨(겹치거나 넘치지만 않게)
+ 
+  ok(n.wide <= 0 && n.over === 0 && n.cap && n.L.every(x => !x.cut && !x.blank), '작은 휴대폰에서도: ' + JSON.stringify(n));
+  await page.setViewportSize({ width: 844, height: 390 }); await sleep(500); const t = await look(); ok(t.L.every(x => !x.cut && !x.blank), '화면을 돌려도: ' + JSON.stringify(t.L));
+  noErr(page, '곳 카드 사진');
 });
 
 // ─── 판 -611: 동영상만 있는 곳의 지도 동그라미(사용자 오사카 경로 보기 캡처 — 사진 없는 흰 동그라미) ───
