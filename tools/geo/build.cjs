@@ -13,5 +13,6 @@ const feats = f => { const W = JSON.parse(fs.readFileSync(path.join(WA, f), 'utf
 fs.mkdirSync(out, { recursive: true }); const w = {}; let k = 0, sum = 0, big = [];
 feats('countries-50m.json').forEach(f => { if (f.properties.name === 'Antarctica') return; const c = n3[f.id] || '_' + (k++); w[c] = (w[c] || []).concat(pack(f.geometry, 0.035, 100, 0.01)); });
 fs.writeFileSync(path.join(out, 'w.json'), JSON.stringify(w));
-feats('countries-10m.json').forEach(f => { const c = n3[f.id]; if (!c || c === 'AQ') return; const s = JSON.stringify(pack(f.geometry, /^(CA|RU|US|AU|BR|CN|NO|ID|GL|CL)$/.test(c) ? 0.012 : 0.005, 1000, /^(CA|RU|NO|GL|ID|CL)$/.test(c) ? 0.002 : 0.00008)); fs.writeFileSync(path.join(out, c + '.json'), s); sum += s.length; big.push([c, s.length]); });
+const by = {}; feats('countries-10m.json').forEach(f => { const c = n3[f.id]; if (c && c !== 'AQ') (by[c] = by[c] || []).push(f.geometry); });   // 같은 나라 번호를 쓰는 작은 섬이 나라 파일을 덮어쓰지 않게(호주) 모아서 한 번에
+for (const c in by) { const R = by[c].flatMap(g => pack(g, /^(CA|RU|US|AU|BR|CN|NO|ID|GL|CL)$/.test(c) ? 0.012 : 0.005, 1000, /^(CA|RU|NO|GL|ID|CL)$/.test(c) ? 0.002 : 0.00008)).sort((a, b) => b.length - a.length), s = JSON.stringify(R); fs.writeFileSync(path.join(out, c + '.json'), s); sum += s.length; big.push([c, s.length]); }
 console.log('w', fs.statSync(path.join(out, 'w.json')).size, '나라', big.length, '모두', sum, big.sort((a, b) => b[1] - a[1]).slice(0, 8).join(' '));
