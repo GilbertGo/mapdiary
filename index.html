@@ -3018,11 +3018,11 @@ async function cardStrip(recs, skip) {
   return out;
 }
 // 카드 맨 위 사진: 고른 것(walkCover:{ID}), 'none'이면 풍경 그림, 안 골랐으면 가운데쯤 사진을 저절로 (2026-10-27 '지금은 영 보고 싶은 마음이 안 들 거야')
-const coverOf = (t, recs) => { const cid = ls.get('walkCover:' + t, null); if (cid === 'none' || !recs.length) return null; return (cid && recs.find(r => r.id === cid)) || recs[Math.floor((recs.length - 1) / 2)]; };
+const coverOf = (t, recs) => { const cid = ls.get('walkCover:' + t, null); if (cid === 'none' || !recs.length) return null; const u = cid && recs.find(r => r.id === cid); if (u) return u; const a = ls.get(CV_K + t, null); return (a && recs.find(r => r.id === a.id)) || recs[Math.floor((recs.length - 1) / 2)]; };   // 판 -622 앱이 보고 골라 둔 사진도(가운데 사진은 맨 나중)
 // 판 -240 대표 사진 바꾸기 (2026-11-17 사용자 '큰사진 바꾸기 너무 어렵다'): 예전엔 공유 창 안에서만 → 기록 보기 사진 칸·⋯ 더보기·사진 크게 보기에서 바로
 function coverId(t, ps) { const cid = ls.get('walkCover:' + t, null), im = (ps || []).filter(r => !isVid(r)); if (cid === 'none' || !im.length) return null;
   const u = cid && im.find(r => r.id === cid); if (u) return u.id;
-  const a = coverAutoGet(t, im); if (a) return a.id; coverPrep(t, im, 20000); return im[Math.floor((im.length - 1) / 2)].id; }   // 판 -573 사진을 아직 못 봤으면 이번만 가운데, 뒤에서 보고 골라 둠
+  const a = coverAutoGet(t, im); if (!a || !cvOk(ls.get(CV_K + t, null) || {}, a, im, cvFull(im))) coverPrep(t, im, 20000); if (a) return a.id; return im[Math.floor((im.length - 1) / 2)].id; }   // 판 -573 사진을 아직 못 봤으면 이번만 가운데, 뒤에서 보고 골라 둠
 // 판 -573 (사용자 첫 화면 캡처 '오사카 대표사진이 왜 자꾸 바뀌지? 선정은 어떻게 하지?' · '대표 사진 같지 않은걸 선정했네' — 디저트 접시): 고른 대표가 없으면 시간 순 '가운데 사진'이라
 //   여행 중 사진이 늘 때마다 바뀌고 사진 내용은 안 봤음 → 사진을 보고 고르고(바깥 풍경·하늘 + 사람 + 밝고 또렷함, 하늘 없는 가까운 사진(음식·메뉴판)은 사람 점수 반만),
 //   한 번 고르면 'coverAuto:{여행}'(기기에만)에 두고 그대로. 사진 수가 고를 때의 두 배가 되고 새 1등이 15% 넘게 나을 때만 다시(여행 중 처음 몇 장으로 굳지 않게, 바뀌어도 몇 번뿐)
@@ -3041,21 +3041,30 @@ function coverCand(im, k0 = 48) { const n = im.length, k = Math.min(n, k0), L = 
 const CV_DEEP = 160;   // 여행을 열 때만 160장까지(첫 화면은 여행이 여럿이라 48장, 점검자가 잰 값: 첫 화면 카드가 두 배 늦었음)
 function coverAutoPick(im, cur, t, deep) { const C = coverCand(im, deep ? CV_DEEP : 48); if (cur && !C.includes(cur)) C.push(cur); if (C.some(p => PHR.get(p.id) === undefined) || C.every(p => !PHR.get(p.id))) return null;
   const V = coverVals(C, t); let b = 0; V.forEach((v, i) => { if (v > V[b] + 1e-9) b = i; }); return { p: C[b], s: V[b], cur: cur ? V[C.indexOf(cur)] : -1, sure: (!cur || !!PHR.get(cur.id)) && C.filter(p => !PHR.get(p.id)).length <= C.length * 0.2 }; }
+// 판 -622 (사용자 첫 화면 캡처: 하루 여행 카드가 물건 사진) 까닭: 예전 셈이 골라 둔 기억(v 없음)을 여행 묶음을 열 때만 다시 봐서, 하루 기록과 첫 화면 카드는 예전 사진 그대로였음(그 사진은 지금 셈으로 10장 중 7등).
+//   → 사진 48장까지는 어느 화면이든 다 보고 고른 것과 같으니 예전 기억을 거기서 한 번 다시 봄. 더 큰 여행은 첫 화면을 다 그린 뒤 뒤에서(cvIdle)
+const cvFull = (im, deep) => !!deep || im.length <= 48, cvPpl = p => { const f = PHR.get(p.id); return !!f && f.sk > 0.04 && f.sk < 0.34; };
 const cvOk = (a, cur, im, deep) => !!cur && (!deep || a.v === 2) && im.length < 2 * (a.n || 1) && (cur.fav || !im.some(r => r.fav));
-function coverAutoGet(t, im, deep) { const a = ls.get(CV_K + t, null), cur = a && im.find(r => r.id === a.id);
+function coverAutoGet(t, im, deep) { deep = cvFull(im, deep); const a = ls.get(CV_K + t, null), cur = a && im.find(r => r.id === a.id);
   if (cvOk(a, cur, im, deep)) return cur;   // 판 -573 즐겨찾기가 새로 생기면 다시 봄
   const pk = coverAutoPick(im, cur, t, deep); if (!pk) return cur || null; if (!pk.sure) return cur || pk.p;   // 못 읽은 사진이 많으면(늦은 휴대폰) 바꾸지도 기억하지도 않음
   // 보여 주던 사진은 되도록 그대로: 새 1등이 많이 나을 때만 바꿈(예전 방법으로 고른 것(v 없음)은 한 번만 다시 보고, 새 1등의 70%는 되면 그대로)
-  const keep = cur && cur !== pk.p && pk.cur > 0 && (a.v === 2 ? pk.s <= pk.cur * 1.15 : pk.cur >= pk.s * 0.7), p = keep ? cur : pk.p; ls.set(CV_K + t, Object.assign({ id: p.id, n: im.length }, deep || (a && a.v === 2) ? { v: 2 } : {})); return p; }
+  const keep = cur && cur !== pk.p && pk.cur > 0 && (a.v === 2 ? pk.s <= pk.cur * 1.15 : pk.cur >= pk.s * (cvPpl(cur) && !cvPpl(pk.p) ? 0.6 : 0.75)), p = keep ? cur : pk.p; ls.set(CV_K + t, Object.assign({ id: p.id, n: im.length }, deep || (a && a.v === 2) ? { v: 2 } : {})); return p; }
 // 판 -621 (사용자 장가계 캡처: 판 -619 뒤에도 전열기 그대로): 사람이 고른 대표(walkCover:)는 앱이 안 바꾸지만, 방 안 물건·종이처럼 아주 안 어울리면 표지 위에 '대표 사진 바꾸기'를 띄워 한 번에 바꾸게
 async function coverDoubt(t, im) { const id = ls.get('walkCover:' + t, null), u = id && im.find(r => r.id === id); if (!u || ls.get('cvKeep:' + t, null) === id) return null; const C = coverCand(im, CV_DEEP); if (!C.includes(u)) C.push(u); await Promise.all(C.map(p => phFeat(p).catch(() => null))); if (!PHR.get(u.id) || C.filter(p => !PHR.get(p.id)).length > C.length * 0.2) return null;
   const V = coverVals(C, t); let b = 0; V.forEach((v, i) => { if (v > V[b]) b = i; }); const ai = ((ls.get('aiPk:' + t, null) || {})[u.id] || [])[4];   // 빛깔만으로는 노을·등불·음식과 못 가려서(점검자) 호텔·공항에서 찍었거나 AI가 '기록용'으로 본 사진만
   return V[C.indexOf(u)] < 0.2 && V[b] > 0.55 && (ai || spotMark(u, new Map()) < 0) ? { old: id, p: C[b] } : null; }
 const CV_RUN = new Map();
-function coverPrep(t, ps, ms = 1500, deep = false) { const im = (ps || []).filter(r => !isVid(r)); if (!im.length || ls.get('walkCover:' + t, null)) return Promise.resolve();
+function coverPrep(t, ps, ms = 1500, deep = false) { const im = (ps || []).filter(r => !isVid(r)); if (!im.length || ls.get('walkCover:' + t, null)) return Promise.resolve(); deep = cvFull(im, deep);
   const a = ls.get(CV_K + t, null), cur = a && im.find(r => r.id === a.id); if (a && cvOk(a, cur, im, deep)) return Promise.resolve();
-  const rk = t + (deep ? '|d' : ''); if (!CV_RUN.has(rk)) { const pr = Promise.all(coverCand(im, deep ? CV_DEEP : 48).concat(cur || []).map(p => phFeat(p).catch(() => null))).finally(() => CV_RUN.delete(rk)); CV_RUN.set(rk, pr); }
+  const rk = t + (deep ? '|d' : ''); if (!CV_RUN.has(rk)) { const pr = Promise.all(coverCand(im, deep ? CV_DEEP : 48).concat(cur || []).map(p => phFeat(p).catch(() => null))).finally(() => CV_RUN.delete(rk)).then(() => { coverAutoGet(t, im, deep); }); CV_RUN.set(rk, pr); }   // 판 -622 다 보면 바로 기억(화면이 먼저 떠나도 다음엔 새 사진)
   return Promise.race([CV_RUN.get(rk), new Promise(z => setTimeout(z, ms))]); }
+// 판 -622 목록 카드(내 MPD·발견)의 사진: 고른 것 → 골라 둔 것 → 이번만 가운데. 안 본 기록은 뒤에서 하나씩 봐 두고(한 화면에 열둘까지) 다음에 열 때부터 보임
+const CV_Q = []; let CV_QN = 0;
+function cvShow(t, ps) { const im = (ps || []).filter(r => !isVid(r)), cid = ls.get('walkCover:' + t, null), u = cid && im.find(r => r.id === cid); if (u || !im.length) return u || (ps || [])[0] || null;
+  const a = ls.get(CV_K + t, null), c = a && im.find(r => r.id === a.id); if (!cid && !(c && cvOk(a, c, im, cvFull(im)))) cvIdle(t, im); return c || im[Math.floor((im.length - 1) / 2)]; }
+function cvIdle(t, im, deep) { if (CV_QN >= 12 || CV_Q.some(q => q[0] === t)) return; CV_QN++; CV_Q.push([t, im, deep]); if (CV_Q.length > 1) return;
+  setTimeout(async () => { while (CV_Q.length) { const q = CV_Q[0]; try { await coverPrep(q[0], q[1], 20000, q[2]); } catch {} await new Promise(z => setTimeout(z, 300)); CV_Q.shift(); } }, 3000); }
 function coverSet(t, id) { ls.set('walkCover:' + t, id); ls.set('cvKeep:' + t, id); dispatchEvent(new Event('photo-changed')); toast('대표 사진을 바꿨어요'); }
 async function coverPick(t, cover) {   // t = 기록(여행이면 여행) 번호, cover = 그 기록 대표 사진 키 주인
   const key = cover || t, ps = (await photoList(t)).filter(r => !isVid(r));
@@ -5110,9 +5119,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.12.17-621-cover';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.12.18-622-cover';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "대표 사진이 호텔 방처럼 여행과 안 어울리면 표지에서 바로 바꿀 수 있어요 · 별표한 사진이 한 도시에 몰려 있어도 다른 도시 사진이 같이 나와요 · 기록과 여행과 사진과 계획 칸을 꾹 누르면 고치거나 지울 수 있어요. 여행의 하루만 지울 수도 있고 지운 날은 30일 안에 되돌릴 수 있어요 · 여행 요약의 대표 사진을 더 잘 골라요. 방 안이나 물건 사진 대신 사람과 풍경이 나와요 · 여행 요약에 붙는 사진이 한곳에 몰리지 않고 다닌 도시마다 나와요 · 사진 이름은 얼굴을 가리지 않게 사진 밑에 보여요 · 여행을 열면 사진과 다닌 길이 한 장에 보여요. 어느 나라에 어떻게 갔는지와 그곳에서 다닌 길 위에 사진이 붙어요 · 요약에 붙는 사진은 오른쪽 위 점 세 개에서 골라 바꿀 수 있어요 · 경로 보기 위쪽에 나라와 도시 이름이 보여요. 큰 역 이름은 한글로 보이고 못 읽는 한자 이름은 숨겼어요 · 경로 보기 뒤로 단추가 사진을 가리던 것을 고쳤어요 · 여행 요약에서 표지와 같은 장면이 날 카드에 또 나오지 않게 했어요 · 여행을 열면 한 장짜리 요약이 먼저 보여요. 하루짜리와 며칠짜리와 긴 여행에 맞게 좋은 사진을 골라요 · 사진 보기와 경로 보기는 큰 단추로 들어가고 뒤로 가면 요약으로 와요 · 날 카드를 누르면 그날 사진으로 바로 가요 · 포토북 단추를 여행 요약에 꺼내 놓았어요 · 안내 줄은 요약 맨 아래에 작게 보여요 · 비행 장면은 지금 사진과 비행기만 보이고 비행기가 사진을 안 가려요 · 경로 보기를 열 때 새 지도가 작게 남던 것을 고쳤어요 · 경로 보기 지도를 새로 그렸어요. 도시 여행은 밝은 그림 지도, 자전거와 걷기 여행은 위성 지도 · 겹친 사진은 옆으로 벌리고 찍은 자리와 선으로 이어요 · 앞으로 갈 길은 점선이에요 · 여행 결과 위성 지도에서 고속도로와 고가도로 선을 빼서 주황 선은 다닌 길만 보이고 가까이 봐도 영어 주소와 편의점 글자가 안 덮어요 · 동영상만 있는 곳도 지도 동그라미에 첫 장면이 보여요 · 앱을 다시 켰을 때 예전 판으로 돌아가던 것을 고쳤어요 · 사진첩에서 지워서 MPD에서도 뺀 사진·동영상을 맨 위 줄 '보기'로 그림으로 볼 수 있어요 · 다시 넣을 것만 골라 되살리거나 모두 되살릴 수 있어요";
+const UI_NOTES = "첫 화면과 내 MPD 카드와 하루 기록의 대표 사진도 물건 사진 대신 풍경과 사람 사진으로 다시 골라요 · 대표 사진이 호텔 방처럼 여행과 안 어울리면 표지에서 바로 바꿀 수 있어요 · 별표한 사진이 한 도시에 몰려 있어도 다른 도시 사진이 같이 나와요 · 기록과 여행과 사진과 계획 칸을 꾹 누르면 고치거나 지울 수 있어요. 여행의 하루만 지울 수도 있고 지운 날은 30일 안에 되돌릴 수 있어요 · 여행 요약의 대표 사진을 더 잘 골라요. 방 안이나 물건 사진 대신 사람과 풍경이 나와요 · 여행 요약에 붙는 사진이 한곳에 몰리지 않고 다닌 도시마다 나와요 · 사진 이름은 얼굴을 가리지 않게 사진 밑에 보여요 · 여행을 열면 사진과 다닌 길이 한 장에 보여요. 어느 나라에 어떻게 갔는지와 그곳에서 다닌 길 위에 사진이 붙어요 · 요약에 붙는 사진은 오른쪽 위 점 세 개에서 골라 바꿀 수 있어요 · 경로 보기 위쪽에 나라와 도시 이름이 보여요. 큰 역 이름은 한글로 보이고 못 읽는 한자 이름은 숨겼어요 · 경로 보기 뒤로 단추가 사진을 가리던 것을 고쳤어요 · 여행 요약에서 표지와 같은 장면이 날 카드에 또 나오지 않게 했어요 · 여행을 열면 한 장짜리 요약이 먼저 보여요. 하루짜리와 며칠짜리와 긴 여행에 맞게 좋은 사진을 골라요 · 사진 보기와 경로 보기는 큰 단추로 들어가고 뒤로 가면 요약으로 와요 · 날 카드를 누르면 그날 사진으로 바로 가요 · 포토북 단추를 여행 요약에 꺼내 놓았어요 · 안내 줄은 요약 맨 아래에 작게 보여요 · 비행 장면은 지금 사진과 비행기만 보이고 비행기가 사진을 안 가려요 · 경로 보기를 열 때 새 지도가 작게 남던 것을 고쳤어요 · 경로 보기 지도를 새로 그렸어요. 도시 여행은 밝은 그림 지도, 자전거와 걷기 여행은 위성 지도 · 겹친 사진은 옆으로 벌리고 찍은 자리와 선으로 이어요 · 앞으로 갈 길은 점선이에요 · 여행 결과 위성 지도에서 고속도로와 고가도로 선을 빼서 주황 선은 다닌 길만 보이고 가까이 봐도 영어 주소와 편의점 글자가 안 덮어요 · 동영상만 있는 곳도 지도 동그라미에 첫 장면이 보여요 · 앱을 다시 켰을 때 예전 판으로 돌아가던 것을 고쳤어요 · 사진첩에서 지워서 MPD에서도 뺀 사진·동영상을 맨 위 줄 '보기'로 그림으로 볼 수 있어요 · 다시 넣을 것만 골라 되살리거나 모두 되살릴 수 있어요";
 // 판 -531: 쓰는 사람에게 띄울 큰 변화 한 줄(새 기능·화면이 크게 바뀜일 때만). 비우면 새 판 창을 안 띄움 — 작은 고침·개발 이야기는 여기 쓰지 말 것
 const UI_BIG = '';
 window.MPD_VER = UI_VER;
@@ -21860,7 +21869,7 @@ async function modeHeroApply(hero, k) {
     for (const x of pastTrips().filter(x => !x.album && ls.get('walkMode:' + x.t, null) === k).slice(0, 8)) {
       const ps = (await photoList(x.t)).filter(q => !q.v && q.blob);
       if (!ps.length) continue;
-      const cid = ls.get('walkCover:' + x.t, null), q = (cid && ps.find(r => r.id === cid)) || ps[Math.floor(ps.length / 2)];
+      const q = cvShow(x.t, ps);
       const u = URL.createObjectURL(q.blob);
       hero.style.backgroundImage = hero.style.backgroundImage.replace(/url\([^)]*\)\s*$/, `url("${u}")`);
       return;
@@ -22220,7 +22229,7 @@ function viewMyList() {
       el('div', { style: 'min-width:0;flex:1' }, el('h4', { text: x.info.name }), el('p', { text: metaOf(x) })),
       x.t === live ? el('span', { class: 'chip', style: 'background:#E5383B;color:#fff', text: '기록 중' }) : el('span', { class: 'chv', text: '›' }));
     const big = (ps) => {
-      const cid = ls.get('walkCover:' + x.t, null), p = (cid && cid !== 'none' && ps.find(r => r.id === cid)) || ps[Math.floor((ps.length - 1) / 2)] || ps[0];
+      const p = cvShow(x.t, ps);
       const im = el('div', { class: 'im', style: `background-image:url("${phSrc(p)}")` },
         el('span', { class: 'tag', style: x.t === live ? 'max-width:calc(100% - 120px)' : '' }, ico(k, 15), el('b', { text: x.info.name })),
         x.t === live ? el('span', { class: 'lv', text: '● 기록 중' }) : null,
@@ -22235,7 +22244,7 @@ function viewMyList() {
   // 대표 사진 (2026-10-20 사용자 '요기에 그 MPD의 대표 사진 넣기'): 줄 오른쪽에 작은 사진 — 공유 카드 '맨 위 사진'(walkCover)으로 고른 것, 없으면 첫 사진. 사진 없으면 안 보임
   function myThumb(t) {
     const th = el('span', { class: 'my-th', style: 'display:none' });
-    photoList(t).then(ps => { if (!ps.length) return; const cid = ls.get('walkCover:' + t, null), p = (cid && ps.find(r => r.id === cid)) || ps[0];
+    photoList(t).then(ps => { if (!ps.length) return; const p = cvShow(t, ps);
       if (p && p.thumb) { th.style.backgroundImage = `url("${p.thumb}")`; th.style.display = ''; } }).catch(() => {});
     return th;
   }
@@ -22350,7 +22359,7 @@ function viewMyList() {
         det.addEventListener('toggle', () => { if (det.open && !inner.childElementCount) inner.append(...au.map(row)); }); out.push(det); } });
     return out; }
   function tile(x) { const M = modeOfT(x.t), d = new Date(x.info.startAt), im = el('i', { class: 'im' }, ico(ls.get('walkMode:' + x.t, null) ? M.k : 'pin', 26));
-    const put = L0 => { if (!L0.length) return; const cid = ls.get('walkCover:' + x.t, null), p = (cid && cid !== 'none' && L0.find(r => r.id === cid)) || L0[Math.floor((L0.length - 1) / 2)];
+    const put = L0 => { if (!L0.length) return; const p = cvShow(x.t, L0);
       im.replaceChildren(); im.classList.add('on'); im.style.backgroundImage = `url("${phSrc(p)}"),url("${p.thumb}")`; };
     const ps = PH.get(x.t); if (ps) put(ps); else photoImgs(x.t).then(L0 => { PH.set(x.t, L0); put(L0); }).catch(() => {});
     return el('a', { class: 'ml-tl', href: `./?my=1&t=${encodeURIComponent(x.t)}` }, im, el('b', { text: x.info.name }), el('small', { text: `${d.getMonth() + 1}.${d.getDate()}` })); }
@@ -24252,6 +24261,7 @@ async function viewMyOne(t) {
         GV ? '' : el('button', { class: 'ph-add', type: 'button', 'aria-label': '사진 넣기', text: '+', onclick: () => phAddOpen(x.album ? ((albumGet(t) || {}).days || []) : [t]) }));   // 판 -415 C
       phLyr.clearLayers(); if (phOn) photoMarkers(m, phLyr, ps); phSelR = phSelR && ps.find(q => q.id === phSelR.id) || null; phSel(phSelR);
       if (!phSelR && ps.length) requestAnimationFrame(() => { const e = stripMid(gal), r = e && ps.find(q => String(q.id) === e.dataset.pid); if (r && !phSelR) phSel(r, true); });   // 처음엔 가운데(보이는) 사진
+      await coverPrep(t, ps, 1500); if (phAll !== ps) return;   // 판 -622 처음 여는 기록도 사진을 보고 고른 뒤에(가운데 사진이 먼저 보였다 바뀌지 않게)
       { const cid = coverId(t, ps), cv = cid && ps.find(r => r.id === cid);
         heroEl.hidden = !cv; heroEl.closest('.tv-sheet')?.classList.toggle('has-hero', !!cv);
         heroEl.style.height = ''; heroEl.replaceChildren(cv ? heroFit(el('img', { src: phSrc(cv), 'data-pid': cv.id, alt: '대표 사진', decoding: 'async', onclick: () => showPhoto(cv, ps, GV ? undefined : t) }), heroEl, true) : ''); }
@@ -25617,7 +25627,7 @@ async function viewDiscover() {
   if (mem) cards.splice(1, 0, { title: `${mem.yr}년 전 ${mem.off ? '이맘때' : '오늘'} · ${mem.x.info.name}`, sub: `${lcDay(mem.x.info.startAt)} · ${modeOfT(mem.x.t).label}`, ids: [mem.x.t],
     f: { how: '해마다 같은 날(앞뒤 3일)에 남긴 기록이에요', trust: '높음 · 기록 날짜', n: 1 } });
   const cover = async (ids, c) => { if (c && c.f && c.f.sp) { const p = await lcPhotoGet(c.f.sp.days[c.f.sp.days.length - 1].photo); if (p) return phSrc(p); }
-    for (const t of ids) { const ps = await photoImgs(t); if (ps.length) { const cid = ls.get('walkCover:' + t, null); const p = (cid && ps.find(x => x.id === cid)) || ps[Math.floor(ps.length / 2)]; return p.blob ? URL.createObjectURL(p.blob) : p.thumb; } } return null; };
+    for (const t of ids) { const ps = await photoImgs(t); if (ps.length) { const p = cvShow(t, ps); return p.blob ? URL.createObjectURL(p.blob) : p.thumb; } } return null; };
   const car = el('div', { class: 'c-car' }), dots = el('div', { class: 'c-dots', 'aria-hidden': 'true' });
   const top = cards.slice(0, 5);
   for (const c of top) {
@@ -25773,9 +25783,10 @@ function cStoryStrip(hero) {
         const c = Object.assign({}, r, { t: aid, name: a.name || r.name, ph: (r.ph || []).slice(), walk: 0, tr: trackLoad(aid) }); seen.set(aid, c); out.push(c); }
       recs = out.slice(0, 12);
       // 판 -422 (사용자 첫 화면 캡처 '장가계대표사진이 저거냐?'): 여행 카드 사진은 가장 최근 날의 사진이 아니라 여행 화면 맨 위와 같은 여행 대표 사진(coverId(여행))
-      { const A = recs.filter(c => albumGet(c.t)), PS = await Promise.all(A.map(c => photoImgs(c.t).then(L => L.filter(p => !isVid(p)), () => [])));   // 판 -575 여행마다 차례로 기다리지 않고 한꺼번에(모두 합쳐 1.5초까지)
+      { const A = recs.filter(c => albumGet(c.t) || (c.ph || []).length), PS = await Promise.all(A.map(c => (albumGet(c.t) ? photoImgs(c.t) : Promise.resolve(c.ph)).then(L => L.filter(p => !isVid(p)), () => [])));   // 판 -575 여행마다 차례로 기다리지 않고 한꺼번에(모두 합쳐 1.5초까지)
         await Promise.race([Promise.all(A.map((c, i) => coverPrep(c.t, PS[i], 1500))), new Promise(z => setTimeout(z, 1500))]);
-        A.forEach((c, i) => { try { const all = PS[i], fid = coverId(c.t, all), cv = fid && all.find(p => p.id === fid); if (cv) c.first = cv; } catch {} }); } }
+        A.forEach((c, i) => { try { const all = PS[i], fid = coverId(c.t, all), cv = fid && all.find(p => p.id === fid); if (cv) c.first = cv; } catch {} });
+        A.forEach((c, i) => { const a = ls.get(CV_K + c.t, null); if (a && a.v !== 2 && PS[i].length > 48 && !ls.get('walkCover:' + c.t, null)) cvIdle(c.t, PS[i], true); }); } }   // 판 -622 큰 여행의 예전 기억은 카드를 다 그린 뒤 뒤에서 다시 보고, 다음에 켤 때부터
     const row = el('div', { class: 'c-strip', role: 'list' });
     recs.forEach(r => { const p = r.first, d = new Date(r.a);
       const it = el('a', { class: 'c-st', role: 'listitem', href: `./?my=1&t=${encodeURIComponent(r.t)}`, 'data-t': r.t },
