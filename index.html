@@ -3060,11 +3060,11 @@ function coverPrep(t, ps, ms = 1500, deep = false) { const im = (ps || []).filte
   const rk = t + (deep ? '|d' : ''); if (!CV_RUN.has(rk)) { const pr = Promise.all(coverCand(im, deep ? CV_DEEP : 48).concat(cur || []).map(p => phFeat(p).catch(() => null))).finally(() => CV_RUN.delete(rk)).then(() => { coverAutoGet(t, im, deep); }); CV_RUN.set(rk, pr); }   // 판 -622 다 보면 바로 기억(화면이 먼저 떠나도 다음엔 새 사진)
   return Promise.race([CV_RUN.get(rk), new Promise(z => setTimeout(z, ms))]); }
 // 판 -622 목록 카드(내 MPD·발견)의 사진: 고른 것 → 골라 둔 것 → 이번만 가운데. 안 본 기록은 뒤에서 하나씩 봐 두고(한 화면에 열둘까지) 다음에 열 때부터 보임
-const CV_Q = []; let CV_QN = 0;
-function cvShow(t, ps) { const im = (ps || []).filter(r => !isVid(r)), cid = ls.get('walkCover:' + t, null), u = cid && im.find(r => r.id === cid); if (u || !im.length) return u || (ps || [])[0] || null;
-  const a = ls.get(CV_K + t, null), c = a && im.find(r => r.id === a.id); if (!cid && !(c && cvOk(a, c, im, cvFull(im)))) cvIdle(t, im); return c || im[Math.floor((im.length - 1) / 2)]; }
-function cvIdle(t, im, deep) { if (CV_QN >= 12 || CV_Q.some(q => q[0] === t)) return; CV_QN++; CV_Q.push([t, im, deep]); if (CV_Q.length > 1) return;
-  setTimeout(async () => { while (CV_Q.length) { const q = CV_Q[0]; try { await coverPrep(q[0], q[1], 20000, q[2]); } catch {} await new Promise(z => setTimeout(z, 300)); CV_Q.shift(); } }, 3000); }
+const CV_Q = [], CV_SEEN = new Map(); let CV_QN = 0;   // CV_SEEN: 이 화면에서 한 번 보여 준 사진은 다시 그려도 그대로(점검자)
+function cvShow(t, ps) { const im = (ps || []).filter(r => !isVid(r)), cid = ls.get('walkCover:' + t, null), u = cid && im.find(r => r.id === cid); if (u || !im.length) return u || (ps || [])[0] || null; const z = im.find(r => r.id === CV_SEEN.get(t)); if (z && !cid) return z;
+  const a = ls.get(CV_K + t, null), c = a && im.find(r => r.id === a.id); if (!cid && !(c && cvOk(a, c, im, true))) cvIdle(t, im, true); const r = c || im[Math.floor((im.length - 1) / 2)]; CV_SEEN.set(t, r.id); return r; }
+function cvIdle(t, im, deep) { const bad = () => { try { return JSON.parse(sessionStorage.getItem('cvBad') || '[]'); } catch { return []; } }; if (CV_QN >= 12 || bad().includes(t) || CV_Q.some(q => q[0] === t)) return; CV_QN++; CV_Q.push([t, im, deep]); if (CV_Q.length > 1) return;
+  setTimeout(async () => { while (CV_Q.length) { const q = CV_Q[0]; try { await coverPrep(q[0], q[1], 20000, q[2]); if ((ls.get(CV_K + q[0], null) || {}).v !== 2) sessionStorage.setItem('cvBad', JSON.stringify(bad().concat(q[0]).slice(-200))); } catch {}   /* 사진을 못 읽는 기록이 뒤 기록을 막지 않게 이번엔 건너뜀 */ await new Promise(z => setTimeout(z, 300)); CV_Q.shift(); } }, 3000); }
 function coverSet(t, id) { ls.set('walkCover:' + t, id); ls.set('cvKeep:' + t, id); dispatchEvent(new Event('photo-changed')); toast('대표 사진을 바꿨어요'); }
 async function coverPick(t, cover) {   // t = 기록(여행이면 여행) 번호, cover = 그 기록 대표 사진 키 주인
   const key = cover || t, ps = (await photoList(t)).filter(r => !isVid(r));
@@ -24261,7 +24261,7 @@ async function viewMyOne(t) {
         GV ? '' : el('button', { class: 'ph-add', type: 'button', 'aria-label': '사진 넣기', text: '+', onclick: () => phAddOpen(x.album ? ((albumGet(t) || {}).days || []) : [t]) }));   // 판 -415 C
       phLyr.clearLayers(); if (phOn) photoMarkers(m, phLyr, ps); phSelR = phSelR && ps.find(q => q.id === phSelR.id) || null; phSel(phSelR);
       if (!phSelR && ps.length) requestAnimationFrame(() => { const e = stripMid(gal), r = e && ps.find(q => String(q.id) === e.dataset.pid); if (r && !phSelR) phSel(r, true); });   // 처음엔 가운데(보이는) 사진
-      await coverPrep(t, ps, 1500); if (phAll !== ps) return;   // 판 -622 처음 여는 기록도 사진을 보고 고른 뒤에(가운데 사진이 먼저 보였다 바뀌지 않게)
+      await coverPrep(t, ps, 1500, true); if (phAll !== ps) return; coverAutoGet(t, ps.filter(r => !isVid(r)), true);   // 판 -622 처음 여는 기록도 사진을 보고 고른 뒤에(가운데 사진이 먼저 보였다 바뀌지 않게)
       { const cid = coverId(t, ps), cv = cid && ps.find(r => r.id === cid);
         heroEl.hidden = !cv; heroEl.closest('.tv-sheet')?.classList.toggle('has-hero', !!cv);
         heroEl.style.height = ''; heroEl.replaceChildren(cv ? heroFit(el('img', { src: phSrc(cv), 'data-pid': cv.id, alt: '대표 사진', decoding: 'async', onclick: () => showPhoto(cv, ps, GV ? undefined : t) }), heroEl, true) : ''); }
@@ -25470,7 +25470,7 @@ function cRecs(limit) {
 async function cPhotos(r) {
   if (r.ph) return r.ph;
   const ps = await photoImgs(r.t), cid = ls.get('walkCover:' + r.t, null), loc = p => Number.isFinite(p.lat) && Number.isFinite(p.lng);
-  r.ph = ps; r.cover = (cid && ps.find(p => p.id === cid && loc(p))) || ps.find(loc) || null; const fid = coverId(r.t, ps); r.first = (fid && ps.find(p => p.id === fid)) || (cid === 'none' ? null : ps[0]) || null;   // 판 -249: 기록 보기 대표 사진(coverId)과 같은 사진
+  r.ph = ps; r.cover = (cid && ps.find(p => p.id === cid && loc(p))) || ps.find(loc) || null; const fid = ls.get('walkAlbum:' + r.t, null) ? (coverOf(r.t, ps) || {}).id : coverId(r.t, ps);   /* 여행에 든 날은 여행 대표를 쓰니 사진을 따로 안 봄(첫 화면이 늦지 않게) */ r.first = (fid && ps.find(p => p.id === fid)) || (cid === 'none' ? null : ps[0]) || null;   // 판 -249: 기록 보기 대표 사진(coverId)과 같은 사진
   return ps;
 }
 // 실제 GPS 길만: 기록이 끊긴 구간('g')은 잇지 않아요
