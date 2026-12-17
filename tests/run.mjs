@@ -11,7 +11,7 @@ import { chromium } from 'playwright';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const LEAF = path.join(ROOT, 'tests/node_modules/leaflet/dist');
-const EXPOSE = ['whereName', 'sumPick', 'tsOutdoor', 'lightWire', 'fillRefit', 'planFindSheet', 'gsGoneDo', 'diagData', 'tsMoveApply', 'guestSig', 'gLocLang', 'gDirUrl', 'planGo', 'planLegGo', 'naverOpen', 'planNoGTr', 'planAct', 'planActSeen', 'planActMiss', 'recNameAt', 'stayPlanTick', 'stayPlanFind', 'photoPlanAdd', 'photoWhere', 'fileOpen', 'gfDay', 'gDetDay', 'gCapDay', 'G_CAP_TILL', 'failSheet', 'acctDel', 'cloudVids', 'locOk', 'acctDelSheet', 'playMoveSheet', 'backupWrite', 'planPrepSheet', 'planDocSheet', 'planDocRows', 'planKml', 'planKmlSheet', 'planMakeSheet', 'planGuideSheet', 'planPrepList', 'GV', 'vidLive', 'uiNewCheck', 'bigNear', 'areaName', 'phStayed', 'cityShort', 'regionOf', 'cityKey', 'tsOwnName', 'tsCardMemo', 'momentPick', 'aiPickFor', 'recUpdate', 'sdPairs', 'sdDo', 'sdUndo', 'koHzWrap', 'planWhoTxt', 'planMeMark', 'planBookApply', 'planStayDups', 'PG', 'gShareQuery', 'gKind', 'gDay', 'planPkg', 'planAutoVisit', 'wishInPlan', 'planDayWin', 'planVisitScan', 'planSeenK', 'gPrice', 'pdocSync', 'planMoveUnit', 'planDaySum', 'wishAll', 'wishBack', 'wishPasteNames', 'wishAdd', 'wishShareNames', 'wishSrcOf', 'phMoving', 'vidAuto', 'phAutoDay', 'phGoneTsAdd', 'gvVidUp', 'gvVidUrl', 'vidShrink', 'recapAi', 'revPick', 'askCfg', 'askOpen', 'askReady', 'planAgencyOf', 'planTextStart', 'planBasicParse', 'planImportSheet', 'recvSus', 'galTime', 'tsFixFind', 'tsFixUndo', 'carLike', 'bindFind', 'bindMake', 'bindUndo', 'recDaysSet', 'recapSel', 'recapPlan', 'recapOpen', 'photoBook', 'toast', 'phStarSet', 'phGoneTsOf', 'phBest', 'phPrep', 'phFeat', 'tsFixLine', 'phPickList', 'kanaKo', 'jaRead', 'stayKo', 'famKr', 'postRevName', 'backupSave', 'heroFit', 'phEdge', 'phEdgeMake', 'phPreUndo', 'satWire', 'jsAll', 'jsSugs', 'pastTrips', 'albumHeal', 'tsGet', 'tsLoad', 'albumJoin', 'albumJoinUndo', 'joinCands', 'filmAutoSec', 'pfOpen', 'albSugs', 'sugAll', 'tripScanRun', 'pfAlb', 'albumSplitUndo', 'tripFind', 'albumsMergeIn', 'tsLegKind', 'updNote', 'ptSimplify', 'lsRoom', 'trackModesCalc', 'ls', 'lsUse', 'tripGeoThin', 'pfRead', 'pfFind', 'tripHome', 'planNameNear', 'famPick', 'tsDayData', 'tsTidy', 'addPhotos', 'phDedupe', 'tsSame', 'tripPhotoPick', 'photoDayOf', 'photoAddFiles', 'cloudSync', 'recSig', 'recPack', 'planOwnNear', 'planOwnHero', 'planRealDay', 'planDayOfTs', 'planSeenT', 'planDone', 'tripLocEnd', 'photoReplace', 'photoPlace', 'modeGrid', 'crewGet', 'photoLive', 'icoSvg', 'mateAdd', 'mateList', 'mateDel', 'mateBig', 'origFind', 'origGet', 'origCfg', 'sealRaw', 'openRaw', 'albumDayN', 'dayNameFix', 'albumPlan', 'spotMarkers', 'nmDeclutter', 'gapFill', 'gapUndo', 'trackGaps', 'hzKind', 'planRealSegs', 'tripAutoEnsure', 'albumRoll', 'planPast', 'mapHzArgs', 'destFx', 'cardDistStats', 'trackStats', 'recApply', 'permSheet', 'koNameInfo', 'koPlaceCC', 'koHanjaLoad', 'expWho', 'planAskName', 'permOf', 'permIsV', 'trSet', 'planPhotos', 'filmTripRange', 'filmInset', 'filmAutoStyle', 'photoPut', 'photoDel', 'photoList', 'planSave', 'planDel', 'planAll', 'planMerge', 'errSheet', 'trackAdd', 'trackLoad', 'trackModes', 'flyFlags', 'planCopy', 'planPack', 'planUnpack', 'backupMake', 'backupLoad', 'goneMark', 'recMerge', 'trRoom', 'autoFix', 'autoSt', 'expCalc', 'expGuess', 'decoSync', 'planHeroAll', 'planHeroTake', 'tripMeSync', 'trLocOne', 'trLoginNeed', 'permIsV0', 'ptMake', 'ptOpen', 'ptWallTs', 'ptRoute', 'cRecordSheet', 'filmSplitSel', 'filmSplitAt', 'filmDirector', 'filmPhotoPlace', 'filmAt', 'FILM_STYLES', 'filmAiHero', 'vtGet', 'koHanjaWire', 'filmPath', 'filmCoverG', 'stepDayFeed', 'guestLink', 'guestDrop', 'shrinkImage', 'mapTiles', 'showPhoto', 'galleryOffer', 'stepSample', 'stepShake', 'gapAuto', 'photoPtsFill', 'ptFixDays', 'permAskW', 'destSightPts', 'planLegMode', 'planLegInfo', 'planLegAuto', 'planGTrParse', 'planOsmRailFrom', 'planRtGet', 'planTrGet', 'planRtKey', 'gPlaceView', 'gLinkParse', 'gLinkOf', 'gNameClean', 'trGet', 'planWeather', 'planNextIdx', 'wlAll', 'wishCat', 'wlIsList', 'wlNameFromShare', 'wlPasteList', 'wishGoUrl', 'wishInTrip', 'wlColParse', 'wlIsCol', 'coverId', 'coverPrep', 'galSync', 'galSyncLine', 'phGet', 'phSim', 'recvFind', 'recvLine', 'recvInsert', 'recvPlace', 'recvSheet', 'rcvGlow', 'phTimeHow', 'photoSaveBlob', 'exifStamp', 'famExif', 'savePhotos'];
+const EXPOSE = ['sumPath', 'sumHome', 'geoGet', 'geoCC', 'ccKo', 'whereName', 'sumPick', 'tsOutdoor', 'lightWire', 'fillRefit', 'planFindSheet', 'gsGoneDo', 'diagData', 'tsMoveApply', 'guestSig', 'gLocLang', 'gDirUrl', 'planGo', 'planLegGo', 'naverOpen', 'planNoGTr', 'planAct', 'planActSeen', 'planActMiss', 'recNameAt', 'stayPlanTick', 'stayPlanFind', 'photoPlanAdd', 'photoWhere', 'fileOpen', 'gfDay', 'gDetDay', 'gCapDay', 'G_CAP_TILL', 'failSheet', 'acctDel', 'cloudVids', 'locOk', 'acctDelSheet', 'playMoveSheet', 'backupWrite', 'planPrepSheet', 'planDocSheet', 'planDocRows', 'planKml', 'planKmlSheet', 'planMakeSheet', 'planGuideSheet', 'planPrepList', 'GV', 'vidLive', 'uiNewCheck', 'bigNear', 'areaName', 'phStayed', 'cityShort', 'regionOf', 'cityKey', 'tsOwnName', 'tsCardMemo', 'momentPick', 'aiPickFor', 'recUpdate', 'sdPairs', 'sdDo', 'sdUndo', 'koHzWrap', 'planWhoTxt', 'planMeMark', 'planBookApply', 'planStayDups', 'PG', 'gShareQuery', 'gKind', 'gDay', 'planPkg', 'planAutoVisit', 'wishInPlan', 'planDayWin', 'planVisitScan', 'planSeenK', 'gPrice', 'pdocSync', 'planMoveUnit', 'planDaySum', 'wishAll', 'wishBack', 'wishPasteNames', 'wishAdd', 'wishShareNames', 'wishSrcOf', 'phMoving', 'vidAuto', 'phAutoDay', 'phGoneTsAdd', 'gvVidUp', 'gvVidUrl', 'vidShrink', 'recapAi', 'revPick', 'askCfg', 'askOpen', 'askReady', 'planAgencyOf', 'planTextStart', 'planBasicParse', 'planImportSheet', 'recvSus', 'galTime', 'tsFixFind', 'tsFixUndo', 'carLike', 'bindFind', 'bindMake', 'bindUndo', 'recDaysSet', 'recapSel', 'recapPlan', 'recapOpen', 'photoBook', 'toast', 'phStarSet', 'phGoneTsOf', 'phBest', 'phPrep', 'phFeat', 'tsFixLine', 'phPickList', 'kanaKo', 'jaRead', 'stayKo', 'famKr', 'postRevName', 'backupSave', 'heroFit', 'phEdge', 'phEdgeMake', 'phPreUndo', 'satWire', 'jsAll', 'jsSugs', 'pastTrips', 'albumHeal', 'tsGet', 'tsLoad', 'albumJoin', 'albumJoinUndo', 'joinCands', 'filmAutoSec', 'pfOpen', 'albSugs', 'sugAll', 'tripScanRun', 'pfAlb', 'albumSplitUndo', 'tripFind', 'albumsMergeIn', 'tsLegKind', 'updNote', 'ptSimplify', 'lsRoom', 'trackModesCalc', 'ls', 'lsUse', 'tripGeoThin', 'pfRead', 'pfFind', 'tripHome', 'planNameNear', 'famPick', 'tsDayData', 'tsTidy', 'addPhotos', 'phDedupe', 'tsSame', 'tripPhotoPick', 'photoDayOf', 'photoAddFiles', 'cloudSync', 'recSig', 'recPack', 'planOwnNear', 'planOwnHero', 'planRealDay', 'planDayOfTs', 'planSeenT', 'planDone', 'tripLocEnd', 'photoReplace', 'photoPlace', 'modeGrid', 'crewGet', 'photoLive', 'icoSvg', 'mateAdd', 'mateList', 'mateDel', 'mateBig', 'origFind', 'origGet', 'origCfg', 'sealRaw', 'openRaw', 'albumDayN', 'dayNameFix', 'albumPlan', 'spotMarkers', 'nmDeclutter', 'gapFill', 'gapUndo', 'trackGaps', 'hzKind', 'planRealSegs', 'tripAutoEnsure', 'albumRoll', 'planPast', 'mapHzArgs', 'destFx', 'cardDistStats', 'trackStats', 'recApply', 'permSheet', 'koNameInfo', 'koPlaceCC', 'koHanjaLoad', 'expWho', 'planAskName', 'permOf', 'permIsV', 'trSet', 'planPhotos', 'filmTripRange', 'filmInset', 'filmAutoStyle', 'photoPut', 'photoDel', 'photoList', 'planSave', 'planDel', 'planAll', 'planMerge', 'errSheet', 'trackAdd', 'trackLoad', 'trackModes', 'flyFlags', 'planCopy', 'planPack', 'planUnpack', 'backupMake', 'backupLoad', 'goneMark', 'recMerge', 'trRoom', 'autoFix', 'autoSt', 'expCalc', 'expGuess', 'decoSync', 'planHeroAll', 'planHeroTake', 'tripMeSync', 'trLocOne', 'trLoginNeed', 'permIsV0', 'ptMake', 'ptOpen', 'ptWallTs', 'ptRoute', 'cRecordSheet', 'filmSplitSel', 'filmSplitAt', 'filmDirector', 'filmPhotoPlace', 'filmAt', 'FILM_STYLES', 'filmAiHero', 'vtGet', 'koHanjaWire', 'filmPath', 'filmCoverG', 'stepDayFeed', 'guestLink', 'guestDrop', 'shrinkImage', 'mapTiles', 'showPhoto', 'galleryOffer', 'stepSample', 'stepShake', 'gapAuto', 'photoPtsFill', 'ptFixDays', 'permAskW', 'destSightPts', 'planLegMode', 'planLegInfo', 'planLegAuto', 'planGTrParse', 'planOsmRailFrom', 'planRtGet', 'planTrGet', 'planRtKey', 'gPlaceView', 'gLinkParse', 'gLinkOf', 'gNameClean', 'trGet', 'planWeather', 'planNextIdx', 'wlAll', 'wishCat', 'wlIsList', 'wlNameFromShare', 'wlPasteList', 'wishGoUrl', 'wishInTrip', 'wlColParse', 'wlIsCol', 'coverId', 'coverPrep', 'galSync', 'galSyncLine', 'phGet', 'phSim', 'recvFind', 'recvLine', 'recvInsert', 'recvPlace', 'recvSheet', 'rcvGlow', 'phTimeHow', 'photoSaveBlob', 'exifStamp', 'famExif', 'savePhotos'];
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.json': 'application/json', '.webmanifest': 'application/json', '.txt': 'text/plain; charset=utf-8' };
 
 // 저장소를 /mapdiary/ 주소로 띄움 (GitHub Pages와 같은 모양)
@@ -364,7 +364,7 @@ await test('나라를 오간 여행 n박 m일', async page => {
   });
   page.errs = [];
   await page.goto(BASE + '?my=1&t=album_tzmix1'); await sleep(2500);
-  const b = await page.innerText('body');
+  const b = await page.innerText('body') + ' ' + await page.evaluate(() => { const i = __T.pastTrips().find(x => x.t === 'album_tzmix1').info; return i.durText + ' ' + i.dateText; });
   ok(/1박 2일/.test(b), '인천 10/3 새벽 출발~레온 10/4는 1박 2일: ' + (b.match(/\d+박 \d+일/) || [''])[0]);
   ok(/10월 3일/.test(b), '날마다 첫날은 서울 날짜 10월 3일');
   ok(/2018년 10월 3일 \(수\) ~ 10월 4일/.test(b), '여행 머리 날짜도 10월 3일 ~ 10월 4일: ' + (b.match(/2018년[^\n]*/) || [''])[0]);
@@ -594,7 +594,8 @@ await test('여러 날 여행 n박 m일은 현지 날짜로', async page => {
   page.errs = [];
   await page.goto(BASE + '?my=1&t=album_tztest1'); await sleep(2500);
   noErr(page, '여행 화면');
-  const b = await page.innerText('body');
+  ok(/2018\. 10\. 5 – 6/.test(await page.innerText('.sy-tx')), '요약 날짜도 현지 날짜로(판 -618)');
+  const b = await page.evaluate(() => { const i = __T.pastTrips().find(x => x.t === 'album_tztest1').info; return i.durText + ' ' + i.dateText; });
   ok(/1박 2일/.test(b) && !/2박 3일/.test(b), '마드리드 10/5~10/6 여행은 1박 2일이어야 해요: ' + (b.match(/\d+박 \d+일/) || [''])[0]);
   ok(/10월 5일 \(금\) ~ 10월 6일 \(토\)/.test(b), '날짜 범위가 현지 날짜(10월 5일 ~ 10월 6일)여야 해요');
 });
@@ -711,21 +712,21 @@ await test('여행 결과 화면: 날마다 다닌 곳과 사진 차례', async 
   await page.goto(BASE + '?my=1&t=album_story1'); await sleep(2500);
   noErr(page, '여행 결과 화면');
   const r = await page.evaluate(() => ({ dl: [...document.querySelectorAll('.ts-dl')].map(b => b.textContent), st: [...document.querySelectorAll('.ts-st, .ts-sc')].map(e => [(e.querySelector('.tx b, .sc-nm') || {}).textContent || '', e.querySelectorAll('.ts-ph img, .sc-im img').length, e.classList.contains('ts-cd') || e.classList.contains('ts-sc') ? 'card' : 'line']),
-    leg: [...document.querySelectorAll('.ts-lg')].map(e => e.className + ':' + e.querySelectorAll('.ts-ph img').length), nums: document.querySelector('.ts-nums').textContent, pins: document.querySelectorAll('.ts-pin').length, pp: document.querySelectorAll('.ts-pp').length,
-    more: (document.querySelector('.ts-more') || {}).href || '', ph: document.querySelector('.ts-top').classList.contains('ph'), film: (document.querySelector('.ts-acts a.p') || {}).href || '', nd: [...document.querySelectorAll('.ts-tl > .ts-nd:not(.ts-st) b')].map(e => e.textContent) }));
+    leg: [...document.querySelectorAll('.ts-lg')].map(e => e.className + ':' + e.querySelectorAll('.ts-ph img').length), nums: document.querySelector('.sy-tx').textContent, pins: document.querySelectorAll('.ts-pin').length, pp: document.querySelectorAll('.ts-pp').length,
+    more: (document.querySelector('.ts-more') || {}).href || '', ph: !!document.querySelector('.sy-up img'), film: (document.querySelector('a.sy-play') || {}).href || '', nd: [...document.querySelectorAll('.ts-tl > .ts-nd:not(.ts-st) b')].map(e => e.textContent) }));
   // 판 -424 폴라스텝스식: 날 탭 없이 한 줄로 이어 읽기 · 사진 있는 곳은 카드, 없는 곳은 한 줄 · 사진 동그라미 핀 · 영상·보내기
   ok(r.dl.length === 2 && /^1일차 · 11월 24일 화/.test(r.dl[0]) && /^2일차/.test(r.dl[1]), '날 머리 둘(1일차 · 11월 24일 화): ' + r.dl.join('|'));
   ok(JSON.stringify(r.st) === JSON.stringify([['', 0, 'line'], ['', 2, 'card'], ['원가계', 0, 'line'], ['천하제일교', 0, 'line']]), '다닌 곳 차례·사진 있는 곳만 카드 · 앱이 짐작한 곳 이름은 안 쓰고 사용자가 별표로 남긴 이름은 그대로(판 -523): ' + JSON.stringify(r.st));
   ok(r.leg.length === 2 && r.leg[0].includes('k-f') && r.leg[1].includes('k-w') && r.leg[1].endsWith(':1'), '인천 → 장가계 비행, 2일차 걸어서 그 사이 사진 한 장: ' + r.leg.join(','));
-  ok(/^2일4곳3사진/.test(r.nums), '숫자 일·곳·사진: ' + r.nums);
+  ok(!/\d(곳|장|일|km)/.test(r.nums) && /\d{4}\. \d+\. \d+/.test(r.nums), '요약엔 이름과 날짜만(숫자 자랑 없음, 판 -618): ' + r.nums);
   ok(r.pins === 4 && r.pp === 1, '지도에 모든 날 곳(사진 있는 곳은 사진 동그라미): ' + r.pins + '/' + r.pp);
   ok(!r.more, "여행 결과 화면엔 예전 화면으로 가는 줄이 없어요(판 -528 '이 화면이 필요한가?')");
   ok(await page.evaluate(() => { const b = document.querySelector('.ts-sc .sc-big'); return !!b && b.classList.contains('nn') && getComputedStyle(b, '::after').display === 'none'; }), '이름 없는 카드 사진엔 어두운 받침 그늘이 없어요(판 -577)');
-  { const u0 = await page.evaluate(() => location.search); await page.click('.vb-r button[aria-label="더보기"]'); await sleep(800);
-    const m = await page.evaluate(() => ({ vis: getComputedStyle(document.getElementById('app')).visibility, ts: !!document.querySelector('.ts-head'), rows: [...document.querySelectorAll('.sheet-bg .n-row')].map(b => b.textContent), url: location.search }));
+  { const u0 = await page.evaluate(() => location.search); await page.click('.sy-more'); await sleep(800);
+    const m = await page.evaluate(() => ({ vis: getComputedStyle(document.getElementById('app')).visibility, ts: !!document.querySelector('.ts-sy'), rows: [...document.querySelectorAll('.sheet-bg .n-row')].map(b => b.textContent), url: location.search }));
     ok(m.vis === 'visible' && m.ts && m.url === u0 && m.rows.some(t => /^사진 넣기/.test(t)) && m.rows.some(t => /^수정하기/.test(t)) && m.rows.some(t => /이 여행 지우기/.test(t)) && m.rows.some(t => /메모/.test(t)), '⋯ 는 여행 결과 화면 위에 메뉴만(예전 화면으로 안 넘어감, 판 -528): ' + JSON.stringify(m));
     await page.evaluate(() => { const b = document.querySelector('.sheet-bg'); b.dispatchEvent(new MouseEvent('click', { bubbles: true })); }); await sleep(500);
-    ok(await page.evaluate(() => !document.querySelector('.sheet-bg') && !!document.querySelector('.ts-head')), '메뉴를 닫으면 여행 결과 화면 그대로'); }
+    ok(await page.evaluate(() => !document.querySelector('.sheet-bg') && !!document.querySelector('.ts-sy')), '메뉴를 닫으면 여행 결과 화면 그대로'); }
   ok(r.ph && r.film.includes('film=1') && r.nd.join(',') === '여행 시작,여행 끝', '큰 사진 위 제목 · 영상 단추 · 여행 시작/끝: ' + JSON.stringify([r.ph, r.film, r.nd]));
   await page.goto(BASE + '?my=1&t=album_story1&full=1'); await sleep(2000);
   ok(/날마다/.test(await page.innerText('body')), '예전 화면(날마다)도 그대로 열려요');
@@ -2025,7 +2026,7 @@ await test('들어와서 보기: 여러 날 여행도 날마다까지 그대로'
   const rp = await newPage(); await rp.route(u => u.href.startsWith(FS), fsRoute);
   try {
     await rp.goto(url.replace(/^.*?\?/, BASE + '?')); await sleep(3000);
-    const sv = await rp.evaluate(() => ({ h1: document.querySelector('.ts-head h1')?.textContent, dm: document.querySelector('.ts-dmore')?.getAttribute('href') || '', full: document.querySelector('.ts-more')?.getAttribute('href') || '', nt: [...document.querySelectorAll('.ts-night')].map(e => e.textContent) }));
+    const sv = await rp.evaluate(() => ({ h1: document.querySelector('.sy-tx h1')?.textContent, dm: document.querySelector('.ts-dmore')?.getAttribute('href') || '', full: document.querySelector('.ts-more')?.getAttribute('href') || '', nt: [...document.querySelectorAll('.ts-night')].map(e => e.textContent) }));
     ok(sv.nt.length === 1 && /숙소에서 묵음/.test(sv.nt[0]), '받은 링크도 날 사이 묵은 줄 한 번, 보낸 사람 계획 이름은 안 감(판 -584): ' + JSON.stringify(sv.nt));
     ok(sv.h1 === '홍콩 · 마카오 여행' && /\?v=gv[a-z0-9]+&d=walk_trip\d#k=/.test(sv.dm), '받은 여행 결과 화면(판 -420): ' + JSON.stringify(sv));
     ok(!sv.full, '받은 여행 결과 화면에도 예전 화면 줄 없음(판 -528): ' + sv.full);
@@ -2068,11 +2069,11 @@ await test('받은 링크 · 보이는 사진부터 받아 그 자리에서 선�
   try {
     await rp.goto(url.replace(/^.*?\?/, BASE + '?'));
     await rp.waitForFunction(() => document.querySelectorAll('.ts-sc img[data-pid]').length > 5, null, { timeout: 20000 });
-    const sm = await rp.evaluate(() => ({ p: document.querySelector('.ts-page').className.includes('m-ph'), d: document.querySelectorAll('.sm-d img[data-pid]').length, me: !!document.querySelector('.ts-me'), bk: !!document.querySelector('.ts-home[href]') }));
-    ok(!sm.p && sm.d === 6 && sm.me && !sm.bk, '받은 사람도 여행 요약부터(날마다 사진 셋, 내 MPD로 가는 단추 없음) (판 -614): ' + JSON.stringify(sm)); await rp.click('.ts-go2 button');
-    const last = await rp.evaluate(() => { document.querySelector('.ts-hero').__keep = 1; const L = [...document.querySelectorAll('.ts-sc img[data-pid]')], im = L[L.length - 1]; im.scrollIntoView({ block: 'center' }); return { id: im.dataset.pid, src0: im.src }; });
+    await rp.waitForFunction(() => document.querySelector('.sy-cd'), null, { timeout: 9000 }).catch(() => {}); const sm = await rp.evaluate(() => ({ st: window.__tsSy && window.__tsSy.state.done, p: document.querySelector('.ts-page').className.includes('m-ph'), d: document.querySelectorAll('.sy-cd img[data-pid]').length, hero: !!document.querySelector('.sy-up img[data-pid]'), me: !!document.querySelector('.ts-me'), bk: !!document.querySelector('.ts-home[href]') }));
+    ok(!sm.p && sm.hero && sm.d >= 1 && sm.me && !sm.bk, '받은 사람도 한 장 요약부터(대표 사진과 길 위 사진, 내 MPD로 가는 단추 없음) (판 -618): ' + JSON.stringify(sm)); await rp.click('.sy-nav .t');
+    const last = await rp.evaluate(() => { document.querySelector('.ts-sy').__keep = 1; const L = [...document.querySelectorAll('.ts-sc img[data-pid]')], im = L[L.length - 1]; im.scrollIntoView({ block: 'center' }); return { id: im.dataset.pid, src0: im.src }; });
     await sleep(4500);
-    const r = await rp.evaluate(id => { const p = __T.GV.photos.find(q => q.id === id), im = document.querySelector(`.ts-sc img[data-pid="${id}"]`); return { h: p && p._h, src: im && im.src, keep: !!(document.querySelector('.ts-hero') || {}).__keep, n: __T.GV.photos.length }; }, last.id);
+    const r = await rp.evaluate(id => { const p = __T.GV.photos.find(q => q.id === id), im = document.querySelector(`.ts-sc img[data-pid="${id}"]`); return { h: p && p._h, src: im && im.src, keep: !!(document.querySelector('.ts-sy') || {}).__keep, n: __T.GV.photos.length }; }, last.id);
     const at = asked.findIndex(p => p.includes('/' + r.h + '_'));
     ok(at >= 0 && at <= 9, `화면에 보이는 사진을 먼저 받아요(찍은 차례로는 ${r.n}장 중 마지막쯤): ${at}번째로 받음`);
     ok(/^blob:/.test(r.src) && r.src !== last.src0, '큰 사진이 오면 그 자리에서 선명하게 바뀌어요: ' + String(r.src).slice(0, 30));
@@ -2158,7 +2159,7 @@ await test('받은 여행 링크 · 우리가 나온 장면 먼저 · 기록용 
     ok(!(await rp.$('.mo-map')) && !!(await rp.$('.mo')), '휴대폰 뒤로 = 지도만 닫고 장면 화면 그대로');
     noErr(rp, '장면 화면');
     await rp.goto(new URL(v.all, rp.url()).href); await sleep(3000);
-    const full = await rp.evaluate(() => ({ mo: !!document.querySelector('.mo'), h1: document.querySelector('.ts-head h1')?.textContent }));
+    const full = await rp.evaluate(() => ({ mo: !!document.querySelector('.mo'), h1: document.querySelector('.sy-tx h1')?.textContent }));
     ok(!full.mo && full.h1 === '큐슈 여행', '모두 보기 = 예전 여행 결과 화면: ' + JSON.stringify(full));
   } finally { await rp.ctx.close(); }
   const solo = await page.evaluate(() => { const L = [0, 1, 2, 3, 4].map(i => ({ id: 's' + i, ts: i * 36e5, lat: 37 + i * 0.01, lng: 127 })), lab = {}; L.forEach((p, i) => { lab[p.id] = [i === 0 ? 1 : 0, 0, 0, 0, 0, 0, 1, 4]; });
@@ -2170,7 +2171,7 @@ await test('받은 여행 링크 · 우리가 나온 장면 먼저 · 기록용 
   const rp2 = await newPage(); await rp2.route(u => u.href.startsWith(FS), fsRoute);
   try {
     await rp2.goto(url2.replace(/^.*?\?/, BASE + '?')); await sleep(3500);
-    const w = await rp2.evaluate(() => ({ mo: !!document.querySelector('.mo'), h1: document.querySelector('.ts-head h1')?.textContent }));
+    const w = await rp2.evaluate(() => ({ mo: !!document.querySelector('.mo'), h1: document.querySelector('.sy-tx h1')?.textContent }));
     ok(!w.mo && w.h1 === '큐슈 여행', 'AI가 없으면 예전 여행 결과 화면: ' + JSON.stringify(w));
     noErr(rp2, '예전 화면');
   } finally { await rp2.ctx.close(); }
@@ -3948,8 +3949,8 @@ await test('여행으로 묶기 · 차로 간 길·마라톤·숙소 길(모두 
   ok(r.names.slice(0, 3).join('|') === '10월 17일 러닝|태안마라톤|10월 17일 숙소로 이동' && r.names[3] === '태안 여행 2일차' && r.modes.slice(0, 3).every(k => k === 'run'), '있던 기록 이름·종류는 그대로: ' + JSON.stringify(r));
   ok(JSON.stringify(r.p2) === '[[],["mr_p1"],[],["mr_p2"]]' && r.x.mv === 1, '다음 날 아침 사진은 2일차로 옮김: ' + JSON.stringify(r));
   await page.goto(BASE + '?my=1&t=' + encodeURIComponent(r.x.al)); await sleep(3500);
-  const v = await page.evaluate(() => ({ dl: [...document.querySelectorAll('.ts-dl b')].map(e => e.textContent), rec: [...document.querySelectorAll('.ts-rec')].map(e => e.textContent), n: (document.querySelector('.ts-nums') || {}).textContent || '' }));
-  ok(JSON.stringify(v.dl) === '["1일차","2일차"]' && /^2일/.test(v.n), '여행 결과는 날짜로 1·2일차: ' + JSON.stringify(v));
+  const v = await page.evaluate(() => ({ dl: [...document.querySelectorAll('.ts-dl b')].map(e => e.textContent), rec: [...document.querySelectorAll('.ts-rec')].map(e => e.textContent), n: '' }));
+  ok(JSON.stringify(v.dl) === '["1일차","2일차"]', '여행 결과는 날짜로 1·2일차: ' + JSON.stringify(v));
   ok(v.rec.some(t => /태안마라톤 · 러닝 \d/.test(t)) && v.rec.some(t => /차로 이동/.test(t)), '마라톤은 러닝 거리·시간 한 줄, 차 길은 차로 이동: ' + JSON.stringify(v.rec));
   const u = await page.evaluate(async al => { const b = await __T.bindUndo(); const A = JSON.parse(localStorage.getItem('albums') || '[]').find(a => a.id === al);
     return { b, gone: !A, wa: ['dr', 'mr', 'wk'].map(d => localStorage.getItem('walkAlbum:' + d)), p: (await __T.photoList('mr')).map(p => p.id).sort() }; }, r.x.al);
@@ -4883,7 +4884,7 @@ await test('여행 결과 화면 · 사진 다른 곳으로 옮기기(앞·뒤 �
   const url = await page.evaluate(async () => { localStorage.setItem('tsMv:album_585', JSON.stringify({ m3: 'new' })); localStorage.setItem('walkMode:album_585', JSON.stringify('travel')); return await __T.guestLink({ t: 'album_585', hide: 0, ph: 1 }); });
   const rp = await newPage(); await rp.route(x => x.href.startsWith(FS), fsRoute);
   try { await rp.setViewportSize({ width: 390, height: 844 }); await rp.goto(url.replace(/^.*?\?/, BASE + '?')); await sleep(3500);
-    const g = await rp.evaluate(() => ({ n: document.querySelectorAll('.ts-sc').length, h: !!document.querySelector('.ts-head') }));
+    const g = await rp.evaluate(() => ({ n: document.querySelectorAll('.ts-sc').length, h: !!document.querySelector('.ts-sy') }));
     ok(g.h && g.n === 2, '받은 링크에도 옮긴 자리(카드 둘): ' + JSON.stringify(g));
     const sg = await page.evaluate(() => { const a = __T.guestSig('album_585', []); localStorage.setItem('tsMv:album_585', JSON.stringify({ m3: 'new', m4: 'leg' })); return a !== __T.guestSig('album_585', []); });
     ok(sg, '링크를 보낸 뒤 옮겨도 링크가 다시 올라가요(지문에 옮긴 자리)');
@@ -5091,20 +5092,38 @@ await test('경로 보기 · 비행기 안 곳을 지날 때 비행기가 떨리
   noErr(page, '하늘길 하나');
 });
 
-// ─── 판 -614: 여행 요약(사용자 '여행 요약 페이지로' → '모든 여행에도 그럴까?' → 하루·며칠·긴 여행 시안 → '제대로 해야되') ───
-await test('여행 요약 · 표지 + 사진/경로 보기 + 날마다 좋은 사진, 하루·며칠·긴 여행에 맞게, 뒤로 가면 요약 (판 -614)', async page => {
+// ─── 판 -618: 여행 요약 한 장(사용자 '요약페이지인데. 한페이지가 아냐?' · '경로지도와 사진을 다 활용해봐' · '일본 여행이면, 한반도와 일본섬이 보여야지 않나?' → 시안 → '해봐') ───
+await test('여행 요약 한 장 · 대표 사진 + 간 나라 지도 + 돋보기 길 위 사진, 넘기거나 내리지 않고 다 보이고, 사진·경로로 들어갔다 뒤로 오면 요약 (판 -618)', async page => {
   await page.goto(BASE + '?my=1'); await sleep(400);
   await page.evaluate(async () => { const set = (k, v) => localStorage.setItem(k, JSON.stringify(v)), T0 = new Date('2025-03-01T09:00:00+09:00').getTime(), al = [];
-    const mk = async (aid, name, per) => { const days = []; for (let d = 0; d < per.length; d++) { const id = 'walk_' + aid + d, t0 = T0 + d * 864e5, tr = []; for (let i = 0; i < 60; i++) tr.push([34.6 + d * .05 + i * .0005, 135.5 + i * .0005, t0 + i * 6e5, 30, 1]);
+    const mk = async (aid, name, at, per, air) => { const days = []; for (let d = 0; d < per.length; d++) { const id = 'walk_' + aid + d, t0 = T0 + d * 864e5, tr = []; if (!d && air) tr.push([37.46, 126.45, t0 - 3 * 36e5, 30, 1], [37.4605, 126.4505, t0 - 2.9 * 36e5, 30, 1]); for (let i = 0; i < 60; i++) tr.push([at[0] + d * .05 + i * .0005, at[1] + i * .0005, t0 + i * 6e5, 30, 1]);
         set('track:' + id, tr); set('walkMode:' + id, 'travel'); set('walkAlbum:' + id, 'album_' + aid); set('trackName:' + id, `${name} ${d + 1}일차`); set('walkTz:' + id, 'Asia/Seoul'); days.push(id);
         for (let k = 0; k < per[d]; k++) { const cv = document.createElement('canvas'); cv.width = k % 2 ? 48 : 64; cv.height = k % 2 ? 64 : 48; const x = cv.getContext('2d'); x.fillStyle = `hsl(${(d * 83 + k * 47) % 360},${40 + k * 7 % 50}%,${30 + k * 11 % 50}%)`; x.fillRect(0, 0, 64, 64); x.fillStyle = '#fff'; x.fillRect(k * 5 % 40, k * 9 % 40, 14, 14);
-          const b = await new Promise(z => cv.toBlob(z, 'image/jpeg', .9)), at = tr[Math.min(59, k * 5)]; await __T.photoPut({ id: `${aid}_${d}_${k}`, t: id, ts: at[2] + 1000, lat: at[0], lng: at[1], blob: b, thumb: cv.toDataURL('image/jpeg', .8) }); } }
+          const b = await new Promise(z => cv.toBlob(z, 'image/jpeg', .9)), q = tr[(!d && air ? 2 : 0) + Math.min(57, (k >> 2) * 20 + k % 4)]; await __T.photoPut({ id: `${aid}_${d}_${k}`, t: id, ts: q[2] + 1000, lat: q[0], lng: q[1], blob: b, thumb: cv.toDataURL('image/jpeg', .8) }); } }
       al.push({ id: 'album_' + aid, name, days, last: T0 }); };
-    await mk('s1', '하루', [8]); await mk('s3', '며칠', [7, 2, 0, 6]); await mk('s9', '긴 여행', [4, 4, 0, 4, 4, 4, 1, 4]); await mk('s0', '사진 없음', [0, 0]);
-    set('walkSpots:walk_s30', [{ k: 'stay', un: 1, n: '내가 쓴 식당', lat: 34.6, lng: 135.5, ts: T0, te: T0 + 36e5 }, { k: 'stay', n: '짐작한 가게', lat: 34.61, lng: 135.51, ts: T0 + 14e6, te: T0 + 18e6 }]); set('albums', al); });
-  const see = async id => { await page.goto(BASE + '?my=1&t=album_' + id); await sleep(2200); return page.evaluate(() => { const V = s => [...document.querySelectorAll(s)].filter(e => e.getClientRects().length), P = V('.sm-p img').map(i => i.dataset.pid);
-    return { go: V('.ts-go2 button').map(b => b.textContent).join('|'), d: V('.sm-d').length, row: V('.sm-d.row').length, g: V('.sm-i').length, n: P.length, uq: new Set(P).size, hero: (document.querySelector('.ts-hero img') || { dataset: {} }).dataset.pid, P, tl: V('.ts-tl').length, seg: V('.ts-seg').length, map: V('.ts-map').some(e => e.getBoundingClientRect().right > 0), act: V('.ts-acts > *').map(e => e.textContent).join('|'), tx: document.querySelector('.ts-sum').textContent, wide: document.documentElement.scrollWidth <= innerWidth, sm: (document.querySelector('.ts-head small') || {}).textContent }; }); };
-  const a = await see('s1'); ok(a.d === 0 && a.g === 4 && a.uq === 4 && !a.P.includes(a.hero) && /2025년 3월 1일/.test(a.sm), '하루 여행: 날 카드 없이 좋은 사진 넷(표지와 다른 사진), 표지에 날짜: ' + JSON.stringify(a));
+    await mk('s1', '하루', [36.35, 127.38], [8]); await mk('s3', '며칠 · 일본', [34.6, 135.5], [8, 2, 0, 8], 1); await mk('s9', '아주 아주 이름이 긴 가족 여행', [33.4, 126.5], [4, 4, 0, 4, 4, 4, 1, 4]); await mk('s0', '사진 없음', [36.35, 127.38], [0, 0]); await mk('sp', '태평양', [34.05, -118.25], [8], 1);
+    set('walkSpots:walk_s30', [{ k: 'stay', un: 1, n: '내가 쓴 식당', lat: 34.6, lng: 135.5, ts: T0, te: T0 + 36e5 }, { k: 'stay', n: '짐작한 가게', lat: 34.61, lng: 135.51, ts: T0 + 14e6, te: T0 + 18e6 }]); set('walkNote:album_s3', '다섯이 처음\n둘째 줄'); set('albums', al); });
+  const see = async (id, q = '') => { await page.goto(BASE + '?my=1&t=album_' + id + q); await sleep(1200); await page.evaluate(async () => { for (let i = 0; i < 60 && window.__tsSy && !window.__tsSy.state.done; i++) await new Promise(z => setTimeout(z, 100)); }); await sleep(250); return page.evaluate(() => { const V = s => [...document.querySelectorAll(s)].filter(e => e.getClientRects().length), R = V('.sy-cd').map(e => e.getBoundingClientRect()), N = document.querySelector('.sy-nav').getBoundingClientRect(), T = document.querySelector('.sy-tx').getBoundingClientRect(), M = window.__tsSy; let ov = 0;
+    R.forEach((a, i) => { R.slice(i + 1).forEach(b => { if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) ov++; }); if (a.bottom > N.top || a.left < 0 || a.right > innerWidth || a.top < T.bottom) ov += 10; });
+    return { nav: V('.sy-nav .t').map(b => b.textContent).join('|'), play: V('.sy-play').length, tx: document.querySelector('.sy-tx').textContent, cd: V('.sy-cd').map(e => e.dataset.sid), nm: V('.sy-cd b').map(e => e.textContent), hero: (document.querySelector('.sy-up img') || { dataset: {} }).dataset.pid, ov, cc: M && M.cc, lab: M && M.state.lab, lens: V('.sy-lens.on').length, scroll: document.documentElement.scrollHeight > innerHeight + 2, tl: V('.ts-tl').length, seg: V('.ts-seg').length, no: V('.sy-no').map(e => e.textContent).join(), wide: document.documentElement.scrollWidth <= innerWidth }; }); };
+  const b = await see('s3'); ok(b.nav === '사진|경로' && b.play === 1 && !b.tl && !b.seg && !b.scroll && b.wide && b.lens === 1 && b.ov === 0, '한 장에 다 들어오고(넘기기·내리기 없음) 들어가는 곳은 사진·경로·영상 셋: ' + JSON.stringify(b));
+  ok(b.cc.join() === 'JP,KR' && b.lab.includes('일본') && b.lab.includes('한국'), '일본 여행이면 한국과 일본이 보여요: ' + JSON.stringify(b.lab));
+  ok(b.cd.length >= 2 && b.cd.length <= 4 && !b.cd.includes(b.hero) && b.nm.join() === '내가 쓴 식당', '길 위 사진은 넉 장까지, 대표 사진과 다른 것, 직접 남긴 이름만: ' + JSON.stringify(b));
+  ok(/2025\. 3\. 1 – 4 · 다섯이 처음$/.test(b.tx) && !/일차|곳|km/.test(b.tx), '이름·날짜·메모 첫 줄만, 일차·숫자 없음: ' + b.tx);
+  const nav = await page.evaluate(async () => { const w = z => new Promise(y => setTimeout(y, z)), o = {}, H = document.documentElement, pg = () => document.querySelector('.ts-page').classList.contains('m-ph') ? 'ph' : 'sum', vis = s => { const e = document.querySelector(s); return !!e && e.getClientRects().length > 0; }, B = () => document.querySelectorAll('.sy-nav .t');
+    B()[0].click(); await w(300); o.ph = pg() === 'ph' && !vis('.ts-sy') && vis('.ts-tl') && !H.classList.contains('ts-syon'); history.back(); await w(500); o.b1 = pg() === 'sum' && vis('.ts-sy') && vis('.sy-cd.on');
+    B()[1].click(); await w(900); o.rt = H.classList.contains('ts-route') && !vis('.ts-sy'); history.back(); await w(500); o.b2 = !H.classList.contains('ts-route') && pg() === 'sum' && vis('.ts-sy'); B()[1].click(); await w(900); document.querySelectorAll('.ts-seg button')[0].click(); await w(600); o.s = pg(); history.back(); await w(500); o.b3 = pg(); o.here = location.search;
+    document.querySelector('.sy-cd').click(); await w(500); o.big = !!document.querySelector('.sheet-bg'); history.back(); await w(500); o.b4 = !document.querySelector('.sheet-bg') && pg() === 'sum'; return o; });
+  ok(nav.ph && nav.b1 && nav.rt && nav.b2 && nav.s === 'ph' && nav.b3 === 'sum' && /album_s3/.test(nav.here), '사진·경로로 들어갔다 뒤로 오면 요약, 앱 밖으로 안 나가요: ' + JSON.stringify(nav));
+  ok(nav.big && nav.b4, '길 위 사진을 누르면 크게: ' + JSON.stringify(nav));
+  const b2 = await see('s3'); ok(b2.cd.join() === b.cd.join(), '다시 열어도 같은 사진: ' + b2.cd.join());
+  // 사람이 고르기(⋯ 요약 사진 고르기)
+  const ch = await page.evaluate(async () => { const w = z => new Promise(y => setTimeout(y, z)); document.querySelector('.sy-more').click(); await w(300); [...document.querySelectorAll('.sheet-bg .n-row')].find(e => /요약 사진 고르기/.test(e.textContent)).click(); await w(300); const g = [...document.querySelectorAll('.sy-grid .cv-it')]; g.filter(e => e.classList.contains('on')).forEach(e => e.click()); g.slice(4, 6).forEach(e => e.click()); const want = g.slice(4, 6).map(e => e.dataset.sid).sort().join(); [...document.querySelectorAll('.sheet-bg button')].find(e => e.textContent === '이대로 붙이기').click(); await w(900); return { want, got: [...document.querySelectorAll('.sy-cd.on')].map(e => e.dataset.sid).sort().join(), kv: localStorage.getItem('sumPh:album_s3') }; });
+  ok(ch.want && ch.got === ch.want && ch.kv, '고른 사진이 바로 붙어요: ' + JSON.stringify(ch)); ok((await see('s3')).cd.slice().sort().join() === ch.want, '다시 열어도 고른 사진');
+  const a = await see('s1'); ok(a.cc.join() === 'KR' && !a.lab.includes('한국') && a.cd.length >= 1 && a.ov === 0 && /2025\. 3\. 1$/.test(a.tx), '국내 하루 여행: 우리나라 지도, 나라 이름은 안 씀: ' + JSON.stringify(a));
+  const c = await see('s9'); ok(c.ov === 0 && c.cd.length >= 2 && !/일차/.test(c.tx), '긴 여행·긴 이름: ' + JSON.stringify(c)); ok(await page.evaluate(() => { const h = document.querySelector('.sy-tx h1'); return h.classList.contains('l') && h.getBoundingClientRect().top > innerHeight * .25; }), '긴 이름은 작게(얼굴을 안 가리게)');
+  const sp = await see('sp'); ok(sp.cc.join() === 'US,KR' && sp.cd.length >= 1 && sp.lab.includes('미국'), '태평양을 건너도 길과 사진이 이어져요: ' + JSON.stringify(sp));
+  const z = await see('s0'); ok(z.nav === '날마다|경로' && /사진 넣기/.test(z.no) && !z.cd.length && z.lens === 1, '사진 없는 여행: 길과 사진 넣기: ' + JSON.stringify(z));
   // 판 -615: 표지(0)와 몇 분 사이인데 그림은 안 닮은(0.74 아래) 하늘 좋은 사진(1)이 점수 1등이어도 날 카드엔 10분 밖 것이, 모두 10분 안이면 안 닮은 것이 먼저
   const cv = await page.evaluate(async () => {
     const L = await __T.photoList('album_s1'), pic = (sky, seed) => { const c = document.createElement('canvas'); c.width = 64; c.height = 48; const g = c.getContext('2d'); g.fillStyle = '#777'; g.fillRect(0, 0, 64, 48); if (sky) { g.fillStyle = '#5aa0ee'; g.fillRect(0, 0, 64, 24); }
@@ -5116,29 +5135,14 @@ await test('여행 요약 · 표지 + 사진/경로 보기 + 날마다 좋은 �
   ok(cv.sa < 0.74 && cv.sb > 0.74 && cv.sc < 0.74, '시험 사진이 뜻대로예요: ' + JSON.stringify(cv));
   ok(cv.A.length === 3 && !cv.A.includes('a1') && !cv.A.includes('a0'), '표지와 10분 안에 찍은 같은 장면은 날 카드에 안 나와요(판 -615): ' + cv.A.join());
   ok(cv.B.length === 2 && cv.B.every(x => /b[456]/.test(x)), '그날 사진이 모두 표지와 10분 안이면 안 닮은 것부터예요(판 -615): ' + cv.B.join());
-  const b = await see('s3'); ok(b.go === '사진 보기|경로 보기' && b.d === 3 && b.row === 1 && b.g === 0 && b.n === 7 && b.uq === 7 && !b.tl && !b.seg && !b.map && b.act === '여행 영상|포토북' && b.wide, '며칠 여행: 하루 카드 한 장, 사진 둘인 날은 작은 줄, 없는 날은 빼고, 사진 줄·지도·맨 위 단추는 안 보임: ' + JSON.stringify(b));
-  ok(/내가 쓴 식당/.test(b.tx) && !/짐작한/.test(b.tx), '직접 남긴 이름만: ' + b.tx);
-  const nav = await page.evaluate(async () => { const w = z => new Promise(y => setTimeout(y, z)), pg = () => document.querySelector('.ts-page').classList.contains('m-ph') ? 'ph' : 'sum', o = {}, H = document.documentElement;
-    scrollTo(0, 200); await w(100); document.querySelectorAll('.sm-d')[2].click(); await w(400); o.day = pg(); const h = document.querySelector('.ts-dl[data-dn="4"]').getBoundingClientRect(); o.top = Math.round(h.top); history.back(); await w(500); o.b1 = pg(); o.y = Math.round(scrollY);
-    document.querySelectorAll('.ts-go2 button')[1].click(); await w(900); o.rt = H.classList.contains('ts-route'); document.querySelector('.rv-x').click(); await w(500); o.x = !H.classList.contains('ts-route') && pg();
-    document.querySelectorAll('.ts-go2 button')[1].click(); await w(900); history.back(); await w(500); o.b2 = !H.classList.contains('ts-route') && pg();
-    document.querySelectorAll('.ts-go2 button')[1].click(); await w(900); document.querySelectorAll('.ts-seg button')[0].click(); await w(600); o.s = pg(); document.querySelectorAll('.ts-seg button')[1].click(); await w(900); history.back(); await w(500); o.b3 = pg(); history.back(); await w(500); o.b4 = pg(); o.here = location.search;
-    document.querySelector('.ts-go2 button').click(); await w(300); document.querySelector('.ts-sc img').click(); await w(500); o.big = !!document.querySelector('.sheet-bg'); history.back(); await w(500); o.b5 = !document.querySelector('.sheet-bg') && pg(); document.querySelector('.ts-bk').click(); await w(500); o.b6 = pg(); return o; });
-  ok(nav.day === 'ph' && nav.top > 40 && nav.top < 120 && nav.b1 === 'sum' && Math.abs(nav.y - 200) < 5, '날 카드 → 그날 사진, 휴대폰 뒤로 → 요약 보던 자리: ' + JSON.stringify(nav));
-  ok(nav.rt && nav.x === 'sum' && nav.b2 === 'sum' && nav.s === 'ph' && nav.b3 === 'ph' && nav.b4 === 'sum' && /album_s3/.test(nav.here), '경로 보기는 들어온 곳으로 돌아가고 앱 밖으로 안 나가요: ' + JSON.stringify(nav));
-  ok(nav.big && nav.b5 === 'ph' && nav.b6 === 'sum', '사진 크게 → 뒤로 → 사진 보기 → ‹ → 요약: ' + JSON.stringify(nav));
-  const b2 = await see('s3'); ok(b2.P.join() === b.P.join(), '다시 열어도 같은 사진: ' + b2.P.join());
-  const c = await see('s9'); ok(c.d === 0 && c.g === 7 && c.n === 7 && !/3일차/.test(c.tx) && /8일차/.test(c.tx), '긴 여행: 하루 한 장씩, 사진 없는 날은 빼요: ' + JSON.stringify(c));
-  const z = await see('s0'); ok(z.go === '날마다 보기|경로 보기' && /사진 넣기/.test(z.tx), '사진 없는 여행: 사진 넣기: ' + JSON.stringify(z));
-  // 점검자: 창을 닫고 새로 고쳐도 사진 보기, 뒤로 → 요약 보던 자리 · ‹ 두 번 눌러도 여행 안 · 받은 사진은 그 여행에서만 · 하루 여행 사진 둘+동영상 · 첫 장면 없는 동영상
-  await see('s3'); await page.evaluate(() => scrollTo(0, 300)); await sleep(400); await page.click('.ts-go2 button'); await sleep(400);
-  await page.evaluate(async () => { scrollTo(0, 500); document.querySelector('.ts-sc img').click(); await new Promise(z => setTimeout(z, 400)); document.querySelector('.sheet-bg').remove(); await new Promise(z => setTimeout(z, 400)); }); await page.reload(); await sleep(2200);
-  const rl = await page.evaluate(async () => { const w = z => new Promise(y => setTimeout(y, z)), P = () => document.querySelector('.ts-page').classList.contains('m-ph') ? 'ph' : 'sum', o = { a: P() }; document.querySelector('.ts-bk').click(); document.querySelector('.ts-home').click(); await w(60); document.querySelector('.ts-home').click(); await w(700); o.b = P(); o.y = Math.round(scrollY); o.here = location.search; return o; });
-  ok(rl.a === 'ph' && rl.b === 'sum' && Math.abs(rl.y - 300) < 5 && /album_s3/.test(rl.here), '새로 고쳐도 사진 보기, ‹ 두 번 눌러도 요약에(점검자): ' + JSON.stringify(rl));
-  await page.evaluate(async () => { sessionStorage.setItem('rcvNew', '["s1_0_2"]'); const b = new Blob([new Uint8Array(9)], { type: 'video/mp4' }); for (let i = 0; i < 2; i++) await __T.photoPut({ id: 'vv' + i, t: 'walk_s00', ts: new Date('2025-03-01T10:00:00+09:00').getTime() + i * 6e4, lat: 34.6, lng: 135.5, blob: b, v: 1, dur: 5 }); });
-  const o3 = await see('s3'), o1 = await see('s1'); ok(!o3.tl && o1.tl === 1, '받은 사진은 그 사진이 든 여행만 사진 보기로(점검자): ' + o3.tl + ',' + o1.tl);
-  const vz = await (async () => { await see('s0'); return page.evaluate(() => ({ v: document.querySelectorAll('.sm-p.vbox').length, broken: [...document.querySelectorAll('.sm-p img')].filter(i => !i.getAttribute('src')).length, tx: document.querySelector('.ts-sum').textContent })); })(); ok(vz.v === 1 && vz.broken === 0 && /동영상 2개/.test(vz.tx), '첫 장면 없는 동영상도 깨진 그림 없이 ▶(점검자): ' + JSON.stringify(vz));
-  await page.setViewportSize({ width: 320, height: 700 }); await see('s3'); const cut = await page.evaluate(() => [...document.querySelectorAll('.sm-h > *')].filter(e => e.getBoundingClientRect().right > e.closest('.sm-d').getBoundingClientRect().right - 8).length); ok(cut === 0, '320px에서도 카드 글이 안 잘려요(점검자): ' + cut);
+  // 지도 자료를 못 받아도(인터넷 없음) 길과 사진은 보여요
+  await page.evaluate(async () => { for (const k of await caches.keys()) await caches.delete(k); }); await page.ctx.route('**/geo/*.json', r => r.abort()); const of = await see('s3'); ok(of.lens === 1 && of.cd.length >= 1 && of.ov === 0, '나라 모양을 못 받아도 길과 사진은 보여요: ' + JSON.stringify(of)); await page.ctx.unroute('**/geo/*.json');
+  // 새로 고쳐도 사진 보기, ‹ 두 번 눌러도 여행 안 · 받은 사진은 그 여행에서만
+  await see('s3'); await page.click('.sy-nav .t'); await sleep(400); await page.reload(); await sleep(2200);
+  const rl = await page.evaluate(async () => { const w = z => new Promise(y => setTimeout(y, z)), P = () => document.querySelector('.ts-page').classList.contains('m-ph') ? 'ph' : 'sum', o = { a: P() }; document.querySelector('.ts-bk').click(); document.querySelector('.ts-home').click(); await w(60); document.querySelector('.ts-home').click(); await w(700); o.b = P(); o.here = location.search; return o; });
+  ok(rl.a === 'ph' && rl.b === 'sum' && /album_s3/.test(rl.here), '새로 고쳐도 사진 보기, ‹ 두 번 눌러도 요약에: ' + JSON.stringify(rl));
+  await page.evaluate(() => sessionStorage.setItem('rcvNew', '["s1_0_2"]')); const o3 = await see('s3'), o1 = await see('s1'); ok(!o3.tl && o1.tl === 1, '받은 사진은 그 사진이 든 여행만 사진 보기로: ' + o3.tl + ',' + o1.tl);
+  for (const [w, h] of [[320, 568], [360, 640], [430, 932], [900, 700], [740, 360]]) { await page.setViewportSize({ width: w, height: h }); const q = await see('s3'); ok(q.ov === 0 && q.wide && !q.scroll, `${w}×${h} 화면에서도 안 겹치고 한 장: ` + JSON.stringify(q)); }
   noErr(page, '여행 요약');
 });
 
@@ -5398,10 +5402,10 @@ await test('여행 결과 화면 · 길 없이 사진만 있는 날(출발 공�
   });
   const r = await page.evaluate(async () => { location.href = './?my=1&t=album_ky'; });
   await sleep(1800);
-  const o = await page.evaluate(() => ({ days: document.querySelector('.ts-nums b') ? document.querySelector('.ts-nums b').textContent : null, imgs: document.querySelectorAll('.ts-body img, .ts-sc img, .ts-ph img').length, nums: [...document.querySelectorAll('b')].map(b => b.textContent).slice(0, 8) }));
+  const o = await page.evaluate(() => ({ days: new Set([...document.querySelectorAll('.ts-dl')].map(e => e.dataset.dn)).size, imgs: document.querySelectorAll('.ts-body img, .ts-sc img, .ts-ph img').length, nums: [...document.querySelectorAll('b')].map(b => b.textContent).slice(0, 8) }));
   const html = await page.evaluate(() => document.body.innerText);
   ok(o.imgs >= 8, '사진 8장이 다 보여요(위치 없는 날도): ' + JSON.stringify(o));
-  ok(o.nums.includes('3'), '날은 셋(큐슈 하루 + 다른 날짜 하루 + 위치 없는 날): ' + JSON.stringify(o.nums));
+  ok(o.days === 3, '날은 셋(큐슈 하루 + 다른 날짜 하루 + 위치 없는 날): ' + JSON.stringify(o));
   noErr(page, '길 없는 날');
 });
 
