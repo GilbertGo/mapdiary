@@ -3370,7 +3370,7 @@ function showPhoto(p, list, cover, opt) {   // opt.z: 다른 창(labSheet 4200) 
   const bb = (svg, label, on) => el('button', { type: 'button', 'aria-label': label, style: 'display:flex;flex-direction:column;align-items:center;gap:3px;border:none;background:none;color:#fff;font:inherit;font-size:11px;padding:8px 14px;cursor:pointer', onclick: on }, cSvg(svg, 24), label);
   // 판 -591 (사용자 오사카 여행 결과 사진 ⋯ '✓ 지금 대표 사진이에요' 캡처 → '오사카 여행 대표사진으로 하고 싶은데'): 예전엔 coverId(여행, 그 곳 사진 몇 장)로 셈해서
   //   그 몇 장 안 1등이 '지금 대표'로 보였고(여행 대표가 아닌데), 저절로 고른 대표 기억(coverAuto:)까지 그 몇 장으로 덮었음 → 고른 대표·기억만 읽고 다시 셈하지 않음
-  const isCover = r => { if (!cover || !r) return false; const cid = ls.get('walkCover:' + cover, null); if (cid === r.id) return true; const a = ls.get(CV_K + cover, null); return !!(a && a.id === r.id); };
+  const isCover = r => { if (!cover || !r) return false; const cid = ls.get('walkCover:' + cover, null); if (cid) return cid === r.id; const a = ls.get(CV_K + cover, null); return !!(a && a.id === r.id); };
   const moreSheet = r => { const go = (txt, fn) => el('button', { class: 'n-row', style: 'width:100%;border:none;font:inherit;text-align:left;cursor:pointer', onclick: () => { sb.remove(); fn(); } }, el('span', { style: 'flex:1', text: txt }));
     const sb = labSheet('사진',
       go(r.m ? '한 줄 메모 고치기' : '한 줄 메모 쓰기', async () => { const v = await askText('사진 한 줄', '한 줄 메모', r.m || '', '예: 정상에서 다 같이', '비우면 지워요.', 80, true); if (v == null) return; r.m = v || undefined; try { await photoPut(r); } catch {} drawMemo(); }),
@@ -19572,9 +19572,9 @@ async function recUpdate(force) {
     if (!force && nxDir && Date.now() - at < 10 * 60000) return;   // 받아 둔 판이 있고 10분 안에 확인했으면 또 받지 않음(화면을 옮길 때마다 1.8MB를 받지 않게)
     step = '받기'; const r = await fetch(WEB + 'index.html?u=' + Date.now(), { cache: 'no-store' }); if (!r.ok) return;
     const txt = await r.text(), ai = txt.indexOf('<script'); if (txt.length < 100000 || ai < 0 || !/Map (Photo )?Diary/.test(txt)) return;
-    try { localStorage.setItem('mdUpAt', String(Date.now())); localStorage.removeItem('mdUpErr'); } catch {}   /* 판 -624 받아 왔으면 '못 받음' 글은 지움(이미 최신이어도) */
+    try { localStorage.setItem('mdUpAt', String(Date.now())); } catch {}
     const h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(txt)))].map(b => b.toString(16).padStart(2, '0')).join('');
-    if (h === APP.h) { updClean(FS, [APP.h]); return; }
+    if (h === APP.h) { localStorage.removeItem('mdUpErr'); updClean(FS, [APP.h]); return; }   // 판 -624 이미 최신이면 '못 받음' 기억도 지움
     const fresh = !MD_TOUCHED && Date.now() - REC_UP_T0 < 90000;   // 판 -380: 해외·느린 인터넷에선 받는 데 20초가 넘어서 90초   // 켠 뒤 아직 화면을 안 만졌으면 바로 새 판으로(기록은 그대로 이어져요)
     const m = /const UI_VER = '([^']+)'/.exec(txt), vn = m ? ' ' + m[1].split('-')[1] : '', had = localStorage.getItem('mdWebNext') === h;
     let dir = await updHas(FS, h);
@@ -19589,12 +19589,12 @@ async function recUpdate(force) {
     if (fresh && !MD_TOUCHED && !document.querySelector('.sheet-bg')) { step = '바꾸기'; try { sessionStorage.setItem('mdBack', location.search + location.hash); sessionStorage.setItem('mdToast', `새 판${vn}으로 바꿨어요` + (ls.get('walkNow', null) ? ' · 기록은 그대로 이어져요' : '')); } catch {} await MA.setWeb({ path }); return; }
     step = '다음 판'; await MA.setWebNext({ path }); localStorage.setItem('mdWebNext', h); updClean(FS, [APP.h, h]);   /* 점검자: 지우기는 다음 판을 적은 뒤에 */ try { localStorage.setItem('mdWebNextV', m ? m[1] : ''); localStorage.removeItem('mdUpErr'); } catch {}
     if (!had) toast(`새 판${vn}을 받아 뒀어요 · 앱을 다시 켜면 바뀌어요`);
-  } catch (e) { try { window.mpdErr && window.mpdErr('새 판 받기(' + step + '): ' + (e && e.message || e)); updFail(); if (!recUpdate.again) recUpdate.again = setTimeout(() => { recUpdate.again = 0; recUpdate(); }, 90000); } catch {} }
+  } catch (e) { try { window.mpdErr && window.mpdErr('새 판 받기(' + step + '): ' + (e && e.message || e)); updFail(); if (step === '받기' && !recUpdate.again) recUpdate.again = setTimeout(() => recUpdate(), 90000);   /* 켠 동안 한 번만 더, 그 뒤는 늘 하던 30분마다 */ } catch {} }
 }
 // 판 -380 (사용자 '기록중에도 업데이트 되게 했는데. 안되는 것 같네?'): 첫 화면 맨 아래 판 번호 옆에 받아 둔 새 판·못 받은 까닭을 보여요
 // 판 -624 (사용자 첫 화면 '맨 아래 봐봐' — 최신판인데 '새 판 못 받음: 받기 · Failed to fetch'): 인터넷이 잠깐 끊긴 한 번의 실패가 지워지지 않고 남았음 → 성공하면 지우고, 하루 넘게 계속 못 받을 때만 쉬운 말로
-function updFail() { let o = null; try { o = JSON.parse(localStorage.getItem('mdUpErr')); } catch {} localStorage.setItem('mdUpErr', JSON.stringify(o && o.v === UI_VER && o.at ? { v: UI_VER, at: o.at, n: (o.n || 0) + 1 } : { v: UI_VER, at: Date.now(), n: 1 })); }
-function updErrNote() { let o = null; try { o = JSON.parse(localStorage.getItem('mdUpErr')); } catch {} return o && o.v === UI_VER && o.n >= 3 && Date.now() - o.at > 864e5 ? ' · 새 판을 하루 넘게 못 받았어요(인터넷이 되면 저절로 받아요)' : ''; }
+function updFail() { let o = null; try { o = JSON.parse(localStorage.getItem('mdUpErr')); } catch {} localStorage.setItem('mdUpErr', JSON.stringify(o && o.v === UI_VER && o.at ? { v: UI_VER, at: o.at, l: Date.now(), n: (o.n || 0) + 1 } : { v: UI_VER, at: Date.now(), l: Date.now(), n: 1 })); }
+function updErrNote() { let o = null; try { o = JSON.parse(localStorage.getItem('mdUpErr')); } catch {} return o && o.v === UI_VER && o.n >= 3 && o.l - o.at > 864e5 ? ' · 새 판을 하루 넘게 못 받았어요(인터넷이 되면 저절로 받아요)' : ''; }
 function updNote() { try { const v = localStorage.getItem('mdWebNextV') || '', er = updErrNote(), vn = x => +((/-(\d+)/.exec(x) || [])[1] || 0); if (v && vn(v) <= vn(UI_VER)) { localStorage.removeItem('mdWebNextV'); } else if (v && v !== UI_VER) return ` · 새 판 ${v.split('-')[1] || v} 받아 둠(앱을 껐다 켜면 바뀌어요)`; if (er && IN_NATIVE) return er; } catch {} return ''; }
 // 판 -448 (사용자 첫 화면 캡처 '화면 441 · 새 판 402 받아 둠' — 판 -447이 올라간 지 하루가 지나도 예전 판): 받아 둔 새 판은 '앱을 새로 켤 때'만 들어가는데,
 //   휴대폰은 앱을 닫아도(홈·뒤로) 그대로 살려 두었다가 다시 보여 줘서 새로 켤 일이 거의 없었음 → 앱을 30분 넘게 안 보다가 다시 열면 그때 받아 둔 새 판으로 바꿔요
