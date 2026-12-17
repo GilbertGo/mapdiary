@@ -5139,8 +5139,8 @@ await test('대표 사진 · 하루 기록도 첫 화면·내 MPD·기록 화면
   const bg = t => page.evaluate(t => document.querySelector(`.c-st[data-t="${t}"] .im`).style.backgroundImage, t);
   ok((await bg('walk_o1')).includes(want['walk_o1_5']), '첫 화면 하루 기록 카드는 풍경 사진'); ok((await bg('walk_o2')).includes(want['walk_o2_2']), '직접 고른 대표는 첫 화면에서도 그대로');
   ok(await page.evaluate(() => { const a = JSON.parse(localStorage.getItem('coverAuto:walk_o1')); return a.id === 'walk_o1_5' && a.v === 2; }), '한 번 다시 보고 기억해요');
-  await page.evaluate(() => localStorage.setItem('coverAuto:walk_o1', JSON.stringify({ id: 'walk_o1_3', n: 7 }))); await page.goto(BASE + '?my=1&t=walk_o1'); await page.waitForFunction(() => document.querySelector('.vw-hero img'), null, { timeout: 9000 });
-  ok(await page.evaluate(() => document.querySelector('.vw-hero img').dataset.pid) === 'walk_o1_5', '기록 화면 맨 위도 풍경 사진');
+  await page.evaluate(() => localStorage.setItem('coverAuto:walk_o1', JSON.stringify({ id: 'walk_o1_3', n: 7 }))); await page.goto(BASE + '?my=1&t=walk_o1'); await page.waitForFunction(() => document.querySelector('.sy-up img'), null, { timeout: 9000 });
+  ok(await page.evaluate(() => document.querySelector('.sy-up img').dataset.pid) === 'walk_o1_5', '기록 화면 맨 위도 풍경 사진');
   await page.evaluate(() => localStorage.removeItem('coverAuto:walk_o1')); await page.goto(BASE + '?my=1'); await page.waitForFunction(() => { const a = JSON.parse(localStorage.getItem('coverAuto:walk_o1') || 'null'); return a && a.id === 'walk_o1_5'; }, null, { timeout: 15000 });
   ok(await page.evaluate(() => !localStorage.getItem('coverAuto:walk_o2')?.includes('"v":2')), '직접 고른 기록은 건드리지 않아요');
   const seen = await page.evaluate(() => { const P = [...Array(60)].map((_, i) => ({ id: 'q' + i, t: 'walk_q', ts: i })); localStorage.setItem('coverAuto:walk_q', JSON.stringify({ id: 'q3', n: 60 })); const a = __T.cvShow('walk_q', P).id; localStorage.setItem('coverAuto:walk_q', JSON.stringify({ id: 'q9', n: 60, v: 2 })); const b = __T.cvShow('walk_q', P).id; localStorage.setItem('walkCover:walk_q', '"q20"'); const c = __T.cvShow('walk_q', P).id; localStorage.removeItem('walkCover:walk_q'); localStorage.removeItem('coverAuto:walk_q'); return [a, b, c].join(); });
@@ -5167,6 +5167,17 @@ await test('대표 사진 · 고른 사진이 지워졌으면 다시 골라요 �
   ok(JSON.stringify(r) === JSON.stringify(['view', 'view', 'hand', null, '"gone1"']), '지워진 대표는 다시 고르고, 있는 대표·일부러 뺀 것은 그대로: ' + JSON.stringify(r));
   const u = await page.evaluate(() => { const V = window.MPD_VER, f = o => { localStorage.setItem('mdUpErr', typeof o === 'string' ? o : JSON.stringify(o)); return __T.updErrNote(); }, a = [f('받기 · Failed to fetch'), f({ v: V, at: Date.now() - 2 * 864e5, l: Date.now() - 2 * 864e5 + 1e5, n: 5 }), f({ v: V, at: Date.now(), l: Date.now(), n: 9 }), f({ v: 'x', at: 1, l: 1e12, n: 9 }), f({ v: V, at: Date.now() - 2 * 864e5, l: Date.now(), n: 4 })]; localStorage.removeItem('mdUpErr'); __T.updFail(); __T.updFail(); a.push(JSON.parse(localStorage.getItem('mdUpErr')).n); localStorage.removeItem('mdUpErr'); return a; });
   ok(u.slice(0, 4).every(x => x === '') && /하루 넘게/.test(u[4]) && u[5] === 2, '한두 번 끊긴 것으로는 글이 안 남아요: ' + JSON.stringify(u));
+});
+await test('하루짜리 여행·데이트·일상도 요약 한 장 · 운동과 사진 없는 하루·여행에 묶인 하루는 예전 화면 (판 -625)', async page => {
+  await page.goto(BASE + '?my=1'); await sleep(400);
+  await page.evaluate(async () => { const s = (k, v) => localStorage.setItem(k, JSON.stringify(v)), T0 = new Date('2026-10-04T10:00:00+09:00').getTime(), c = document.createElement('canvas'); c.width = 80; c.height = 60; const g = c.getContext('2d'); g.fillStyle = '#6fa8ea'; g.fillRect(0, 0, 80, 60); const th = c.toDataURL('image/jpeg'), b = await (await fetch(th)).blob();
+    for (const [t, m, ph] of [['walk_d1', 'travel', 1], ['walk_d2', 'date', 1], ['walk_d3', 'run', 1], ['walk_d4', 'travel', 0], ['walk_d5', 'travel', 1]]) { s('track:' + t, [...Array(90)].map((_, i) => [37.5 + i * .0004, 126.9 + i * .0003, T0 + i * 6e4, 20, 1])); s('walkMode:' + t, m); s('trackName:' + t, '시험 ' + t); s('walkTz:' + t, 'Asia/Seoul'); if (ph) for (const k of [10, 12, 60, 62]) await __T.photoPut({ id: t + k, t, ts: T0 + k * 6e4, lat: 37.5 + k * .0004, lng: 126.9 + k * .0003, blob: b, thumb: th }); }
+    s('walkAlbum:walk_d5', 'album_zz'); s('modeUndo', { t: 'walk_d2', k: 'run', at: Date.now() }); });
+  const at = async t => { await page.goto(BASE + '?my=1&t=' + t); await page.waitForFunction(() => document.querySelector('.ts-sy h1, .vw-ttl'), null, { timeout: 15000 }); await sleep(500); return !!(await page.$('.ts-sy')); };
+  const r = []; for (const t of ['walk_d3', 'walk_d4', 'walk_d5', 'walk_d1', 'walk_d2']) r.push(await at(t));
+  ok(JSON.stringify(r) === '[false,false,false,true,true]', '여행·데이트만 요약으로: ' + JSON.stringify(r));
+  await page.click('.sy-more'); await sleep(300); const M = await page.evaluate(() => document.querySelector('.sheet-bg').innerText); ok(/종류 되돌리기/.test(M) && /이 기록 지우기/.test(M) && /수정하기/.test(M) && !/여행 지우기/.test(M), '예전 화면 메뉴가 다 있어요: ' + M.slice(0, 200)); await page.keyboard.press('Escape'); await page.evaluate(() => document.querySelectorAll('.sheet-bg').forEach(e => e.remove()));
+  await page.click('.sy-nav .t'); await sleep(600); const B = await page.evaluate(() => document.querySelector('.ts-tl').innerText); ok(/10월 4일/.test(B) && !/1일차|여행 시작|여행 끝/.test(B), '하루짜리엔 1일차·여행 시작 줄이 없어요: ' + B.slice(0, 200));
 });
 await test('여행 요약 한 장 · 대표 사진 + 간 나라 지도 + 돋보기 길 위 사진, 넘기거나 내리지 않고 다 보이고, 사진·경로로 들어갔다 뒤로 오면 요약 (판 -618)', async page => {
   await page.goto(BASE + '?my=1'); await sleep(400);
