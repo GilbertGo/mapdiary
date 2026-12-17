@@ -3375,7 +3375,7 @@ function showPhoto(p, list, cover, opt) {   // opt.z: 다른 창(labSheet 4200) 
     const sb = labSheet('사진',
       go(r.m ? '한 줄 메모 고치기' : '한 줄 메모 쓰기', async () => { const v = await askText('사진 한 줄', '한 줄 메모', r.m || '', '예: 정상에서 다 같이', '비우면 지워요.', 80, true); if (v == null) return; r.m = v || undefined; try { await photoPut(r); } catch {} drawMemo(); }),
       go('위치 바꾸기', () => pickPhotoPlace(r)),
-      cover && !isVid(r) ? go(isCover(r) ? (opt && opt.move ? '✓ 지금 여행 대표 사진이에요' : '✓ 지금 대표 사진이에요') : (opt && opt.move ? '여행 대표 사진으로 설정' : '대표 사진으로 설정'), () => { if (!isCover(r)) coverSet(cover, r.id); }) : null,
+      cover && !isVid(r) ? go(isCover(r) ? (opt && opt.move && !opt.day ? '✓ 지금 여행 대표 사진이에요' : '✓ 지금 대표 사진이에요') : (opt && opt.move && !opt.day ? '여행 대표 사진으로 설정' : '대표 사진으로 설정'), () => { if (!isCover(r)) coverSet(cover, r.id); }) : null,
       opt && opt.move ? go('다른 곳으로 옮기기', () => opt.move(r)) : null);   // 판 -586 여행 결과 화면에서 연 사진만
     sb.style.zIndex = 4100; };
   const drawMemo = () => { const r = all[i]; memo.textContent = r.m ? `“${r.m}”` : '';
@@ -20502,7 +20502,7 @@ async function recvLine(days, key, mount) {
   if (GV || !mount || !key) return;
   const A = ls.get('rcvAdded:' + key, null);
   if (A && A.ids && A.ids.length && !A.seen && Date.now() - A.at < 3 * 864e5) {
-    const r0 = el('div', { class: 'js-line' }, el('span', { text: `받은 사진 ${A.ids.length}장을 이 여행에 넣었어요` }),
+    const r0 = el('div', { class: 'js-line' }, el('span', { text: `받은 사진 ${A.ids.length}장을 넣었어요` }),
       el('button', { type: 'button', class: 'a', text: '되돌리기', onclick: async () => { let n = 0; for (const id of A.ids) try { const o = await phGet(id); await photoDel(id); n++;
           const G = phGoneTsAll(), v = G[String(id)]; if (Array.isArray(v)) { G[String(id)] = [v[0], o && o.ots ? 0 : v[1], o && o.ots ? o.ots : v[2] || 0]; ls.set('phGoneTs', G); } } catch {}   // 판 -579 점검자: 받은 사진 묘비는 받은 때(ots)로만 — 찍은 시각(내 사진 +1초)으로 남기면 내 연사 사진까지 막음
         ls.set('rcvAdded:' + key, { ...A, seen: 1 }); dispatchEvent(new Event('photo-changed'));
@@ -22444,7 +22444,7 @@ function editMD(x) {
     el('div', { class: 'two' }, el('label', { class: 'f', for: 'em-s' }, '출발한 곳', iS), el('label', { class: 'f', for: 'em-e' }, '도착한 곳', iE)),
     x.album ? null : el('button', { class: 'btn line full', text: '✂ 경로 앞뒤 자르기', onclick: () => { sb.remove(); trimTrack(t); } }),
     phOrderBox(days),
-    el('div', { class: 'sub', style: 'font-size:13px', text: '사진은 기록 화면 사진 줄 끝 + 에서 넣어요. 사진 메모·위치·대표 사진은 사진을 크게 연 뒤 ⋮에서 할 수 있어요.' }),
+    el('div', { class: 'sub', style: 'font-size:13px', text: '사진은 기록 화면의 ⋯ 사진 넣기(또는 사진 줄 끝 +)에서 넣어요. 사진 메모·위치·대표 사진은 사진을 크게 연 뒤 ⋮에서 할 수 있어요.' }),
     inp,
     el('div', { class: 'row' }, el('button', { class: 'btn line small grow', text: '닫기', onclick: () => sb.remove() }),
       el('button', { class: 'btn primary small grow', text: '저장', onclick: () => {
@@ -23470,7 +23470,7 @@ async function viewTripStory(x) {
   const mkD = () => { if (one && ids.length === 1) { const tr = TR[ids[0]], G = [];
       for (const q of tr) { const k = tsYmd(q[2]), g = G[G.length - 1]; if (g && g.k === k) g.tr.push(q); else G.push({ k, tr: [q] }); }
       const G2 = G.filter(g => g.tr.length >= 2);
-      if (G2.length > 1) return G2.map((g, i) => tsTidy(tsDayData(ids[0], z0, phs, g.tr, [i ? g.tr[0][2] : -Infinity, i + 1 < G2.length ? G2[i + 1].tr[0][2] : Infinity, i]))); }
+      if (G2.length > 1 && !(['date', 'daily'].includes(ls.get('walkMode:' + aid, null)) && tr[tr.length - 1][2] - tr[0][2] < 18 * 36e5))   /* 판 -625 밤 12시를 넘긴 데이트는 하루로 */ return G2.map((g, i) => tsTidy(tsDayData(ids[0], z0, phs, g.tr, [i ? g.tr[0][2] : -Infinity, i + 1 < G2.length ? G2[i + 1].tr[0][2] : Infinity, i]))); }
     return ids.map(id => tsTidy(tsDayData(id, z0, phs, TR[id]))); };
   // 판 -483: 같은 날 기록이 여럿(차로 간 길·마라톤·숙소까지 걸은 길)이면 'n일차'는 날짜로 세요(예전엔 기록마다 1·2·3일차)
   const dayNums = L => { let last = null, n = 0; L.forEach(d => { const k = d.d0 ? d.d0.getFullYear() * 1e4 + d.d0.getMonth() * 100 + d.d0.getDate() : NaN; d.first = k !== last; if (d.first) n++; d.dn = n; last = k; });
@@ -23480,7 +23480,7 @@ async function viewTripStory(x) {
   // 판 -625 하루짜리는 'n일차'·'여행 시작/끝' 줄 없이 날짜 한 번만, 데이트·일상은 '여행' 대신 '기록'이라고 부름
   const solo = () => one && new Set(D.map(d => d.dn)).size <= 1, dnT = d => solo() ? '' : `${d.dn}일차 · `, W = one && ['date', 'daily'].includes(ls.get('walkMode:' + aid, null)) ? '기록' : '여행';
   if (!GV && ids.length) setTimeout(() => phDedupe(a.days || ids), 700);   // 판 -430 겹친 같은 사진 정리
-  if (!GV && ids.length && !LAB_QUIET && navigator.onLine && window.mdNativePhotos) setTimeout(async () => { if (gapAutoBusy) return; gapAutoBusy = true; let n = 0; for (const t of (a.days || ids)) { const k = 'rfSeen:' + t; if (sessionStorage.getItem(k)) continue; try { sessionStorage.setItem(k, 1); } catch {} try { n += await fillRefit(t); } catch {} } gapAutoBusy = false; if (n) toast(`사진과 안 맞던 길 ${n}곳을 사진대로 다시 그렸어요 · 다시 열면 보여요`); }, 2500);   // 판 -607 지난 여행도(gapAuto는 10일 안만), 보고 있는 화면은 안 바꿈
+  if (!GV && W === '여행' && ids.length && !LAB_QUIET && navigator.onLine && window.mdNativePhotos) setTimeout(async () => { if (gapAutoBusy) return; gapAutoBusy = true; let n = 0; for (const t of (a.days || ids)) { const k = 'rfSeen:' + t; if (sessionStorage.getItem(k)) continue; try { sessionStorage.setItem(k, 1); } catch {} try { n += await fillRefit(t); } catch {} } gapAutoBusy = false; if (n) toast(`사진과 안 맞던 길 ${n}곳을 사진대로 다시 그렸어요 · 다시 열면 보여요`); }, 2500);   // 판 -607 지난 여행도(gapAuto는 10일 안만), 보고 있는 화면은 안 바꿈
   const live = ls.get('walkNow', null), isLive = ids.includes(live);
   const DOW = '일월화수목금토', hm = (ts, tz) => { const d = tzAt(ts, tz), h = d.getHours(); return `${h < 12 ? '오전' : '오후'} ${h % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}`; };
   // 판 -586 사진 크게 보기 ⋯ '다른 곳으로 옮기기': 앞 곳 · 뒤 곳 · 여기부터 새 곳 · 걸으며 찍은 사진 · 처음대로 — 고르면 바로 옮기고 아래 '되돌리기'
@@ -23515,13 +23515,13 @@ async function viewTripStory(x) {
         thumbs(c.S), el('div', { style: 'flex:1;min-width:0' }, el('div', { text: nm || when }), el('div', { style: 'font-size:12.5px;color:' + (here ? '#1D9EC0' : 'var(--muted,#888)') + ';margin-top:2px', text: here ? '지금 여기에 있어요' : nm ? when : '' }))); };
     const sb = labSheet('어디에 넣을까요?',
       ...cards.flatMap((c, i) => { const p = cards[i - 1], o = [];
-        if (!p || p.dd.dn !== c.dd.dn) { const dd = c.dd.d0; o.push(el('div', { class: 'mv-dh', style: 'font-size:13px;font-weight:700;color:#4E5968;margin:10px 4px 2px', text: `${c.dd.dn}일차${dd ? ` · ${dd.getMonth() + 1}월 ${dd.getDate()}일 ${DOW[dd.getDay()]}` : ''}` })); }
+        if (!p || p.dd.dn !== c.dd.dn) { const dd = c.dd.d0; o.push(el('div', { class: 'mv-dh', style: 'font-size:13px;font-weight:700;color:#4E5968;margin:10px 4px 2px', text: `${solo() ? '' : c.dd.dn + '일차'}${dd ? `${solo() ? '' : ' · '}${dd.getMonth() + 1}월 ${dd.getDate()}일 ${DOW[dd.getDay()]}` : ''}` })); }
         o.push(row(c)); return o; }),
       MV()[r.id] ? null : go('어디에도 안 맞아요', later ? '이 사진과 뒤에 찍은 사진을 따로 둘게요' : '따로 둘게요', () => set(sepV, '따로 뒀어요')),   // 이미 옮긴 사진은 처음대로 먼저(2차 점검자 1)
       MV()[r.id] ? go('처음대로', '앱이 놓은 자리로', () => set(null, '처음 자리로 되돌렸어요')) : null);
     try { const h = sb.querySelector('.n-row[disabled]') || sb.querySelector('.n-row[data-near]'); if (h) setTimeout(() => h.scrollIntoView({ block: 'center' }), 0); } catch {}   // 3차 점검자 1: 곳이 많은 날도 지금 곳이 보이게
     sb.style.zIndex = 4100; };
-  const mvOpt = GV ? undefined : { move: tsMoveUI };
+  const mvOpt = GV ? undefined : { move: tsMoveUI, day: solo() };
   const mvUndoBar = (m0, msg) => undoBar(msg, () => { if (ls.set('tsMv:' + aid, m0)) dispatchEvent(new Event('photo-changed')); });
   function undoBar(msg, fn) { const bar = el('div', { class: 'mv-undo', style: 'position:fixed;left:12px;right:12px;bottom:calc(92px + env(safe-area-inset-bottom,0px));z-index:5200;display:flex;align-items:center;gap:10px;background:#222;color:#fff;border-radius:14px;padding:12px 14px;font-size:14px;box-shadow:0 6px 20px rgba(0,0,0,.3)' },
       el('span', { style: 'flex:1', text: msg }), el('button', { style: 'border:none;background:none;color:#7fd3ea;font:inherit;font-weight:600;cursor:pointer', text: '되돌리기', onclick: () => { bar.remove(); fn(); } }));
@@ -23558,6 +23558,7 @@ async function viewTripStory(x) {
     const del = async () => { if (await recDelAsk(t)) location.replace('./?my=1'); };
     const bg = labSheet(name,
       grp(W,
+        one && solo() ? go('기록 자세히', () => { location.href = './?my=1&t=' + encodeURIComponent(t) + '&full=1'; }, false, '거리 · 시간 · 걸음 · 들른 곳 · 다시 가기') : null,   // 점검자: 하루 기록의 숫자·들른 곳 고치기는 예전 화면에만 있음
         live ? null : go('사진 넣기', () => phAddOpen(ids), false, `이 ${W} 날짜의 사진첩 사진을 보고 고르기`),
         live ? go('제목 바꾸기', async () => { const v = await askText('제목 바꾸기', '제목', info.name, ''); if (!v) return; const nm = v.slice(0, 40);
           if (!one) { const al = albumGet(t); if (al) { al.name = nm; albumSave(al); } } else ls.set('trackName:' + t, nm); toastLater('제목을 바꿨어요'); location.reload(); })   /* 판 -528 점검자: 기록 중엔 수정하기 대신 */
@@ -23637,7 +23638,7 @@ async function viewTripStory(x) {
   syBar(); if (allQ || (history.state && history.state.ts === 'ph')) setMode('ph', 0);
   else rcvShow();
   function rcvShow() { let nw = []; try { nw = JSON.parse(sessionStorage.getItem('rcvNew') || '[]') || []; } catch {} if (!nw.some(id => phs.some(p => p.id === id))) return false; phEnter(); page.classList.add('m-new'); return true; }   // 이 여행에 방금 넣은 받은 사진이면 바로 그 사진으로(되돌리기 줄도 위에)
-  { const top = noteAt; const jl = jsLine(aid); if (jl) top.after(jl); else sdLine(aid, top); if (!isLive) { edgeLine(aid, top); tsFixLine(aid, top); } vidLine((a.days || []).length ? a.days : [aid], aid, top); galSyncLine((a.days || []).length ? a.days : [aid], aid, top); recvLine((a.days || []).length ? a.days : [aid], aid, top); rcvGlow(); }   // 판 -465 · 판 -473 앞뒤 날 · 판 -476 받은 사진 차례 · 판 -614 안내 줄은 요약 맨 아래에 작게(사용자가 표지 아래 안내 줄을 지우는 표시)
+  { const top = noteAt; const jl = jsLine(aid); if (jl) top.after(jl); else sdLine(aid, top); if (!isLive) { edgeLine(aid, top); tsFixLine(aid, top); } vidLine((a.days || []).length ? a.days : [aid], aid, top); galSyncLine((a.days || []).length ? a.days : [aid], aid, top); if (W === '여행') recvLine((a.days || []).length ? a.days : [aid], aid, top); rcvGlow(); }   // 판 -465 · 판 -473 앞뒤 날 · 판 -476 받은 사진 차례 · 판 -614 안내 줄은 요약 맨 아래에 작게(사용자가 표지 아래 안내 줄을 지우는 표시)
   // 판 -618 요약에 붙일 사진(4장까지): 사람이 고른 것(sumPh:, ⋯ '요약 사진 고르기') → ★ → 이름을 남긴 곳(공항·숙소·갈아타는 곳 빼고, 사진 많은 곳·다른 날·떨어진 곳 먼저) → 셋이 안 되면 사진을 많이 찍은 곳(이름 없이). 짐작한 이름은 안 씀(판 -524)
   //   저절로 고른 것은 'sumPick:{여행}'(기기에만, v 3)에 두고 그대로 — 사진이 30% 넘게 늘거나 ★·대표 사진·남긴 이름이 바뀔 때만 다시
   const SUM_K = 'sumPick:' + aid, SY_BAD = SPOT_BAD;
@@ -23737,6 +23738,7 @@ async function viewTripStory(x) {
   function drawAll() {
     if (!D.length) { body.replaceChildren(el('div', { class: 'sub center', text: '이 여행에는 길 기록이 없어요' })); return; }
     const rows = solo() ? [] : [node('⌂', '여행 시작', `${ymd(D[0].d0)} (${DOW[D[0].d0.getDay()]})`)];
+    { const nt = String(ls.get('walkNote:' + aid, '') || '').trim(); if (nt.includes('\n')) rows.push(el('div', { class: 'ts-memo', style: 'white-space:pre-wrap;font-size:15px;line-height:1.6;color:#4E5968;margin:4px 4px 14px 24px', text: nt })); }   // 점검자: 요약엔 메모 첫 줄만 → 여러 줄이면 전체는 사진 보기 맨 위에(받은 링크도)
     D.forEach((d, di) => {
       const dd = d.d0, wx = el('span', { class: 'wx' }), r0 = rows.length;
       if (d.first) rows.push(el('div', { class: 'ts-dl', 'data-dn': d.dn }, el('b', { text: solo() ? `${ymd(dd)} ${DOW[dd.getDay()]}` : `${d.dn}일차` }), solo() ? null : el('span', { text: ` · ${ymd(dd)} ${DOW[dd.getDay()]}` }), wx));
@@ -24044,7 +24046,7 @@ async function viewMyOne(t) {
   //   여행에 묶인 하루 기록(walkAlbum:)·사진이 한 장도 없는 하루도 예전 화면 그대로
   if (!x.album && !qs.get('full') && ls.get('walkNow', null) !== t && oneStory(t) && trackLoad(t).length >= 2) {
     const tr = trackLoad(t), z = recTz(t), k = ts => { const d = tzAt(ts, z); return d.getFullYear() * 1e4 + d.getMonth() * 100 + d.getDate(); }, many = k(tr[0][2]) !== k(tr[tr.length - 1][2]);
-    if (many ? ['travel', 'camp', 'backpack'].includes(ls.get('walkMode:' + t, null)) : !ls.get('walkAlbum:' + t, null) && (await photoList(t)).length) { if (!GV) guestAuto(t); return viewTripStory(x); } }
+    if ((many && ['travel', 'camp', 'backpack'].includes(ls.get('walkMode:' + t, null))) || (!ls.get('walkAlbum:' + t, null) && (await photoList(t)).length)) { if (!GV) guestAuto(t); return viewTripStory(x); } }
   if (!GV) guestAuto(t);   // 판 -360: 보낸 적 있는 링크면 바뀐 것을 그 링크에도 (조용히)
   // 고급 검은 화면 (2026-10-30 사용자가 애플 피트니스 사진을 보내며 '이렇게 고급스럽게'): 이 화면에서만 밝은 색 숫자·어두운 지도
   // 2026-11-15 새 디자인(시안 ② 승인): 예전 검은 화면(VW_DARK) 대신 밝은 지도 위로 흰 판
@@ -24196,7 +24198,7 @@ async function viewMyOne(t) {
       const ib = (svg, label, on) => el('button', { class: 'vb-ib', type: 'button', 'aria-label': label, title: label, onclick: on }, cSvg(svg, 22));
       const lg = cLogoSvg(); const sv = lg.querySelector('svg'); if (sv) { sv.setAttribute('width', '18'); sv.setAttribute('height', '21'); }
       return el('div', { class: 'vw-bar' },
-        GV ? (qs.get('d') || qs.get('full') ? el('a', { class: 'vb-ib', href: `./?v=${GV.r}${location.hash}`, 'aria-label': '여행 전체로', title: '여행 전체로' }, cSvg('back', 22)) : el('span', { class: 'vb-ib' })) : el('a', { class: 'vb-ib', href: x.album ? `./?my=1&t=${encodeURIComponent(t)}` : './?my=1', 'aria-label': x.album ? '여행으로' : '내 MPD로', title: x.album ? '여행으로' : '내 MPD로' }, cSvg('back', 22)),
+        GV ? (qs.get('d') || qs.get('full') ? el('a', { class: 'vb-ib', href: `./?v=${GV.r}${location.hash}`, 'aria-label': '여행 전체로', title: '여행 전체로' }, cSvg('back', 22)) : el('span', { class: 'vb-ib' })) : el('a', { class: 'vb-ib', href: x.album || qs.get('full') ? `./?my=1&t=${encodeURIComponent(t)}` : './?my=1', 'aria-label': x.album ? '여행으로' : qs.get('full') ? '요약으로' : '내 MPD로', title: x.album ? '여행으로' : qs.get('full') ? '요약으로' : '내 MPD로' }, cSvg('back', 22)),
         el('a', { class: 'vb-logo', href: './', 'aria-label': 'MPD 처음 화면' }, lg, el('b', { text: 'MPD' })),
         GV ? el('span', { class: 'vb-r' }) : el('span', { class: 'vb-r' }, ib('share', '공유', () => openBrag(Object.assign({}, info), t, 0, false)), ib('more', '더보기', moreSheet))); })(),
     el('div', { class: 'tv-sheet vw-top1' },   // 판 -242 사용자 '제목과 요약을 맨 위에': 제목·요약 → 지도 → 사진 → 그래프

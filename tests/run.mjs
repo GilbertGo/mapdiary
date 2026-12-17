@@ -5176,8 +5176,12 @@ await test('하루짜리 여행·데이트·일상도 요약 한 장 · 운동�
   const at = async t => { await page.goto(BASE + '?my=1&t=' + t); await page.waitForFunction(() => document.querySelector('.ts-sy h1, .vw-ttl'), null, { timeout: 15000 }); await sleep(500); return !!(await page.$('.ts-sy')); };
   const r = []; for (const t of ['walk_d3', 'walk_d4', 'walk_d5', 'walk_d1', 'walk_d2']) r.push(await at(t));
   ok(JSON.stringify(r) === '[false,false,false,true,true]', '여행·데이트만 요약으로: ' + JSON.stringify(r));
-  await page.click('.sy-more'); await sleep(300); const M = await page.evaluate(() => document.querySelector('.sheet-bg').innerText); ok(/종류 되돌리기/.test(M) && /이 기록 지우기/.test(M) && /수정하기/.test(M) && !/여행 지우기/.test(M), '예전 화면 메뉴가 다 있어요: ' + M.slice(0, 200)); await page.keyboard.press('Escape'); await page.evaluate(() => document.querySelectorAll('.sheet-bg').forEach(e => e.remove()));
+  await page.click('.sy-more'); await sleep(300); const M = await page.evaluate(() => document.querySelector('.sheet-bg').innerText); ok(/종류 되돌리기/.test(M) && /이 기록 지우기/.test(M) && /수정하기/.test(M) && /기록 자세히/.test(M) && !/여행 지우기/.test(M), '예전 화면 메뉴가 다 있어요: ' + M.slice(0, 200)); await page.keyboard.press('Escape'); await page.evaluate(() => document.querySelectorAll('.sheet-bg').forEach(e => e.remove()));
   await page.click('.sy-nav .t'); await sleep(600); const B = await page.evaluate(() => document.querySelector('.ts-tl').innerText); ok(/10월 4일/.test(B) && !/1일차|여행 시작|여행 끝/.test(B), '하루짜리엔 1일차·여행 시작 줄이 없어요: ' + B.slice(0, 200));
+  // 밤 12시를 넘긴 데이트도 하루로 · 여러 줄 메모는 사진 보기에 전체 · '기록 자세히'로 예전 숫자 화면
+  await page.evaluate(() => { const s = (k, v) => localStorage.setItem(k, JSON.stringify(v)), T0 = new Date('2026-10-04T23:20:00+09:00').getTime(); s('track:walk_d2', [...Array(90)].map((_, i) => [37.5 + i * .0004, 126.9 + i * .0003, T0 + i * 6e4, 20, 1])); s('walkNote:walk_d2', '첫 줄이에요\n둘째 줄이에요'); });
+  ok(await at('walk_d2'), '밤 12시를 넘긴 데이트도 요약으로'); await page.click('.sy-nav .t'); await sleep(600); const N = await page.evaluate(() => document.querySelector('.ts-tl').innerText); ok(/둘째 줄이에요/.test(N) && !/2일차|1일차/.test(N), '메모 전체·하루로 한 번만: ' + N.slice(0, 200));
+  await page.goto(BASE + '?my=1&t=walk_d2&full=1'); await page.waitForFunction(() => document.querySelector('.vw-ttl'), null, { timeout: 9000 }); ok((await page.getAttribute('.vw-bar a.vb-ib', 'href')).includes('t=walk_d2'), '자세히에서 ‹는 요약으로');
 });
 await test('여행 요약 한 장 · 대표 사진 + 간 나라 지도 + 돋보기 길 위 사진, 넘기거나 내리지 않고 다 보이고, 사진·경로로 들어갔다 뒤로 오면 요약 (판 -618)', async page => {
   await page.goto(BASE + '?my=1'); await sleep(400);
