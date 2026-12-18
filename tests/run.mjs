@@ -5563,7 +5563,7 @@ await test('여행 결과 화면 · 길 없이 사진만 있는 날(출발 공�
 });
 
 // ─── 판 -629: 이동 중 사진도 빠짐없이 ───
-await test('여행 사진 화면 · 이동 중에 찍은 사진이 12장을 넘어도 모두 보여요 (판 -629)', async page => {
+await test('여행 사진 화면 · 이동 중에 찍은 사진이 12장을 넘어도 모두, 세 장씩 줄로 보여요 (판 -629·-632)', async page => {
   await page.goto(BASE + '?my=1'); await sleep(400);
   await page.evaluate(async () => {
     const set = (k, v) => localStorage.setItem(k, JSON.stringify(v)), t0 = new Date('2026-03-10T09:00:00+09:00').getTime(), tr = [];
@@ -5581,6 +5581,8 @@ await test('여행 사진 화면 · 이동 중에 찍은 사진이 12장을 넘�
   ok(r.all === 30 && r.row > 12 && r.miss === 0 && r.plus === 0, '사진 30장이 하나도 빠짐없이 보여요: ' + JSON.stringify(r));
   await page.evaluate(() => { const b = [...document.querySelectorAll('.ts-ph')].sort((p, q) => q.children.length - p.children.length)[0]; b.lastElementChild.scrollIntoView({ block: 'center', inline: 'center' }); }); await sleep(900);
   ok(await page.evaluate(() => { const b = [...document.querySelectorAll('.ts-ph')].sort((p, q) => q.children.length - p.children.length)[0], im = b.lastElementChild; return im.complete && im.naturalWidth > 0; }), '줄 맨 끝 사진도 넘기면 그림이 보여요');
+  const g = await page.evaluate(() => { const b = [...document.querySelectorAll('.ts-ph')].sort((p, q) => q.children.length - p.children.length)[0], R = [...b.children].map(e => e.getBoundingClientRect()); return { over: b.scrollWidth - b.clientWidth, cols: new Set(R.map(r => Math.round(r.left))).size, right: Math.max(...R.map(r => r.right)), vw: innerWidth }; });
+  ok(g.over <= 1 && g.cols === 3 && g.right <= g.vw, '옆으로 밀지 않아도 세 장씩 줄로 다 보여요 (판 -632): ' + JSON.stringify(g));
   noErr(page, '이동 중 사진 모두');
 });
 
