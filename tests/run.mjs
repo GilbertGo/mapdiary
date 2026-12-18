@@ -5620,12 +5620,17 @@ await test('앱 새 판 · 받아 둔 판이 지금보다 예전이면 다시 �
     await new Promise(r => setTimeout(r, 50));
     const first = calls.slice(), nx1 = localStorage.getItem('mdWebNext');
     const N = 'e'.repeat(64); files['webn/' + N.slice(0, 16) + '/index.html'] = "<script>const UI_VER = '2099.01.01-9999-x';</script>"; localStorage.setItem('mdWebNext', N);
-    calls.length = 0; await __T.updResume(true);
-    return { first, nx1, H, after: calls.slice() };
+    const P = 'f'.repeat(64); files['webn/' + P.slice(0, 16) + '/index.html'] = 'x'; localStorage.setItem('mdWebNext', P); const rf = FS.readFile; FS.readFile = async () => { throw new Error('못 읽음'); };   // 판을 못 읽으면 안 바꿔요(점검자)
+    calls.length = 0; await __T.updResume(true); const noVer = calls.filter(c => c[0] === 'web').length; FS.readFile = rf;
+    localStorage.setItem('mdWebNext', N);
+    calls.length = 0; await __T.updResume(true); await __T.recUpdate(true);   // 바꾸기 시작한 뒤엔 이 화면에서 지우기 안 함(점검자)
+    return { first, nx1, H, noVer, after: calls.slice() };
   });
   ok(!r.first.some(c => c[0] === 'web'), '예전 판 폴더로 바꾸지 않아요: ' + JSON.stringify(r.first));
   ok(r.nx1 === r.H && r.first.filter(c => c[0] === 'next').every(c => c[1].includes('/webn/' + r.H.slice(0, 16))), '받아 둔 판 표시 = 지금 판, 다음에 켤 판도 지금 판: ' + JSON.stringify(r));
   ok(r.after.some(c => c[0] === 'web' && c[1].includes('/webn/eeee') && c[2]), '받아 둔 판이 새 판이면 다시 열 때 바꿔요: ' + JSON.stringify(r.after));
+  ok(r.noVer === 0, '받아 둔 판의 판 번호를 못 읽으면 안 바꿔요: ' + r.noVer);
+  ok(!r.after.some(c => c[0] === 'rm'), '바꾸기 시작한 뒤엔 폴더를 안 지워요: ' + JSON.stringify(r.after));
   noErr(page, '예전 판 표시');
 });
 
