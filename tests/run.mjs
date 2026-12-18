@@ -4308,7 +4308,7 @@ await test('쓰는 사람 불편 줄이기 · 새 판 창은 큰 변화 때만 �
   await page.goto(BASE + '?my=1'); await sleep(500);
   const a = await page.evaluate(async () => { localStorage.setItem('uiSeen', JSON.stringify('2020.01.01-1')); localStorage.setItem('lastMode', JSON.stringify('walk'));
     __T.uiNewCheck(); await new Promise(z => setTimeout(z, 300)); return { pop: !!document.querySelector('.upd-card'), seen: JSON.parse(localStorage.getItem('uiSeen')) !== '2020.01.01-1' }; });
-  { const big = /^const UI_BIG = '([^']*)';/m.exec(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')); const has = !!(big && big[1]);   // 판 -632: 큰 변화(UI_BIG)가 있는 판이면 창이 떠야 맞아요
+  { const big = /^const UI_BIG = '([^']*)';/m.exec(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')); const has = !!(big && big[1]);   // 판 -633: 큰 변화(UI_BIG)가 있는 판이면 창이 떠야 맞아요
     ok(a.pop === has && a.seen, (has ? '큰 변화(UI_BIG)가 있으면 새 판 창이 떠야 해요: ' : '작은 고침(UI_BIG 비움)엔 새 판 창이 안 떠야 해요: ') + JSON.stringify(a)); }
   const b = await page.evaluate(async () => { const app = document.getElementById('app'); for (let i = 0; i < 3; i++) app.prepend(Object.assign(document.createElement('div'), { className: 'js-line', textContent: '줄' + i }));
     await new Promise(z => setTimeout(z, 200)); return [...app.querySelectorAll('.js-line')].filter(e => e.style.display !== 'none').length; });
