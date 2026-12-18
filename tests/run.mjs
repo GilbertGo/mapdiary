@@ -1980,7 +1980,7 @@ await test('들어와서 보기: 받은 사람도 내 화면 그대로 · 지우
   try {
     await rp.goto(BASE + '?my=1'); await rp.evaluate(() => { localStorage.setItem('track:mine_1', JSON.stringify([[37.5, 127, 1, 0], [37.51, 127.01, 60000, 0]])); localStorage.setItem('trackName:mine_1', JSON.stringify('내 산책')); });
     const before = await rp.evaluate(() => JSON.stringify(Object.keys(localStorage).sort()));
-    await rp.goto(url.replace(/^.*?\?/, BASE + '?')); await sleep(3500);
+    await rp.goto(url.replace(/^.*?\?/, BASE + '?').replace('#', '&full=1#')); await sleep(3500);   // 판 -634 사진 있는 걷기는 요약으로 열려서, 숫자 화면을 견주는 이 시험은 full=1로
     const v = await rp.evaluate(() => ({ h1: document.querySelector('.vw-ttl h1')?.textContent, hero: !!document.querySelector('.vw-hero:not([hidden]) img'), gal: document.querySelectorAll('.gallery img').length,
       note: document.body.innerText.includes('친구들과 즐거운 하루'), more: !!document.querySelector('[aria-label="더보기"]'), share: !!document.querySelector('.vb-r [aria-label="공유"]'), mine: document.body.innerText.includes('내 산책'),
       keys: JSON.stringify(Object.keys(localStorage).sort()) }));
@@ -5209,11 +5209,11 @@ await test('대표 사진 · 고른 사진이 지워졌으면 다시 골라요 �
 await test('하루짜리 여행·데이트·일상도 요약 한 장 · 운동과 사진 없는 하루·여행에 묶인 하루는 예전 화면 (판 -626)', async page => {
   await page.goto(BASE + '?my=1'); await sleep(400);
   await page.evaluate(async () => { const s = (k, v) => localStorage.setItem(k, JSON.stringify(v)), T0 = new Date('2026-10-04T10:00:00+09:00').getTime(), c = document.createElement('canvas'); c.width = 80; c.height = 60; const g = c.getContext('2d'); g.fillStyle = '#6fa8ea'; g.fillRect(0, 0, 80, 60); const th = c.toDataURL('image/jpeg'), b = await (await fetch(th)).blob();
-    for (const [t, m, ph] of [['walk_d1', 'travel', 1], ['walk_d2', 'date', 1], ['walk_d3', 'run', 1], ['walk_d4', 'travel', 0], ['walk_d5', 'travel', 1]]) { s('track:' + t, [...Array(90)].map((_, i) => [37.5 + i * .0004, 126.9 + i * .0003, T0 + i * 6e4, 20, 1])); s('walkMode:' + t, m); s('trackName:' + t, '시험 ' + t); s('walkTz:' + t, 'Asia/Seoul'); if (ph) for (const k of [10, 12, 60, 62]) await __T.photoPut({ id: t + k, t, ts: T0 + k * 6e4, lat: 37.5 + k * .0004, lng: 126.9 + k * .0003, blob: b, thumb: th }); }
+    for (const [t, m, ph] of [['walk_d1', 'travel', 1], ['walk_d2', 'date', 1], ['walk_d3', 'run', 1], ['walk_d4', 'travel', 0], ['walk_d5', 'travel', 1], ['walk_d6', 'trek', 1], ['walk_d7', 'trek', 0]]) { s('track:' + t, [...Array(90)].map((_, i) => [37.5 + i * .0004, 126.9 + i * .0003, T0 + i * 6e4, 20, 1])); s('walkMode:' + t, m); s('trackName:' + t, '시험 ' + t); s('walkTz:' + t, 'Asia/Seoul'); if (ph) for (const k of [10, 12, 60, 62]) await __T.photoPut({ id: t + k, t, ts: T0 + k * 6e4, lat: 37.5 + k * .0004, lng: 126.9 + k * .0003, blob: b, thumb: th }); }
     s('walkAlbum:walk_d5', 'album_zz'); s('modeUndo', { t: 'walk_d2', k: 'run', at: Date.now() }); });
   const at = async t => { await page.goto(BASE + '?my=1'); await page.goto(BASE + '?my=1&t=' + t); await page.waitForFunction(() => document.querySelector('.ts-sy h1, .vw-ttl'), null, { timeout: 15000 }); await sleep(500); return !!(await page.$('.ts-sy')); };
-  const r = []; for (const t of ['walk_d3', 'walk_d4', 'walk_d5', 'walk_d1', 'walk_d2']) r.push(await at(t));
-  ok(JSON.stringify(r) === '[false,false,false,true,true]', '여행·데이트만 요약으로: ' + JSON.stringify(r));
+  const r = []; for (const t of ['walk_d3', 'walk_d4', 'walk_d5', 'walk_d7', 'walk_d6', 'walk_d1', 'walk_d2']) r.push(await at(t));
+  ok(JSON.stringify(r) === '[false,false,false,false,true,true,true]', '여행·데이트만 요약으로: ' + JSON.stringify(r));
   await page.click('.sy-more'); await sleep(300); const M = await page.evaluate(() => document.querySelector('.sheet-bg').innerText); ok(/종류 되돌리기/.test(M) && /이 기록 지우기/.test(M) && /수정하기/.test(M) && /기록 자세히/.test(M) && !/여행 지우기/.test(M), '예전 화면 메뉴가 다 있어요: ' + M.slice(0, 200)); await page.keyboard.press('Escape'); await page.evaluate(() => document.querySelectorAll('.sheet-bg').forEach(e => e.remove()));
   await page.click('.sy-nav .t'); await sleep(600); const B = await page.evaluate(() => document.querySelector('.ts-tl').innerText); ok(/10월 4일/.test(B) && !/1일차|여행 시작|여행 끝/.test(B), '하루짜리엔 1일차·여행 시작 줄이 없어요: ' + B.slice(0, 200));
   // 밤 12시를 넘긴 데이트도 하루로 · 여러 줄 메모는 사진 보기에 전체 · '기록 자세히'로 예전 숫자 화면
