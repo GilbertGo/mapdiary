@@ -5293,7 +5293,33 @@ await test('여행 요약 한 장 · 대표 사진 + 간 나라 지도 + 돋보�
   // 사람이 고르기(⋯ 요약 사진 고르기)
   const ch = await page.evaluate(async () => { const w = z => new Promise(y => setTimeout(y, z)); document.querySelector('.sy-more').click(); await w(300); [...document.querySelectorAll('.sheet-bg .n-row')].find(e => /요약 사진 고르기/.test(e.textContent)).click(); await w(300); const g = [...document.querySelectorAll('.sy-grid .cv-it')]; g.filter(e => e.classList.contains('on')).forEach(e => e.click()); g.slice(4, 6).forEach(e => e.click()); const want = g.slice(4, 6).map(e => e.dataset.sid).sort().join(); [...document.querySelectorAll('.sheet-bg button')].find(e => e.textContent === '이대로 붙이기').click(); await w(900); return { want, got: [...document.querySelectorAll('.sy-cd.on')].map(e => e.dataset.sid).sort().join(), kv: localStorage.getItem('sumPh:album_s3') }; });
   ok(ch.want && ch.got === ch.want && ch.kv, '고른 사진이 바로 붙어요: ' + JSON.stringify(ch)); ok((await see('s3')).cd.slice().sort().join() === ch.want, '다시 열어도 고른 사진');
-  const a = await see('s1'); ok(a.cc.join() === 'KR' && !a.lab.includes('한국') && a.cd.length >= 1 && a.ov === 0 && /2025\. 3\. 1$/.test(a.tx), '국내 하루 여행: 우리나라 지도, 나라 이름은 안 씀: ' + JSON.stringify(a));
+  // 판 -639 박스를 꾹 눌러 그 박스 하나만 바꾸기 → 나머지는 그대로 · 되돌리기
+  const sw = await page.evaluate(async () => { const w = z => new Promise(y => setTimeout(y, z)), cds = () => [...document.querySelectorAll('.sy-cd.on')].map(e => e.dataset.sid), o = { before: cds() }, old = o.before[0], im = document.querySelector(`.sy-cd[data-sid="${old}"] img`), r = im.getBoundingClientRect(), at = { bubbles: true, button: 0, isPrimary: true, clientX: r.left + 5, clientY: r.top + 5, pointerType: 'touch' };
+    im.dispatchEvent(new PointerEvent('pointerdown', at)); await w(650); im.dispatchEvent(new PointerEvent('pointerup', at)); await w(400);
+    const row = [...document.querySelectorAll('.sheet-bg .n-row')].find(e => /이 자리 사진 바꾸기/.test(e.textContent)); o.row = !!row; if (!row) return o; row.click(); await w(400);
+    const g = [...document.querySelectorAll('.sy-grid .cv-it')]; o.n = g.length; o.dup = g.some(e => o.before.includes(e.dataset.sid) || e.dataset.sid === (document.querySelector('.sy-up img') || { dataset: {} }).dataset.pid); const nw = g[0] && g[0].dataset.sid; o.nw = nw; g[0].click(); await w(1200);
+    o.after = cds(); o.kv = JSON.parse(localStorage.getItem('sumPh:album_s3') || 'null'); o.bar = !!document.querySelector('.mv-undo');
+    const u = [...document.querySelectorAll('.mv-undo button')].find(e => e.textContent === '되돌리기'); if (u) u.click(); await w(1200); o.back = cds(); o.kv2 = JSON.parse(localStorage.getItem('sumPh:album_s3') || 'null'); return o; });
+  ok(sw.row && sw.n > 0 && !sw.dup, '요약 박스를 꾹 누르면 \'이 자리 사진 바꾸기\', 이미 붙은 사진·대표 사진은 안 나와요: ' + JSON.stringify(sw));
+  ok(sw.kv && sw.kv.length === sw.before.length && sw.kv.includes(sw.nw) && !sw.kv.includes(sw.before[0]) && sw.before.slice(1).every(x => sw.kv.includes(x)) && sw.after.includes(sw.nw) && sw.bar, '누른 박스 하나만 바뀌고 나머지는 그대로: ' + JSON.stringify(sw));
+  ok(sw.back.slice().sort().join() === sw.before.slice().sort().join() && sw.kv2 && sw.kv2.slice().sort().join() === sw.before.slice().sort().join(), '되돌리기로 처음 사진: ' + JSON.stringify(sw));
+
+  // 판 -639 (사용자 '꾹눌러수정하기 모두 적용했는데 여긴 왜 빠졌는지? 또 빠진데 없는지?'): 칸마다 꾹 누르면 그 칸에서 하고 싶은 일이 맨 위에
+  const hold = async (url, sels, prep) => { await page.goto(BASE + url); await sleep(1500); if (prep) { await page.evaluate(prep); await sleep(1200); }
+    return page.evaluate(async sels => { const w = z => new Promise(y => setTimeout(y, z)), out = {};
+      for (const s of sels) { const e = [...document.querySelectorAll(s)].find(x => { const r = x.getBoundingClientRect(); return r.width > 4 && r.height > 4 && r.bottom > 0 && r.top < innerHeight; }); if (!e) { out[s] = '(없음)'; continue; }
+        e.scrollIntoView({ block: 'center' }); await w(150); const r = e.getBoundingClientRect(), at = { bubbles: true, button: 0, isPrimary: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, pointerType: 'touch' }, t = document.elementFromPoint(at.clientX, at.clientY) || e;
+        const n0 = document.querySelectorAll('.sheet-bg').length; t.dispatchEvent(new PointerEvent('pointerdown', at)); await w(650); t.dispatchEvent(new PointerEvent('pointerup', at)); await w(450);
+        const sb = [...document.querySelectorAll('.sheet-bg')]; out[s] = sb.length > n0 ? [...sb[sb.length - 1].querySelectorAll('.n-row')].map(x => x.textContent).join(' / ') : ''; sb.slice(n0).forEach(x => x.remove()); await w(100); }
+      return out; }, sels); };
+  const h1 = await hold('?my=1&t=album_s3', ['.sy-up img', '.sy-tx h1']);
+  ok(/^대표 사진 바꾸기/.test(h1['.sy-up img']) && /여행 이름·날짜 고치기/.test(h1['.sy-up img']) && !/대표 사진으로 설정/.test(h1['.sy-up img']) && /이름·날짜 고치기/.test(h1['.sy-tx h1']), '요약 표지를 꾹: 대표 사진 바꾸기·이름 날짜 고치기(지금 대표에 \'대표로 설정\' 안 나옴): ' + JSON.stringify(h1));
+  const h2 = await hold('?my=1&t=album_s3', ['.rv-c img'], () => document.querySelectorAll('.sy-nav .t')[1].click());
+  ok(/사진 지우기/.test(h2['.rv-c img']), '경로 보기 사진 카드도 꾹 누르면 사진 메뉴: ' + JSON.stringify(h2));
+  const h3 = await hold('?my=1&t=album_s3', ['.ts-sc .sc-nm', '.ts-sc .sc-add'], () => document.querySelectorAll('.sy-nav .t')[0].click());
+  ok(Object.values(h3).some(v => /이름 바꾸기|이곳 이름 남기기/.test(v)), '곳 이름 칸도 꾹 누르면 이름 바꾸기: ' + JSON.stringify(h3));
+  const h4 = await hold('?my=1&t=walk_s30&full=1', ['h1']);
+  ok(/수정하기/.test(h4.h1), '기록 화면 이름도 꾹 누르면 수정하기: ' + JSON.stringify(h4));  const a = await see('s1'); ok(a.cc.join() === 'KR' && !a.lab.includes('한국') && a.cd.length >= 1 && a.ov === 0 && /2025\. 3\. 1$/.test(a.tx), '국내 하루 여행: 우리나라 지도, 나라 이름은 안 씀: ' + JSON.stringify(a));
   const c = await see('s9'); ok(c.ov === 0 && c.cd.length >= 2 && !/일차/.test(c.tx), '긴 여행·긴 이름: ' + JSON.stringify(c)); ok(await page.evaluate(() => { const h = document.querySelector('.sy-tx h1'); return h.classList.contains('l') && h.getBoundingClientRect().top > innerHeight * .25; }), '긴 이름은 작게(얼굴을 안 가리게)');
   const sp = await see('sp'); ok(sp.cc.join() === 'US,KR' && sp.cd.length >= 1 && sp.lab.includes('미국'), '태평양을 건너도 길과 사진이 이어져요: ' + JSON.stringify(sp));
   const z = await see('s0'); ok(z.nav === '날마다 보기|경로 보기' && /사진 넣기/.test(z.no) && !z.cd.length && z.lens === 1, '사진 없는 여행: 길과 사진 넣기: ' + JSON.stringify(z));
