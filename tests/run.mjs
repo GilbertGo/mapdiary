@@ -777,7 +777,10 @@ await test('내 MPD 여행 칸 = 다녀온 나라가 빛나는 지구 (판 -637)
   const r = await page.evaluate(() => { const cv = document.querySelector('.gl-cv'), g = cv && cv.getContext('2d'), px = g ? g.getImageData(Math.round(cv.width / 2), Math.round(cv.height * 0.62), 1, 1).data : [];
     return { h: (document.querySelector('.gl-h b') || {}).textContent, pins: [...document.querySelectorAll('.gl-pin')].map(e => e.textContent), drawn: !!(cv && cv.width > 100 && px[3] === 255),
       next: (document.querySelector('.gl-next') || {}).textContent || '', nextHref: (document.querySelector('.gl-next') || {}).href || '',
-      sum: (document.querySelector('.gl-h .s2') || {}).textContent || '', big: [...document.querySelectorAll('.gl-big .tx b')].map(e => e.textContent), small: [...document.querySelectorAll('.gl-tile .tx b')].map(e => e.textContent), find: !!document.querySelector('.ml-link') }; });
+      sum: (document.querySelector('.gl-h .s2') || {}).textContent || '', big: [...document.querySelectorAll('.gl-big .tx b')].map(e => e.textContent), small: [...document.querySelectorAll('.gl-tile .tx b')].map(e => e.textContent), find: !!document.querySelector('.ml-link'), bigGrid: (() => { const b = document.querySelector('.gl-big'), g = b && b.parentElement, cs = g && getComputedStyle(g); return !!(cs && cs.display === 'grid' && cs.gridTemplateColumns.split(' ').length === 2 && g.scrollWidth <= g.clientWidth + 1); })() }; });
+  ok(r.bigGrid, '며칠 여행 카드도 옆으로 넘기지 않고 두 줄 바둑판 (판 -640)');
+  const cut = await page.evaluate(() => { const b = document.querySelector('.gl-big .tx small span'); if (!b) return 'x'; const t = b.textContent; b.textContent = '2025년 12월 30일 ~ 2026년 1월 2일'; const o = b.scrollWidth > b.clientWidth + 1 || b.getBoundingClientRect().right > b.closest('.gl-big').getBoundingClientRect().right; b.textContent = t; return o; });
+  ok(cut === false, '해를 넘긴 기간도 카드 안에서 줄을 나눠 다 보여요 (점검자)');
   ok(r.h === '3개 나라' && r.drawn, '지구를 그리고 나라 수: ' + JSON.stringify(r));
   ok(['한국', '일본', '스페인'].every(n => r.pins.includes(n)), '스페인과 일본이 한 지구에 다 보여요: ' + r.pins);
   ok(/다음 여행/.test(r.next) && /제주/.test(r.next) && /10일 남음/.test(r.next) && r.nextHref.includes('pl_g'), '다음 여행 줄: ' + r.next);
@@ -979,7 +982,7 @@ await test('내 MPD 사진 카드 · 여행 이름은 사진 위, 기간(년도)
   const c = await page.evaluate(() => { const e = [...document.querySelectorAll('.gl-big')].find(x => /워케이션/.test(x.textContent)); return e && { nm: e.querySelector('.tx b').textContent, sm: e.querySelector('.tx small').textContent, ph: e.querySelector('.im').classList.contains('on'), white: !!e.querySelector('h3') }; });
   ok(c, '사진 카드가 있어야 해요');
   ok(c.nm === '워케이션', '사진 위 이름: ' + c.nm);
-  ok(/^2025년 9월 15일 ~ 18일 · 3박 4일/.test(c.sm), '기간에 년도와 n박 m일: ' + c.sm);
+  ok(/^2025년 9월 15일 ~ 18일/.test(c.sm) && /3박 4일/.test(c.sm), '기간에 년도와 n박 m일: ' + c.sm);
   ok(c.ph, '대표 사진이 깔려요: ' + JSON.stringify(c));
   await page.screenshot({ path: '/tmp/card455.png' });
 });
