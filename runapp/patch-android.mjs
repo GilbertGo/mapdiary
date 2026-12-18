@@ -481,6 +481,7 @@ public class MdAppPlugin extends Plugin {
     public void setWeb(PluginCall call) {
         String p = call.getString("path");
         if (p == null) { call.reject("no path"); return; }
+        if (!new File(p, "index.html").isFile()) { call.reject("no index.html"); return; }   // 판 -642: 화면 파일이 없는 폴더로는 안 바꿈(빈 화면 'localhost 웹페이지를 사용할 수 없음')
         getContext().getSharedPreferences("CapWebViewSettings", Activity.MODE_PRIVATE).edit().putString("serverBasePath", p).commit();
         call.resolve();
         getActivity().runOnUiThread(() -> bridge.setServerBasePath(p));
@@ -491,6 +492,7 @@ public class MdAppPlugin extends Plugin {
     public void setWebNext(PluginCall call) {
         String p = call.getString("path");
         if (p == null) { call.reject("no path"); return; }
+        if (!new File(p, "index.html").isFile()) { call.reject("no index.html"); return; }   // 판 -642
         getContext().getSharedPreferences("CapWebViewSettings", Activity.MODE_PRIVATE).edit().putString("serverBasePath", p).commit();
         call.resolve();
     }
@@ -597,16 +599,47 @@ public class MdSyncProvider extends ContentProvider {
 writeFileSync(`${jdir}/MainActivity.java`, `package ${appId};
 
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.os.Bundle;
+import android.webkit.WebResourceError;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebView;
 import com.getcapacitor.BridgeActivity;
+import com.getcapacitor.BridgeWebViewClient;
+import java.io.File;
 
 public class MainActivity extends BridgeActivity {
+    static boolean webFixed = false;
+    // 판 -642 (사용자 아침 캡처 'https://localhost/ 웹페이지를 사용할 수 없음' — 강제 중지해도 그대로): 받아 둔 화면 폴더에 index.html이 없으면
+    //   Capacitor는 폴더가 있다는 것만 보고 그 폴더를 열어 빈 화면이 됨 → 켤 때 index.html이 없으면 앱 속 화면으로 되돌림
+    void webCheck() {
+        try {
+            SharedPreferences sp = getSharedPreferences("CapWebViewSettings", MODE_PRIVATE);
+            String p = sp.getString("serverBasePath", "");
+            if (p != null && !p.isEmpty() && !new File(p, "index.html").isFile()) sp.edit().putString("serverBasePath", "").commit();
+        } catch (Exception e) { }
+    }
     @Override
     public void onCreate(Bundle savedInstanceState) {
+        webCheck();
         registerPlugin(MdPinPlugin.class);
         registerPlugin(MdAppPlugin.class);
         super.onCreate(savedInstanceState);
         takeShare(getIntent());
+        try {   // 켜 있는 동안 화면 폴더를 못 열면(앱 첫 화면이 안 뜨면) 한 번 앱 속 화면으로 다시 열어요
+            getBridge().setWebViewClient(new BridgeWebViewClient(getBridge()) {
+                @Override
+                public void onReceivedError(WebView view, WebResourceRequest req, WebResourceError err) {
+                    super.onReceivedError(view, req, err);
+                    try {
+                        if (webFixed || req == null || !req.isForMainFrame() || req.getUrl() == null || !"localhost".equals(req.getUrl().getHost())) return;
+                        webFixed = true;
+                        getSharedPreferences("CapWebViewSettings", MODE_PRIVATE).edit().putString("serverBasePath", "").commit();
+                        getBridge().setServerAssetPath("public");
+                    } catch (Exception e) { }
+                }
+            });
+        } catch (Exception e) { }
     }
     @Override
     protected void onNewIntent(Intent it) { super.onNewIntent(it); takeShare(it); }
