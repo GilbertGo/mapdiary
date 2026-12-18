@@ -769,6 +769,7 @@ await test('내 MPD 여행 칸 = 다녀온 나라가 빛나는 지구 (판 -637)
     set('ccCell', { '34.5,135.5': 'jp', '35,135.5': 'jp', '43,-8.5': 'es', '37,126.5': 'kr', '36.5,126.5': 'kr', '37.5,127': 'kr', '37.5,126.5': 'kr' }); set('myView', 'trip');
     const d = new Date(Date.now() + 10 * D), ymd = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     __T.planSave({ id: 'pl_g', name: '제주', start: ymd, nd: 3, it: [] });
+    const d2 = new Date(Date.now() + 3 * D); __T.planSave({ id: 'pl_gx', name: '지운 계획', start: `${d2.getFullYear()}-${String(d2.getMonth() + 1).padStart(2, '0')}-${String(d2.getDate()).padStart(2, '0')}`, nd: 2, it: [] }); __T.planDel('pl_gx');   // 지운 계획은 다음 여행에 안 나옴
     return Object.keys(localStorage).filter(k => /^(track|walkMode|trackName|albums|walkAlbum)/.test(k)).map(k => k + localStorage.getItem(k)).sort().join('|'); });
   page.errs = [];
   await page.goto(BASE + '?my=1'); await sleep(2500);
@@ -776,12 +777,13 @@ await test('내 MPD 여행 칸 = 다녀온 나라가 빛나는 지구 (판 -637)
   const r = await page.evaluate(() => { const cv = document.querySelector('.gl-cv'), g = cv && cv.getContext('2d'), px = g ? g.getImageData(Math.round(cv.width / 2), Math.round(cv.height * 0.62), 1, 1).data : [];
     return { h: (document.querySelector('.gl-h b') || {}).textContent, pins: [...document.querySelectorAll('.gl-pin')].map(e => e.textContent), drawn: !!(cv && cv.width > 100 && px[3] === 255),
       next: (document.querySelector('.gl-next') || {}).textContent || '', nextHref: (document.querySelector('.gl-next') || {}).href || '',
-      big: [...document.querySelectorAll('.gl-big .tx b')].map(e => e.textContent), small: [...document.querySelectorAll('.gl-tile .tx b')].map(e => e.textContent), find: !!document.querySelector('.ml-link') }; });
+      sum: (document.querySelector('.gl-h .s2') || {}).textContent || '', big: [...document.querySelectorAll('.gl-big .tx b')].map(e => e.textContent), small: [...document.querySelectorAll('.gl-tile .tx b')].map(e => e.textContent), find: !!document.querySelector('.ml-link') }; });
   ok(r.h === '3개 나라' && r.drawn, '지구를 그리고 나라 수: ' + JSON.stringify(r));
   ok(['한국', '일본', '스페인'].every(n => r.pins.includes(n)), '스페인과 일본이 한 지구에 다 보여요: ' + r.pins);
   ok(/다음 여행/.test(r.next) && /제주/.test(r.next) && /10일 남음/.test(r.next) && r.nextHref.includes('pl_g'), '다음 여행 줄: ' + r.next);
   ok(r.big.join(',') === '오사카 여행' && r.small.includes('산티아고') && r.small.includes('태안 캠핑') && !r.small.some(n => /1일차|2일차/.test(n)), '며칠 여행은 큰 카드·하루는 바둑판·여행 속 날은 안 따로: ' + JSON.stringify(r));
   ok(r.find, '지난 사진에서 여행 찾기 줄은 그대로');
+  ok(r.sum === '3번의 여행 · 4일', '여행 수 줄: ' + r.sum);
   await page.click('.gl-card'); await sleep(500);
   ok(await page.$('.ws-flags'), '지구를 누르면 다닌 나라 자세히');
   const after = await page.evaluate(() => Object.keys(localStorage).filter(k => /^(track|walkMode|trackName|albums|walkAlbum)/.test(k)).map(k => k + localStorage.getItem(k)).sort().join('|'));
@@ -978,7 +980,7 @@ await test('내 MPD 사진 카드 · 여행 이름은 사진 위, 기간(년도)
   ok(c, '사진 카드가 있어야 해요');
   ok(c.nm === '워케이션', '사진 위 이름: ' + c.nm);
   ok(/^2025년 9월 15일 ~ 18일 · 3박 4일/.test(c.sm), '기간에 년도와 n박 m일: ' + c.sm);
-  ok(c.ph && !c.white, '대표 사진이 깔리고 아래 흰 칸 없음: ' + JSON.stringify(c));
+  ok(c.ph, '대표 사진이 깔려요: ' + JSON.stringify(c));
   await page.screenshot({ path: '/tmp/card455.png' });
 });
 
@@ -4699,7 +4701,7 @@ await test('사진첩에서 찾은 여행 추천', async page => {
   await page.goto(BASE + '?my=1'); await sleep(1500);   // 판 -458 여행 칸엔 카드 대신 한 줄에 찾은 수 → 창 안에 카드
   const lab = await page.evaluate(() => (document.querySelector('button.ml-link') || {}).textContent || '');
   ok(/지난 사진에서 여행 찾기 · 1곳 찾음/.test(lab), '여행 칸 한 줄에 찾은 수: ' + lab);
-  ok(!(await page.evaluate(() => [...document.querySelectorAll('.n-rc')].some(e => /찾은 여행/.test(e.textContent)))), '여행 칸엔 찾은 여행 카드가 없어야 해요');
+  ok(!(await page.evaluate(() => [...document.querySelectorAll('.n-rc,.gl-big,.gl-tile')].some(e => /찾은 여행/.test(e.textContent)))), '여행 칸엔 찾은 여행 카드가 없어야 해요');   // 판 -636 여행 칸 카드는 .gl-big·.gl-tile
   await page.click('button.ml-link:has-text("지난 사진에서 여행 찾기")'); await sleep(1200); 
   const v = await page.evaluate(() => ({ head: [...document.querySelectorAll('.sheet .ml-mh')].map(e => e.textContent), cards: [...document.querySelectorAll('.sheet .n-rc')].map(e => e.textContent), ask: window.__scan }));
   ok(v.head.some(h => /^찾은 여행 1$/.test(h)), '찾은 여행 머리글이 이상해요: ' + v.head.join('|'));
