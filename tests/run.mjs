@@ -724,10 +724,10 @@ await test('여행 결과 화면: 날마다 다닌 곳과 사진 차례', async 
   ok(await page.evaluate(() => { const b = document.querySelector('.ts-sc .sc-big'); return !!b && b.classList.contains('nn') && getComputedStyle(b, '::after').display === 'none'; }), '이름 없는 카드 사진엔 어두운 받침 그늘이 없어요(판 -577)');
   { const u0 = await page.evaluate(() => location.search); await page.click('.sy-more'); await sleep(800);
     const m = await page.evaluate(() => ({ vis: getComputedStyle(document.getElementById('app')).visibility, ts: !!document.querySelector('.ts-sy'), rows: [...document.querySelectorAll('.sheet-bg .n-row')].map(b => b.textContent), url: location.search }));
-    ok(m.vis === 'visible' && m.ts && m.url === u0 && m.rows.some(t => /^사진 넣기/.test(t)) && m.rows.some(t => /^수정하기/.test(t)) && m.rows.some(t => /이 여행 지우기/.test(t)) && m.rows.some(t => /메모/.test(t)), '⋯ 는 여행 결과 화면 위에 메뉴만(예전 화면으로 안 넘어감, 판 -528): ' + JSON.stringify(m));
+    ok(m.vis === 'visible' && m.ts && m.url === u0 && m.rows.some(t => /^사진 넣기/.test(t)) && m.rows.some(t => /^수정하기/.test(t)) && m.rows.some(t => /이 여행 지우기/.test(t)) && m.rows.some(t => /메모/.test(t)) && m.rows.some(t => /^이동 영상/.test(t)), '⋯ 는 여행 결과 화면 위에 메뉴만(예전 화면으로 안 넘어감, 판 -528): ' + JSON.stringify(m));
     await page.evaluate(() => { const b = document.querySelector('.sheet-bg'); b.dispatchEvent(new MouseEvent('click', { bubbles: true })); }); await sleep(500);
     ok(await page.evaluate(() => !document.querySelector('.sheet-bg') && !!document.querySelector('.ts-sy')), '메뉴를 닫으면 여행 결과 화면 그대로'); }
-  ok(r.ph && r.film.includes('film=1') && r.nd.join(',') === '여행 시작,여행 끝', '큰 사진 위 제목 · 영상 단추 · 여행 시작/끝: ' + JSON.stringify([r.ph, r.film, r.nd]));
+  ok(r.ph && !r.film && r.nd.join(',') === '여행 시작,여행 끝', '큰 사진 위 제목 · 아래엔 영상 단추 없음(판 -635, ⋯ 이동 영상) · 여행 시작/끝: ' + JSON.stringify([r.ph, r.film, r.nd]));
   await page.goto(BASE + '?my=1&t=album_story1&full=1'); await sleep(2000);
   ok(/날마다/.test(await page.innerText('body')), '예전 화면(날마다)도 그대로 열려요');
   noErr(page, '여행 예전 화면');
@@ -5245,7 +5245,7 @@ await test('여행 요약 한 장 · 대표 사진 + 간 나라 지도 + 돋보�
   const see = async (id, q = '') => { await page.goto(BASE + '?my=1&t=album_' + id + q); await sleep(1200); await page.evaluate(async () => { for (let i = 0; i < 60 && window.__tsSy && !window.__tsSy.state.done; i++) await new Promise(z => setTimeout(z, 100)); }); await sleep(250); return page.evaluate(() => { const V = s => [...document.querySelectorAll(s)].filter(e => e.getClientRects().length), R = V('.sy-cd').map(e => e.getBoundingClientRect()), N = document.querySelector('.sy-nav').getBoundingClientRect(), T = document.querySelector('.sy-tx').getBoundingClientRect(), M = window.__tsSy; let ov = 0;
     R.forEach((a, i) => { R.slice(i + 1).forEach(b => { if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) ov++; }); if (a.bottom > N.top || a.left < 0 || a.right > innerWidth || (a.top < T.bottom && a.left < T.right)) ov += 10; });
     return { nav: V('.sy-nav .t').map(b => b.textContent).join('|'), play: V('.sy-play').length, tx: document.querySelector('.sy-tx').textContent, cd: V('.sy-cd').map(e => e.dataset.sid), nm: V('.sy-cd b').map(e => e.textContent), hero: (document.querySelector('.sy-up img') || { dataset: {} }).dataset.pid, ov, cc: M && M.cc, lab: M && M.state.lab, lens: V('.sy-lens.on').length, scroll: document.documentElement.scrollHeight > innerHeight + 2, tl: V('.ts-tl').length, seg: V('.ts-seg').length, no: V('.sy-no').map(e => e.textContent).join(), wide: document.documentElement.scrollWidth <= innerWidth }; }); };
-  const b = await see('s3'); ok(b.nav === '사진|경로' && b.play === 1 && !b.tl && !b.seg && !b.scroll && b.wide && b.lens === 1 && b.ov === 0, '한 장에 다 들어오고(넘기기·내리기 없음) 들어가는 곳은 사진·경로·영상 셋: ' + JSON.stringify(b));
+  const b = await see('s3'); ok(b.nav === '사진 보기|경로 보기' && b.play === 0 && !b.tl && !b.seg && !b.scroll && b.wide && b.lens === 1 && b.ov === 0, '한 장에 다 들어오고(넘기기·내리기 없음) 들어가는 곳은 사진 보기·경로 보기 둘: ' + JSON.stringify(b));
   ok(b.cc.join() === 'JP,KR' && b.lab.includes('일본') && b.lab.includes('한국'), '일본 여행이면 한국과 일본이 보여요: ' + JSON.stringify(b.lab));
   ok(b.cd.length >= 2 && b.cd.length <= 4 && !b.cd.includes(b.hero) && b.nm.join() === '내가 쓴 식당', '길 위 사진은 넉 장까지, 대표 사진과 다른 것, 직접 남긴 이름만: ' + JSON.stringify(b));
   ok(/2025\. 3\. 1 – 4 · 다섯이 처음$/.test(b.tx) && !/일차|곳|km/.test(b.tx), '이름·날짜·메모 첫 줄만, 일차·숫자 없음: ' + b.tx);
@@ -5262,7 +5262,7 @@ await test('여행 요약 한 장 · 대표 사진 + 간 나라 지도 + 돋보�
   const a = await see('s1'); ok(a.cc.join() === 'KR' && !a.lab.includes('한국') && a.cd.length >= 1 && a.ov === 0 && /2025\. 3\. 1$/.test(a.tx), '국내 하루 여행: 우리나라 지도, 나라 이름은 안 씀: ' + JSON.stringify(a));
   const c = await see('s9'); ok(c.ov === 0 && c.cd.length >= 2 && !/일차/.test(c.tx), '긴 여행·긴 이름: ' + JSON.stringify(c)); ok(await page.evaluate(() => { const h = document.querySelector('.sy-tx h1'); return h.classList.contains('l') && h.getBoundingClientRect().top > innerHeight * .25; }), '긴 이름은 작게(얼굴을 안 가리게)');
   const sp = await see('sp'); ok(sp.cc.join() === 'US,KR' && sp.cd.length >= 1 && sp.lab.includes('미국'), '태평양을 건너도 길과 사진이 이어져요: ' + JSON.stringify(sp));
-  const z = await see('s0'); ok(z.nav === '날마다|경로' && /사진 넣기/.test(z.no) && !z.cd.length && z.lens === 1, '사진 없는 여행: 길과 사진 넣기: ' + JSON.stringify(z));
+  const z = await see('s0'); ok(z.nav === '날마다 보기|경로 보기' && /사진 넣기/.test(z.no) && !z.cd.length && z.lens === 1, '사진 없는 여행: 길과 사진 넣기: ' + JSON.stringify(z));
   // 판 -615: 표지(0)와 몇 분 사이인데 그림은 안 닮은(0.74 아래) 하늘 좋은 사진(1)이 점수 1등이어도 날 카드엔 10분 밖 것이, 모두 10분 안이면 안 닮은 것이 먼저
   const cv = await page.evaluate(async () => {
     const L = await __T.photoList('album_s1'), pic = (sky, seed) => { const c = document.createElement('canvas'); c.width = 64; c.height = 48; const g = c.getContext('2d'); g.fillStyle = '#777'; g.fillRect(0, 0, 64, 48); if (sky) { g.fillStyle = '#5aa0ee'; g.fillRect(0, 0, 64, 24); }
@@ -5451,7 +5451,7 @@ await test('경로 보기 · 도시 여행은 밝은 지도, 자전거·트래�
   ok(q.hide.join() === 'building,road_motorway_casing,boundary_3,poi_r1' && q.road === '#FFFFFF' && q.br === '#FFFFFF' && q.water === '#B9DCEA', '밝은 지도엔 물·흰 길·지명만: ' + JSON.stringify(q));
   const wn = await page.evaluate(() => { const W = __T.whereName, css = [...document.querySelectorAll('style')].map(x => x.textContent).join(''), g = c => (css.match(new RegExp('\\n?\\' + c + '\\{[^}]*\\}')) || [''])[0];
     return { l: [W({ c: '일본', s: '교토부', n: '교토' }), W({ c: '일본', s: '후쿠오카현', n: '다자이후' }), W({ c: '대한민국', s: '제주특별자치도', n: '서귀포' }), W({ c: '대한민국', s: '', n: '서울' }), W({ c: '베트남', s: '', n: '호찌민' }), W({ c: '중국', s: '湖南省', n: '张家界市' }, 29.12, 110.48), W({ c: '일본', s: '교토부', n: '교토' }, 0, 0, { 'c:교토': '교토 아라시야마' }), W(null), W({ c: '싱가포르', s: '', n: '싱가포르' }), W({ c: '중국', s: '', n: '张家界市' }, 29.12, 110.48, { 'c:张家界市': '장가계' }), W({ c: '태국', s: '', n: 'อำเภอเมือง' }, 13.75, 100.5)], css: [g('.rv-x'), g('.rv-wh'), g('.rv-bar'), g('.rv-play')].map(x => x.length > 20 && !/safe-area/.test(x)) }; });
-  ok(wn.l.join('|') === '일본 교토|일본 후쿠오카 · 다자이후|제주 · 서귀포|서울|베트남 호찌민|중국 장자제|일본 교토 · 교토 아라시야마||싱가포르|중국 장가계|태국 방콕' && wn.css.every(Boolean), '나라·도시 글, 휴대폰 시계 줄 높이를 두 번 안 더함(map-full이 이미 비켜 있음): ' + JSON.stringify(wn));
+  ok(wn.l.join('|') === '일본 교토|일본 후쿠오카 · 다자이후|제주 · 서귀포|서울|베트남 호찌민|중국 장가계|일본 교토 · 교토 아라시야마||싱가포르|중국 장가계|태국 방콕' && wn.css.every(Boolean), '나라·도시 글, 휴대폰 시계 줄 높이를 두 번 안 더함(map-full이 이미 비켜 있음): ' + JSON.stringify(wn));
   ok(q.st === 1 && q.pk, '역 이름은 한글로, 일본에선 못 읽는 산 이름 숨김: ' + JSON.stringify(q));
   noErr(page, '밝은 경로 지도');
 });
