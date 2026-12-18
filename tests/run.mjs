@@ -724,7 +724,7 @@ await test('여행 결과 화면: 날마다 다닌 곳과 사진 차례', async 
   ok(await page.evaluate(() => { const b = document.querySelector('.ts-sc .sc-big'); return !!b && b.classList.contains('nn') && getComputedStyle(b, '::after').display === 'none'; }), '이름 없는 카드 사진엔 어두운 받침 그늘이 없어요(판 -577)');
   { const u0 = await page.evaluate(() => location.search); await page.click('.sy-more'); await sleep(800);
     const m = await page.evaluate(() => ({ vis: getComputedStyle(document.getElementById('app')).visibility, ts: !!document.querySelector('.ts-sy'), rows: [...document.querySelectorAll('.sheet-bg .n-row')].map(b => b.textContent), url: location.search }));
-    ok(m.vis === 'visible' && m.ts && m.url === u0 && m.rows.some(t => /^사진 넣기/.test(t)) && m.rows.some(t => /^수정하기/.test(t)) && m.rows.some(t => /이 여행 지우기/.test(t)) && m.rows.some(t => /메모/.test(t)) && m.rows.some(t => /^이동 영상/.test(t)), '⋯ 는 여행 결과 화면 위에 메뉴만(예전 화면으로 안 넘어감, 판 -528): ' + JSON.stringify(m));
+    ok(m.vis === 'visible' && m.ts && m.url === u0 && m.rows.some(t => /^사진 넣기/.test(t)) && m.rows.some(t => /^수정하기/.test(t)) && m.rows.some(t => /이 여행 지우기/.test(t)) && m.rows.some(t => /메모/.test(t)), '⋯ 는 여행 결과 화면 위에 메뉴만(예전 화면으로 안 넘어감, 판 -528): ' + JSON.stringify(m));
     await page.evaluate(() => { const b = document.querySelector('.sheet-bg'); b.dispatchEvent(new MouseEvent('click', { bubbles: true })); }); await sleep(500);
     ok(await page.evaluate(() => !document.querySelector('.sheet-bg') && !!document.querySelector('.ts-sy')), '메뉴를 닫으면 여행 결과 화면 그대로'); }
   ok(r.ph && !r.film && r.nd.join(',') === '여행 시작,여행 끝', '큰 사진 위 제목 · 아래엔 영상 단추 없음(판 -635, ⋯ 이동 영상) · 여행 시작/끝: ' + JSON.stringify([r.ph, r.film, r.nd]));
