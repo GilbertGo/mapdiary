@@ -1754,15 +1754,17 @@ html.md-boot-home body{background:#E9EEF1}
   if (/[?&]v=gv/.test(q)) app.querySelector('p').textContent = /[?&]pb=1/.test(q) ? '보내 준 포토북을 여는 중이에요…' : '보내 준 여행을 여는 중이에요…';
   else if (!/[?&](walk|game|applogin|lab|film|plan|troom|album|room|map|find|my|s|brag|fm|talk|v)=/.test(q)) {
     var hs = null; try { hs = JSON.parse(localStorage.getItem('homeStyle') || 'null'); } catch (e) {}
-    var has = !!localStorage.getItem('walkNow'); try { for (var i = 0; !has && i < localStorage.length; i++) has = /^walkMode:/.test(localStorage.key(i) || ''); } catch (e) {}   // 기록이 하나도 없으면 첫 화면은 지도가 아니라 처음 쓰는 사람 화면
+    var has = !!localStorage.getItem('walkNow'); try { for (var i = 0; !has && i < localStorage.length; i++) { var k = localStorage.key(i) || ''; has = /^walkMode:/.test(k) && localStorage.getItem(k) !== '"old"'; } } catch (e) {}   // 기록이 하나도 없으면 첫 화면은 지도가 아니라 처음 쓰는 사람 화면   // 옛날 사진 기록만 있어도 첫 화면은 처음 쓰는 사람 화면
     if (has && (hs == null || hs === 'map')) { d.classList.add('md-boot-home'); app.innerHTML = '<div class="bt-map"></div><div class="bt-sheet" role="status" aria-label="여는 중이에요"><i></i><b></b><span></span></div>'; }
   }
   var n = 0; try { n = +sessionStorage.getItem('mdBootStuck') || 0; } catch (e) {}
-  B.skip = n >= 2;   // 두 번 연달아 멈췄으면 이번엔 큰 저장소를 오래 기다리지 않고 예전처럼(4초) 열어요
+  B.skip = n >= 1;   // 지난번에 큰 저장소를 읽다 멈췄으면 이번엔 오래 기다리지 않고 예전처럼(4초) 열어요
   B.dog = setTimeout(function () {
-    if (B.done || !app.querySelector('.bt-sheet,p.sub')) return;   // 이미 열렸거나 앱이 제 안내를 띄웠으면 그대로
-    try { sessionStorage.setItem('mdBootStuck', String(n + 1)); } catch (e) {}
-    var why = B.st === 'big' ? '휴대폰에 저장된 기록을 읽는 데 오래 걸리고 있어요.' : B.st === 'code' ? '앱 화면 파일을 받는 데 오래 걸리고 있어요. 인터넷이 느릴 수 있어요.' : '앱을 여는 중에 문제가 생긴 것 같아요.';
+    if (B.done || !app.querySelector(':scope>.bt-sheet,:scope>p.sub')) return;   // 이미 열렸거나 앱이 제 안내를 띄웠으면 그대로
+    if (B.st === 'big') try { sessionStorage.setItem('mdBootStuck', '1'); } catch (e) {}   // 큰 저장소에서 멈췄을 때만(느린 인터넷은 세지 않음)
+    var bad = false; try { var L = JSON.parse(localStorage.getItem('errLog') || '[]'), l = L[L.length - 1]; bad = !!(l && l.t >= B.t0 && !/^켜기/.test(l.m)); } catch (e) {}
+    if (bad && B.st === 'code') B.st = 'err';   // 앱 코드에서 오류가 났으면 인터넷 탓이 아님
+    var why = B.st === 'err' ? '앱을 여는 중에 문제가 생긴 것 같아요.' : B.st === 'big' ? '휴대폰에 저장된 기록을 읽는 데 오래 걸리고 있어요.' : B.st === 'code' ? '앱 화면 파일을 받는 데 오래 걸리고 있어요. 인터넷이 느릴 수 있어요.' : '앱을 여는 중에 문제가 생긴 것 같아요.';
     try { if (window.mpdErr) window.mpdErr('켜기 멈춤: ' + B.st + ' · ' + Math.round((Date.now() - B.t0) / 1000) + '초'); } catch (e) {}
     var c = document.createElement('div'); c.className = 'bt-stuck'; c.setAttribute('role', 'alert');
     c.innerHTML = '<b>MPD를 여는 데 오래 걸려요</b><p>' + why + ' 기록은 그대로 있어요.</p><button type="button">다시 열기</button><small>그래도 안 되면 알려 주세요</small>';
@@ -1801,7 +1803,6 @@ html.md-boot-home body{background:#E9EEF1}
 //   휴대폰 작은 저장 칸(localStorage, 약 5백만 자)이 기록 길(track:)로 가득 차서 여행 묶음·합치기·되살림이 소리 없이 저장 안 됐어요.
 //   → 길(track:·trackOrig:)은 큰 저장소(IndexedDB 'mpdBig')에 두고, 켤 때 메모리로 다 읽어 둔 뒤(아래 await) localStorage가 그 키를 그대로 쓰는 것처럼 바꿔 끼워요.
 //   그래서 예전 코드(localStorage.getItem('track:…')·key()·length)·클라우드·백업·시험은 고칠 것 없이 그대로 돌아요. 큰 저장소가 안 되면 예전처럼 localStorage.
-var BIG_RX = /^(track|trackOrig):/, BIG = new Map(); var LS_O = null;
 // 판 -636: 켜는 데 걸린 시간 재기 — 여기까지 = 바깥 스크립트(지도·MQTT)를 받고 이 코드를 읽은 시간, 다음 = 큰 저장소 읽기
 var BOOT = window.__mdBoot || { t0: Date.now() }; BOOT.m0 = Date.now(); BOOT.st = 'big';
 // 예전엔 큰 저장소가 4초 안에 안 열리면 길 없이 열었어요 → 그 사이 새로 적힌 길이 다음에 켤 때 버려지고 화면엔 길이 없었음. 이제 기다리고(12초 넘으면 '오래 걸려요' 안내),
@@ -19255,7 +19256,8 @@ function bootDone() {
   const B = BOOT; if (B.done) return; B.done = Date.now(); clearTimeout(B.dog); B.st = 'done';
   try { sessionStorage.removeItem('mdBootStuck'); } catch {}
   const d = document.documentElement, off = () => { d.classList.remove('md-boot', 'md-boot-home'); document.querySelectorAll('.bt-stuck').forEach(e => e.remove()); };
-  if (app.querySelector('.bt-sheet,p.sub')) { const mo = new MutationObserver(() => { if (!app.querySelector('.bt-sheet,p.sub')) { mo.disconnect(); off(); } }); mo.observe(app, { childList: true }); setTimeout(() => { mo.disconnect(); off(); }, 3000); } else off();
+  const ph = ':scope>.bt-sheet,:scope>p.sub';
+  if (app.querySelector(ph)) { const mo = new MutationObserver(() => { if (!app.querySelector(ph)) { mo.disconnect(); off(); } }); mo.observe(app, { childList: true }); setTimeout(() => { mo.disconnect(); off(); }, 3000); } else off();
   const s = x => (Math.max(0, x) / 1000).toFixed(1), all = performance.now(), html = B.p0 || 0;
   B.ms = { all: Math.round(all), html: Math.round(html), code: B.m0 - B.t0, big: B.m1 - B.m0, run: B.done - B.m1 };
   if (all > 4000 && !LAB_QUIET) { let ch = 0; try { BIG.forEach(v => { ch += String(v || '').length; }); } catch {}
