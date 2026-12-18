@@ -1725,11 +1725,53 @@ html.tv-page .tv-it.on .tv-pn span{background:#fff;color:#FF6B4A;box-shadow:0 0 
 html.tv-page .tv-it.on .tv-c{box-shadow:0 0 0 2px #FF6B4A,0 4px 14px rgba(255,107,74,.16)}
 html.tv-page .tv-it .tv-nx{background:#FFE9E3;color:#D2462A}
 html.tv-page .tv-it.ok .tv-nx{background:none;color:#E0522F;padding:0}
+/* 판 -636 켜는 동안 화면 (사용자 '이 페이지는 왜 나오는 거야?' → '이 화면이 꼭 나와야되?' → 첫 화면 모양으로·시간 재기·멈추면 안내 '네'):
+   예전 하늘·해·산 그림(body 바탕) 대신 첫 화면과 같은 지도 바탕 + 아래 판 모양을 보여, 켜지면 그대로 이어지는 것처럼. 첫 화면이 아닌 주소는 밋밋한 바탕에 글만 */
+html.md-boot body{background:#F5F6F8}
+html.md-boot-home body{background:#E9EEF1}
+.bt-map{position:fixed;inset:0;background:linear-gradient(180deg,rgba(255,255,255,.95),rgba(255,255,255,0) 90px),#E9EEF1}
+.bt-sheet{position:fixed;left:0;right:0;bottom:0;height:min(34vh,300px);background:#F7FAFC;border-radius:26px 26px 0 0;box-shadow:0 -8px 28px rgba(20,37,59,.16);padding:8px 20px calc(24px + env(safe-area-inset-bottom,0px));box-sizing:border-box;display:flex;flex-direction:column;gap:14px}
+.bt-sheet i{display:block;width:40px;height:5px;border-radius:3px;background:#D3DBE1;margin:0 auto 4px}
+.bt-sheet b,.bt-sheet span{display:block;background:linear-gradient(90deg,#E6ECF0 0,#F1F4F7 50%,#E6ECF0 100%);background-size:200% 100%;animation:btShine 1.4s linear infinite}
+.bt-sheet b{width:36%;height:22px;border-radius:8px;margin-top:6px}
+.bt-sheet span{width:132px;height:160px;border-radius:18px}
+@keyframes btShine{from{background-position:100% 0}to{background-position:-100% 0}}
+@media (prefers-reduced-motion:reduce){.bt-sheet b,.bt-sheet span{animation:none}}
+.bt-stuck{position:fixed;left:16px;right:16px;bottom:calc(24px + env(safe-area-inset-bottom,0px));z-index:6000;background:#fff;border-radius:18px;box-shadow:0 10px 36px rgba(20,37,59,.22);padding:18px 18px 14px;font:400 15px/1.5 Pretendard,sans-serif;color:#14253B}
+.bt-stuck b{display:block;font-size:17px;margin-bottom:4px}
+.bt-stuck p{margin:0 0 12px;color:#4E5968}
+.bt-stuck button{width:100%;border:0;border-radius:12px;background:#1D9EC0;color:#fff;font:700 16px Pretendard,sans-serif;padding:13px}
+.bt-stuck small{display:block;text-align:center;margin-top:8px;color:#8B95A1;font-size:12px}
 </style>
 </head>
 <body>
 <div id="app" class="wrap"><p class="sub">불러오는 중…</p></div>
-<script>/* 판 -540: 받은 링크는 화면 파일(1MB)을 받는 몇 초 동안 무엇을 여는지 알게 */ try { if (/[?&]v=gv/.test(location.search)) document.querySelector('#app p').textContent = /[?&]pb=1/.test(location.search) ? '보내 준 포토북을 여는 중이에요…' : '보내 준 여행을 여는 중이에요…'; } catch (e) {}</script>
+<script>/* 판 -540: 받은 링크는 화면 파일(1MB)을 받는 몇 초 동안 무엇을 여는지 알게
+   판 -636: 켜는 동안 첫 화면 모양 · 켜는 데 걸린 시간 재기(__mdBoot) · 12초 넘게 멈추면 '오래 걸려요' 안내와 다시 열기 */
+(function () { try {
+  var B = window.__mdBoot = { t0: Date.now(), p0: performance.now(), st: 'code' }, d = document.documentElement, app = document.getElementById('app'), q = location.search;
+  d.classList.add('md-boot');
+  if (/[?&]v=gv/.test(q)) app.querySelector('p').textContent = /[?&]pb=1/.test(q) ? '보내 준 포토북을 여는 중이에요…' : '보내 준 여행을 여는 중이에요…';
+  else if (!/[?&](walk|game|applogin|lab|film|plan|troom|album|room|map|find|my|s|brag|fm|talk|v)=/.test(q)) {
+    var hs = null; try { hs = JSON.parse(localStorage.getItem('homeStyle') || 'null'); } catch (e) {}
+    var has = !!localStorage.getItem('walkNow'); try { for (var i = 0; !has && i < localStorage.length; i++) { var k = localStorage.key(i) || ''; has = /^walkMode:/.test(k) && localStorage.getItem(k) !== '"old"'; } } catch (e) {}   // 기록이 하나도 없으면 첫 화면은 지도가 아니라 처음 쓰는 사람 화면   // 옛날 사진 기록만 있어도 첫 화면은 처음 쓰는 사람 화면
+    if (has && (hs == null || hs === 'map')) { d.classList.add('md-boot-home'); app.innerHTML = '<div class="bt-map"></div><div class="bt-sheet" role="status" aria-label="여는 중이에요"><i></i><b></b><span></span></div>'; }
+  }
+  var n = 0; try { n = +sessionStorage.getItem('mdBootStuck') || 0; } catch (e) {}
+  B.skip = n >= 1;   // 지난번에 큰 저장소를 읽다 멈췄으면 이번엔 오래 기다리지 않고 예전처럼(4초) 열어요
+  B.dog = setTimeout(function () {
+    if (B.done || !app.querySelector(':scope>.bt-sheet,:scope>p.sub')) return;   // 이미 열렸거나 앱이 제 안내를 띄웠으면 그대로
+    if (B.st === 'big') try { sessionStorage.setItem('mdBootStuck', '1'); } catch (e) {}   // 큰 저장소에서 멈췄을 때만(느린 인터넷은 세지 않음)
+    var bad = false; try { var L = JSON.parse(localStorage.getItem('errLog') || '[]'), l = L[L.length - 1]; bad = !!(l && l.t >= B.t0 && !/^켜기/.test(l.m)); } catch (e) {}
+    if (bad && B.st === 'code') B.st = 'err';   // 앱 코드에서 오류가 났으면 인터넷 탓이 아님
+    var why = B.st === 'err' ? '앱을 여는 중에 문제가 생긴 것 같아요.' : B.st === 'big' ? '휴대폰에 저장된 기록을 읽는 데 오래 걸리고 있어요.' : B.st === 'code' ? '앱 화면 파일을 받는 데 오래 걸리고 있어요. 인터넷이 느릴 수 있어요.' : '앱을 여는 중에 문제가 생긴 것 같아요.';
+    try { if (window.mpdErr) window.mpdErr('켜기 멈춤: ' + B.st + ' · ' + Math.round((Date.now() - B.t0) / 1000) + '초'); } catch (e) {}
+    var c = document.createElement('div'); c.className = 'bt-stuck'; c.setAttribute('role', 'alert');
+    c.innerHTML = '<b>MPD를 여는 데 오래 걸려요</b><p>' + why + ' 기록은 그대로 있어요.</p><button type="button">다시 열기</button><small>그래도 안 되면 알려 주세요</small>';
+    c.querySelector('button').onclick = function () { location.reload(); };
+    document.body.appendChild(c);
+  }, 12000);
+} catch (e) {} })();</script>
 <script>
 // 🐞 오류 기록(판 -293, 2026-11-21): 화면에서 오류가 나면 이 휴대폰에 적어 둬요(최근 50개). 주소의 # 뒤(열쇠)와 ? 뒤 값은 적지 않아요
 (function () {
@@ -1755,17 +1797,22 @@ html.tv-page .tv-it.ok .tv-nx{background:none;color:#E0522F;padding:0}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/mqtt@5/dist/mqtt.min.js" crossorigin="anonymous"></script>
 <!-- 판 -540: 바깥 스크립트도 crossorigin — 카톡 안에서 받은 포토북 오류가 'Script error.'(까닭 없음)로만 70번 남아서, 어느 줄인지 보이게 -->
-<script src="https://t1.kakaocdn.net/kakao_js_sdk/2.7.2/kakao.min.js" crossorigin="anonymous"></script>
+<script src="https://t1.kakaocdn.net/kakao_js_sdk/2.7.2/kakao.min.js" crossorigin="anonymous" async></script>   <!-- 판 -636: 카톡 공유는 켤 때 안 쓰니 기다리지 않음(kakaoOK가 window.Kakao를 봄) -->
 <script type="module">
 // ===== 판 -461 (사용자 '합쳤는데 결과는 그대로네. 제대로 좀 해봐' — 오류 기록: '저장 칸 가득: albums 저장 못 함 · 전체 5243k · track 4144k'):
 //   휴대폰 작은 저장 칸(localStorage, 약 5백만 자)이 기록 길(track:)로 가득 차서 여행 묶음·합치기·되살림이 소리 없이 저장 안 됐어요.
 //   → 길(track:·trackOrig:)은 큰 저장소(IndexedDB 'mpdBig')에 두고, 켤 때 메모리로 다 읽어 둔 뒤(아래 await) localStorage가 그 키를 그대로 쓰는 것처럼 바꿔 끼워요.
 //   그래서 예전 코드(localStorage.getItem('track:…')·key()·length)·클라우드·백업·시험은 고칠 것 없이 그대로 돌아요. 큰 저장소가 안 되면 예전처럼 localStorage.
+// 판 -636: 켜는 데 걸린 시간 재기 — 여기까지 = 바깥 스크립트(지도·MQTT)를 받고 이 코드를 읽은 시간, 다음 = 큰 저장소 읽기
+var BOOT = window.__mdBoot || { t0: Date.now() }; BOOT.m0 = Date.now(); BOOT.st = 'big';
+// 예전엔 큰 저장소가 4초 안에 안 열리면 길 없이 열었어요 → 그 사이 새로 적힌 길이 다음에 켤 때 버려지고 화면엔 길이 없었음. 이제 기다리고(12초 넘으면 '오래 걸려요' 안내),
+//   두 번 연달아 멈춘 뒤 다시 열 때만(BOOT.skip) 예전처럼 4초만 기다려요
+const BIG_WAIT = !window.__mdBoot || BOOT.skip;
 var BIG_RX = /^(track|trackOrig):/, BIG = new Map(); var LS_O = null;
 await (async () => {
   if (typeof indexedDB === 'undefined' || typeof Storage === 'undefined') return;
-  let db; try { db = await new Promise((res, rej) => { const r = indexedDB.open('mpdBig', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); setTimeout(() => rej(new Error('idb timeout')), 4000); }); } catch { return; }
-  try { await new Promise((res, rej) => { const st = db.transaction('kv').objectStore('kv'), qk = st.getAllKeys(), qv = st.getAll(); qv.onsuccess = () => { qk.result.forEach((k, i) => BIG.set(k, qv.result[i])); res(); }; qv.onerror = rej; }); } catch { BIG.clear(); return; }
+  let db; try { db = await new Promise((res, rej) => { const r = indexedDB.open('mpdBig', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); if (BIG_WAIT) setTimeout(() => rej(new Error('idb timeout')), 4000); }); } catch { return; }
+  try { await new Promise((res, rej) => { const st = db.transaction('kv').objectStore('kv'), qk = st.getAllKeys(), qv = st.getAll(); qv.onsuccess = () => { qk.result.forEach((k, i) => BIG.set(k, qv.result[i])); res(); }; qv.onerror = rej; if (BIG_WAIT) setTimeout(() => rej(new Error('idb read timeout')), 6000); }); } catch { BIG.clear(); return; }
   const P = Storage.prototype, o = { get: P.getItem, set: P.setItem, del: P.removeItem, key: P.key, len: Object.getOwnPropertyDescriptor(P, 'length').get };
   LS_O = { get: k => o.get.call(localStorage, k), key: i => o.key.call(localStorage, i), len: () => o.len.call(localStorage) };
   // 예전 localStorage에 남은 길 → 큰 저장소로 옮김(다 써진 다음에만 작은 칸에서 지움)
@@ -1782,6 +1829,7 @@ await (async () => {
   Object.defineProperty(P, 'length', { configurable: true, get() { return this === localStorage ? o.len.call(this) + ex().length : o.len.call(this); } });
   try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch {}
 })();
+BOOT.m1 = Date.now(); BOOT.st = 'run'; BOOT.big = BIG.size;
 // ===== 오늘 시험용: 공개 실시간 서버(HiveMQ 공개 브로커) 사용 =====
 // 누구나 쓰는 공개 서버라 보안이 약해요. 정식 출시 때는 Firebase 버전으로 바꾸세요.
 const BROKER = 'wss://broker.hivemq.com:8884/mqtt';
@@ -5133,9 +5181,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.12.18-635-lens';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.12.18-636-boot';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "요약 지도의 돋보기에 큰 도시 이름이 나와 어디인지 알 수 있어요. 비행기로 지나가기만 한 곳은 다녀온 곳으로 안 세요 · 요약 지도의 한반도를 북한까지 그려요 · 요약 화면 아래는 사진 보기와 경로 보기 두 단추만 나란히 있어요. 영상은 ⋯ 만들기의 이동 영상에서 만들어요 · 사진이 있는 걷기와 등산 기록도 요약 한 장으로 열려요 · 인화 사진을 휴대폰으로 다시 찍은 옛날 사진을 그때로 넣을 수 있어요. 기록하기에서 옛날 사진 넣기를 누르거나, 여행 맨 위 옛날 사진 같아요 줄에서 옮겨요 · 연도나 몇 년대쯤이나 그때 나이로 넣고, 다시 찍은 날의 날짜와 날씨는 쓰지 않아요 · 언제인지 모르는 사진은 따로 모아 두었다가 나중에 넣어요 · 여행 사진 화면에서 이동 중에 찍은 사진도 옆으로 밀지 않고 세 장씩 줄로 모두 보여요 · 여행 사진이 얼굴이 잘리지 않고 통째로 보여요. 이름 남기기는 사진 밑으로 옮겼어요 · 여행 요약 지도에 우리나라는 도 경계와 도 이름이, 동그라미 안에는 구와 시군 경계가 보여요. 동그라미 안 이름은 다녀온 곳만 나와요 · 해외여행도 일본과 유럽 등 스물여섯 나라는 지방과 주 경계가 보여요 · 여행 사진 화면에서 이동 중에 찍은 사진이 12장까지만 보이던 것을 고쳐 모두 보여요 · 기록 찾기와 받은 사진 넣을 여행 고르기와 맛집 사진처럼 앞의 몇 개만 보이던 목록도 모두 보여요 · 여행 요약에 영수증이나 메뉴판이나 글자 종이 사진이 붙지 않아요 · 하루짜리 여행과 데이트와 일상 기록도 여행 요약 한 장으로 열려요 · 대표로 고른 사진을 지웠을 때 엉뚱한 사진이 대표로 남던 것을 고쳤어요 · 첫 화면 맨 아래에 새 판을 못 받았다는 글이 잘못 남아 있던 것을 고쳤어요 · 방 안 물건 사진이 여행 대표로 남아 있던 것을 여행 사진으로 바꿨어요. 3일 동안 여행을 열면 되돌릴 수 있어요 · 첫 화면과 내 MPD 카드와 하루 기록의 대표 사진도 물건 사진 대신 풍경과 사람 사진으로 다시 골라요 · 대표 사진이 호텔 방처럼 여행과 안 어울리면 표지에서 바로 바꿀 수 있어요 · 별표한 사진이 한 도시에 몰려 있어도 다른 도시 사진이 같이 나와요 · 기록과 여행과 사진과 계획 칸을 꾹 누르면 고치거나 지울 수 있어요. 여행의 하루만 지울 수도 있고 지운 날은 30일 안에 되돌릴 수 있어요 · 여행 요약의 대표 사진을 더 잘 골라요. 방 안이나 물건 사진 대신 사람과 풍경이 나와요 · 여행 요약에 붙는 사진이 한곳에 몰리지 않고 다닌 도시마다 나와요 · 사진 이름은 얼굴을 가리지 않게 사진 밑에 보여요 · 여행을 열면 사진과 다닌 길이 한 장에 보여요. 어느 나라에 어떻게 갔는지와 그곳에서 다닌 길 위에 사진이 붙어요 · 요약에 붙는 사진은 오른쪽 위 점 세 개에서 골라 바꿀 수 있어요 · 경로 보기 위쪽에 나라와 도시 이름이 보여요. 큰 역 이름은 한글로 보이고 못 읽는 한자 이름은 숨겼어요 · 경로 보기 뒤로 단추가 사진을 가리던 것을 고쳤어요 · 여행 요약에서 표지와 같은 장면이 날 카드에 또 나오지 않게 했어요 · 여행을 열면 한 장짜리 요약이 먼저 보여요. 하루짜리와 며칠짜리와 긴 여행에 맞게 좋은 사진을 골라요 · 사진 보기와 경로 보기는 큰 단추로 들어가고 뒤로 가면 요약으로 와요 · 날 카드를 누르면 그날 사진으로 바로 가요 · 포토북 단추를 여행 요약에 꺼내 놓았어요 · 안내 줄은 요약 맨 아래에 작게 보여요 · 비행 장면은 지금 사진과 비행기만 보이고 비행기가 사진을 안 가려요 · 경로 보기를 열 때 새 지도가 작게 남던 것을 고쳤어요 · 경로 보기 지도를 새로 그렸어요. 도시 여행은 밝은 그림 지도, 자전거와 걷기 여행은 위성 지도 · 겹친 사진은 옆으로 벌리고 찍은 자리와 선으로 이어요 · 앞으로 갈 길은 점선이에요 · 여행 결과 위성 지도에서 고속도로와 고가도로 선을 빼서 주황 선은 다닌 길만 보이고 가까이 봐도 영어 주소와 편의점 글자가 안 덮어요 · 동영상만 있는 곳도 지도 동그라미에 첫 장면이 보여요 · 앱을 다시 켰을 때 예전 판으로 돌아가던 것을 고쳤어요 · 사진첩에서 지워서 MPD에서도 뺀 사진·동영상을 맨 위 줄 '보기'로 그림으로 볼 수 있어요 · 다시 넣을 것만 골라 되살리거나 모두 되살릴 수 있어요";
+const UI_NOTES = "앱을 켤 때 하늘과 산 그림 대신 첫 화면 모양이 보여요. 켜는 데 오래 걸리면 다시 열기 안내가 나와요 · 요약 지도의 돋보기에 큰 도시 이름이 나와 어디인지 알 수 있어요. 비행기로 지나가기만 한 곳은 다녀온 곳으로 안 세요 · 요약 지도의 한반도를 북한까지 그려요 · 요약 화면 아래는 사진 보기와 경로 보기 두 단추만 나란히 있어요. 영상은 ⋯ 만들기의 이동 영상에서 만들어요 · 사진이 있는 걷기와 등산 기록도 요약 한 장으로 열려요 · 인화 사진을 휴대폰으로 다시 찍은 옛날 사진을 그때로 넣을 수 있어요. 기록하기에서 옛날 사진 넣기를 누르거나, 여행 맨 위 옛날 사진 같아요 줄에서 옮겨요 · 연도나 몇 년대쯤이나 그때 나이로 넣고, 다시 찍은 날의 날짜와 날씨는 쓰지 않아요 · 언제인지 모르는 사진은 따로 모아 두었다가 나중에 넣어요 · 여행 사진 화면에서 이동 중에 찍은 사진도 옆으로 밀지 않고 세 장씩 줄로 모두 보여요 · 여행 사진이 얼굴이 잘리지 않고 통째로 보여요. 이름 남기기는 사진 밑으로 옮겼어요 · 여행 요약 지도에 우리나라는 도 경계와 도 이름이, 동그라미 안에는 구와 시군 경계가 보여요. 동그라미 안 이름은 다녀온 곳만 나와요 · 해외여행도 일본과 유럽 등 스물여섯 나라는 지방과 주 경계가 보여요 · 여행 사진 화면에서 이동 중에 찍은 사진이 12장까지만 보이던 것을 고쳐 모두 보여요 · 기록 찾기와 받은 사진 넣을 여행 고르기와 맛집 사진처럼 앞의 몇 개만 보이던 목록도 모두 보여요 · 여행 요약에 영수증이나 메뉴판이나 글자 종이 사진이 붙지 않아요 · 하루짜리 여행과 데이트와 일상 기록도 여행 요약 한 장으로 열려요 · 대표로 고른 사진을 지웠을 때 엉뚱한 사진이 대표로 남던 것을 고쳤어요 · 첫 화면 맨 아래에 새 판을 못 받았다는 글이 잘못 남아 있던 것을 고쳤어요 · 방 안 물건 사진이 여행 대표로 남아 있던 것을 여행 사진으로 바꿨어요. 3일 동안 여행을 열면 되돌릴 수 있어요 · 첫 화면과 내 MPD 카드와 하루 기록의 대표 사진도 물건 사진 대신 풍경과 사람 사진으로 다시 골라요 · 대표 사진이 호텔 방처럼 여행과 안 어울리면 표지에서 바로 바꿀 수 있어요 · 별표한 사진이 한 도시에 몰려 있어도 다른 도시 사진이 같이 나와요 · 기록과 여행과 사진과 계획 칸을 꾹 누르면 고치거나 지울 수 있어요. 여행의 하루만 지울 수도 있고 지운 날은 30일 안에 되돌릴 수 있어요 · 여행 요약의 대표 사진을 더 잘 골라요. 방 안이나 물건 사진 대신 사람과 풍경이 나와요 · 여행 요약에 붙는 사진이 한곳에 몰리지 않고 다닌 도시마다 나와요 · 사진 이름은 얼굴을 가리지 않게 사진 밑에 보여요 · 여행을 열면 사진과 다닌 길이 한 장에 보여요. 어느 나라에 어떻게 갔는지와 그곳에서 다닌 길 위에 사진이 붙어요 · 요약에 붙는 사진은 오른쪽 위 점 세 개에서 골라 바꿀 수 있어요 · 경로 보기 위쪽에 나라와 도시 이름이 보여요. 큰 역 이름은 한글로 보이고 못 읽는 한자 이름은 숨겼어요 · 경로 보기 뒤로 단추가 사진을 가리던 것을 고쳤어요 · 여행 요약에서 표지와 같은 장면이 날 카드에 또 나오지 않게 했어요 · 여행을 열면 한 장짜리 요약이 먼저 보여요. 하루짜리와 며칠짜리와 긴 여행에 맞게 좋은 사진을 골라요 · 사진 보기와 경로 보기는 큰 단추로 들어가고 뒤로 가면 요약으로 와요 · 날 카드를 누르면 그날 사진으로 바로 가요 · 포토북 단추를 여행 요약에 꺼내 놓았어요 · 안내 줄은 요약 맨 아래에 작게 보여요 · 비행 장면은 지금 사진과 비행기만 보이고 비행기가 사진을 안 가려요 · 경로 보기를 열 때 새 지도가 작게 남던 것을 고쳤어요 · 경로 보기 지도를 새로 그렸어요. 도시 여행은 밝은 그림 지도, 자전거와 걷기 여행은 위성 지도 · 겹친 사진은 옆으로 벌리고 찍은 자리와 선으로 이어요 · 앞으로 갈 길은 점선이에요 · 여행 결과 위성 지도에서 고속도로와 고가도로 선을 빼서 주황 선은 다닌 길만 보이고 가까이 봐도 영어 주소와 편의점 글자가 안 덮어요 · 동영상만 있는 곳도 지도 동그라미에 첫 장면이 보여요 · 앱을 다시 켰을 때 예전 판으로 돌아가던 것을 고쳤어요 · 사진첩에서 지워서 MPD에서도 뺀 사진·동영상을 맨 위 줄 '보기'로 그림으로 볼 수 있어요 · 다시 넣을 것만 골라 되살리거나 모두 되살릴 수 있어요";
 // 판 -531: 쓰는 사람에게 띄울 큰 변화 한 줄(새 기능·화면이 크게 바뀜일 때만). 비우면 새 판 창을 안 띄움 — 작은 고침·개발 이야기는 여기 쓰지 말 것
 const UI_BIG = '옛날 인화 사진을 찍어 그때로 넣을 수 있어요';
 window.MPD_VER = UI_VER;
@@ -19203,6 +19251,19 @@ function viewPlanOne(id) {
     koMapLayer(planVN(p) ? 'vn' : pl.some(x => koInHanzi(x.lat, x.lng)) ? true : planJP(p) ? 'jp' : false).then(ly => { if (ly && map) { ly.addTo(map); if (base) map.removeLayer(base); } }).catch(() => {});
   }
 }
+// 판 -636: 켜기 끝 — 켜는 동안 화면을 거두고(앱이 #app을 처음 그린 뒤, 첫 화면 바탕 깜빡임 없게), 4초 넘게 걸렸으면 어디서 오래 걸렸는지 오류 기록에 남겨요
+function bootDone() {
+  const B = BOOT; if (B.done) return; B.done = Date.now(); clearTimeout(B.dog); B.st = 'done';
+  try { sessionStorage.removeItem('mdBootStuck'); } catch {}
+  const d = document.documentElement, off = () => { d.classList.remove('md-boot', 'md-boot-home'); document.querySelectorAll('.bt-stuck').forEach(e => e.remove()); };
+  const ph = ':scope>.bt-sheet,:scope>p.sub';
+  if (app.querySelector(ph)) { const mo = new MutationObserver(() => { if (!app.querySelector(ph)) { mo.disconnect(); off(); } }); mo.observe(app, { childList: true }); setTimeout(() => { mo.disconnect(); off(); }, 3000); } else off();
+  const s = x => (Math.max(0, x) / 1000).toFixed(1), all = performance.now(), html = B.p0 || 0;
+  B.ms = { all: Math.round(all), html: Math.round(html), code: B.m0 - B.t0, big: B.m1 - B.m0, run: B.done - B.m1 };
+  if (all > 4000 && !LAB_QUIET) { let ch = 0; try { BIG.forEach(v => { ch += String(v || '').length; }); } catch {}
+    try { mpdErr(`켜기 느림 ${s(all)}초: 화면 파일 ${s(html)} · 바깥 스크립트·코드 ${s(B.m0 - B.t0)} · 길 읽기 ${s(B.m1 - B.m0)}(${B.big || 0}개 ${Math.round(ch / 1e4)}만 자) · 준비 ${s(B.done - B.m1)}`); } catch {} }
+}
+bootDone();
 route();
 if (!LAB_QUIET) cloudWatch();
 if (!LAB_QUIET) setTimeout(() => { if (!cloudDiag.sent) cloudDiag({ ok: -1, auth: cloudUser ? 1 : 0, on: ls.get('cloudOn', false) ? 1 : 0, nm: ls.get('cloudName', '') ? 1 : 0, rt: ls.get('cloudRt', null) ? 1 : 0 }); }, 25000);   // 판 -332: 맞추기를 안 한 기기도(로그인이 풀렸나) 개발 쪽에서 보이게

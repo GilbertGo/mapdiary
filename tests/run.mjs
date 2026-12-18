@@ -7755,6 +7755,47 @@ await test('여행 ⋯ 하루만 지우기 · 지운 마지막 날을 다시 넣
     const P = await __T.phEdge(['walk_h0', 'walk_h1']); return { d: d.length, c: P ? P.cand.length : 0 }; });
   ok(r.d === 3 && r.c === 0, '⋯에서도 하루만 지우고, 일부러 지운 날은 다시 안 권해요: ' + JSON.stringify(r));
 });
+await test('켜는 동안 화면은 첫 화면 모양 · 켜면 거둠 (판 -636)', async page => {
+  await seed(page); await page.evaluate(() => { localStorage.setItem('homeStyle', JSON.stringify('map')); localStorage.setItem('homeMapNew', 'true'); });
+  // 바깥 스크립트(MQTT)를 1.5초 늦게 줘서 켜는 동안 화면을 붙잡아 봄
+  await page.route(/mqtt.*\.js/, async r => { await sleep(1500); r.fulfill({ body: MQTT_STUB, contentType: 'text/javascript' }); });
+  const go = page.goto(BASE); await sleep(700);
+  const a = await page.evaluate(() => ({ cls: document.documentElement.className, sheet: !!document.querySelector('#app .bt-sheet'), bg: getComputedStyle(document.body).backgroundImage }));
+  ok(/md-boot-home/.test(a.cls) && a.sheet && a.bg === 'none', '켜는 동안 지도 바탕 + 아래 판, 하늘·산 그림 없음: ' + JSON.stringify(a));
+  await go; await sleep(800);
+  const b = await page.evaluate(() => ({ cls: document.documentElement.className, sheet: !!document.querySelector('.bt-sheet,.bt-stuck'), done: !!(window.__mdBoot && window.__mdBoot.done), home: !!document.querySelector('.mh-sheet') }));
+  ok(!/md-boot/.test(b.cls) && !b.sheet && b.done && b.home, '켜지면 거두고 첫 화면: ' + JSON.stringify(b));
+  // 첫 화면이 아닌 주소는 글만(지도 모양 아님)
+  const go2 = page.goto(BASE + '?my=1'); await sleep(700);
+  const c = await page.evaluate(() => ({ cls: document.documentElement.className, sheet: !!document.querySelector('.bt-sheet'), txt: document.querySelector('#app').textContent }));
+  ok(/md-boot/.test(c.cls) && !/md-boot-home/.test(c.cls) && !c.sheet && /불러오는 중/.test(c.txt), '다른 주소는 글만: ' + JSON.stringify(c));
+  await go2;
+  // 기록이 하나도 없는 처음 쓰는 사람은 첫 화면이 지도가 아니라서 지도 모양을 안 보임
+  await page.evaluate(() => { for (const k of Object.keys(localStorage)) if (/^walkMode:/.test(k)) localStorage.removeItem(k); });
+  const go3 = page.goto(BASE); await sleep(700);
+  const e = await page.evaluate(() => ({ cls: document.documentElement.className, sheet: !!document.querySelector('.bt-sheet') }));
+  ok(!/md-boot-home/.test(e.cls) && !e.sheet, '처음 쓰는 사람은 지도 모양 아님: ' + JSON.stringify(e));
+  await go3; noErr(page, '켜는 동안 화면');
+});
+await test('켜다 멈추면 12초 뒤 오래 걸려요 안내 · 다시 열기 (판 -636)', async page => {
+  await page.route(/mqtt.*\.js/, () => {});   // 바깥 스크립트가 끝내 안 옴 → 앱 코드가 시작을 못 함
+  page.goto(BASE).catch(() => {}); await sleep(13000);
+  const a = await page.evaluate(() => ({ t: (document.querySelector('.bt-stuck') || {}).textContent || '', btn: !!document.querySelector('.bt-stuck button'), log: localStorage.getItem('errLog') || '' }));
+  ok(/오래 걸려요/.test(a.t) && /인터넷/.test(a.t) && /기록은 그대로/.test(a.t) && a.btn, '안내·까닭·다시 열기: ' + a.t);
+  ok(/켜기 멈춤: code/.test(a.log), '오류 기록에 어디서 멈췄는지: ' + a.log.slice(0, 200));
+});
+await test('큰 저장소가 늦게 열려도 길을 버리지 않고 기다림 · 느린 켜기는 오류 기록에 (판 -636)', async page => {
+  const id = await seed(page); await page.goto(BASE + '?my=1'); await sleep(500);
+  ok(await page.evaluate(i => !!localStorage.getItem('track:' + i), id), '처음엔 길이 있음');
+  await page.addInitScript(() => { const o = indexedDB.open.bind(indexedDB); indexedDB.open = function (n, v) { const r = o(n, v); if (n !== 'mpdBig') return r;
+    const w = {}; ['onsuccess', 'onerror', 'onupgradeneeded'].forEach(k => Object.defineProperty(r, k, { set(f) { w[k] = f; }, get() { return w[k]; }, configurable: true }));
+    r.addEventListener('success', e => setTimeout(() => w.onsuccess && w.onsuccess(e), 5000)); r.addEventListener('error', e => w.onerror && w.onerror(e)); r.addEventListener('upgradeneeded', e => w.onupgradeneeded && w.onupgradeneeded(e)); return r; }; });
+  await page.goto(BASE + '?my=1'); await sleep(500);
+  const a = await page.evaluate(i => ({ tr: !!localStorage.getItem('track:' + i), big: window.__mdBoot && window.__mdBoot.big, log: localStorage.getItem('errLog') || '' }), id);
+  ok(a.tr && a.big >= 1, '5초 늦게 열려도 길이 보여요(예전엔 4초 뒤 길 없이 열었음): ' + JSON.stringify({ tr: a.tr, big: a.big }));
+  ok(/켜기 느림 [\d.]+초: .*길 읽기 [5-9]\./.test(a.log), '어디서 오래 걸렸는지 오류 기록에: ' + a.log.slice(0, 300));
+  noErr(page, '늦은 큰 저장소');
+});
 await browser.close();
 server.close();
 console.log(`\n결과: 통과 ${pass} · 실패 ${fail}` + (fails.length ? '\n실패: ' + fails.join(', ') : ''));
