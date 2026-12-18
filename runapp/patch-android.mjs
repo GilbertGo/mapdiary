@@ -616,7 +616,7 @@ public class MainActivity extends BridgeActivity {
         try {
             SharedPreferences sp = getSharedPreferences("CapWebViewSettings", MODE_PRIVATE);
             String p = sp.getString("serverBasePath", "");
-            if (p != null && !p.isEmpty() && !new File(p, "index.html").isFile()) sp.edit().putString("serverBasePath", "").commit();
+            if (p != null && !p.isEmpty() && !(new File(p, "index.html").isFile() && new File(p, "native.js").isFile())) sp.edit().putString("serverBasePath", "").commit();
         } catch (Exception e) { }
     }
     @Override
@@ -633,6 +633,8 @@ public class MainActivity extends BridgeActivity {
                     super.onReceivedError(view, req, err);
                     try {
                         if (webFixed || req == null || !req.isForMainFrame() || req.getUrl() == null || !"localhost".equals(req.getUrl().getHost())) return;
+                        String cur = getBridge().getServerBasePath();   // 점검자: 지금 연 폴더에 index.html이 정말 없을 때만(다른 오류로 좋은 새 판을 지우지 않게)
+                        if (cur == null || cur.isEmpty() || new File(cur, "index.html").isFile()) return;
                         webFixed = true;
                         getSharedPreferences("CapWebViewSettings", MODE_PRIVATE).edit().putString("serverBasePath", "").commit();
                         getBridge().setServerAssetPath("public");
