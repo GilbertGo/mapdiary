@@ -20487,12 +20487,14 @@ async function mixDests(aid, P) {
   if (!P.length) return []; const T = P.map(x => x.ts), a0 = Math.min(...T), a1 = Math.max(...T), t0 = a0 - 7 * 864e5, t1 = a1 + 7 * 864e5, out = [];
   for (const x of pastTrips()) { if (x.t === aid) continue;
     if (!x.album) { const w = ls.get('walkAlbum:' + x.t, null); if (w && albumGet(w)) continue; }   // 여행에 든 하루는 그 여행으로
+    if ((x.album ? (albumGet(x.t) || {}).days || [] : [x.t]).includes(ls.get('walkNow', null))) continue;   // 점검자 7: 기록 중인 곳은 빼요
     const s0 = x.info.startAt, e0 = x.info.meetAt; if (!(s0 > 0) || e0 < t0 || s0 > t1) continue;
     out.push({ t: x.t, album: !!x.album, name: x.info.name || '기록', s: s0, e: e0, ov: Math.max(0, Math.min(e0, a1) - Math.max(s0, a0)), gap: Math.max(0, s0 - a1, a0 - e0) }); }
   return out.sort((p, q) => q.ov - p.ov || p.gap - q.gap).slice(0, 8);
 }
 async function mixSheet(aid, g) {   // g: { kind, ids } 앱이 고른 사진(없으면 직접 고르기)
   const A = albumGet(aid); if (!A) return;
+  if ((A.days || []).includes(ls.get('walkNow', null))) return toast('기록 중이에요. 기록을 끝낸 뒤에 옮겨 주세요');   // 점검자 7
   toast('사진을 모으는 중이에요…');
   const P = (await mixPhotos(aid)).sort((a, b) => a.ts - b.ts); if (P.length < 2) return toast('옮길 사진이 없어요');
   const kind = g ? g.kind : 'pick', sel = new Set(g ? g.ids : []), pre = P.filter(x => sel.has(x.id)), rest = P.filter(x => !sel.has(x.id));
@@ -20641,13 +20643,13 @@ async function mixDoTo(aid, ids, dst, prog = () => {}) {
     return [[+(+q.lat).toFixed(6), +(+q.lng).toFixed(6), Math.round(t0)], [+(+q.lat).toFixed(6), +(+q.lng).toFixed(6), Math.round(Math.max(t1, t0 + 60000))]]; };
   const made = id => { const tr = ls.get('track:' + id, []) || []; return /거꾸로 만든 기록/.test(ls.get('walkNote:' + id, '') || '') || (tr.length > 0 && tr.every(p => p[3] == null)); };
   const dDays = D0 ? (D0.days || []).filter(id => trackLoad(id).length) : [dst];
-  const DK = dDays.map(id => { const tz = recTz(id), K = new Set(); for (const q of trackLoad(id)) K.add(ptDay(q[2], tz)); return [id, K]; });
+  const DK = dDays.map(id => { const tz = recTz(id), K = new Set(); for (const q of trackLoad(id)) K.add(ptDay(q[2], tz)); return [id, K, tz]; });   // 점검자 3: 날짜는 받는 기록의 시간대로
   const whole = [], into = new Map(), fresh = new Map(), stay = new Map();   // into: 있던 기록 → 넣을 사진 · fresh: 날짜 → 새 기록
   for (const d of touched) {
     const L = all.get(d), mv = L.filter(p => S.has(String(p.id))), st = L.filter(p => !S.has(String(p.id)));
     if (!st.length) { whole.push(d); continue; }
     stay.set(d, st); const tz = recTz(d);
-    for (const p of mv) { const k = ptDay(+p.ts, tz), f = D0 ? DK.find(([, K]) => K.has(k)) : [dst];
+    for (const p of mv) { const k = ptDay(+p.ts, tz), f = DK.find(([, K, z]) => K.has(ptDay(+p.ts, z)));   // 점검자 2: 하루 기록도 같은 날만, 다른 날은 새 기록(둘을 한 여행으로)
       if (f) { if (!into.has(f[0])) into.set(f[0], []); into.get(f[0]).push(p); }
       else { if (!fresh.has(k)) fresh.set(k, { nid: 'walk_' + rid(8), tz, src: d, mv: [] }); fresh.get(k).mv.push(p); } }
   }
@@ -20662,7 +20664,7 @@ async function mixDoTo(aid, ids, dst, prog = () => {}) {
   const W = !D0 && (whole.length || fresh.size) ? 'album_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) : null;   // 하루 기록에 날을 더하면 둘을 한 여행으로
   const TOK = 'mixto_' + Date.now().toString(36);
   const snap = {}, keep = (k, id) => { if (!((k + id) in snap)) snap[k + id] = localStorage.getItem(k + id); };
-  [...days, ...dDays].forEach(id => { keep('trackName:', id); keep('walkAlbum:', id); }); [...redraw.keys()].forEach(id => { keep('track:', id); keep('walkNote:', id); });
+  [...days, ...(D0 ? D0.days || [] : [dst])].forEach(id => { keep('trackName:', id); keep('walkAlbum:', id); }); [...redraw.keys()].forEach(id => { keep('track:', id); keep('walkNote:', id); });
   const cv0 = ls.get('walkCover:' + aid, null), mvAt = {};
   for (const d of touched) for (const p of all.get(d)) if (S.has(String(p.id)) || (redraw.has(d) && p.gs)) mvAt[p.id] = [d, +p.lat, +p.lng];
   for (const id of into.keys()) if (redraw.has(id)) for (const p of await photoList(id).catch(() => [])) if (p.gs) mvAt[p.id] = [id, +p.lat, +p.lng];
@@ -20672,14 +20674,19 @@ async function mixDoTo(aid, ids, dst, prog = () => {}) {
   const tgt = D0 ? D0.id : W, mode = ls.get('walkMode:' + dDays[0], 'travel') || 'travel';
   const tStart = id => ((ls.get('track:' + id, []) || [])[0] || [])[2] || 0;
   if (tgt) { const nd = [...new Set([...(D0 ? D0.days || [] : [dst]), ...whole, ...[...fresh.values()].map(f => f.nid)])];
-    for (const f of fresh.values()) { ls.set('track:' + f.nid, f.tr); ls.set('walkMode:' + f.nid, mode); ls.set('walkTz:' + f.nid, f.tz);
-      ls.set('walkNote:' + f.nid, `📷 사진 ${f.mv.length}장으로 거꾸로 만든 기록이에요(위치 있는 사진 ${locd(f.mv).length}장). ${PT_NOTE2}`); }
-    const B = D0 ? { ...D0, days: nd.sort((p, q) => tStart(p) - tStart(q)), last: Date.now() } : { id: W, name: dName, mode, days: nd.sort((p, q) => tStart(p) - tStart(q)), at: Date.now(), last: Date.now() };
+    const tF = new Map([...fresh.values()].map(f => [f.nid, f.tr[0][2]])), tStart2 = id => tF.has(id) ? tF.get(id) : tStart(id);
+    const B = D0 ? { ...D0, days: nd.sort((p, q) => tStart2(p) - tStart2(q)), last: Date.now() } : { id: W, name: dName, mode, days: nd.sort((p, q) => tStart2(p) - tStart2(q)), at: Date.now(), last: Date.now() };
     if (!ls.set('albums', [B, { ...A, days: keepDays }, ...albumsLoad().filter(x => x.id !== A.id && x.id !== B.id)].slice(0, ALB_MAX))) { ls.set('mixUndo', null); trSet('mixUndo', null); return { fail: '휴대폰 저장 칸이 가득 차서 옮기지 못했어요' }; }
+    for (const f of fresh.values()) { ls.set('track:' + f.nid, f.tr); ls.set('walkMode:' + f.nid, mode); ls.set('walkTz:' + f.nid, f.tz);   // 점검자 4: 여행 목록이 저장된 뒤에만 새 기록을 씀
+      ls.set('walkNote:' + f.nid, `📷 사진 ${f.mv.length}장으로 거꾸로 만든 기록이에요(위치 있는 사진 ${locd(f.mv).length}장). ${PT_NOTE2}`); }
     B.days.forEach(id => ls.set('walkAlbum:' + id, B.id));
     const re = new RegExp('^' + dName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' \\d+일차$'), nw = new Set([...fresh.values()].map(f => f.nid));   // 앱이 지은 'OO n일차' 이름과 새 기록만 새 차례로
-    if (D0) B.days.forEach((id, i) => { const c = ls.get('trackName:' + id, '') || ''; if (re.test(c) || nw.has(id)) ls.set('trackName:' + id, `${dName} ${i + 1}일차`); });
+    const oA = new RegExp('^' + A.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' \\d+일차$');   // 점검자 1: 날째로 온 'OO 여행 n일차'도 받는 여행 이름으로
+    if (D0) B.days.forEach((id, i) => { const c = ls.get('trackName:' + id, '') || ''; if (re.test(c) || nw.has(id) || (whole.includes(id) && oA.test(c))) ls.set('trackName:' + id, `${dName} ${i + 1}일차`); });
+    else B.days.forEach((id, i) => { if (nw.has(id)) ls.set('trackName:' + id, `${dName} ${i + 1}일차`); });   // 하루 기록과 묶을 때 새 날 이름
   } else if (!ls.set('albums', [{ ...A, days: keepDays }, ...albumsLoad().filter(x => x.id !== A.id)].slice(0, ALB_MAX))) { ls.set('mixUndo', null); trSet('mixUndo', null); return { fail: '휴대폰 저장 칸이 가득 차서 옮기지 못했어요' }; }
+  { const oA = new RegExp('^' + A.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' \\d+일차$');   // 점검자 6: 남는 날 이름도 새 차례로(앱이 지은 이름만)
+    keepDays.slice().sort((p, q) => tStart(p) - tStart(q)).forEach((id, i) => { const c = ls.get('trackName:' + id, '') || ''; if (oA.test(c)) ls.set('trackName:' + id, `${A.name} ${i + 1}일차`); }); }
   prog('사진을 옮기는 중…');
   const out = ls.get('mixOut', []) || [];   // 옮긴 사진 시각: 사진첩 저절로 넣기가 원래 여행에 다시 넣지 않게
   for (const d of touched) for (const p of all.get(d)) if (S.has(String(p.id))) out.push([+p.ts, +p.ots || 0, TOK]);

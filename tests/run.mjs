@@ -8462,13 +8462,14 @@ await test('사진 다른 여행으로 옮기기 · 같은 날 기록에 · 날�
     const set = (k, v) => localStorage.setItem(k, JSON.stringify(v)), T0 = Date.UTC(2023, 9, 2, 23);
     set('track:dy1', [[35.1, 129.0, T0 + 864e5], [35.11, 129.0, T0 + 864e5 + 36e5]]); set('walkMode:dy1', 'daily'); set('trackName:dy1', '10월 4일 부산');
     const Q = await __T.mixDests('album_nz', [{ ts: T0 }, { ts: T0 + 3 * 864e5 }]);
-    const x = await __T.mixDoTo('album_nz', ['nz1_2', 'nz3_0', 'nz3_1', 'nz3_2', 'nz3_3', 'nz3_4'], 'dy1', () => {});
+    const x = await __T.mixDoTo('album_nz', ['nz0_4', 'nz1_2', 'nz3_0', 'nz3_1', 'nz3_2', 'nz3_3', 'nz3_4'], 'dy1', () => {});
     const W = JSON.parse(localStorage.getItem('walkAlbum:dy1')), al = JSON.parse(localStorage.getItem('albums')), B = al.find(a => a.id === W);
-    const p = await __T.phGet('nz1_2'), r1 = { Q: Q.map(q => q.t), x, W, B: B && B.days, name: B && B.name, t: p.t };
+    const p = await __T.phGet('nz1_2'), p0 = await __T.phGet('nz0_4'), r1 = { Q: Q.map(q => q.t), x, W, B: B && B.days, name: B && B.name, t: p.t, t0: p0.t, t0in: !!(B && B.days.includes(p0.t)) };
     await __T.mixUndoDo(); const al2 = JSON.parse(localStorage.getItem('albums'));
     return { ...r1, after: { n: al2.length, wa: localStorage.getItem('walkAlbum:dy1'), t: (await __T.phGet('nz1_2')).t, A: al2.find(a => a.id === 'album_nz').days } };
   });
   ok(w.Q.includes('album_cg') && w.Q.includes('dy1') && !w.Q.includes('album_nz') && !w.Q.includes('nz0'), '옮길 곳: 앞뒤 날 여행·하루 기록(여행 안 하루·지금 여행은 빼고): ' + JSON.stringify(w.Q));
+  ok(w.t0 !== 'dy1' && w.t0in, '하루 기록과 다른 날 사진은 그 기록에 안 넣고 묶은 여행의 새 날로: ' + JSON.stringify(w));
   ok(!w.x.fail && w.t === 'dy1' && w.name === '10월 4일 부산' && w.B && w.B.includes('dy1') && w.B.includes('nz3'), '하루 기록으로: 사진은 그 기록에, 날째로는 둘을 한 여행으로: ' + JSON.stringify(w));
   ok(w.after.n === 2 && w.after.wa == null && w.after.t === 'nz1' && w.after.A.join() === 'nz0,nz1,nz2,nz3', '되돌리면 묶은 여행도 풂: ' + JSON.stringify(w.after));
   noErr(page, '사진 다른 여행으로 옮기기');
