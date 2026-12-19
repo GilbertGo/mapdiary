@@ -780,6 +780,13 @@ await test('내 MPD 여행 칸 = 다녀온 나라가 빛나는 지구 (판 -637)
       next: (document.querySelector('.gl-next') || {}).textContent || '', nextHref: (document.querySelector('.gl-next') || {}).href || '',
       sum: (document.querySelector('.gl-h .s2') || {}).textContent || '', big: [...document.querySelectorAll('.gl-big .tx b')].map(e => e.textContent), small: [...document.querySelectorAll('.gl-tile .tx b')].map(e => e.textContent), find: !!document.querySelector('.ml-link'), bigGrid: (() => { const b = document.querySelector('.gl-big'), g = b && b.parentElement, cs = g && getComputedStyle(g); return !!(cs && cs.display === 'grid' && cs.gridTemplateColumns.split(' ').length === 2 && g.scrollWidth <= g.clientWidth + 1); })() }; });
   ok(r.bigGrid, '며칠 여행 카드도 옆으로 넘기지 않고 두 줄 바둑판 (판 -641)');
+  const dk = await page.evaluate(async () => { const H = document.documentElement, bg = () => getComputedStyle(document.body).backgroundColor, a = H.classList.contains('gl-dk') && bg();
+    const tb = t => [...document.querySelectorAll('.n-seg button')].find(b => b.textContent === t);
+    const t1 = tb('달력'); if (t1) t1.click(); await new Promise(r => setTimeout(r, 300)); const b = H.classList.contains('gl-dk') || bg();
+    const t2 = tb('여행'); if (t2) t2.click(); await new Promise(r => setTimeout(r, 300)); const c = H.classList.contains('gl-dk');
+    document.getElementById('app').replaceChildren(document.createElement('div')); await new Promise(r => setTimeout(r, 50)); return { a, b, c, d: H.classList.contains('gl-dk') }; });
+  ok(dk.a === 'rgb(6, 8, 14)' && dk.b !== true && dk.b !== 'rgb(6, 8, 14)' && dk.c && !dk.d, '여행 칸만 화면 전체 어둡게, 다른 칸·다른 화면에선 풂 (판 -654): ' + JSON.stringify(dk));
+  await page.goto(BASE + '?my=1'); await sleep(2500);
   const cut = await page.evaluate(() => { const b = document.querySelector('.gl-big .tx small span'); if (!b) return 'x'; const t = b.textContent; b.textContent = '2025년 12월 30일 ~ 2026년 1월 2일'; const o = b.scrollWidth > b.clientWidth + 1 || b.getBoundingClientRect().right > b.closest('.gl-big').getBoundingClientRect().right; b.textContent = t; return o; });
   ok(cut === false, '해를 넘긴 기간도 카드 안에서 줄을 나눠 다 보여요 (점검자)');
   ok(r.h === '3개 나라' && r.drawn, '지구를 그리고 나라 수: ' + JSON.stringify(r));
@@ -8226,8 +8233,8 @@ await test('큰 저장소가 늦게 열려도 길을 버리지 않고 기다림 
   ok(/켜기 느림 [\d.]+초: .*길 읽기 [5-9]\./.test(a.log), '어디서 오래 걸렸는지 오류 기록에: ' + a.log.slice(0, 300));
   noErr(page, '늦은 큰 저장소');
 });
-// ─── 판 -654: 경로 보기에서 손으로 키운 뒤 길 선이 안 보였음 (사용자 순례길 캡처 '내가 걸은 경로가 왜 안나오지?') ───
-await test('경로 보기 · 손으로 키우면 길 선을 다시 그림 · 그래도 없으면 오류 기록 (판 -654)', async page => {
+// ─── 판 -655: 경로 보기에서 손으로 키운 뒤 길 선이 안 보였음 (사용자 순례길 캡처 '내가 걸은 경로가 왜 안나오지?') ───
+await test('경로 보기 · 손으로 키우면 길 선을 다시 그림 · 그래도 없으면 오류 기록 (판 -655)', async page => {
   await page.goto(BASE + '?my=1'); await sleep(600);
   await page.evaluate(async () => {
     const set = (k, v) => localStorage.setItem(k, JSON.stringify(v)), T0 = Date.UTC(2018, 9, 5, 6), id = 'rv654', tr = [];
