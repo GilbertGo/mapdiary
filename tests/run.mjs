@@ -759,6 +759,23 @@ await test('내 MPD: 다닌 나라 통계', async page => {
   noErr(page, '다닌 나라 자세히');
 });
 // 판 -637 (사용자 '좀 더 고급스럽게' → 시안 → '지도가 첫 화면' → '그대로 넣어'): 여행 칸 맨 위 지구 · 다음 여행 · 며칠 여행은 큰 카드 · 하루는 바둑판, 기록은 하나도 안 숨기고 안 바꿈
+await test('여행 칸 카드는 시작한 날 차례 — 왼쪽이 더 최근 (판 -655)', async page => {
+  await page.goto(BASE + '?my=1');
+  await page.evaluate(() => { const set = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+    const mk = (id, nm, t0, n, step, mode = 'travel') => { const tr = []; for (let i = 0; i < n; i++) tr.push([37.5 + i * 0.001, 127 + i * 0.001, t0 + i * step]); set('track:' + id, tr); set('walkMode:' + id, mode); set('trackName:' + id, nm); };
+    // 긴 여행: 10월 1일 시작 ~ 10월 10일 끝(여행 묶음) · 짧은 여행: 10월 5일 시작 1박(묶음 없음) · 하루: 10월 3일
+    mk('walk_o1', '긴 여행 1일차', Date.parse('2026-10-01T10:00:00+09:00'), 20, 600000); mk('walk_o2', '긴 여행 2일차', Date.parse('2026-10-10T10:00:00+09:00'), 20, 600000);
+    set('walkAlbum:walk_o1', 'album_o'); set('walkAlbum:walk_o2', 'album_o');
+    mk('walk_o3', '짧은 여행 1일차', Date.parse('2026-10-05T10:00:00+09:00'), 20, 120000); mk('walk_o6', '짧은 여행 2일차', Date.parse('2026-10-06T10:00:00+09:00'), 20, 120000);
+    set('walkAlbum:walk_o3', 'album_p'); set('walkAlbum:walk_o6', 'album_p'); set('albums', [{ id: 'album_o', name: '긴 여행', mode: 'travel', days: ['walk_o1', 'walk_o2'], at: 1 }, { id: 'album_p', name: '짧은 여행', mode: 'travel', days: ['walk_o3', 'walk_o6'], at: 2 }]); mk('walk_o4', '하루 A', Date.parse('2026-10-03T10:00:00+09:00'), 20, 120000); mk('walk_o5', '하루 B', Date.parse('2026-10-08T10:00:00+09:00'), 20, 120000);
+    set('myView', 'trip'); });
+  await page.goto(BASE + '?my=1'); await sleep(2000);
+  noErr(page, '여행 칸 차례');
+  const r = await page.evaluate(() => ({ big: [...document.querySelectorAll('.gl-big .tx b')].map(e => e.textContent), small: [...document.querySelectorAll('.gl-tile .tx b')].map(e => e.textContent) }));
+  ok(r.big.join('|') === '짧은 여행|긴 여행', '나중에 시작한 여행이 왼쪽(먼저): ' + JSON.stringify(r));
+  ok(r.small.join('|') === '하루 B|하루 A', '하루 나들이도 최근이 왼쪽: ' + JSON.stringify(r));
+});
+
 await test('내 MPD 여행 칸 = 다녀온 나라가 빛나는 지구 (판 -637)', async page => {
   await page.goto(BASE + '?my=1');
   const st = await page.evaluate(() => { const set = (k, v) => localStorage.setItem(k, JSON.stringify(v)), D = 864e5;
@@ -780,11 +797,18 @@ await test('내 MPD 여행 칸 = 다녀온 나라가 빛나는 지구 (판 -637)
       next: (document.querySelector('.gl-next') || {}).textContent || '', nextHref: (document.querySelector('.gl-next') || {}).href || '',
       sum: (document.querySelector('.gl-h .s2') || {}).textContent || '', big: [...document.querySelectorAll('.gl-big .tx b')].map(e => e.textContent), small: [...document.querySelectorAll('.gl-tile .tx b')].map(e => e.textContent), find: !!document.querySelector('.ml-link'), bigGrid: (() => { const b = document.querySelector('.gl-big'), g = b && b.parentElement, cs = g && getComputedStyle(g); return !!(cs && cs.display === 'grid' && cs.gridTemplateColumns.split(' ').length === 2 && g.scrollWidth <= g.clientWidth + 1); })() }; });
   ok(r.bigGrid, '며칠 여행 카드도 옆으로 넘기지 않고 두 줄 바둑판 (판 -641)');
+  const dk = await page.evaluate(async () => { const H = document.documentElement, bg = () => getComputedStyle(document.body).backgroundColor, a = H.classList.contains('gl-dk') && bg();
+    const tb = t => [...document.querySelectorAll('.n-seg button')].find(b => b.textContent === t);
+    const t1 = tb('달력'); if (t1) t1.click(); await new Promise(r => setTimeout(r, 300)); const b = H.classList.contains('gl-dk') || bg();
+    const t2 = tb('여행'); if (t2) t2.click(); await new Promise(r => setTimeout(r, 300)); const c = H.classList.contains('gl-dk');
+    document.getElementById('app').replaceChildren(document.createElement('div')); await new Promise(r => setTimeout(r, 50)); return { a, b, c, d: H.classList.contains('gl-dk') }; });
+  ok(dk.a === 'rgb(6, 8, 14)' && dk.b !== true && dk.b !== 'rgb(6, 8, 14)' && dk.c && !dk.d, '여행 칸만 화면 전체 어둡게, 다른 칸·다른 화면에선 풂 (판 -654): ' + JSON.stringify(dk));
+  await page.goto(BASE + '?my=1'); await sleep(2500);
   const cut = await page.evaluate(() => { const b = document.querySelector('.gl-big .tx small span'); if (!b) return 'x'; const t = b.textContent; b.textContent = '2025년 12월 30일 ~ 2026년 1월 2일'; const o = b.scrollWidth > b.clientWidth + 1 || b.getBoundingClientRect().right > b.closest('.gl-big').getBoundingClientRect().right; b.textContent = t; return o; });
   ok(cut === false, '해를 넘긴 기간도 카드 안에서 줄을 나눠 다 보여요 (점검자)');
   ok(r.h === '3개 나라' && r.drawn, '지구를 그리고 나라 수: ' + JSON.stringify(r));
   ok(['한국', '일본', '스페인'].every(n => r.pins.includes(n)), '스페인과 일본이 한 지구에 다 보여요: ' + r.pins);
-  ok(!r.next, '판 -654 다음 여행 줄은 내 MPD에 없음(첫 화면 여행 계획에만): ' + r.next);
+  ok(!r.next, '판 -657 다음 여행 줄은 내 MPD에 없음(첫 화면 여행 계획에만): ' + r.next);
   ok(r.big.join(',') === '오사카 여행' && r.small.includes('산티아고') && r.small.includes('태안 캠핑') && !r.small.some(n => /1일차|2일차/.test(n)), '며칠 여행은 큰 카드·하루는 바둑판·여행 속 날은 안 따로: ' + JSON.stringify(r));
   ok(r.find, '지난 사진에서 여행 찾기 줄은 그대로');
   ok(r.sum === '3번의 여행 · 4일', '여행 수 줄: ' + r.sum);
@@ -946,7 +970,7 @@ await test('앨범·폴더 안도 여행 찾기 · 집 근처·위치 없는 사
   ok(r.alv === 1 && r.al.includes('PSSV 팀') && r.al.includes('가족 나들이') && !r.al.includes('Camera') && !r.al.includes('KakaoTalk'), '앨범 이름을 모아야 해요(카메라·카톡 빼고): ' + JSON.stringify(r.al));
   ok(r.all.some(x => /^가족 나들이\|1\|15$/.test(x)), '집 근처 하루 나들이 앨범도 통째로: ' + r.all.join(' / '));
   ok(r.all.filter(x => /^PSSV 팀 · /.test(x)).length === 3 && r.all.some(x => /^PSSV 팀 · .*\|2\|24$/.test(x)), '긴 팀 앨범은 찍은 날 묶음마다: ' + r.all.join(' / '));
-  ok(r.auto.includes('가족 나들이') && !r.auto.some(x => /PSSV/.test(x)), '저절로 카드는 2주 안 앨범만: ' + r.auto.join(' / '));
+  ok(r.auto.includes('가족 나들이') && !r.auto.includes('PSSV 팀') && r.auto.some(x => /^PSSV 팀 · \d/.test(x)), '저절로 카드: 2주 안 앨범은 통째로, 긴 앨범 날은 날짜 붙은 그날 이야기로 (판 -655): ' + r.auto.join(' / '));
   ok(JSON.stringify(r.pa) === JSON.stringify(['', '제주 가족여행', '제주 가족여행', '']), '폴더 이름: ' + JSON.stringify(r.pa));
   ok(r.pf.some(x => x === '동네 산책|동네 산책|3'), '컴퓨터 폴더 이름으로 묶기(집 근처·위치 없는 사진도): ' + r.pf.join(' / '));
   const m = await page.evaluate(async () => {
@@ -1015,7 +1039,37 @@ await test('찾은 여행은 저절로 기록이 돼요 · 서류 사진뿐인 �
   ok(!again.some(k => k.startsWith('2025-05')), '지운 뒤 다시 찾아도 안 만듦: ' + again);
   ok(page.url() === u0 && r.sheets === 0, '보던 화면 그대로');
   await page.goto(BASE + '?my=1'); await sleep(1500); const tb = await page.$('button:has-text("여행")'); if (tb) { await tb.click(); await sleep(2000); }
-  ok(/찾은 여행 1개를 기록으로 만들었어요/.test(await page.evaluate(() => (document.querySelector('.js-line') || {}).textContent || '')), '여행 칸 맨 위 한 줄');
+  ok(/이야기 1개를 만들었어요/.test(await page.evaluate(() => (document.querySelector('.js-line') || {}).textContent || '')), '여행 칸 맨 위 한 줄');
+});
+
+await test('집 근처 날·앨범 날도 그날 이야기 · 하루 기록 하나, 여행 묶음 없이 (판 -655)', async page => {
+  await page.goto(BASE + '?my=1'); await sleep(400);
+  await page.evaluate(() => {
+    const D = 864e5, day = t => new Date(t).toISOString().slice(0, 10), geo = [], n = {}, al = { 'PSSV 팀': {} };
+    for (let i = 40; i < 100; i++) { const t = Date.parse('2025-01-01T03:00:00Z') + i * D; geo.push([t, 37.5 + (i % 3) * 0.001, 127.0]); n[day(t)] = 3; }
+    const d0 = Math.floor(Date.now() / D) * D, H = d0 - 60 * D + 3 * 3600000, T = d0 - 56 * D + 3 * 3600000, O = d0 - 500 * D + 3 * 3600000;   // 최근 집 근처 날 둘(하나는 팀 앨범이 대부분), 사진 2장뿐인 날, 1년 넘은 날
+    n[day(H)] = 15; n[day(T)] = 20; al['PSSV 팀'][day(T)] = 18; n[day(d0 - 53 * D)] = 2; n[day(O)] = 30;
+    window.__k = { H: day(H), T: day(T), S2: day(d0 - 53 * D), O: day(O) };
+    // 점검자: 여러 날에 걸친 기록의 둘째 날은 이미 기록이 있는 날
+    const R0 = d0 - 70 * D + 3 * 3600000; n[day(R0 + D)] = 25; window.__k.R = day(R0 + D);
+    localStorage.setItem('track:walk_cmp', JSON.stringify([[37.5, 127, R0], [37.51, 127, R0 + D + 3600000]])); localStorage.setItem('walkMode:walk_cmp', JSON.stringify('camp'));
+    localStorage.setItem('tripScan', JSON.stringify({ to: Date.now(), at: Date.now(), geo, n, al, alv: 1, all: 1 }));
+    window.__good = new Promise(z => { const c = document.createElement('canvas'); c.width = 320; c.height = 240; const g = c.getContext('2d'); for (let x = 0; x < 320; x += 20) { g.fillStyle = `hsl(${x},60%,40%)`; g.fillRect(x, 0, 20, 240); } c.toBlob(z, 'image/jpeg', 0.8); });
+    window.mdNativePhotos = { range: async (a, b) => { const out = []; for (const s of [H, T]) for (let k = 0; k < 4; k++) { const t = s + k * 1200000; if (t >= a && t <= b) out.push({ uri: 'g' + t, ts: t, lat: 37.5005, lng: 127.0005, name: 'h' + k + '.jpg' }); } return { items: out }; },
+      small: async () => window.__good, blob: async () => window.__good, between: async () => [] };
+  });
+  const K = await page.evaluate(() => window.__k);
+  const L = await page.evaluate(() => __T.tripFind(__T.tsGet() || JSON.parse(localStorage.getItem('tripScan')), 1).map(s => ({ k: s.key, d: !!s.daily, nm: s.nm || '' })));
+  ok(L.some(s => s.k === 'dy:' + K.H && s.d) && L.some(s => s.k === 'dy:' + K.T && /^PSSV 팀 · /.test(s.nm)), '집 근처 날과 앨범 날을 그날 이야기로 찾아요: ' + JSON.stringify(L));
+  ok(!L.some(s => s.k === 'dy:' + K.S2), '사진 2장뿐인 날은 안 찾아요');
+  ok(!L.some(s => s.k === 'dy:' + K.R), '여러 날 기록이 걸친 날은 안 찾아요');
+  ok(await page.evaluate(k => !__T.tripAutoList(__T.tsGet() || JSON.parse(localStorage.getItem('tripScan'))).some(s => s.key === 'dy:' + k), K.O), '1년 넘은 날은 저절로 안 만들어요');
+  await page.evaluate(() => __T.tripAuto());
+  const r = await page.evaluate(() => { const M = __T.ls.get('tripAutoMade', []); return { M: M.map(x => x.al), modes: M.map(x => __T.ls.get('walkMode:' + x.al, null)), names: M.map(x => __T.ls.get('trackName:' + x.al, '')), alb: M.map(x => __T.ls.get('walkAlbum:' + x.al, null)), albums: __T.albumsLoad().length }; });
+  ok(r.M.length === 2 && r.modes.every(m => m === 'daily') && r.alb.every(a => !a) && r.albums === 0, '하루 기록 둘, 종류 일상, 여행 묶음 없음: ' + JSON.stringify(r));
+  ok(r.names.some(x => /^PSSV 팀 · \d/.test(x)) && r.names.some(x => /^\d+월 \d+일/.test(x)), '이름 = 앨범 이름 · 날짜 / 날짜: ' + r.names);
+  const again = await page.evaluate(() => __T.tripAutoList(__T.tsGet() || JSON.parse(localStorage.getItem('tripScan'))).map(s => s.key));
+  ok(!again.includes('dy:' + K.H) && !again.includes('dy:' + K.T), '만든 날은 다시 안 만들어요: ' + again);
 });
 
 await test('여행 나누기 · 둘로 나누고 되돌리기, 찾은 여행은 집에 다녀오면 따로 (판 -454)', async page => {
@@ -1107,9 +1161,9 @@ await test('첫 화면: 기록하기는 떠 있는 단추 · 판 맨 위는 최�
   ok(await page.evaluate(() => !!document.querySelector('.sheet')), '누르면 기록하기 창');
 });
 
-// 판 -654 (사용자 '두 화면이 기능이 겹치는 듯' → 1안 역할 나누기): 첫 화면 = 지금·최근, 내 MPD = 지금까지 전부
+// 판 -657 (사용자 '두 화면이 기능이 겹치는 듯' → 1안 역할 나누기): 첫 화면 = 지금·최근, 내 MPD = 지금까지 전부
 //   최근 이야기 오른쪽 글은 '내 MPD ›', 같은 곳으로 가던 바로 가기 '내 MPD' 칸은 최근 이야기가 있을 땐 빼고 기록이 0개면 그대로(내 MPD로 가는 길이 사라지지 않게)
-await test('첫 화면과 내 MPD 역할 나누기: 내 MPD로 가는 입구는 하나 (판 -654)', async page => {
+await test('첫 화면과 내 MPD 역할 나누기: 내 MPD로 가는 입구는 하나 (판 -657)', async page => {
   // 기록은 없는데 지도 첫 화면이 열리는 때(꾸미기만 해 둔 기기): 최근 이야기 줄이 없으니 바로 가기 '내 MPD'는 남아요
   await page.goto(BASE + '?my=1'); await page.evaluate(() => { localStorage.setItem('homeStyle', JSON.stringify('map')); localStorage.setItem('homeMapNew', 'true'); localStorage.setItem('homeDeco', JSON.stringify({ pins: [] })); });
   await page.goto(BASE); await sleep(2000);
@@ -4923,7 +4977,7 @@ await test('사진첩에서 찾은 여행 추천', async page => {
   ok(!(await page.evaluate(() => [...document.querySelectorAll('.n-rc,.gl-big,.gl-tile')].some(e => /찾은 여행/.test(e.textContent)))), '여행 칸엔 찾은 여행 카드가 없어야 해요');   // 판 -636 여행 칸 카드는 .gl-big·.gl-tile
   await page.click('button.ml-link:has-text("지난 사진에서 여행 찾기")'); await sleep(1200); 
   const v = await page.evaluate(() => ({ head: [...document.querySelectorAll('.sheet .ml-mh')].map(e => e.textContent), cards: [...document.querySelectorAll('.sheet .n-rc')].map(e => e.textContent), ask: window.__scan }));
-  ok(v.head.some(h => /^찾은 여행 1$/.test(h)), '찾은 여행 머리글이 이상해요: ' + v.head.join('|'));
+  ok(v.head.some(h => /^찾은 이야기 1$/.test(h)), '찾은 여행 머리글이 이상해요: ' + v.head.join('|'));
   ok(v.cards.some(c => /오사카/.test(c) && /3박 4일/.test(c) && /사진 12\d장/.test(c)), '오사카 4일 추천 카드가 없어요: ' + v.cards.join(' | '));
   ok(!v.cards.some(c => /찾은 여행/.test(c) && /1박 2일/.test(c)), '기록이 이미 있는 제주까지 추천해요');
   ok(v.ask.length && v.ask.every(a => !a), '저절로 찾을 때 권한을 물어요: ' + JSON.stringify(v.ask));
