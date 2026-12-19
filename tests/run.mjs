@@ -2207,6 +2207,11 @@ await test('받은 여행 링크 · 우리가 나온 장면 먼저 · 기록용 
     const full = await rp.evaluate(() => ({ mo: !!document.querySelector('.mo'), h1: document.querySelector('.sy-tx h1')?.textContent, me: [...document.querySelectorAll('.me-too a')].map(a => a.getAttribute('href')), old: /나도 MPD로 다닌 길/.test(document.body.innerText) }));
     ok(!full.mo && full.h1 === '큐슈 여행', '모두 보기 = 예전 여행 결과 화면: ' + JSON.stringify(full));
     ok(full.me.length === 1 && full.me[0] === 'md.html?from=trip' && !full.old, '판 -644 여행 결과(받은 쪽)도 나도 남기기 하나 · 웹 첫 화면 단추는 없어짐: ' + JSON.stringify(full.me));
+    // 사진 보기에선 다 본 자리(사진 목록 뒤)에 — 칸 순서(order)로 위로 올라오지 않게 (점검자)
+    const pos = await rp.evaluate(() => { const segs = [...document.querySelectorAll('.ts-seg button')], ph = segs.find(b => /사진/.test(b.textContent)); if (ph && !document.querySelector('.ts-page.m-ph')) ph.click();
+      return new Promise(r => setTimeout(() => { const c = document.querySelector('.ts-page .me-too'), im = [...document.querySelectorAll('.ts-page img')].filter(i => i.offsetParent).pop();
+        r({ ph: !!document.querySelector('.ts-page.m-ph'), me: c && c.offsetParent ? c.getBoundingClientRect().top + scrollY : -1, im: im ? im.getBoundingClientRect().top + scrollY : -1 }); }, 800)); });
+    ok(!pos.ph || pos.me > pos.im, '판 -644 사진 보기에선 카드가 사진들 뒤: ' + JSON.stringify(pos));
     // 받은 사람이 md.html로 가면 첫 줄 글이 받은 여행 이야기로
     await rp.goto(BASE + 'md.html?from=trip'); await sleep(400);
     const md = await rp.evaluate(() => ({ msg: document.getElementById('msg').textContent, dl: document.getElementById('dl').getAttribute('href') }));
