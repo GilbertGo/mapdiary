@@ -1086,11 +1086,22 @@ await test('첫 화면과 내 MPD 역할 나누기: 내 MPD로 가는 입구는 
   await page.goto(BASE); await sleep(2000);
   const q0 = await page.evaluate(() => ({ q: [...document.querySelectorAll('.mh-quick .mh-q span')].map(e => e.textContent), strip: !!document.querySelector('.c-strip') }));
   ok(!q0.strip && q0.q.includes('내 MPD'), '최근 이야기가 없으면 바로 가기에 내 MPD 칸이 남아요: ' + JSON.stringify(q0));
-  await page.evaluate(() => localStorage.removeItem('homeDeco'));
+  noErr(page, '최근 이야기 없는 첫 화면');
+  // 옛날 사진 기록만 있는 기기도 처음 깐 화면이 아니라 첫 화면 지도 + 바로 가기 '내 MPD'(그 기록에 닿는 입구)
+  await page.evaluate(() => { localStorage.removeItem('homeDeco'); const t0 = Date.parse('1998-05-01T12:00:00+09:00');
+    localStorage.setItem('track:walk_old1', JSON.stringify([[37.5, 127, t0], [37.5, 127, t0 + 60000]])); localStorage.setItem('walkMode:walk_old1', JSON.stringify('old'));
+    localStorage.setItem('walkOld:walk_old1', JSON.stringify({ y: 1998, m: 5, p: 'm' })); localStorage.setItem('trackName:walk_old1', JSON.stringify('옛날 소풍')); });
+  await page.goto(BASE); await sleep(2000);
+  const qo = await page.evaluate(() => ({ map: !!document.querySelector('.mh-sheet'), q: [...document.querySelectorAll('.mh-quick .mh-q span')].map(e => e.textContent) }));
+  ok(qo.map && qo.q.includes('내 MPD'), '옛날 사진만 있어도 첫 화면에서 내 MPD로: ' + JSON.stringify(qo));
+  noErr(page, '옛날 사진만 있는 첫 화면');
+  await page.evaluate(() => ['track:', 'walkMode:', 'walkOld:', 'trackName:'].forEach(k => localStorage.removeItem(k + 'walk_old1')));
   await seed(page);
   await page.evaluate(() => { localStorage.setItem('homeStyle', JSON.stringify('map')); localStorage.setItem('homeMapNew', 'true'); });
+  await page.evaluate(() => { const d = new Date(Date.now() + 40 * 864e5); __T.planSave({ id: 'pl_r', name: '제주', start: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, nd: 3, it: [] }); });
   page.errs = [];
   await page.goto(BASE); await sleep(2500);
+  ok(await page.evaluate(() => [...document.querySelectorAll('.mh-sheet .hp-row b')].some(b => b.textContent === '제주')), '다음 여행(40일 뒤)은 첫 화면 여행 계획에 그대로 (내 MPD에서 뺀 줄 대신)');
   const r = await page.evaluate(() => ({ q: [...document.querySelectorAll('.mh-quick .mh-q span')].map(e => e.textContent),
     all: [...document.querySelectorAll('.mh-sheet .c-sec a')].map(a => [a.textContent, a.getAttribute('href')]),
     toMy: [...document.querySelectorAll('.mh-sheet a')].filter(a => a.getAttribute('href') === './?my=1').length }));
@@ -1100,7 +1111,7 @@ await test('첫 화면과 내 MPD 역할 나누기: 내 MPD로 가는 입구는 
   const w = await page.evaluate(() => { const g = document.querySelector('.mh-quick'), a = [...g.querySelectorAll('.mh-q')].map(e => e.getBoundingClientRect()), b = g.getBoundingClientRect();
     return { l: Math.round(a[0].left - b.left), r: Math.round(b.right - a[a.length - 1].right) }; });
   ok(Math.abs(w.l - w.r) <= 4, '바로 가기 셋이 한쪽으로 쏠리지 않고 고르게: ' + JSON.stringify(w));
-  await page.click('.mh-sheet .c-sec a'); await sleep(1200);
+  await page.click('.mh-sheet .c-sec a'); await page.waitForSelector('.n-lt', { timeout: 8000 });
   ok(await page.evaluate(() => /내 MPD/.test((document.querySelector('.n-lt') || {}).textContent || '')), '누르면 내 MPD');
   noErr(page, '첫 화면 역할 나누기');
 });
