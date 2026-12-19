@@ -795,8 +795,10 @@ await test('내 MPD 여행 칸 = 다녀온 나라가 빛나는 지구 (판 -637)
   const r = await page.evaluate(() => { const cv = document.querySelector('.gl-cv'), g = cv && cv.getContext('2d'), px = g ? g.getImageData(Math.round(cv.width / 2), Math.round(cv.height * 0.62), 1, 1).data : [];
     return { h: (document.querySelector('.gl-h b') || {}).textContent, pins: [...document.querySelectorAll('.gl-pin')].map(e => e.textContent), drawn: !!(cv && cv.width > 100 && px[3] === 255),
       next: (document.querySelector('.gl-next') || {}).textContent || '', nextHref: (document.querySelector('.gl-next') || {}).href || '',
-      sum: (document.querySelector('.gl-h .s2') || {}).textContent || '', big: [...document.querySelectorAll('.gl-big .tx b')].map(e => e.textContent), small: [...document.querySelectorAll('.gl-tile .tx b')].map(e => e.textContent), find: !!document.querySelector('.ml-link'), bigGrid: (() => { const b = document.querySelector('.gl-big'), g = b && b.parentElement, cs = g && getComputedStyle(g); return !!(cs && cs.display === 'grid' && cs.gridTemplateColumns.split(' ').length === 2 && g.scrollWidth <= g.clientWidth + 1); })() }; });
-  ok(r.bigGrid, '며칠 여행 카드도 옆으로 넘기지 않고 두 줄 바둑판 (판 -641)');
+      sum: (document.querySelector('.gl-h .s2') || {}).textContent || '', big: [...document.querySelectorAll('.gl-big .tx b')].map(e => e.textContent), small: [...document.querySelectorAll('.gl-tile .tx b')].map(e => e.textContent), find: !!document.querySelector('.ml-link'), bigGrid: (() => { const b = document.querySelector('.gl-big'), g = b && b.parentElement, cs = g && getComputedStyle(g); const rc = b && b.getBoundingClientRect(); return !!(cs && cs.display === 'grid' && cs.gridTemplateColumns.split(' ').length === 1 && g.scrollWidth <= g.clientWidth + 1 && rc.width > g.clientWidth - 2 && Math.abs(rc.width / rc.height - 4 / 3) < 0.05); })(),
+        yrs: [...document.querySelectorAll('.gl-yr')].map(e => e.textContent), yrOk: [...document.querySelectorAll('.gl-grid')].every(g => { const ys = [...g.children].filter(e => e.classList.contains('gl-yr')).map(e => e.textContent); return new Set(ys).size === ys.length; }) }; });
+  ok(r.bigGrid, '여행 카드는 한 줄에 한 장, 4:3으로 사진이 덜 잘림 (판 -657)');
+  ok(r.yrOk && r.yrs.length > 0, '연도 제목이 나오고, 목록마다 해마다 한 번 (판 -657): ' + JSON.stringify(r.yrs));
   const dk = await page.evaluate(async () => { const H = document.documentElement, bg = () => getComputedStyle(document.body).backgroundColor, a = H.classList.contains('gl-dk') && bg();
     const tb = t => [...document.querySelectorAll('.n-seg button')].find(b => b.textContent === t);
     const t1 = tb('달력'); if (t1) t1.click(); await new Promise(r => setTimeout(r, 300)); const b = H.classList.contains('gl-dk') || bg();
@@ -808,7 +810,7 @@ await test('내 MPD 여행 칸 = 다녀온 나라가 빛나는 지구 (판 -637)
   ok(cut === false, '해를 넘긴 기간도 카드 안에서 줄을 나눠 다 보여요 (점검자)');
   ok(r.h === '3개 나라' && r.drawn, '지구를 그리고 나라 수: ' + JSON.stringify(r));
   ok(['한국', '일본', '스페인'].every(n => r.pins.includes(n)), '스페인과 일본이 한 지구에 다 보여요: ' + r.pins);
-  ok(!r.next, '판 -657 다음 여행 줄은 내 MPD에 없음(첫 화면 여행 계획에만): ' + r.next);
+  ok(!r.next, '판 -658 다음 여행 줄은 내 MPD에 없음(첫 화면 여행 계획에만): ' + r.next);
   ok(r.big.join(',') === '오사카 여행' && r.small.includes('산티아고') && r.small.includes('태안 캠핑') && !r.small.some(n => /1일차|2일차/.test(n)), '며칠 여행은 큰 카드·하루는 바둑판·여행 속 날은 안 따로: ' + JSON.stringify(r));
   ok(r.find, '지난 사진에서 여행 찾기 줄은 그대로');
   ok(r.sum === '3번의 여행 · 4일', '여행 수 줄: ' + r.sum);
@@ -1161,9 +1163,9 @@ await test('첫 화면: 기록하기는 떠 있는 단추 · 판 맨 위는 최�
   ok(await page.evaluate(() => !!document.querySelector('.sheet')), '누르면 기록하기 창');
 });
 
-// 판 -657 (사용자 '두 화면이 기능이 겹치는 듯' → 1안 역할 나누기): 첫 화면 = 지금·최근, 내 MPD = 지금까지 전부
+// 판 -658 (사용자 '두 화면이 기능이 겹치는 듯' → 1안 역할 나누기): 첫 화면 = 지금·최근, 내 MPD = 지금까지 전부
 //   최근 이야기 오른쪽 글은 '내 MPD ›', 같은 곳으로 가던 바로 가기 '내 MPD' 칸은 최근 이야기가 있을 땐 빼고 기록이 0개면 그대로(내 MPD로 가는 길이 사라지지 않게)
-await test('첫 화면과 내 MPD 역할 나누기: 내 MPD로 가는 입구는 하나 (판 -657)', async page => {
+await test('첫 화면과 내 MPD 역할 나누기: 내 MPD로 가는 입구는 하나 (판 -658)', async page => {
   // 기록은 없는데 지도 첫 화면이 열리는 때(꾸미기만 해 둔 기기): 최근 이야기 줄이 없으니 바로 가기 '내 MPD'는 남아요
   await page.goto(BASE + '?my=1'); await page.evaluate(() => { localStorage.setItem('homeStyle', JSON.stringify('map')); localStorage.setItem('homeMapNew', 'true'); localStorage.setItem('homeDeco', JSON.stringify({ pins: [] })); });
   await page.goto(BASE); await sleep(2000);
