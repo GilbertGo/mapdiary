@@ -2,6 +2,9 @@
 // 열쇠(ANTHROPIC_KEY)는 Secret Manager에만 있고 앱에는 없어요. 요금은 MPD(열쇠 주인)가 내요.
 //   POST /chat {d, system, messages, tools}  → 말로 묻기(글만, 판 -490 worker/ai와 같음)
 //   POST /pick {d, photos:[{i, b64}]}       → 여행 사진 고르기: 사진마다 사람 수·단체·순간·기록용·한 줄 (작은 그림 384px까지, 한 번에 40장까지)
+//   POST /book {d, tok, content}             → 판 -646 여행 완성판 포토북 글(사진 90장까지 + 글). tok = 구글 플레이 구매 토큰, 산 것만(androidpublisher로 확인)
+//     켜려면(계정 일): 플레이 콘솔에 인앱 상품 trip_full(소비형 — 여행마다 다시 삼) · 이 함수 실행 계정에 플레이 콘솔 '주문 보기' 권한 · package.json 그대로 붙여 넣고 재배포
+//     앱 결제 다리는 구매 뒤 3일 안에 확인(acknowledge)·소비(consume)해야 구글이 저절로 환불하지 않아요. 산 구매에 obfuscatedProfileId = 앱이 보낸 pid(여행 표시)
 // 요금이 새지 않게: 모델·길이는 여기서 정하고, 기기마다·전체 하루 횟수를 Firestore aiCount/{날짜}에 세요
 // 콘솔(Cloud Run functions)에서 만든 판: 열쇠는 Secret Manager ANTHROPIC_KEY를 환경 변수로 받아요
 // 배포: Cloud Run 콘솔 → 서비스 mpd-ai(asia-northeast3) → 소스 수정 → 이 파일·package.json 붙여 넣기, 함수 진입점 ai → 저장 및 재배포. 실행 계정에 이 비밀만 '보안 비밀 접근자'
@@ -11,7 +14,7 @@ const fdb = new Firestore();
 const ORIGINS = ['https://gilbertgo.github.io', 'https://localhost', 'http://localhost', 'capacitor://localhost'];
 const DEV = /^[A-Za-z0-9_-]{8,40}$/;
 const MODEL = 'claude-haiku-5-5';
-const LIM = { chat: [30, 300], pick: [20, 200] };   // [기기마다 하루, 전체 하루] (pick은 40장 묶음 한 번 = 1)
+const LIM = { chat: [30, 300], pick: [20, 200], book: [6, 200] };   // book은 구매 토큰마다 하루 6번   // [기기마다 하루, 전체 하루] (pick은 40장 묶음 한 번 = 1)
 const day = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
 const textOnly = c => typeof c === 'string' ? c.slice(0, 4000) : Array.isArray(c) ? c.filter(b => b && (b.type === 'text' || b.type === 'tool_use' || b.type === 'tool_result'))
   .map(b => b.type === 'text' ? { type: 'text', text: String(b.text || '').slice(0, 4000) } : b.type === 'tool_use' ? { type: 'tool_use', id: String(b.id), name: String(b.name), input: b.input || {} }
@@ -20,6 +23,13 @@ const PICK_SYS = `너는 여행 사진첩을 정리하는 사람이야. 같이 �
 사진마다 아래를 JSON 한 줄로 답해. 다른 말은 쓰지 마.
 {"i":번호,"n":사람 수(얼굴이 알아볼 만한 사람만, 0~20),"g":단체 사진이면 1,"f":얼굴이 크게 잘 나왔으면 1,"m":웃음·장난·포즈·건배처럼 '순간'이면 1,"r":간판·안내문·영수증·메뉴판·화면·물건 진열처럼 기록용이면 1,"food":음식 사진이면 1,"view":풍경이 주인공이면 1,"q":사진 자체 품질 1~5,"w":무엇을 하는 장면인지 한국어 12자 이내}
 반드시 {"p":[...]} 하나만 답해.`;
+const PKG = 'io.github.gilbertgo.mapdiary', SKU = 'trip_full';
+async function playOk(tok, pid) {   // 구글 플레이에 이 구매가 산 상태(purchaseState 0)이고 그 여행 것(obfuscatedExternalProfileId)인지 물어요 — 못 물으면 안 받음
+  if (!/^[A-Za-z0-9._-]{20,400}$/.test(tok) || !/^f[a-z0-9]{1,16}$/.test(pid)) return false;
+  try { const { GoogleAuth } = require('google-auth-library'); const c = await new GoogleAuth({ scopes: ['https://www.googleapis.com/auth/androidpublisher'] }).getClient();
+    const r = await c.request({ url: `https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${PKG}/purchases/products/${SKU}/tokens/${encodeURIComponent(tok)}` });
+    return !!(r && r.data && r.data.purchaseState === 0 && r.data.obfuscatedExternalProfileId === pid); } catch { return false; }
+}
 async function bump(kind, d) {
   const db = fdb, ref = db.doc(`aiCount/${day()}`), [per, all] = LIM[kind];
   return db.runTransaction(async t => { const s = await t.get(ref), o = s.exists ? s.data() : {}, a = o[`${kind}_all`] || 0, m = o[`${kind}_${d}`] || 0;
@@ -47,6 +57,16 @@ functions.http('ai', async (req, res) => {
     P.forEach(p => { content.push({ type: 'text', text: `사진 ${+p.i}` }); content.push({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: p.b64 } }); });
     content.push({ type: 'text', text: '위 사진들을 하나씩 판단해 {"p":[...]}로만 답해.' });
     body = { model: MODEL, max_tokens: 90 * P.length + 400, thinking: { type: 'disabled' }, system: PICK_SYS, messages: [{ role: 'user', content }] };
+  } else if (path === '/book') {
+    kind = 'book'; const C = Array.isArray(b.content) ? b.content.slice(0, 200) : [];
+    const ok = C.length && C.every(x => x && ((x.type === 'text' && typeof x.text === 'string' && x.text.length <= 30000) || (x.type === 'image' && x.source && x.source.type === 'base64' && typeof x.source.data === 'string' && x.source.data.length <= 60000))) && C.filter(x => x.type === 'image').length <= 90;
+    if (!ok) return res.status(400).json({ error: 'bad' });
+    if (!(await playOk(String(b.tok || ''), String(b.pid || '')))) return res.status(402).json({ error: 'unpaid' });
+    const h = require('crypto').createHash('sha256').update(String(b.tok)).digest('hex').slice(0, 20);
+    const tot = await fdb.runTransaction(async t => { const ref = fdb.doc(`aiBook/${h}`), s = await t.get(ref), n = s.exists ? s.data().n || 0 : 0; if (n >= 30) return false; t.set(ref, { n: n + 1 }, { merge: true }); return true; });   // 한 번 산 완성판으로 모두 30번까지
+    if (!tot) { res.set('x-left', '0'); return res.status(429).json({ error: 'total' }); }
+    b.d = 'b' + h;   // 하루 횟수는 기기가 아니라 구매마다
+    body = { model: MODEL, max_tokens: 2200, thinking: { type: 'disabled' }, messages: [{ role: 'user', content: C.map(x => x.type === 'text' ? { type: 'text', text: x.text } : { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: x.source.data } }) }] };
   } else return res.status(404).json({ error: 'not found' });
   const c = await bump(kind, b.d); if (!c.ok) { res.set('x-left', '0'); return res.status(429).json({ error: c.why }); }
   const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01' }, body: JSON.stringify(body) });
