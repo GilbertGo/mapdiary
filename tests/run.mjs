@@ -11,7 +11,7 @@ import { chromium } from 'playwright';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const LEAF = path.join(ROOT, 'tests/node_modules/leaflet/dist');
-const EXPOSE = ['recapLab', 'recapRng', 'recapAllN', 'fullCfg', 'fullOwn', 'fullAi', 'fullBuy', 'fullBookAi', 'fullSheet', 'oldGroups', 'oldSort', 'meTooCard', 'meTooHref', 'phElsewhere', 'isOld', 'oldInfo', 'oldFind', 'oldMake', 'oldBack', 'oldUndated', 'updErrNote', 'updFail', 'cvShow', 'dayDelDo', 'dayDelUndo', 'dayDelClean', 'dayGoneList', 'recDelAsk', 'recWipe', 'guestDropRun', 'isVid', 'PHR', 'coverAutoGet', 'coverVals', 'coverId', 'coverPrep', 'sumPath', 'sumHome', 'geoGet', 'geoCC', 'regAt', 'REG_CC', 'ccKo', 'whereName', 'sumPick', 'tsOutdoor', 'lightWire', 'fillRefit', 'planFindSheet', 'gsGoneDo', 'diagData', 'tsMoveApply', 'guestSig', 'gLocLang', 'gDirUrl', 'planGo', 'planLegGo', 'naverOpen', 'planNoGTr', 'planAct', 'planActSeen', 'planActMiss', 'recNameAt', 'stayPlanTick', 'stayPlanFind', 'photoPlanAdd', 'photoWhere', 'fileOpen', 'gfDay', 'gDetDay', 'gCapDay', 'G_CAP_TILL', 'failSheet', 'acctDel', 'cloudVids', 'locOk', 'acctDelSheet', 'playMoveSheet', 'backupWrite', 'planPrepSheet', 'planDocSheet', 'planDocRows', 'planKml', 'planKmlSheet', 'planMakeSheet', 'planGuideSheet', 'planPrepList', 'GV', 'vidLive', 'uiNewCheck', 'bigNear', 'areaName', 'phStayed', 'cityShort', 'regionOf', 'cityKey', 'tsOwnName', 'tsCardMemo', 'momentPick', 'aiPickFor', 'recUpdate', 'updResume', 'sdPairs', 'sdDo', 'sdUndo', 'koHzWrap', 'planWhoTxt', 'planMeMark', 'planBookApply', 'planStayDups', 'PG', 'gShareQuery', 'gKind', 'gDay', 'planPkg', 'planAutoVisit', 'wishInPlan', 'planDayWin', 'planVisitScan', 'planSeenK', 'gPrice', 'pdocSync', 'planMoveUnit', 'planDaySum', 'wishAll', 'wishBack', 'wishPasteNames', 'wishAdd', 'wishShareNames', 'wishSrcOf', 'phMoving', 'vidAuto', 'phAutoDay', 'phGoneTsAdd', 'gvVidUp', 'gvVidUrl', 'vidShrink', 'recapAi', 'revPick', 'askCfg', 'askOpen', 'askReady', 'planAgencyOf', 'planTextStart', 'planBasicParse', 'planImportSheet', 'recvSus', 'galTime', 'tsFixFind', 'tsFixUndo', 'carLike', 'bindFind', 'bindMake', 'bindUndo', 'recDaysSet', 'recapSel', 'recapPlan', 'recapOpen', 'photoBook', 'toast', 'phStarSet', 'phGoneTsOf', 'phBest', 'phPrep', 'phFeat', 'tsFixLine', 'phPickList', 'kanaKo', 'jaRead', 'stayKo', 'famKr', 'postRevName', 'backupSave', 'heroFit', 'phEdge', 'phEdgeMake', 'phPreUndo', 'satWire', 'jsAll', 'jsSugs', 'pastTrips', 'albumHeal', 'tsGet', 'tsLoad', 'albumJoin', 'albumJoinUndo', 'joinCands', 'filmAutoSec', 'pfOpen', 'albSugs', 'sugAll', 'tripScanRun', 'pfAlb', 'albumSplitUndo', 'tripFind', 'albumsMergeIn', 'tsLegKind', 'updNote', 'ptSimplify', 'lsRoom', 'trackModesCalc', 'ls', 'lsUse', 'tripGeoThin', 'pfRead', 'pfFind', 'tripHome', 'planNameNear', 'famPick', 'tsDayData', 'tsTidy', 'addPhotos', 'phDedupe', 'tsSame', 'tripPhotoPick', 'photoDayOf', 'photoAddFiles', 'cloudSync', 'recSig', 'recPack', 'planOwnNear', 'planOwnHero', 'planRealDay', 'planDayOfTs', 'planSeenT', 'planDone', 'tripLocEnd', 'photoReplace', 'photoPlace', 'modeGrid', 'crewGet', 'photoLive', 'icoSvg', 'mateAdd', 'mateList', 'mateDel', 'mateBig', 'origFind', 'origGet', 'origCfg', 'sealRaw', 'openRaw', 'albumDayN', 'dayNameFix', 'albumPlan', 'spotMarkers', 'nmDeclutter', 'gapFill', 'gapUndo', 'trackGaps', 'hzKind', 'planRealSegs', 'tripAutoEnsure', 'albumRoll', 'planPast', 'mapHzArgs', 'destFx', 'cardDistStats', 'trackStats', 'recApply', 'permSheet', 'koNameInfo', 'koPlaceCC', 'koHanjaLoad', 'expWho', 'planAskName', 'permOf', 'permIsV', 'trSet', 'planPhotos', 'filmTripRange', 'filmInset', 'filmAutoStyle', 'photoPut', 'photoDel', 'photoList', 'planSave', 'planDel', 'planAll', 'planMerge', 'errSheet', 'trackAdd', 'trackLoad', 'trackModes', 'flyFlags', 'planCopy', 'planPack', 'planUnpack', 'backupMake', 'backupLoad', 'goneMark', 'recMerge', 'trRoom', 'autoFix', 'autoSt', 'expCalc', 'expGuess', 'decoSync', 'planHeroAll', 'planHeroTake', 'tripMeSync', 'trLocOne', 'trLoginNeed', 'permIsV0', 'ptMake', 'ptJobResume', 'ptOpen', 'ptWallTs', 'ptRoute', 'cRecordSheet', 'filmSplitSel', 'filmSplitAt', 'filmDirector', 'filmPhotoPlace', 'filmAt', 'FILM_STYLES', 'filmAiHero', 'vtGet', 'koHanjaWire', 'filmPath', 'filmCoverG', 'stepDayFeed', 'guestLink', 'guestDrop', 'shrinkImage', 'mapTiles', 'showPhoto', 'galleryOffer', 'stepSample', 'stepShake', 'gapAuto', 'photoPtsFill', 'ptFixDays', 'permAskW', 'destSightPts', 'planLegMode', 'planLegInfo', 'planLegAuto', 'planGTrParse', 'planOsmRailFrom', 'planRtGet', 'planTrGet', 'planRtKey', 'gPlaceView', 'gLinkParse', 'gLinkOf', 'gNameClean', 'trGet', 'planWeather', 'planNextIdx', 'wlAll', 'wishCat', 'wlIsList', 'wlNameFromShare', 'wlPasteList', 'wishGoUrl', 'wishInTrip', 'wlColParse', 'wlIsCol', 'coverId', 'coverPrep', 'galSync', 'galSyncLine', 'phGet', 'phSim', 'recvFind', 'recvLine', 'recvInsert', 'recvPlace', 'recvSheet', 'rcvGlow', 'phTimeHow', 'photoSaveBlob', 'exifStamp', 'famExif', 'savePhotos'];
+const EXPOSE = ['tripAuto', 'tripAutoList', 'albumsLoad', 'mixWho','mixEdge', 'mixFind', 'mixDo', 'mixUndoDo', 'mixSheet', 'fullTester', 'fullVis', 'recapLab', 'recapRng', 'recapAllN', 'fullCfg', 'fullOwn', 'fullAi', 'fullBuy', 'fullBookAi', 'fullSheet', 'oldGroups', 'oldSort', 'meTooCard', 'meTooHref', 'phElsewhere', 'isOld', 'oldInfo', 'oldFind', 'oldMake', 'oldBack', 'oldUndated', 'updErrNote', 'updFail', 'cvShow', 'dayDelDo', 'dayDelUndo', 'dayDelClean', 'dayGoneList', 'recDelAsk', 'recWipe', 'guestDropRun', 'isVid', 'PHR', 'coverAutoGet', 'coverVals', 'coverId', 'coverPrep', 'sumPath', 'sumHome', 'geoGet', 'geoCC', 'regAt', 'REG_CC', 'ccKo', 'whereName', 'sumPick', 'tsOutdoor', 'lightWire', 'fillRefit', 'planFindSheet', 'gsGoneDo', 'diagData', 'tsMoveApply', 'guestSig', 'gLocLang', 'gDirUrl', 'planGo', 'planLegGo', 'naverOpen', 'planNoGTr', 'planAct', 'planActSeen', 'planActMiss', 'recNameAt', 'stayPlanTick', 'stayPlanFind', 'photoPlanAdd', 'photoWhere', 'fileOpen', 'gfDay', 'gDetDay', 'gCapDay', 'G_CAP_TILL', 'failSheet', 'acctDel', 'cloudVids', 'locOk', 'acctDelSheet', 'playMoveSheet', 'backupWrite', 'planPrepSheet', 'planDocSheet', 'planDocRows', 'planKml', 'planKmlSheet', 'planMakeSheet', 'planGuideSheet', 'planPrepList', 'GV', 'vidLive', 'uiNewCheck', 'bigNear', 'areaName', 'phStayed', 'cityShort', 'regionOf', 'cityKey', 'tsOwnName', 'tsCardMemo', 'momentPick', 'aiPickFor', 'recUpdate', 'updResume', 'sdPairs', 'sdDo', 'sdUndo', 'koHzWrap', 'planWhoTxt', 'planMeMark', 'planBookApply', 'planStayDups', 'PG', 'gShareQuery', 'gKind', 'gDay', 'planPkg', 'planAutoVisit', 'wishInPlan', 'planDayWin', 'planVisitScan', 'planSeenK', 'gPrice', 'pdocSync', 'planMoveUnit', 'planDaySum', 'wishAll', 'wishBack', 'wishPasteNames', 'wishAdd', 'wishShareNames', 'wishSrcOf', 'phMoving', 'vidAuto', 'phAutoDay', 'phGoneTsAdd', 'gvVidUp', 'gvVidUrl', 'vidShrink', 'recapAi', 'revPick', 'askCfg', 'askOpen', 'askReady', 'planAgencyOf', 'planTextStart', 'planBasicParse', 'planImportSheet', 'recvSus', 'galTime', 'tsFixFind', 'tsFixUndo', 'carLike', 'bindFind', 'bindMake', 'bindUndo', 'recDaysSet', 'recapSel', 'recapPlan', 'recapOpen', 'photoBook', 'toast', 'phStarSet', 'phGoneTsOf', 'phBest', 'phPrep', 'phFeat', 'tsFixLine', 'phPickList', 'kanaKo', 'jaRead', 'stayKo', 'famKr', 'postRevName', 'backupSave', 'heroFit', 'phEdge', 'phEdgeMake', 'phPreUndo', 'satWire', 'jsAll', 'jsSugs', 'pastTrips', 'albumHeal', 'tsGet', 'tsLoad', 'albumJoin', 'albumJoinUndo', 'joinCands', 'filmAutoSec', 'pfOpen', 'albSugs', 'sugAll', 'tripScanRun', 'pfAlb', 'albumSplitUndo', 'tripFind', 'albumsMergeIn', 'tsLegKind', 'updNote', 'ptSimplify', 'lsRoom', 'trackModesCalc', 'ls', 'lsUse', 'tripGeoThin', 'pfRead', 'pfFind', 'tripHome', 'planNameNear', 'famPick', 'tsDayData', 'tsTidy', 'addPhotos', 'phDedupe', 'tsSame', 'tripPhotoPick', 'photoDayOf', 'photoAddFiles', 'cloudSync', 'recSig', 'recPack', 'planOwnNear', 'planOwnHero', 'planRealDay', 'planDayOfTs', 'planSeenT', 'planDone', 'tripLocEnd', 'photoReplace', 'photoPlace', 'modeGrid', 'crewGet', 'photoLive', 'icoSvg', 'mateAdd', 'mateList', 'mateDel', 'mateBig', 'origFind', 'origGet', 'origCfg', 'sealRaw', 'openRaw', 'albumDayN', 'dayNameFix', 'albumPlan', 'spotMarkers', 'nmDeclutter', 'gapFill', 'gapUndo', 'trackGaps', 'hzKind', 'planRealSegs', 'tripAutoEnsure', 'albumRoll', 'planPast', 'mapHzArgs', 'destFx', 'cardDistStats', 'trackStats', 'recApply', 'permSheet', 'koNameInfo', 'koPlaceCC', 'koHanjaLoad', 'expWho', 'planAskName', 'permOf', 'permIsV', 'trSet', 'planPhotos', 'filmTripRange', 'filmInset', 'filmAutoStyle', 'photoPut', 'photoDel', 'photoList', 'planSave', 'planDel', 'planAll', 'planMerge', 'errSheet', 'trackAdd', 'trackLoad', 'trackModes', 'flyFlags', 'planCopy', 'planPack', 'planUnpack', 'backupMake', 'backupLoad', 'goneMark', 'recMerge', 'trRoom', 'autoFix', 'autoSt', 'expCalc', 'expGuess', 'decoSync', 'planHeroAll', 'planHeroTake', 'tripMeSync', 'trLocOne', 'trLoginNeed', 'permIsV0', 'ptMake', 'ptJobResume', 'ptOpen', 'ptWallTs', 'ptRoute', 'cRecordSheet', 'filmSplitSel', 'filmSplitAt', 'filmDirector', 'filmPhotoPlace', 'filmAt', 'FILM_STYLES', 'filmAiHero', 'vtGet', 'koHanjaWire', 'filmPath', 'filmCoverG', 'stepDayFeed', 'guestLink', 'guestDrop', 'shrinkImage', 'mapTiles', 'showPhoto', 'galleryOffer', 'stepSample', 'stepShake', 'gapAuto', 'photoPtsFill', 'ptFixDays', 'permAskW', 'destSightPts', 'planLegMode', 'planLegInfo', 'planLegAuto', 'planGTrParse', 'planOsmRailFrom', 'planRtGet', 'planTrGet', 'planRtKey', 'gPlaceView', 'gLinkParse', 'gLinkOf', 'gNameClean', 'trGet', 'planWeather', 'planNextIdx', 'wlAll', 'wishCat', 'wlIsList', 'wlNameFromShare', 'wlPasteList', 'wishGoUrl', 'wishInTrip', 'wlColParse', 'wlIsCol', 'coverId', 'coverPrep', 'galSync', 'galSyncLine', 'phGet', 'phSim', 'recvFind', 'recvLine', 'recvInsert', 'recvPlace', 'recvSheet', 'rcvGlow', 'phTimeHow', 'photoSaveBlob', 'exifStamp', 'famExif', 'savePhotos'];
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.json': 'application/json', '.webmanifest': 'application/json', '.txt': 'text/plain; charset=utf-8' };
 
 // 저장소를 /mapdiary/ 주소로 띄움 (GitHub Pages와 같은 모양)
@@ -784,7 +784,7 @@ await test('내 MPD 여행 칸 = 다녀온 나라가 빛나는 지구 (판 -637)
   ok(cut === false, '해를 넘긴 기간도 카드 안에서 줄을 나눠 다 보여요 (점검자)');
   ok(r.h === '3개 나라' && r.drawn, '지구를 그리고 나라 수: ' + JSON.stringify(r));
   ok(['한국', '일본', '스페인'].every(n => r.pins.includes(n)), '스페인과 일본이 한 지구에 다 보여요: ' + r.pins);
-  ok(!r.next, '판 -649 다음 여행 줄은 내 MPD에 없음(첫 화면 여행 계획에만): ' + r.next);
+  ok(!r.next, '판 -654 다음 여행 줄은 내 MPD에 없음(첫 화면 여행 계획에만): ' + r.next);
   ok(r.big.join(',') === '오사카 여행' && r.small.includes('산티아고') && r.small.includes('태안 캠핑') && !r.small.some(n => /1일차|2일차/.test(n)), '며칠 여행은 큰 카드·하루는 바둑판·여행 속 날은 안 따로: ' + JSON.stringify(r));
   ok(r.find, '지난 사진에서 여행 찾기 줄은 그대로');
   ok(r.sum === '3번의 여행 · 4일', '여행 수 줄: ' + r.sum);
@@ -986,7 +986,36 @@ await test('내 MPD 사진 카드 · 여행 이름은 사진 위, 기간(년도)
   ok(c.nm === '워케이션', '사진 위 이름: ' + c.nm);
   ok(/^2025년 9월 15일 ~ 18일/.test(c.sm) && /3박 4일/.test(c.sm), '기간에 년도와 n박 m일: ' + c.sm);
   ok(c.ph, '대표 사진이 깔려요: ' + JSON.stringify(c));
+  ok(/3박 4일 · 사진 3장/.test(c.sm), '판 -652 카드에 사진 장수: ' + c.sm);
   await page.screenshot({ path: '/tmp/card455.png' });
+});
+
+await test('찾은 여행은 저절로 기록이 돼요 · 서류 사진뿐인 묶음은 빼고 보던 화면 그대로 (판 -653)', async page => {
+  await page.goto(BASE + '?my=1'); await sleep(400);
+  await page.evaluate(async () => {
+    const D = 864e5, day = t => new Date(t).toISOString().slice(0, 10), geo = [], n = {};
+    for (let i = 40; i < 100; i++) { const t = Date.parse('2025-01-01T03:00:00Z') + i * D; geo.push([t, 37.5 + (i % 3) * 0.001, 127.0]); n[day(t)] = 3; }
+    const A = Date.parse('2025-05-01T01:00:00Z'), B = Date.parse('2025-07-10T01:00:00Z');
+    for (let k = 0; k < 2; k++) { geo.push([A + k * D, 35.15, 129.05]); n[day(A + k * D)] = 12; }
+    geo.push([B, 33.45, 126.55]); n[day(B)] = 12;
+    localStorage.setItem('tripScan', JSON.stringify({ to: Date.now(), at: Date.now(), geo, n, al: {}, alv: 1, all: 1 }));
+    const mk = col => new Promise(z => { const c = document.createElement('canvas'); c.width = 320; c.height = 240; const g = c.getContext('2d'); if (col === 'paper') { g.fillStyle = '#fff'; g.fillRect(0, 0, 320, 240); g.fillStyle = '#222'; for (let y = 10; y < 240; y += 14) g.fillRect(20, y, 260, 3); } else { for (let x = 0; x < 320; x += 20) { g.fillStyle = `hsl(${x},60%,${30 + (x % 40)}%)`; g.fillRect(x, 0, 20, 240); } g.fillStyle = '#4af'; g.fillRect(0, 0, 320, 80); } c.toBlob(z, 'image/jpeg', 0.8); });
+    const good = await mk('g'), paper = await mk('paper');
+    window.mdNativePhotos = { range: async (a, b) => { const out = []; for (let t = a; t <= b; t += 1800000) { if (t >= A - 3600000 && t <= A + 2 * D) out.push({ uri: 'g' + t, ts: t, lat: 35.15 + (t % 7) * 1e-4, lng: 129.05, name: 'x.jpg' }); if (t >= B - 3600000 && t <= B + 12 * 3600000) out.push({ uri: 'p' + t, ts: t, lat: 33.45, lng: 126.55, name: 'y.jpg' }); } return { items: out.filter(x => x.ts >= a && x.ts <= b) }; },
+      small: async u => u[0] === 'p' ? paper : good, blob: async u => u[0] === 'p' ? paper : good, between: async () => [] };
+  });
+  const u0 = page.url();
+  await page.evaluate(() => __T.tripAuto());
+  const r = await page.evaluate(() => ({ made: __T.ls.get('tripAutoMade', []), gone: __T.ls.get('tripSugGone', []), al: __T.albumsLoad().map(a => (a.days || []).length), sheets: document.querySelectorAll('.sheet-bg').length }));
+  ok(r.made.length === 1 && r.al.join() === '2', '부산 이틀 여행 하나만 만들어요: ' + JSON.stringify(r));
+  ok(!r.gone.includes('2025-07-10~2025-07-10') && r.gone.includes('2025-05-01~2025-05-02'), '서류 묶음은 카드로 남고(저절로만 안 함), 만든 것은 표시: ' + r.gone);
+  ok(await page.evaluate(() => !!(__T.ls.get('tripAutoSkip', {}) || {})['2025-07-10~2025-07-10']), '서류 묶음은 저절로 건너뜀 표시');
+  // 점검자: 저절로 만든 여행을 지우고 날짜 범위가 조금 바뀌어도 다시 안 만들어요
+  const again = await page.evaluate(async () => { localStorage.setItem('albums', '[]'); const S = JSON.parse(localStorage.getItem('tripScan')); return __T.tripAutoList(S).map(s => s.key); });
+  ok(!again.some(k => k.startsWith('2025-05')), '지운 뒤 다시 찾아도 안 만듦: ' + again);
+  ok(page.url() === u0 && r.sheets === 0, '보던 화면 그대로');
+  await page.goto(BASE + '?my=1'); await sleep(1500); const tb = await page.$('button:has-text("여행")'); if (tb) { await tb.click(); await sleep(2000); }
+  ok(/찾은 여행 1개를 기록으로 만들었어요/.test(await page.evaluate(() => (document.querySelector('.js-line') || {}).textContent || '')), '여행 칸 맨 위 한 줄');
 });
 
 await test('여행 나누기 · 둘로 나누고 되돌리기, 찾은 여행은 집에 다녀오면 따로 (판 -454)', async page => {
@@ -1078,9 +1107,9 @@ await test('첫 화면: 기록하기는 떠 있는 단추 · 판 맨 위는 최�
   ok(await page.evaluate(() => !!document.querySelector('.sheet')), '누르면 기록하기 창');
 });
 
-// 판 -649 (사용자 '두 화면이 기능이 겹치는 듯' → 1안 역할 나누기): 첫 화면 = 지금·최근, 내 MPD = 지금까지 전부
+// 판 -654 (사용자 '두 화면이 기능이 겹치는 듯' → 1안 역할 나누기): 첫 화면 = 지금·최근, 내 MPD = 지금까지 전부
 //   최근 이야기 오른쪽 글은 '내 MPD ›', 같은 곳으로 가던 바로 가기 '내 MPD' 칸은 최근 이야기가 있을 땐 빼고 기록이 0개면 그대로(내 MPD로 가는 길이 사라지지 않게)
-await test('첫 화면과 내 MPD 역할 나누기: 내 MPD로 가는 입구는 하나 (판 -649)', async page => {
+await test('첫 화면과 내 MPD 역할 나누기: 내 MPD로 가는 입구는 하나 (판 -654)', async page => {
   // 기록은 없는데 지도 첫 화면이 열리는 때(꾸미기만 해 둔 기기): 최근 이야기 줄이 없으니 바로 가기 '내 MPD'는 남아요
   await page.goto(BASE + '?my=1'); await page.evaluate(() => { localStorage.setItem('homeStyle', JSON.stringify('map')); localStorage.setItem('homeMapNew', 'true'); localStorage.setItem('homeDeco', JSON.stringify({ pins: [] })); });
   await page.goto(BASE); await sleep(2000);
@@ -7519,6 +7548,25 @@ await test('여행 완성판 · 숨김 기본 · 결제 다리 없으면 준비 
   ok(!page.errs.length, '오류: ' + page.errs.join(' | '));
 });
 
+// ─── 판 -649 완성판 시험: 개발자 계정으로 로그인한 휴대폰에만 보이고 결제 없이 '시험으로 열기' · 다른 사람은 그대로 숨김 ───
+await test('여행 완성판 시험 · 개발자 계정에만 보임 · 결제 없이 시험으로 열기 (판 -649)', async page => {
+  await page.goto(BASE + '?my=1'); await sleep(400);
+  const r = await page.evaluate(async () => {
+    const before = { vis: __T.fullVis(), sheet: __T.fullSheet('trip7') === null };
+    localStorage.setItem('cloudRt', JSON.stringify({ uid: 'u1', email: 'someone@example.com' })); const other = __T.fullTester();
+    localStorage.setItem('cloudRt', JSON.stringify({ uid: 'u2', email: 'SeongsikGo69@gmail.com' }));
+    const me = __T.fullTester(), sh = __T.fullSheet('trip7'), btn = sh && [...sh.querySelectorAll('button')].find(b => /시험으로 열기/.test(b.textContent)), note = sh && /개발자 계정에만 보여요/.test(sh.innerText);
+    window.__pbOpened = 0; if (btn) { try { btn.click(); } catch {} }
+    const own = __T.fullOwn('trip7'), ai = __T.fullAi('trip7'), test = (JSON.parse(localStorage.getItem('fullOwn') || '{}').trip7 || {}).token;
+    localStorage.removeItem('cloudRt');
+    return { before, other, me, btn: !!btn, note, own, ai, test, after: __T.fullVis() };
+  });
+  ok(!r.before.vis && r.before.sheet, '로그인 안 한 휴대폰엔 숨김: ' + JSON.stringify(r.before));
+  ok(!r.other && r.me, '개발자 계정만 시험 대상(대소문자 무시): ' + JSON.stringify([r.other, r.me]));
+  ok(r.btn && r.note && r.own && r.ai && r.test === 'test', '결제 없이 시험으로 열기 → 이 여행 열림: ' + JSON.stringify(r));
+  ok(!r.after, '로그아웃하면 다시 숨김');
+});
+
 // ─── 판 -633 옛날 사진: 앨범을 넘기며 다시 찍은 사진 짐작 · 그때로 옮기기 · 다른 기능(목록 밖 pastTrips)에서 빠짐 · 원래 자리로 되돌리기 ───
 await test('옛날 사진 · 다시 찍은 사진은 짐작만 하고 누를 때 그때로 · 지도·통계에선 빠짐 · 되돌리기 (판 -633)', async page => {
   await page.goto(BASE + '?my=1'); await sleep(400);
@@ -8138,6 +8186,64 @@ await test('켜는 동안 화면은 첫 화면 모양 · 켜면 거둠 (판 -636
   const e = await page.evaluate(() => ({ cls: document.documentElement.className, sheet: !!document.querySelector('.bt-sheet') }));
   ok(!/md-boot-home/.test(e.cls) && !e.sheet, '처음 쓰는 사람은 지도 모양 아님: ' + JSON.stringify(e));
   await go3; noErr(page, '켜는 동안 화면');
+});
+// ─── 판 -651: 국내 여행에 딸이 보낸 뉴질랜드 사진·여행 끝난 뒤 집 근처 모임 사진이 섞임 (사용자 '이런 경우를 해결해야해' · '딸의 여행도 따로 정리해' · '여행 끝나고 다른 이벤트를 같은 날에 할 경우도 있어' · '같이 묶더라도, 분리하기 편하게 만들면되') ───
+await test('섞인 사진 나누기 · 같은 때 먼 곳 사진은 새 여행으로 · 여행 끝난 뒤 집 근처 사진 · 되돌리기 (판 -651)', async page => {
+  await page.goto(BASE + '?my=1'); await sleep(600);
+  await page.evaluate(async () => {
+    const set = (k, v) => localStorage.setItem(k, JSON.stringify(v)), H = 3600e3, D = 864e5, T0 = Date.UTC(2023, 9, 2, 23);   // 10월 3일 08시(한국)
+    set('tripScan', { geo: [0, 1, 2, 3, 4, 5, 6].map(i => [Date.UTC(2023, 8, 1 + i * 3, 3), 37.26, 127.03]), n: {} });   // 집: 수원
+    const cv = document.createElement('canvas'); cv.width = 32; cv.height = 24; cv.getContext('2d').fillRect(0, 0, 32, 24);
+    const jpg = await new Promise(z => cv.toBlob(z, 'image/jpeg', .9)); let ci = 0;
+    const thumbOf = () => { const c = document.createElement('canvas'); c.width = 32; c.height = 24; const g = c.getContext('2d'); ci++; g.fillStyle = `rgb(${ci * 37 % 255},${ci * 91 % 255},${ci * 53 % 255})`; g.fillRect(0, 0, 32, 24); return c.toDataURL(); };   // 사진마다 다른 그림(똑같으면 겹친 사진 정리 phDedupe가 지움)
+    const KR = [[37.75, 128.88], [37.13, 128.19], [37.88, 127.73]], NZ = [[-36.85, 174.76], [-38.14, 176.25], [-45.03, 168.66]], days = [];
+    for (let d = 0; d < 3; d++) { const id = 'mx' + d, tr = []; days.push(id);
+      for (let h = 0; h < 8; h++) { const q = KR[d], ts = T0 + d * D + h * H + 123; tr.push([q[0] + h * .001, q[1], ts]); await __T.photoPut({ id: `k${d}_${h}`, t: id, ts, lat: q[0] + h * .001, lng: q[1], blob: jpg, thumb: thumbOf() }); }
+      for (let h = 0; h < 4; h++) { const q = NZ[d], ts = T0 + d * D + h * 2 * H + 30 * 60000; tr.push([q[0], q[1], ts]); await __T.photoPut({ id: `n${d}_${h}`, t: id, ts, lat: q[0], lng: q[1] + h * .001, blob: jpg, thumb: thumbOf() }); }
+      tr.sort((a, b) => a[2] - b[2]); set('track:' + id, tr); set('walkMode:' + id, 'travel'); set('trackName:' + id, `뉴질랜드 여행 ${d + 1}일차`); set('walkAlbum:' + id, 'album_mx'); set('walkTz:' + id, 'Asia/Seoul');
+      set('walkNote:' + id, '📷 사진 12장으로 거꾸로 만든 기록이에요(위치 있는 사진 12장).'); }
+    for (let h = 0; h < 4; h++) await __T.photoPut({ id: 'e' + h, t: 'mx2', ts: T0 + 2 * D + (11 + h * .3) * H + 7, lat: 37.27, lng: 127.04, blob: jpg, thumb: thumbOf() });   // 마지막 날 저녁 집 근처 모임
+    set('albums', [{ id: 'album_mx', name: '뉴질랜드 여행', mode: 'travel', days, at: Date.now(), src: 'photos' }]);
+  });
+  // 화면 그림(GitHub 시험 결과에 shots로 남음): 여행 화면 안내 줄 → 나누기 창
+  await page.goto(BASE + '?my=1&t=album_mx'); await sleep(3500);
+  const l0 = await page.evaluate(() => [...document.querySelectorAll('.js-line')].map(e => e.textContent).join(' / '));
+  ok(/같은 때 멀리 떨어진 곳 사진 12장이 섞여 있어요/.test(l0), '여행 화면에 먼 곳 사진 나누기 줄(다른 줄보다 먼저): ' + l0);
+  fs.mkdirSync(path.join(ROOT, 'tests/shots'), { recursive: true });
+  await page.evaluate(() => { const l = [...document.querySelectorAll('.js-line')].find(e => /섞여 있어요/.test(e.textContent)); l.scrollIntoView({ block: 'center' }); });
+  await page.screenshot({ path: path.join(ROOT, 'tests/shots/mix-line.png') });
+  if (process.env.CI) console.log('SHOT mix-line ' + fs.readFileSync(path.join(ROOT, 'tests/shots/mix-line.png')).toString('base64'));   // 결과 파일을 못 받는 곳에서도 그림을 볼 수 있게
+  await page.evaluate(() => [...document.querySelectorAll('.js-line')].find(e => /섞여 있어요/.test(e.textContent)).querySelector('.a').click());
+  for (let k = 0; k < 30 && !(await page.evaluate(() => [...document.querySelectorAll('.sheet h2')].some(h => h.textContent === '사진 나누기'))); k++) await sleep(500);
+  const sh = await page.evaluate(() => { const s = [...document.querySelectorAll('.sheet')].find(x => x.querySelector('h2') && x.querySelector('h2').textContent === '사진 나누기'); return s ? { on: s.querySelectorAll('.pp-t:not(.off)').length, keep: s.querySelector('[aria-label="남는 여행 이름"]').value, go: s.querySelector('.btn.primary').textContent } : null; });
+  ok(sh && sh.on === 12 && /사진 12장을 새 여행으로 옮기기/.test(sh.go), '나누기 창: 먼 곳 사진 12장이 골라져 있음: ' + JSON.stringify(sh));
+  await page.screenshot({ path: path.join(ROOT, 'tests/shots/mix-sheet.png') });
+  if (process.env.CI) console.log('SHOT mix-sheet ' + fs.readFileSync(path.join(ROOT, 'tests/shots/mix-sheet.png')).toString('base64'));
+  await page.evaluate(() => document.querySelectorAll('.sheet-bg').forEach(e => e.remove()));
+  const r = await page.evaluate(async () => {
+    const G = await __T.mixFind('album_mx');
+    const who = G.find(g => g.kind === 'who'), end = G.find(g => g.kind === 'end');
+    const x = await __T.mixDo('album_mx', who.ids, '뉴질랜드 여행', '강원 여행', () => {});
+    const al = JSON.parse(localStorage.getItem('albums')), A = al.find(a => a.id === 'album_mx'), B = al.find(a => a.id === x.al);
+    const inA = (await __T.photoList('album_mx')).map(p => p.id), inB = (await __T.photoList(x.al)).map(p => p.id);
+    const tr0 = JSON.parse(localStorage.getItem('track:mx0')), far = tr0.some(p => p[0] < 0);
+    const names = B.days.map(d => JSON.parse(localStorage.getItem('trackName:' + d))), namesA = A.days.map(d => JSON.parse(localStorage.getItem('trackName:' + d)));
+    const G2 = await __T.mixFind('album_mx');
+    return { G: G.map(g => [g.kind, g.ids.length]), whoNz: who.ids.every(id => id[0] === 'n'), endE: end && end.ids.every(id => id[0] === 'e'), x, A: { name: A.name, n: A.days.length }, B: { name: B.name, n: B.days.length },
+      inA: inA.filter(id => id[0] === 'n').length, inB: inB.length, inBk: inB.filter(id => id[0] !== 'n').length, far, names, namesA, G2: G2.map(g => g.kind) };
+  });
+  ok(JSON.stringify(r.G) === '[["who",12],["end",4]]' && r.whoNz && r.endE, '먼 곳 사진 12장·여행 끝난 뒤 4장을 알아봄: ' + JSON.stringify(r));
+  ok(r.A.name === '강원 여행' && r.A.n === 3 && r.B.name === '뉴질랜드 여행' && r.B.n === 3 && r.inA === 0 && r.inB === 12 && r.inBk === 0, '먼 곳 사진은 새 여행(사흘)으로, 남는 여행 이름도 바뀜: ' + JSON.stringify(r));
+  ok(!r.far, '남는 여행 길에서 뉴질랜드로 가는 선이 사라짐: ' + JSON.stringify(r));
+  ok(r.names.join('|') === '뉴질랜드 여행 1일차|뉴질랜드 여행 2일차|뉴질랜드 여행 3일차' && r.namesA.join('|') === '강원 여행 1일차|강원 여행 2일차|강원 여행 3일차', '날 이름도 새 차례로: ' + JSON.stringify(r));
+  ok(JSON.stringify(r.G2) === '["end"]', '나눈 뒤엔 여행 끝난 뒤 사진만 남아 물음: ' + JSON.stringify(r.G2));
+  await page.goto(BASE + '?my=1&t=album_mx'); await sleep(3000);
+  const l = await page.evaluate(() => [...document.querySelectorAll('.js-line')].map(e => e.textContent).join(' / '));
+  ok(/여행이 끝난 뒤 찍은 사진 4장이 섞여 있어요/.test(l), '여행 화면에 나누기 줄: ' + l);
+  const u = await page.evaluate(async () => { const b = await __T.mixUndoDo(); const al = JSON.parse(localStorage.getItem('albums')), A = al.find(a => a.id === 'album_mx');
+    return { b, n: al.length, name: A.name, nz: (await __T.photoList('album_mx')).filter(p => p.id[0] === 'n').length, tr: JSON.parse(localStorage.getItem('track:mx0')).some(p => p[0] < 0), nm: JSON.parse(localStorage.getItem('trackName:mx1')) }; });
+  ok(u.b === 'album_mx' && u.n === 1 && u.name === '뉴질랜드 여행' && u.nz === 12 && u.tr && u.nm === '뉴질랜드 여행 2일차', '되돌리면 처음 그대로: ' + JSON.stringify(u));
+  noErr(page, '섞인 사진 나누기');
 });
 await test('켜다 멈추면 12초 뒤 오래 걸려요 안내 · 다시 열기 (판 -636)', async page => {
   await page.route(/mqtt.*\.js/, () => {});   // 바깥 스크립트가 끝내 안 옴 → 앱 코드가 시작을 못 함
