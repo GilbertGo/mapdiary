@@ -247,9 +247,10 @@ await test('계획 링크 묶기·풀기 하면 일정이 그대로', async page
 await test('테이크아웃 사진 여행: 백업으로 들어가고 · 여행 화면 열림 · 지운 날은 안 살아남', async page => {
   await seed(page);
   // backupLoad는 끝에 화면을 다시 불러와서(location.reload), 불러오기마다 다시 열린 뒤 확인해요
-  const load = async () => { await Promise.all([page.waitForNavigation({ timeout: 30000 }), page.evaluate(async () => {
+  const load = async () => { await page.evaluate(async () => {
     const d = await (await fetch('tests/fixtures/takeout_sample.json')).json();
-    __T.backupLoad(new File([JSON.stringify(d)], 'b.json', { type: 'application/json' })); })]); await sleep(800); };
+    window.__bkOld = 1; __T.backupLoad(new File([JSON.stringify(d)], 'b.json', { type: 'application/json' })); }).catch(e => { if (!/destroyed|navigat/i.test(String(e))) throw e; });
+    await page.waitForFunction(() => window.__T && !window.__bkOld, null, { timeout: 30000 }); await sleep(800); };
   const al = await page.evaluate(async () => JSON.parse((await (await fetch('tests/fixtures/takeout_sample.json')).json()).ls.albums)[0]);
   await load();
   const r = await page.evaluate(async al => {
@@ -1129,20 +1130,24 @@ await test('지도 이름 읽기: 확대 단계 이름은 step을 맨 바깥에 
 
 // ─── 11. 백업을 불러와도 지운 사진·기록이 안 살아남 ───
 await test('백업 불러오기: 지운 사진·기록은 안 살아남 · 남은 건 그대로', async page => {
-  const t = await seed(page);
-  const r = await page.evaluate(async t => {
+  const t = await seed(page), t2 = 'walk_bkgone';
+  const bk = await page.evaluate(async ([t, t2]) => {
     const mk = id => ({ id, t, ts: Date.now(), lat: 37.4, lng: 127.29, blob: new Blob([new Uint8Array([255, 216, 255, 217])], { type: 'image/jpeg' }), thumb: new Blob([new Uint8Array([255, 216, 255, 217])], { type: 'image/jpeg' }) });
     await __T.photoPut(mk('ph_bk1')); await __T.photoPut(mk('ph_bk2'));
     const { data } = await __T.backupMake();        // 두 장 다 있을 때 만든 백업
     await __T.photoDel('ph_bk1');                     // 그 뒤에 한 장 지움
-    const t2 = 'walk_bkgone';
     localStorage.setItem('track:' + t2, JSON.stringify([[37, 127, 1], [37.01, 127, 2]]));
     const { data: d2 } = await __T.backupMake();
     localStorage.removeItem('track:' + t2); __T.goneMark([t2]);   // 기록 하나 지움
-    const f = o => new File([JSON.stringify(o)], 'b.json', { type: 'application/json' });
-    await __T.backupLoad(f(data)); await __T.backupLoad(f(d2));
-    return { ph: (await __T.photoList(t)).map(p => p.id).sort(), rec: localStorage.getItem('track:' + t2), keep: !!localStorage.getItem('track:' + t) };
-  }, t);
+    return [JSON.stringify(data), JSON.stringify(d2)];
+  }, [t, t2]);
+  // backupLoad는 끝에 화면을 다시 불러와서(location.reload), 한 evaluate 안에서 두 번 부르면 느린 시험 컴퓨터에선 다시 열리는 중에 끊겼음
+  // ('Execution context was destroyed', 2026-12-18 main) → 테이크아웃 시험처럼 불러오기마다 다시 열린 뒤 이어 해요
+  for (const s of bk) {
+    await page.evaluate(s => { window.__bkOld = 1; __T.backupLoad(new File([s], 'b.json', { type: 'application/json' })); }, s).catch(e => { if (!/destroyed|navigat/i.test(String(e))) throw e; });
+    await page.waitForFunction(() => window.__T && !window.__bkOld, null, { timeout: 30000 });   // 예전 화면 표시가 없어진 = 정말 다시 열림(창이 띄우는 pushState로 착각하지 않게)
+  }
+  const r = await page.evaluate(async ([t, t2]) => ({ ph: (await __T.photoList(t)).map(p => p.id).sort(), rec: localStorage.getItem('track:' + t2), keep: !!localStorage.getItem('track:' + t) }), [t, t2]);
   ok(!r.ph.includes('ph_bk1'), '지운 사진이 백업에서 되살아났어요');
   ok(r.ph.includes('ph_bk2'), '남은 사진이 없어졌어요');
   ok(r.keep, '남은 기록이 없어졌어요');
