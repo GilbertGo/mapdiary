@@ -8127,14 +8127,15 @@ await test('섞인 사진 나누기 · 같은 때 먼 곳 사진은 새 여행�
     const set = (k, v) => localStorage.setItem(k, JSON.stringify(v)), H = 3600e3, D = 864e5, T0 = Date.UTC(2023, 9, 2, 23);   // 10월 3일 08시(한국)
     set('tripScan', { geo: [0, 1, 2, 3, 4, 5, 6].map(i => [Date.UTC(2023, 8, 1 + i * 3, 3), 37.26, 127.03]), n: {} });   // 집: 수원
     const cv = document.createElement('canvas'); cv.width = 32; cv.height = 24; cv.getContext('2d').fillRect(0, 0, 32, 24);
-    const jpg = await new Promise(z => cv.toBlob(z, 'image/jpeg', .9)), th = cv.toDataURL();
+    const jpg = await new Promise(z => cv.toBlob(z, 'image/jpeg', .9)); let ci = 0;
+    const thumbOf = () => { const c = document.createElement('canvas'); c.width = 32; c.height = 24; const g = c.getContext('2d'); ci++; g.fillStyle = `rgb(${ci * 37 % 255},${ci * 91 % 255},${ci * 53 % 255})`; g.fillRect(0, 0, 32, 24); return c.toDataURL(); };   // 사진마다 다른 그림(똑같으면 겹친 사진 정리 phDedupe가 지움)
     const KR = [[37.75, 128.88], [37.13, 128.19], [37.88, 127.73]], NZ = [[-36.85, 174.76], [-38.14, 176.25], [-45.03, 168.66]], days = [];
     for (let d = 0; d < 3; d++) { const id = 'mx' + d, tr = []; days.push(id);
-      for (let h = 0; h < 8; h++) { const q = KR[d], ts = T0 + d * D + h * H + 123; tr.push([q[0] + h * .001, q[1], ts]); await __T.photoPut({ id: `k${d}_${h}`, t: id, ts, lat: q[0] + h * .001, lng: q[1], blob: jpg, thumb: th }); }
-      for (let h = 0; h < 4; h++) { const q = NZ[d], ts = T0 + d * D + h * 2 * H + 30 * 60000; tr.push([q[0], q[1], ts]); await __T.photoPut({ id: `n${d}_${h}`, t: id, ts, lat: q[0], lng: q[1] + h * .001, blob: jpg, thumb: th }); }
+      for (let h = 0; h < 8; h++) { const q = KR[d], ts = T0 + d * D + h * H + 123; tr.push([q[0] + h * .001, q[1], ts]); await __T.photoPut({ id: `k${d}_${h}`, t: id, ts, lat: q[0] + h * .001, lng: q[1], blob: jpg, thumb: thumbOf() }); }
+      for (let h = 0; h < 4; h++) { const q = NZ[d], ts = T0 + d * D + h * 2 * H + 30 * 60000; tr.push([q[0], q[1], ts]); await __T.photoPut({ id: `n${d}_${h}`, t: id, ts, lat: q[0], lng: q[1] + h * .001, blob: jpg, thumb: thumbOf() }); }
       tr.sort((a, b) => a[2] - b[2]); set('track:' + id, tr); set('walkMode:' + id, 'travel'); set('trackName:' + id, `뉴질랜드 여행 ${d + 1}일차`); set('walkAlbum:' + id, 'album_mx'); set('walkTz:' + id, 'Asia/Seoul');
       set('walkNote:' + id, '📷 사진 12장으로 거꾸로 만든 기록이에요(위치 있는 사진 12장).'); }
-    for (let h = 0; h < 4; h++) await __T.photoPut({ id: 'e' + h, t: 'mx2', ts: T0 + 2 * D + (11 + h * .3) * H + 7, lat: 37.27, lng: 127.04, blob: jpg, thumb: th });   // 마지막 날 저녁 집 근처 모임
+    for (let h = 0; h < 4; h++) await __T.photoPut({ id: 'e' + h, t: 'mx2', ts: T0 + 2 * D + (11 + h * .3) * H + 7, lat: 37.27, lng: 127.04, blob: jpg, thumb: thumbOf() });   // 마지막 날 저녁 집 근처 모임
     set('albums', [{ id: 'album_mx', name: '뉴질랜드 여행', mode: 'travel', days, at: Date.now(), src: 'photos' }]);
   });
   // 화면 그림(GitHub 시험 결과에 shots로 남음): 여행 화면 안내 줄 → 나누기 창
@@ -8144,11 +8145,13 @@ await test('섞인 사진 나누기 · 같은 때 먼 곳 사진은 새 여행�
   fs.mkdirSync(path.join(ROOT, 'tests/shots'), { recursive: true });
   await page.evaluate(() => { const l = [...document.querySelectorAll('.js-line')].find(e => /섞여 있어요/.test(e.textContent)); l.scrollIntoView({ block: 'center' }); });
   await page.screenshot({ path: path.join(ROOT, 'tests/shots/mix-line.png') });
+  if (process.env.CI) console.log('SHOT mix-line ' + fs.readFileSync(path.join(ROOT, 'tests/shots/mix-line.png')).toString('base64'));   // 결과 파일을 못 받는 곳에서도 그림을 볼 수 있게
   await page.evaluate(() => [...document.querySelectorAll('.js-line')].find(e => /섞여 있어요/.test(e.textContent)).querySelector('.a').click());
   for (let k = 0; k < 30 && !(await page.evaluate(() => [...document.querySelectorAll('.sheet h2')].some(h => h.textContent === '사진 나누기'))); k++) await sleep(500);
   const sh = await page.evaluate(() => { const s = [...document.querySelectorAll('.sheet')].find(x => x.querySelector('h2') && x.querySelector('h2').textContent === '사진 나누기'); return s ? { on: s.querySelectorAll('.pp-t:not(.off)').length, keep: s.querySelector('[aria-label="남는 여행 이름"]').value, go: s.querySelector('.btn.primary').textContent } : null; });
   ok(sh && sh.on === 12 && /사진 12장을 새 여행으로 옮기기/.test(sh.go), '나누기 창: 먼 곳 사진 12장이 골라져 있음: ' + JSON.stringify(sh));
   await page.screenshot({ path: path.join(ROOT, 'tests/shots/mix-sheet.png') });
+  if (process.env.CI) console.log('SHOT mix-sheet ' + fs.readFileSync(path.join(ROOT, 'tests/shots/mix-sheet.png')).toString('base64'));
   await page.evaluate(() => document.querySelectorAll('.sheet-bg').forEach(e => e.remove()));
   const r = await page.evaluate(async () => {
     const G = await __T.mixFind('album_mx');
