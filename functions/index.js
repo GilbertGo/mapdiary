@@ -30,6 +30,19 @@ async function playOk(tok, pid) {   // 구글 플레이에 이 구매가 산 상
     const r = await c.request({ url: `https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${PKG}/purchases/products/${SKU}/tokens/${encodeURIComponent(tok)}` });
     return !!(r && r.data && r.data.purchaseState === 0 && r.data.obfuscatedExternalProfileId === pid); } catch { return false; }
 }
+// 판 -649 시험 열기(tok 'test'): 개발자 계정(DEV_MAIL)으로 로그인한 휴대폰만 — Firebase 로그인 표(idt)를 구글 공개 열쇠로 확인
+const DEV_MAIL = 'seongsikgo69@gmail.com', FB_PROJ = 'map-photo-diary';
+let fbCerts = null, fbCertsAt = 0;
+async function devOk(idt) {
+  try { const [h, p, sg] = String(idt || '').split('.'); if (!sg) return false;
+    const H = JSON.parse(Buffer.from(h, 'base64url').toString()), P = JSON.parse(Buffer.from(p, 'base64url').toString());
+    if (H.alg !== 'RS256' || P.aud !== FB_PROJ || P.iss !== 'https://securetoken.google.com/' + FB_PROJ || !(P.exp * 1000 > Date.now())) return false;
+    if (String(P.email || '').toLowerCase() !== DEV_MAIL || P.email_verified !== true) return false;
+    if (!fbCerts || Date.now() - fbCertsAt > 3600e3) { fbCerts = await (await fetch('https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com')).json(); fbCertsAt = Date.now(); }
+    const cert = fbCerts[H.kid]; if (!cert) return false;
+    return require('crypto').verify('RSA-SHA256', Buffer.from(h + '.' + p), require('crypto').createPublicKey(cert), Buffer.from(sg, 'base64url'));
+  } catch { return false; }
+}
 async function bump(kind, d) {
   const db = fdb, ref = db.doc(`aiCount/${day()}`), [per, all] = LIM[kind];
   return db.runTransaction(async t => { const s = await t.get(ref), o = s.exists ? s.data() : {}, a = o[`${kind}_all`] || 0, m = o[`${kind}_${d}`] || 0;
@@ -61,8 +74,9 @@ functions.http('ai', async (req, res) => {
     kind = 'book'; const C = Array.isArray(b.content) ? b.content.slice(0, 200) : [];
     const ok = C.length && C.every(x => x && ((x.type === 'text' && typeof x.text === 'string' && x.text.length <= 30000) || (x.type === 'image' && x.source && x.source.type === 'base64' && typeof x.source.data === 'string' && x.source.data.length <= 60000))) && C.filter(x => x.type === 'image').length <= 90;
     if (!ok) return res.status(400).json({ error: 'bad' });
-    if (!(await playOk(String(b.tok || ''), String(b.pid || '')))) return res.status(402).json({ error: 'unpaid' });
-    const h = require('crypto').createHash('sha256').update(String(b.tok)).digest('hex').slice(0, 20);
+    const test = b.tok === 'test';
+    if (test ? !(await devOk(b.idt)) : !(await playOk(String(b.tok || ''), String(b.pid || '')))) return res.status(402).json({ error: 'unpaid' });
+    const h = require('crypto').createHash('sha256').update(test ? 'test|' + b.d : String(b.tok)).digest('hex').slice(0, 20);   // 시험은 기기마다
     const tot = await fdb.runTransaction(async t => { const ref = fdb.doc(`aiBook/${h}`), s = await t.get(ref), n = s.exists ? s.data().n || 0 : 0; if (n >= 30) return false; t.set(ref, { n: n + 1 }, { merge: true }); return true; });   // 한 번 산 완성판으로 모두 30번까지
     if (!tot) { res.set('x-left', '0'); return res.status(429).json({ error: 'total' }); }
     b.d = 'b' + h;   // 하루 횟수는 기기가 아니라 구매마다
