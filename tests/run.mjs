@@ -7348,7 +7348,7 @@ await test('여행 완성판 · 숨김 기본 · 결제 다리 없으면 준비 
   ok(r.noBridge === false && r.failTxt, '결제 다리가 없으면 사지 않고 준비 중 창: ' + JSON.stringify(r));
   ok(r.cancel === false && r.cancelQuiet, '결제를 그만두면 창 없이 그대로');
   ok(r.price && r.bought && r.own && r.ai && !r.other, '산 여행만 열림(다른 여행은 아님): ' + JSON.stringify(r));
-  ok(sent && /^tok_trip_full_a+$/.test(sent.tok) && sent.content[0].text === '포토북 글' && sent.d && /큐슈/.test(r.title), '중계 /book에 구매 토큰과 글을 보냄: ' + JSON.stringify(sent));
+  ok(sent && /^tok_trip_full_a+$/.test(sent.tok) && /^f[a-z0-9]{1,16}$/.test(sent.pid || '') && sent.content[0].text === '포토북 글' && sent.d && /큐슈/.test(r.title), '중계 /book에 구매 토큰과 글을 보냄: ' + JSON.stringify(sent));
   ok(!page.errs.length, '오류: ' + page.errs.join(' | '));
 });
 
