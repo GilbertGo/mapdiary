@@ -986,6 +986,7 @@ await test('내 MPD 사진 카드 · 여행 이름은 사진 위, 기간(년도)
   ok(c.nm === '워케이션', '사진 위 이름: ' + c.nm);
   ok(/^2025년 9월 15일 ~ 18일/.test(c.sm) && /3박 4일/.test(c.sm), '기간에 년도와 n박 m일: ' + c.sm);
   ok(c.ph, '대표 사진이 깔려요: ' + JSON.stringify(c));
+  ok(/3박 4일 · 사진 3장/.test(c.sm), '판 -652 카드에 사진 장수: ' + c.sm);
   await page.screenshot({ path: '/tmp/card455.png' });
 });
 
