@@ -1129,20 +1129,24 @@ await test('지도 이름 읽기: 확대 단계 이름은 step을 맨 바깥에 
 
 // ─── 11. 백업을 불러와도 지운 사진·기록이 안 살아남 ───
 await test('백업 불러오기: 지운 사진·기록은 안 살아남 · 남은 건 그대로', async page => {
-  const t = await seed(page);
-  const r = await page.evaluate(async t => {
+  const t = await seed(page), t2 = 'walk_bkgone';
+  const bk = await page.evaluate(async ([t, t2]) => {
     const mk = id => ({ id, t, ts: Date.now(), lat: 37.4, lng: 127.29, blob: new Blob([new Uint8Array([255, 216, 255, 217])], { type: 'image/jpeg' }), thumb: new Blob([new Uint8Array([255, 216, 255, 217])], { type: 'image/jpeg' }) });
     await __T.photoPut(mk('ph_bk1')); await __T.photoPut(mk('ph_bk2'));
     const { data } = await __T.backupMake();        // 두 장 다 있을 때 만든 백업
     await __T.photoDel('ph_bk1');                     // 그 뒤에 한 장 지움
-    const t2 = 'walk_bkgone';
     localStorage.setItem('track:' + t2, JSON.stringify([[37, 127, 1], [37.01, 127, 2]]));
     const { data: d2 } = await __T.backupMake();
     localStorage.removeItem('track:' + t2); __T.goneMark([t2]);   // 기록 하나 지움
-    const f = o => new File([JSON.stringify(o)], 'b.json', { type: 'application/json' });
-    await __T.backupLoad(f(data)); await __T.backupLoad(f(d2));
-    return { ph: (await __T.photoList(t)).map(p => p.id).sort(), rec: localStorage.getItem('track:' + t2), keep: !!localStorage.getItem('track:' + t) };
-  }, t);
+    return [JSON.stringify(data), JSON.stringify(d2)];
+  }, [t, t2]);
+  // backupLoad는 끝에 화면을 다시 불러와서(location.reload), 한 evaluate 안에서 두 번 부르면 느린 시험 컴퓨터에선 다시 열리는 중에 끊겼음
+  // ('Execution context was destroyed', 2026-12-18 main) → 테이크아웃 시험처럼 불러오기마다 다시 열린 뒤 이어 해요
+  for (const s of bk) {
+    await Promise.all([page.waitForNavigation({ timeout: 30000 }), page.evaluate(s => { __T.backupLoad(new File([s], 'b.json', { type: 'application/json' })); }, s)]);
+    await page.waitForFunction(() => window.__T, null, { timeout: 15000 });
+  }
+  const r = await page.evaluate(async ([t, t2]) => ({ ph: (await __T.photoList(t)).map(p => p.id).sort(), rec: localStorage.getItem('track:' + t2), keep: !!localStorage.getItem('track:' + t) }), [t, t2]);
   ok(!r.ph.includes('ph_bk1'), '지운 사진이 백업에서 되살아났어요');
   ok(r.ph.includes('ph_bk2'), '남은 사진이 없어졌어요');
   ok(r.keep, '남은 기록이 없어졌어요');
