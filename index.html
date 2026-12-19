@@ -19428,8 +19428,8 @@ function oldWhen(ps, opt = {}) {
   bIn.oninput = ageSet; aIn.oninput = ageSet; yIn.oninput = () => { w.p = 'y'; decs.querySelectorAll('.od-c').forEach(x => x.classList.remove('on')); };
   const evIn = el('input', { type: 'text', maxlength: '30', placeholder: '예: 큰집 잔치 · 졸업식 · 가족 소풍', value: opt.edit ? (ls.get('trackName:' + opt.edit, '') || '').replace(/^옛날 사진$|^언제인지 모르는 옛날 사진$/, '') : '', 'aria-label': '무슨 날', class: 'od-in' });
   // 판 -645 묶음(opt.step): 사진을 다 보이고 누르면 빼요(뺀 사진은 바로 다음 묶음으로 — 없어지지 않게)
-  const offs = new Set();
-  const thumbs = opt.step ? el('div', { class: 'od-g od-sg' }, ...ps.map(p => oldTile(p, true, b => { offs.has(p.id) ? offs.delete(p.id) : offs.add(p.id); const on = !offs.has(p.id); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); })))
+  const offs = new Set(); let goB = null;
+  const thumbs = opt.step ? el('div', { class: 'od-g od-sg' }, ...ps.map(p => oldTile(p, true, b => { offs.has(p.id) ? offs.delete(p.id) : offs.add(p.id); const on = !offs.has(p.id); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); if (goB && opt.step.i >= opt.step.n) goB.textContent = offs.size ? '넣고 다음 묶음' : '옛날 사진으로 넣기'; })))
     : el('div', { class: 'od-th' }, ...ps.slice(0, 6).map(p => el('img', { src: p.thumb || phSrc(p), alt: '', 'data-pid': p.id })), ps.length > 6 ? el('span', { text: `+${ps.length - 6}` }) : null);
   // 판 -645 방금 넣은 해(3개까지): 앨범은 넘기는 차례로 해가 이어져서 같은 해를 다시 칠 일이 많아요
   const recY = opt.edit && !opt.part ? [] : (ls.get('oldYears', []) || []).filter(y => +y >= 1850 && +y <= Y).slice(0, 3);
@@ -19445,7 +19445,7 @@ function oldWhen(ps, opt = {}) {
     const r = opt.edit && !opt.part ? await oldSetWhen(opt.edit, when, evIn.value.trim()) : await oldMake(use, when, evIn.value.trim(), opt.files);
     if (r && !u && yr) ls.set('oldYears', [yr, ...(ls.get('oldYears', []) || []).filter(y => +y !== yr)].slice(0, 6));
     sb.remove();
-    if (opt.next) return opt.next(r, ps.filter(p => offs.has(p.id)));
+    if (opt.next) return opt.next(r, ps.filter(p => offs.has(p.id)), use.length);
     if (r) location.href = `./?my=1&t=${encodeURIComponent(r)}`;
   };
   const sb = labSheet(opt.edit && !opt.part ? '언제·무슨 날 고치기' : opt.step ? `같은 날 사진 같아요 · ${ps.length}장` : '언제예요?',
@@ -19455,9 +19455,10 @@ function oldWhen(ps, opt = {}) {
     decs,
     el('div', { class: 'od-row' }, el('span', { class: 'sub', style: 'font-size:13px', text: '나이로' }), bIn, aIn),
     el('div', { style: 'font-weight:700;margin-top:4px', text: '무슨 날이에요? (안 써도 돼요)' }), evIn,
-    el('button', { class: 'btn primary full', type: 'button', text: opt.edit && !opt.part ? '고치기' : opt.step && opt.step.i < opt.step.n ? '넣고 다음 묶음' : '옛날 사진으로 넣기', onclick: () => save(false) }),
+    goB = el('button', { class: 'btn primary full', type: 'button', text: opt.edit && !opt.part ? '고치기' : opt.step && opt.step.i < opt.step.n ? '넣고 다음 묶음' : '옛날 사진으로 넣기', onclick: () => save(false) }),
     opt.edit && !opt.part ? null : el('button', { class: 'btn line full', type: 'button', text: '언제인지 모르겠어요', onclick: () => save(true) }),
     el('p', { class: 'sub', style: 'margin:0;font-size:12.5px', text: '다시 찍은 날짜·날씨·자리는 쓰지 않아요. 모르면 ‘언제인지 모르는 옛날 사진’에 모아 두고 나중에 넣어요.' }));
+  return sb;
 }
 // ---------- 판 -645 같은 날 묶기 (옛날사진.md '앨범 한 권 30분' · 설계안 '언제 무슨 일' 화면 '같은 날 사진 같아요 · n번째 묶음') ----------
 //   여러 장을 한 번에 넣으면 찍은 차례(다시 찍은 시각)대로 놓고, 바로 앞 세 장 중 하나와 닮았고(phSim ≥ OLD_GRP_SIM) 3분 안에 찍었으면 같은 날로 묶어요(휴대폰 안에서, 무료).
@@ -19477,13 +19478,21 @@ async function oldGroups(ps) {
   return out;
 }
 async function oldSort(ps, opt = {}) {
+  if (ps.length >= 4) toast('같은 날 사진끼리 묶는 중이에요…');
   let G = [ps]; try { G = await oldGroups(ps); } catch {}
   if (G.length < 2) return oldWhen(ps, opt);
-  let i = 0, last = null; const total = ps.length;
-  const step = () => oldWhen(G[i], { ...opt, step: { i: i + 1, n: G.length, total }, next: (r, out) => {
-    if (r) last = r; if (out && out.length) G.splice(i + 1, 0, out);   // 뺀 사진은 바로 다음 묶음으로(그 묶음끼리)
+  let i = 0, last = null, put = 0, nG = 0; const total = ps.length;
+  // 중간에 창을 닫으면(바깥·뒤로·✕) 남은 사진은 그대로 두고 한 줄로 알려요(점검자)
+  const watch = sb => { let done = false; const mo = new MutationObserver(() => { if (sb.isConnected || done) return; mo.disconnect(); if (sb._saved) return; done = true;
+    const left = G.slice(i).reduce((a, g) => a + g.length, 0); toast(`남은 사진 ${left}장은 넣지 않았어요${opt.files ? '' : ' · 그 여행 ⋯ › 옛날 사진으로 옮기기로 이어서 해요'}`, true);
+    if (last) setTimeout(() => { location.href = `./?my=1&t=${encodeURIComponent(last)}`; }, 1800); }); mo.observe(document.body, { childList: true }); };
+  const step = () => { const sb = oldWhen(G[i], { ...opt, step: { i: i + 1, n: G.length, total }, next: (r, out, n) => {
+    sb._saved = true;
+    if (!r) return;   // 저장이 안 됐으면 멈춰요(실패 창이 남고, 남은 사진은 그대로)
+    last = r; put += n || 0; nG++; if (out && out.length) G.splice(i + 1, 0, out);   // 뺀 사진은 바로 다음 묶음으로(그 묶음끼리)
     i++; if (i < G.length) return step();
-    location.href = last ? `./?my=1&t=${encodeURIComponent(last)}` : './?my=1'; } });
+    toastLater(`옛날 사진 ${put}장을 ${nG}묶음으로 넣었어요`);
+    location.href = `./?my=1&t=${encodeURIComponent(last)}`; } }); if (sb) watch(sb); };
   step();
 }
 function oldTrack(t0) { return [[37.5665, 126.978, Math.round(t0)], [37.5665, 126.978, Math.round(t0) + 60000]]; }   // 목록에 오르려는 두 점(자리는 안 씀, 옛날 기록은 지도에 안 나와요)
