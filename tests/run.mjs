@@ -953,7 +953,7 @@ await test('앨범·폴더 안도 여행 찾기 · 집 근처·위치 없는 사
   ok(r.alv === 1 && r.al.includes('PSSV 팀') && r.al.includes('가족 나들이') && !r.al.includes('Camera') && !r.al.includes('KakaoTalk'), '앨범 이름을 모아야 해요(카메라·카톡 빼고): ' + JSON.stringify(r.al));
   ok(r.all.some(x => /^가족 나들이\|1\|15$/.test(x)), '집 근처 하루 나들이 앨범도 통째로: ' + r.all.join(' / '));
   ok(r.all.filter(x => /^PSSV 팀 · /.test(x)).length === 3 && r.all.some(x => /^PSSV 팀 · .*\|2\|24$/.test(x)), '긴 팀 앨범은 찍은 날 묶음마다: ' + r.all.join(' / '));
-  ok(r.auto.includes('가족 나들이') && !r.auto.some(x => /PSSV/.test(x)), '저절로 카드는 2주 안 앨범만: ' + r.auto.join(' / '));
+  ok(r.auto.includes('가족 나들이') && !r.auto.includes('PSSV 팀') && r.auto.some(x => /^PSSV 팀 · \d/.test(x)), '저절로 카드: 2주 안 앨범은 통째로, 긴 앨범 날은 날짜 붙은 그날 이야기로 (판 -655): ' + r.auto.join(' / '));
   ok(JSON.stringify(r.pa) === JSON.stringify(['', '제주 가족여행', '제주 가족여행', '']), '폴더 이름: ' + JSON.stringify(r.pa));
   ok(r.pf.some(x => x === '동네 산책|동네 산책|3'), '컴퓨터 폴더 이름으로 묶기(집 근처·위치 없는 사진도): ' + r.pf.join(' / '));
   const m = await page.evaluate(async () => {
@@ -4922,7 +4922,7 @@ await test('사진첩에서 찾은 여행 추천', async page => {
   ok(!(await page.evaluate(() => [...document.querySelectorAll('.n-rc,.gl-big,.gl-tile')].some(e => /찾은 여행/.test(e.textContent)))), '여행 칸엔 찾은 여행 카드가 없어야 해요');   // 판 -636 여행 칸 카드는 .gl-big·.gl-tile
   await page.click('button.ml-link:has-text("지난 사진에서 여행 찾기")'); await sleep(1200); 
   const v = await page.evaluate(() => ({ head: [...document.querySelectorAll('.sheet .ml-mh')].map(e => e.textContent), cards: [...document.querySelectorAll('.sheet .n-rc')].map(e => e.textContent), ask: window.__scan }));
-  ok(v.head.some(h => /^찾은 여행 1$/.test(h)), '찾은 여행 머리글이 이상해요: ' + v.head.join('|'));
+  ok(v.head.some(h => /^찾은 이야기 1$/.test(h)), '찾은 여행 머리글이 이상해요: ' + v.head.join('|'));
   ok(v.cards.some(c => /오사카/.test(c) && /3박 4일/.test(c) && /사진 12\d장/.test(c)), '오사카 4일 추천 카드가 없어요: ' + v.cards.join(' | '));
   ok(!v.cards.some(c => /찾은 여행/.test(c) && /1박 2일/.test(c)), '기록이 이미 있는 제주까지 추천해요');
   ok(v.ask.length && v.ask.every(a => !a), '저절로 찾을 때 권한을 물어요: ' + JSON.stringify(v.ask));
