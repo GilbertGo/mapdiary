@@ -759,6 +759,23 @@ await test('내 MPD: 다닌 나라 통계', async page => {
   noErr(page, '다닌 나라 자세히');
 });
 // 판 -637 (사용자 '좀 더 고급스럽게' → 시안 → '지도가 첫 화면' → '그대로 넣어'): 여행 칸 맨 위 지구 · 다음 여행 · 며칠 여행은 큰 카드 · 하루는 바둑판, 기록은 하나도 안 숨기고 안 바꿈
+await test('여행 칸 카드는 시작한 날 차례 — 왼쪽이 더 최근 (판 -655)', async page => {
+  await page.goto(BASE + '?my=1');
+  await page.evaluate(() => { const set = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+    const mk = (id, nm, t0, n, step, mode = 'travel') => { const tr = []; for (let i = 0; i < n; i++) tr.push([37.5 + i * 0.001, 127 + i * 0.001, t0 + i * step]); set('track:' + id, tr); set('walkMode:' + id, mode); set('trackName:' + id, nm); };
+    // 긴 여행: 10월 1일 시작 ~ 10월 10일 끝(여행 묶음) · 짧은 여행: 10월 5일 시작 1박(묶음 없음) · 하루: 10월 3일
+    mk('walk_o1', '긴 여행 1일차', Date.parse('2026-10-01T10:00:00+09:00'), 20, 600000); mk('walk_o2', '긴 여행 2일차', Date.parse('2026-10-10T10:00:00+09:00'), 20, 600000);
+    set('walkAlbum:walk_o1', 'album_o'); set('walkAlbum:walk_o2', 'album_o');
+    mk('walk_o3', '짧은 여행 1일차', Date.parse('2026-10-05T10:00:00+09:00'), 20, 120000); mk('walk_o6', '짧은 여행 2일차', Date.parse('2026-10-06T10:00:00+09:00'), 20, 120000);
+    set('walkAlbum:walk_o3', 'album_p'); set('walkAlbum:walk_o6', 'album_p'); set('albums', [{ id: 'album_o', name: '긴 여행', mode: 'travel', days: ['walk_o1', 'walk_o2'], at: 1 }, { id: 'album_p', name: '짧은 여행', mode: 'travel', days: ['walk_o3', 'walk_o6'], at: 2 }]); mk('walk_o4', '하루 A', Date.parse('2026-10-03T10:00:00+09:00'), 20, 120000); mk('walk_o5', '하루 B', Date.parse('2026-10-08T10:00:00+09:00'), 20, 120000);
+    set('myView', 'trip'); });
+  await page.goto(BASE + '?my=1'); await sleep(2000);
+  noErr(page, '여행 칸 차례');
+  const r = await page.evaluate(() => ({ big: [...document.querySelectorAll('.gl-big .tx b')].map(e => e.textContent), small: [...document.querySelectorAll('.gl-tile .tx b')].map(e => e.textContent) }));
+  ok(r.big.join('|') === '짧은 여행|긴 여행', '나중에 시작한 여행이 왼쪽(먼저): ' + JSON.stringify(r));
+  ok(r.small.join('|') === '하루 B|하루 A', '하루 나들이도 최근이 왼쪽: ' + JSON.stringify(r));
+});
+
 await test('내 MPD 여행 칸 = 다녀온 나라가 빛나는 지구 (판 -637)', async page => {
   await page.goto(BASE + '?my=1');
   const st = await page.evaluate(() => { const set = (k, v) => localStorage.setItem(k, JSON.stringify(v)), D = 864e5;
@@ -8233,8 +8250,8 @@ await test('큰 저장소가 늦게 열려도 길을 버리지 않고 기다림 
   ok(/켜기 느림 [\d.]+초: .*길 읽기 [5-9]\./.test(a.log), '어디서 오래 걸렸는지 오류 기록에: ' + a.log.slice(0, 300));
   noErr(page, '늦은 큰 저장소');
 });
-// ─── 판 -655: 경로 보기에서 손으로 키운 뒤 길 선이 안 보였음 (사용자 순례길 캡처 '내가 걸은 경로가 왜 안나오지?') ───
-await test('경로 보기 · 손으로 키우면 길 선을 다시 그림 · 그래도 없으면 오류 기록 (판 -655)', async page => {
+// ─── 판 -656: 경로 보기에서 손으로 키운 뒤 길 선이 안 보였음 (사용자 순례길 캡처 '내가 걸은 경로가 왜 안나오지?') ───
+await test('경로 보기 · 손으로 키우면 길 선을 다시 그림 · 그래도 없으면 오류 기록 (판 -656)', async page => {
   await page.goto(BASE + '?my=1'); await sleep(600);
   await page.evaluate(async () => {
     const set = (k, v) => localStorage.setItem(k, JSON.stringify(v)), T0 = Date.UTC(2018, 9, 5, 6), id = 'rv654', tr = [];
