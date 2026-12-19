@@ -797,8 +797,8 @@ await test('내 MPD 여행 칸 = 다녀온 나라가 빛나는 지구 (판 -637)
       next: (document.querySelector('.gl-next') || {}).textContent || '', nextHref: (document.querySelector('.gl-next') || {}).href || '',
       sum: (document.querySelector('.gl-h .s2') || {}).textContent || '', big: [...document.querySelectorAll('.gl-big .tx b')].map(e => e.textContent), small: [...document.querySelectorAll('.gl-tile .tx b')].map(e => e.textContent), find: !!document.querySelector('.ml-link'), bigGrid: (() => { const b = document.querySelector('.gl-big'), g = b && b.parentElement, cs = g && getComputedStyle(g); const rc = b && b.getBoundingClientRect(); return !!(cs && cs.display === 'grid' && cs.gridTemplateColumns.split(' ').length === 1 && g.scrollWidth <= g.clientWidth + 1 && rc.width > g.clientWidth - 2 && Math.abs(rc.width / rc.height - 4 / 3) < 0.05); })(),
         yrs: [...document.querySelectorAll('.gl-yr')].map(e => e.textContent), yrOk: [...document.querySelectorAll('.gl-grid')].every(g => { const ys = [...g.children].filter(e => e.classList.contains('gl-yr')).map(e => e.textContent); return new Set(ys).size === ys.length; }) }; });
-  ok(r.bigGrid, '여행 카드는 한 줄에 한 장, 4:3으로 사진이 덜 잘림 (판 -656)');
-  ok(r.yrOk, '연도 제목은 목록마다 해마다 한 번 (판 -656): ' + JSON.stringify(r.yrs));
+  ok(r.bigGrid, '여행 카드는 한 줄에 한 장, 4:3으로 사진이 덜 잘림 (판 -657)');
+  ok(r.yrOk && r.yrs.length > 0, '연도 제목이 나오고, 목록마다 해마다 한 번 (판 -657): ' + JSON.stringify(r.yrs));
   const dk = await page.evaluate(async () => { const H = document.documentElement, bg = () => getComputedStyle(document.body).backgroundColor, a = H.classList.contains('gl-dk') && bg();
     const tb = t => [...document.querySelectorAll('.n-seg button')].find(b => b.textContent === t);
     const t1 = tb('달력'); if (t1) t1.click(); await new Promise(r => setTimeout(r, 300)); const b = H.classList.contains('gl-dk') || bg();
