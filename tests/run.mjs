@@ -1061,12 +1061,12 @@ await test('집 근처 날·앨범 날도 그날 이야기 · 하루 기록 하�
   const K = await page.evaluate(() => window.__k);
   const L = await page.evaluate(() => __T.tripFind(__T.tsGet() || JSON.parse(localStorage.getItem('tripScan')), 1).map(s => ({ k: s.key, d: !!s.daily, nm: s.nm || '' })));
   ok(L.some(s => s.k === 'dy:' + K.H && s.d) && L.some(s => s.k === 'dy:' + K.T && /^PSSV 팀 · /.test(s.nm)), '집 근처 날과 앨범 날을 그날 이야기로 찾아요: ' + JSON.stringify(L));
-  ok(!L.some(s => s.k === 'dy:' + K.S2), '사진 2장뿐인 날은 안 찾아요');
+  ok(L.some(s => s.k === 'dy:' + K.S2 && s.d), '사진 2장뿐인 날도 그날 이야기로 찾아요 (판 -657)');
   ok(!L.some(s => s.k === 'dy:' + K.R), '여러 날 기록이 걸친 날은 안 찾아요');
   ok(await page.evaluate(k => !__T.tripAutoList(__T.tsGet() || JSON.parse(localStorage.getItem('tripScan'))).some(s => s.key === 'dy:' + k), K.O), '1년 넘은 날은 저절로 안 만들어요');
   await page.evaluate(() => __T.tripAuto());
   const r = await page.evaluate(() => { const M = __T.ls.get('tripAutoMade', []); return { M: M.map(x => x.al), modes: M.map(x => __T.ls.get('walkMode:' + x.al, null)), names: M.map(x => __T.ls.get('trackName:' + x.al, '')), alb: M.map(x => __T.ls.get('walkAlbum:' + x.al, null)), albums: __T.albumsLoad().length }; });
-  ok(r.M.length === 2 && r.modes.every(m => m === 'daily') && r.alb.every(a => !a) && r.albums === 0, '하루 기록 둘, 종류 일상, 여행 묶음 없음: ' + JSON.stringify(r));
+  ok(r.M.length === 3 && r.modes.every(m => m === 'daily') && r.alb.every(a => !a) && r.albums === 0, '하루 기록 셋(2장뿐인 날도), 종류 일상, 여행 묶음 없음: ' + JSON.stringify(r));
   ok(r.names.some(x => /^PSSV 팀 · \d/.test(x)) && r.names.some(x => /^\d+월 \d+일/.test(x)), '이름 = 앨범 이름 · 날짜 / 날짜: ' + r.names);
   const again = await page.evaluate(() => __T.tripAutoList(__T.tsGet() || JSON.parse(localStorage.getItem('tripScan'))).map(s => s.key));
   ok(!again.includes('dy:' + K.H) && !again.includes('dy:' + K.T), '만든 날은 다시 안 만들어요: ' + again);
