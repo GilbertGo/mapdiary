@@ -784,7 +784,7 @@ await test('내 MPD 여행 칸 = 다녀온 나라가 빛나는 지구 (판 -637)
   ok(cut === false, '해를 넘긴 기간도 카드 안에서 줄을 나눠 다 보여요 (점검자)');
   ok(r.h === '3개 나라' && r.drawn, '지구를 그리고 나라 수: ' + JSON.stringify(r));
   ok(['한국', '일본', '스페인'].every(n => r.pins.includes(n)), '스페인과 일본이 한 지구에 다 보여요: ' + r.pins);
-  ok(/다음 여행/.test(r.next) && /제주/.test(r.next) && /10일 남음/.test(r.next) && r.nextHref.includes('pl_g'), '다음 여행 줄: ' + r.next);
+  ok(!r.next, '판 -654 다음 여행 줄은 내 MPD에 없음(첫 화면 여행 계획에만): ' + r.next);
   ok(r.big.join(',') === '오사카 여행' && r.small.includes('산티아고') && r.small.includes('태안 캠핑') && !r.small.some(n => /1일차|2일차/.test(n)), '며칠 여행은 큰 카드·하루는 바둑판·여행 속 날은 안 따로: ' + JSON.stringify(r));
   ok(r.find, '지난 사진에서 여행 찾기 줄은 그대로');
   ok(r.sum === '3번의 여행 · 4일', '여행 수 줄: ' + r.sum);
@@ -1105,6 +1105,44 @@ await test('첫 화면: 기록하기는 떠 있는 단추 · 판 맨 위는 최�
     ok(bt >= 8 && bt < 60, '판을 끝까지 올리면 화면 아래로: ' + bt); await page.evaluate(() => scrollTo(0, 0)); await sleep(300); }
   await page.click('.mh-fab'); await sleep(500);
   ok(await page.evaluate(() => !!document.querySelector('.sheet')), '누르면 기록하기 창');
+});
+
+// 판 -654 (사용자 '두 화면이 기능이 겹치는 듯' → 1안 역할 나누기): 첫 화면 = 지금·최근, 내 MPD = 지금까지 전부
+//   최근 이야기 오른쪽 글은 '내 MPD ›', 같은 곳으로 가던 바로 가기 '내 MPD' 칸은 최근 이야기가 있을 땐 빼고 기록이 0개면 그대로(내 MPD로 가는 길이 사라지지 않게)
+await test('첫 화면과 내 MPD 역할 나누기: 내 MPD로 가는 입구는 하나 (판 -654)', async page => {
+  // 기록은 없는데 지도 첫 화면이 열리는 때(꾸미기만 해 둔 기기): 최근 이야기 줄이 없으니 바로 가기 '내 MPD'는 남아요
+  await page.goto(BASE + '?my=1'); await page.evaluate(() => { localStorage.setItem('homeStyle', JSON.stringify('map')); localStorage.setItem('homeMapNew', 'true'); localStorage.setItem('homeDeco', JSON.stringify({ pins: [] })); });
+  await page.goto(BASE); await sleep(2000);
+  const q0 = await page.evaluate(() => ({ q: [...document.querySelectorAll('.mh-quick .mh-q > span')].map(e => e.textContent), strip: !!document.querySelector('.c-strip') }));
+  ok(!q0.strip && q0.q.includes('내 MPD'), '최근 이야기가 없으면 바로 가기에 내 MPD 칸이 남아요: ' + JSON.stringify(q0));
+  noErr(page, '최근 이야기 없는 첫 화면');
+  // 옛날 사진 기록만 있는 기기도 처음 깐 화면이 아니라 첫 화면 지도 + 바로 가기 '내 MPD'(그 기록에 닿는 입구)
+  await page.evaluate(() => { localStorage.removeItem('homeDeco'); const t0 = Date.parse('1998-05-01T12:00:00+09:00');
+    localStorage.setItem('track:walk_old1', JSON.stringify([[37.5, 127, t0], [37.5, 127, t0 + 60000]])); localStorage.setItem('walkMode:walk_old1', JSON.stringify('old'));
+    localStorage.setItem('walkOld:walk_old1', JSON.stringify({ y: 1998, m: 5, p: 'm' })); localStorage.setItem('trackName:walk_old1', JSON.stringify('옛날 소풍')); });
+  await page.goto(BASE); await sleep(2000);
+  const qo = await page.evaluate(() => ({ map: !!document.querySelector('.mh-sheet'), q: [...document.querySelectorAll('.mh-quick .mh-q > span')].map(e => e.textContent) }));
+  ok(qo.map && qo.q.includes('내 MPD'), '옛날 사진만 있어도 첫 화면에서 내 MPD로: ' + JSON.stringify(qo));
+  noErr(page, '옛날 사진만 있는 첫 화면');
+  await page.evaluate(() => ['track:', 'walkMode:', 'walkOld:', 'trackName:'].forEach(k => localStorage.removeItem(k + 'walk_old1')));
+  await seed(page);
+  await page.evaluate(() => { localStorage.setItem('homeStyle', JSON.stringify('map')); localStorage.setItem('homeMapNew', 'true'); });
+  await page.evaluate(() => { const d = new Date(Date.now() + 40 * 864e5); __T.planSave({ id: 'pl_r', name: '제주', start: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, nd: 3, it: [] }); });
+  page.errs = [];
+  await page.goto(BASE); await sleep(2500);
+  ok(await page.evaluate(() => [...document.querySelectorAll('.mh-sheet .hp-row b')].some(b => b.textContent === '제주')), '다음 여행(40일 뒤)은 첫 화면 여행 계획에 그대로 (내 MPD에서 뺀 줄 대신)');
+  const r = await page.evaluate(() => ({ q: [...document.querySelectorAll('.mh-quick .mh-q > span')].map(e => e.textContent),
+    all: [...document.querySelectorAll('.mh-sheet .c-sec a')].map(a => [a.textContent, a.getAttribute('href')]),
+    toMy: [...document.querySelectorAll('.mh-sheet a')].filter(a => a.getAttribute('href') === './?my=1').length }));
+  ok(!r.q.includes('내 MPD') && r.q.join(',') === '전체 지도,발견,가족 앨범', '최근 이야기가 있으면 바로 가기는 셋: ' + r.q);
+  ok(r.all.some(([t, h]) => t === '내 MPD ›' && h === './?my=1') && !r.all.some(([t]) => /모두 보기/.test(t)), '최근 이야기 오른쪽은 내 MPD ›: ' + JSON.stringify(r.all));
+  ok(r.toMy === 1, '첫 화면 판에서 내 MPD로 가는 입구는 하나: ' + r.toMy);
+  const w = await page.evaluate(() => { const g = document.querySelector('.mh-quick'), a = [...g.querySelectorAll('.mh-q')].map(e => e.getBoundingClientRect()), b = g.getBoundingClientRect();
+    return { l: Math.round(a[0].left - b.left), r: Math.round(b.right - a[a.length - 1].right) }; });
+  ok(Math.abs(w.l - w.r) <= 4, '바로 가기 셋이 한쪽으로 쏠리지 않고 고르게: ' + JSON.stringify(w));
+  await page.click('.mh-sheet .c-sec a'); await page.waitForSelector('.n-lt', { timeout: 8000 });
+  ok(await page.evaluate(() => /내 MPD/.test((document.querySelector('.n-lt') || {}).textContent || '')), '누르면 내 MPD');
+  noErr(page, '첫 화면 역할 나누기');
 });
 
 // 판 -427 (사용자 첫 화면 캡처 '이게 맞다고?'): 아래 단추 줄 뒤로 다음 줄이 비치지 않게 덮개 · 끝까지 올려도 기록하기 단추가 맨 아래 카드·판 번호를 안 가림
