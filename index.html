@@ -21604,7 +21604,7 @@ async function ptMake(items, name, rng, prog = () => {}, fb = null, opt = null) 
   if (!nm) { const y = keys[0].slice(0, 4), m = +keys[0].slice(5, 7); let a = ''; try { a = await areaOf(list.filter(x => x.lat != null).map(x => [x.lat, x.lng, x.ts])); } catch {}   // 판 -525 도시·지역 이름
     if (!a) { const c = await ptCountry(mid.lat, mid.lng); a = c && !/대한민국|한국/.test(c) ? c : ''; } nm = a ? `${a} 여행` : `${y}년 ${m}월 여행`; }
   // 판 -647 점검자: 이름을 비우고 시작한 일이 끊기면, 이어 할 때 인터넷 따라 이름이 달라져 여행이 둘로 갈릴 수 있어 — 지은 이름을 남은 일(ptJob)에 적어 둠
-  if (rng) { const J = ls.get('ptJob', null); if (J && J.s && !J.nm && J.s.a === rng[0] && J.s.b === rng[1]) ls.set('ptJob', { ...J, nm: J.s.rg || J.s.alb ? nm : nm.replace(/ 여행$/, '') }); }
+  if (rng) { const J = ls.get('ptJob', null); if (J && J.s && !J.nm && J.s.a === rng[0] && J.s.b === rng[1]) ls.set('ptJob', { ...J, nm: J.s.rg || J.s.alb || J.s.daily ? nm : nm.replace(/ 여행$/, '') }); }
   // 판 -346 (사용자 '100개만 선택가능?' — 안드로이드 사진 고르기는 100장까지라 나눠 넣으면 여행이 따로 생겼음): 사진으로 만든 같은 이름 여행이 10일 안쪽에 있으면 거기에 이어 붙여요
   const span = a => { const t = (a.days || []).map(id => ls.get('track:' + id, [])).filter(t => t.length).map(t => [t[0][2], t[t.length - 1][2]]); return t.length ? [Math.min(...t.map(x => x[0])), Math.max(...t.map(x => x[1]))] : null; };
   const mine = opt && opt.solo ? null : ls.get('albums', []).find(a => a.src === 'photos' && a.name === nm && (sp => sp && list[0].ts < sp[1] + 10 * 864e5 && list[list.length - 1].ts > sp[0] - 10 * 864e5)(span(a)));
@@ -21787,15 +21787,18 @@ function tripFind(S, all) {   // 판 -653 all: 저절로 만들 때는 모두(�
   // 판 -655 (사용자 '모든 기준 삭제하고 다시 만들자' → 그날 이야기): 집 근처 날·앨범 날도 빼지 않아요 — 사진 10장 넘게 찍은 날은 하루씩 '그날' 이야기
   //   (집 밖 이어진 날은 위처럼 한 여행). 스크린샷·내려받은 사진 폴더는 셈에서 빼고(recapAllN), 사진 대부분이 한 앨범이면 그 앨범 이름
   const tripDays = new Set(); for (const g of groups) for (let i = tsDayN(g.a); i <= tsDayN(g.b); i++) tripDays.add(new Date(i * 864e5).toISOString().slice(0, 10));
-  const N0 = recapAllN(S) || {};
+  const N0 = recapAllN(S) || {}, covered = new Set();   // 점검자: 기록이 걸친 모든 날(밤을 넘긴 기록·운동 기록도) — 같은 사진으로 또 만들지 않게
+  for (const x of pastTrips()) { if (x.album || !x.info || !x.info.startAt) continue; const tr = ls.get('track:' + x.t, []), e = (tr[tr.length - 1] || [])[2] || x.info.startAt;
+    for (let i = tsDayN(tsDay(x.info.startAt)), j = Math.min(tsDayN(tsDay(e)), i + 30); i <= j; i++) covered.add(new Date(i * 864e5).toISOString().slice(0, 10)); }
   for (const [k, c] of Object.entries(N0)) {
-    if (c < 10 || tripDays.has(k) || k >= today || recDays.has(k)) continue;
+    if (c < 10 || tripDays.has(k) || k >= today || recDays.has(k) || covered.has(k)) continue;
     const key = 'dy:' + k; if (gone.has(key)) continue;
     let alb = ''; for (const [a, o] of Object.entries(S.al || {})) if ((o[k] || 0) * 2 >= c && !ALB_SKIP.test(a)) alb = a;
     const dg = geo.filter(q => tsDay(q[0]) === k), f = far.get(k), at = f ? f.g : [0, hl[0], hl[1]];
-    out.push({ key, a: k, b: k, days: 1, ph: c, lat: at[1], lng: at[2], ts: at[0] || Date.parse(k + 'T12:00:00'), km: 0, pts: dg.map(q => [q[1], q[2], q[0]]), daily: 1, fb: dg.length ? null : hl, ...(alb ? { nm: alb } : {}) });
+    out.push({ key, a: k, b: k, days: 1, ph: c, lat: at[1], lng: at[2], ts: at[0] || Date.parse(k + 'T12:00:00'), km: 0, pts: dg.map(q => [q[1], q[2], q[0]]), daily: 1, fb: dg.length ? null : hl, ...(alb ? { nm: `${alb} · ${dayLabel(k)}` } : {}) });
   }
-  return out.sort((p, q) => p.a < q.a ? 1 : -1).slice(0, all ? 1e9 : 6);
+  // 점검자: 카드 6장 자리는 여행이 먼저, 그날 이야기는 뒤에
+  return out.sort((p, q) => (!!p.daily - !!q.daily) || (p.a < q.a ? 1 : -1)).slice(0, all ? 1e9 : 6);
 }
 // 판 -439 (사용자 서귀포 여행 캡처 '하루 여행이 아닌데. 하루로 됐네'): 여행 날은 '위치 있는 사진이 집에서 먼 날'로만 셌어요 →
 //   위치를 안 남긴 사진만 있는 날(카메라 위치 끔·다른 카메라)이 빠져 여러 날 여행이 하루가 됐어요.
@@ -21844,9 +21847,10 @@ async function tripSugName(s) {
     if (nm) { N[s.key] = nm; ls.set('tripSugName', N); } return nm;
   } catch { return ''; } finally { tripSugName.q--; }
 }
-async function dayName(s) {   // 판 -655 그날 이야기 이름: '12월 19일 대전' (앨범이 대부분이면 앨범 이름)
+function dayLabel(k) { const d = new Date(k + 'T12:00:00'), Y = d.getFullYear() === new Date().getFullYear() ? '' : `${d.getFullYear()}년 `; return `${Y}${d.getMonth() + 1}월 ${d.getDate()}일`; }
+async function dayName(s) {   // 판 -655 그날 이야기 이름: '12월 19일 대전' (앨범이 대부분이면 '앨범 · 날짜')
   if (s.nm) return s.nm;
-  const d = new Date(s.a + 'T12:00:00'), Y = d.getFullYear() === new Date().getFullYear() ? '' : `${d.getFullYear()}년 `, md = `${Y}${d.getMonth() + 1}월 ${d.getDate()}일`;
+  const md = dayLabel(s.a);
   const c = await tripSugName({ ...s, pts: null }).catch(() => ''); return c ? `${md} ${c}` : md; }
 function tripSugMake(s, nm, card, getItems, resume, quiet) {   // 판 -653 quiet: 앱이 저절로 만들 때 — 창·화면 옮김 없이 끝나면 결과를 돌려줘요(tripAuto)   // getItems: 사진첩 말고 다른 곳(폴더·고른 파일)의 사진 → { items, rng } · resume(판 -647): 끊긴 일을 이어서(ptJobResume)
   // 판 -436 (사용자 '사진 넣기완료했는데. 누르면 또 새로시작하네'): 만든 뒤 뒤로 가면 휴대폰이 예전 화면(카드 그대로)을 다시 보여 줘서 또 만들었어요
@@ -21870,6 +21874,7 @@ function tripSugMake(s, nm, card, getItems, resume, quiet) {   // 판 -653 quiet
   //   → 사진첩으로 만드는 일은 ptJob에 적어 두고, 다시 켜면 묻지 않고 이어서 끝까지(사진·날은 겹치지 않아요). 세 번 넘게 끊기면 그만
   if (!getItems) ls.set('ptJob', { s, nm: nm || (job && J0.nm) || '', at: job && J0.at ? J0.at : Date.now(), n: job ? (resume ? J0.n || 1 : (J0.n || 0) + 1) : 1, q: quiet ? 1 : 0 });   // 판 -647: 이어서 할 땐 처음 시각·횟수 그대로(ptJobResume이 셈)
   const G = window.mdNativePhotos, msg = el('p', { class: 'sub', style: 'margin:0', role: 'status', text: '사진첩에서 그때 사진을 모으는 중…' });
+  if (s.daily && !nm) nm = (job && J0.nm) || dayLabel(s.a);   // 점검자: 이름이 아직 안 지어졌으면 날짜(이어 할 때 이름이 달라져 둘로 갈리지 않게)
   const full = s.rg || s.daily ? nm : nm ? (s.alb ? nm : `${nm} 여행`) : '';   // 판 -647: 날짜로 모으던 일(rg)은 사용자가 적은 이름 그대로
   const sb = el('div', { class: 'sheet-bg', style: 'z-index:4100' }, el('div', { class: 'sheet', role: 'dialog', 'aria-label': '지난 여행 만들기' }, el('h2', { text: full || '지난 여행' }), msg));
   if (!quiet) document.body.append(sb); const prog = t => { msg.textContent = t; };
@@ -21922,7 +21927,8 @@ function tripSugCard(s, box, pic, getItems) {
 //   카드 ✕로 안 보기 한 것은 안 만들어요(tripSugGone) · 한 묶음은 두 번까지만 해 봐요(tripAutoTry)
 function tripAutoList(S) {   // 점검자: 앨범(회사·모임 앨범)은 누를 때만 · 저절로 만들었던 날짜와 겹치면 빼요(사람이 지운 여행이 날짜 범위가 조금 바뀌어 다시 생기지 않게)
   const M = (ls.get('tripAutoMade', []) || []).filter(x => x && x.a), K = new Set(Object.keys(ls.get('tripAutoSkip', {}) || {}));
-  return tripFind(S, 1).filter(s => !K.has(s.key) && !M.some(m => s.a <= m.b && s.b >= m.a)).sort((p, q) => p.a < q.a ? 1 : -1); }
+  const yr = tsDay(Date.now() - 365 * 864e5);   // 점검자: 그날 이야기는 최근 1년만 저절로(25년 치를 다 만들면 저장 칸·클라우드가 크게 늘어요) — 그 앞은 누를 때만
+  return tripFind(S, 1).filter(s => !K.has(s.key) && !M.some(m => s.a <= m.b && s.b >= m.a) && !(s.daily && s.a < yr)).sort((p, q) => p.a < q.a ? 1 : -1); }
 async function tripPaper(s) {   // 고루 8장을 작게 보고 2/3 넘게 서류·화면(phFeat paper)이면 참
   try { const r0 = await galRange(Date.parse(s.a + 'T00:00:00Z') - 15 * 3600000, Date.parse(s.b + 'T00:00:00Z') + 39 * 3600000, s.alb);
     const L = ((r0 && r0.items) || []).filter(x => x && !x.v && x.uri && (!s.alb || x.bucket == null || x.bucket === s.alb)); if (L.length < 3) return false;
@@ -21968,7 +21974,7 @@ function tripAutoSheet(L) {
     el('button', { type: 'button', class: 'btn', style: 'margin-top:12px;width:100%', text: '닫기', onclick: () => sb.remove() })));
   document.body.append(sb); }
 function sugAll(S) {   // 판 -457: 날짜·위치로 찾은 여행 + 2주 안에 찍은 앨범(같은 날짜 여행이 이미 있으면 앨범은 빼요)
-  const L = tripFind(S), A = albSugs(S, true).filter(x => !L.some(y => x.a <= y.b && x.b >= y.a));
+  const L = tripFind(S), A = albSugs(S, true).filter(x => !L.some(y => !y.daily && x.a <= y.b && x.b >= y.a));
   return [...L, ...A].sort((p, q) => p.a < q.a ? 1 : -1).slice(0, 8);
 }
 // ---------- 판 -479·-481 🎬 돌아보기 영상 (사용자 '회고영상 만드는 로직을 어떻게 설계하면 좋을까?' → '특별한 기간·특별한 폴더만 회고' → 'PSSV팀부터 예를 들어 해보자' · '일반인기준 적용해서 가장 좋은 결과') ----------
