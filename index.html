@@ -21594,7 +21594,7 @@ async function ptMake(items, name, rng, prog = () => {}, fb = null, opt = null) 
   if (rng) { const J = ls.get('ptJob', null); if (J && J.s && !J.nm && J.s.a === rng[0] && J.s.b === rng[1]) ls.set('ptJob', { ...J, nm: J.s.rg || J.s.alb ? nm : nm.replace(/ 여행$/, '') }); }
   // 판 -346 (사용자 '100개만 선택가능?' — 안드로이드 사진 고르기는 100장까지라 나눠 넣으면 여행이 따로 생겼음): 사진으로 만든 같은 이름 여행이 10일 안쪽에 있으면 거기에 이어 붙여요
   const span = a => { const t = (a.days || []).map(id => ls.get('track:' + id, [])).filter(t => t.length).map(t => [t[0][2], t[t.length - 1][2]]); return t.length ? [Math.min(...t.map(x => x[0])), Math.max(...t.map(x => x[1]))] : null; };
-  const mine = ls.get('albums', []).find(a => a.src === 'photos' && a.name === nm && (sp => sp && list[0].ts < sp[1] + 10 * 864e5 && list[list.length - 1].ts > sp[0] - 10 * 864e5)(span(a)));
+  const mine = opt && opt.solo ? null : ls.get('albums', []).find(a => a.src === 'photos' && a.name === nm && (sp => sp && list[0].ts < sp[1] + 10 * 864e5 && list[list.length - 1].ts > sp[0] - 10 * 864e5)(span(a)));
   const AL = opt && opt.al ? opt.al : mine ? mine.id : 'album_' + hash32(nm + keys[0] + keys[keys.length - 1]), dayIds = [], total = list.length; let n = 0, dn = 0; out.newIds = [];
   for (const k of keys) {
     dn++; let id = 'walk_' + hash32(AL + k); const day = byDay.get(k);
@@ -21850,12 +21850,12 @@ function tripSugMake(s, nm, card, getItems, resume, quiet) {   // 판 -653 quiet
       else { const r0 = await galRange(Date.parse(s.a + 'T00:00:00Z') - 15 * 3600000, Date.parse(s.b + 'T00:00:00Z') + 39 * 3600000, s.alb);
         items = galTime((r0.items || []).filter(x => !s.alb || x.bucket == null || x.bucket === s.alb).map(x => ({ ...x, name: x.name, uri: x.uri, ts: +x.ts || 0, lat: isFinite(x.lat) && x.lat !== 0 ? +x.lat : null, lng: isFinite(x.lng) && x.lng !== 0 ? +x.lng : null }))); }
       const S0 = s.alb && tsGet(), fb = s.fb || (S0 && S0.geo && S0.geo.length >= 5 ? tripHome(S0.geo) : null);   // 판 -457 앨범은 위치 없는 사진뿐이어도 집 자리에(짐작)
-      const r = await ptMake(items, full, rng, prog, fb, own ? { al: own } : null);   // 판 -647 점검자: 이어 할 땐 그 여행 묶음에(이름을 다시 지어 다른 묶음이 생기지 않게)
+      const r = await ptMake(items, full, rng, prog, fb, own ? { al: own } : quiet ? { solo: 1 } : null);   // 판 -653 저절로 만들 땐 있던 여행에 이어 붙이지 않아요 · 판 -647 점검자: 이어 할 땐 그 여행 묶음에(이름을 다시 지어 다른 묶음이 생기지 않게)
       ls.set('ptJob', null);
       try { window.mpdErr && (r.bad || r.err) && window.mpdErr(`찾은 여행 만들기 ${r.err || '끝'} · 사진 ${r.ph}장 · 못 넣음 ${r.bad || 0} · heic ${r.heic || 0}`); } catch {}
-      if (r.err && quiet) { tripSugMake.busy = false; mark(); return 'skip'; }   // 판 -653: 사진이 없거나 위치가 없으면 다시 안 해요
+      if (r.err && quiet) { tripSugMake.busy = false; if (r.err === 'noloc' || r.err === 'none') { mark(); return 'skip'; } return null; }   // 판 -653 점검자: 저장 칸 가득 같은 오류는 표시 없이 멈춤(다음에 다시)   // 판 -653: 사진이 없거나 위치가 없으면 다시 안 해요
       if (r.err) { tripSugMake.busy = false; prog(r.err === 'noloc' ? '사진에 위치 정보가 없어서 못 만들었어요.' : '그 기간 사진을 못 찾았어요.'); setTimeout(() => sb.remove(), 2500); return; }
-      if (quiet) { mark(); tripSugMake.busy = false; ls.set('tripAutoMade', [...(ls.get('tripAutoMade', []) || []), { al: r.al, nm: r.name, at: Date.now() }].slice(-300)); return r; }   // 판 -653: 보던 화면은 그대로
+      if (quiet) { mark(); tripSugMake.busy = false; ls.set('tripAutoMade', [...(ls.get('tripAutoMade', []) || []), { al: r.al, nm: r.name, at: Date.now(), a: s.a, b: s.b }].slice(-2000)); return r; }   // 판 -653: 보던 화면은 그대로
       mark(); toastLater(`'${r.name}' ${r.n}일을 만들었어요 · 사진 ${r.ph - (r.vid || 0)}장${r.vid ? ` · 동영상 ${r.vid}개` : ''}`);
       try { if (cloudUser) await Promise.race([cloudSync(true), new Promise(z => setTimeout(z, 1500))]); } catch {}
       location.href = location.pathname + '?my=1&t=' + encodeURIComponent(r.al);
@@ -21881,7 +21881,7 @@ function tripSugCard(s, box, pic, getItems) {
     el('button', { type: 'button', 'aria-label': '이 추천 안 보기', style: 'position:absolute;right:10px;top:10px;width:32px;height:32px;border-radius:16px;border:none;background:rgba(0,0,0,.45);color:#fff;font-size:18px;line-height:1',
       text: '✕', onclick: e => { e.preventDefault(); e.stopPropagation(); ls.set('tripSugGone', [...(ls.get('tripSugGone', []) || []), s.key].slice(-2000)); c.remove(); if (box && !box.querySelector('.n-rc')) box.replaceChildren(); } }));
   let nm = '';
-  const c = el('a', { class: 'n-rc', href: '#', onclick: e => { e.preventDefault(); tripSugMake(s, nm, c, getItems); } }, im, h3, el('p', { text: tripSugFmt(s) + (!getItems && window.mdNativePhotos && window.mdNativePhotos.range ? ' · 앱이 차례로 기록으로 만들어요 · 누르면 바로' : ' · 누르면 기록으로 만들어요') }));
+  const c = el('a', { class: 'n-rc', href: '#', onclick: e => { e.preventDefault(); tripSugMake(s, nm, c, getItems); } }, im, h3, el('p', { text: tripSugFmt(s) + (!getItems && !s.alb && window.mdNativePhotos && window.mdNativePhotos.range ? ' · 앱이 차례로 기록으로 만들어요 · 누르면 바로' : ' · 누르면 기록으로 만들어요') }));
   if (s.alb) nm = s.nm; else tripSugName(s).then(v => { nm = v; h3.textContent = v ? `${v} 여행` : '지난 여행'; });
   Promise.resolve().then(pic).then(async b => { if (!b) return; const u = await shrinkImage(b, 640, 'url', 0.75); im.style.backgroundImage = `url("${u}")`; }).catch(() => {});
   return c;
@@ -21890,7 +21890,9 @@ function tripSugCard(s, box, pic, getItems) {
 //   사진첩에서 찾은 여행(카드)을 누르지 않아도 앱을 켜 둔 동안 뒤에서 한 개씩 기록으로 만들어요(예전 '누를 때만'을 사용자가 바꿈).
 //   보던 화면은 안 바꿈 · 기록 중이면 쉼 · 서류·화면 사진뿐인 묶음은 건너뜀 · 다 만들면 여행 칸 맨 위 한 줄 · 잘못 만든 여행은 꾹 눌러 지움(판 -620)
 //   카드 ✕로 안 보기 한 것은 안 만들어요(tripSugGone) · 한 묶음은 두 번까지만 해 봐요(tripAutoTry)
-function tripAutoList(S) { const L = tripFind(S, 1), A = albSugs(S, true).filter(x => !L.some(y => x.a <= y.b && x.b >= y.a)); return [...L, ...A].sort((p, q) => p.a < q.a ? 1 : -1); }
+function tripAutoList(S) {   // 점검자: 앨범(회사·모임 앨범)은 누를 때만 · 저절로 만들었던 날짜와 겹치면 빼요(사람이 지운 여행이 날짜 범위가 조금 바뀌어 다시 생기지 않게)
+  const M = (ls.get('tripAutoMade', []) || []).filter(x => x && x.a), K = new Set(Object.keys(ls.get('tripAutoSkip', {}) || {}));
+  return tripFind(S, 1).filter(s => !K.has(s.key) && !M.some(m => s.a <= m.b && s.b >= m.a)).sort((p, q) => p.a < q.a ? 1 : -1); }
 async function tripPaper(s) {   // 고루 8장을 작게 보고 2/3 넘게 서류·화면(phFeat paper)이면 참
   try { const r0 = await galRange(Date.parse(s.a + 'T00:00:00Z') - 15 * 3600000, Date.parse(s.b + 'T00:00:00Z') + 39 * 3600000, s.alb);
     const L = ((r0 && r0.items) || []).filter(x => x && !x.v && x.uri && (!s.alb || x.bucket == null || x.bucket === s.alb)); if (L.length < 3) return false;
@@ -21906,14 +21908,17 @@ async function tripAuto() {
     for (let w = 0; (tripSugMake.busy || (typeof ptOpen === 'function' && ptOpen.busy) || ls.get('ptJob', null)) && w < 360; w++) await nap(5000);   // 이어 하는 일·사람이 누른 일이 끝날 때까지(30분)
     await tsLoad(); const S = tsGet(); if (!S || !S.geo || ls.get('ptJob', null)) return;   // tsLoad는 켤 때 값을 돌려줘서 지금 값은 tsGet으로
     const tried = ls.get('tripAutoTry', {}) || {};
+    const dk = 'tripAutoDay:' + tsDay(Date.now()); let nDay = +ls.get(dk, 0) || 0;   // 점검자: 하루 5개까지(사진 올리기·휴대폰 저장 칸이 한꺼번에 늘지 않게, 새 여행부터)
     for (const s of tripAutoList(S)) {
+      if (nDay >= 5) break;
       if (ls.get('walkNow', null) || tripSugMake.busy || (typeof ptOpen === 'function' && ptOpen.busy)) break;
       if ((tried[s.key] || 0) >= 2 || (ls.get('tripSugGone', []) || []).includes(s.key)) continue;
       tried[s.key] = (tried[s.key] || 0) + 1; ls.set('tripAutoTry', tried);
-      if (await tripPaper(s)) { ls.set('tripSugGone', [...new Set([...(ls.get('tripSugGone', []) || []), s.key])].slice(-2000)); try { window.mpdErr && window.mpdErr('찾은 여행 저절로: 서류·화면 사진뿐이라 건너뜀 ' + s.key); } catch {} continue; }
+      if (await tripPaper(s)) { ls.set('tripAutoSkip', { ...(ls.get('tripAutoSkip', {}) || {}), [s.key]: 1 }); try { window.mpdErr && window.mpdErr('찾은 여행 저절로: 서류·화면 사진뿐이라 건너뜀 ' + s.key); } catch {} continue; }
       const nm = s.alb ? s.nm : await tripSugName(s).catch(() => '');
       const r = await tripSugMake(s, nm || '', null, null, false, true);
-      if (!r) break;   // 다른 일이 돌거나 오류 — 다음에 켤 때 다시
+      if (!r) break;
+      if (r && r.al) ls.set(dk, ++nDay);   // 다른 일이 돌거나 오류 — 다음에 켤 때 다시
       await nap(1500);
     }
   } catch (e) { try { window.mpdErr && window.mpdErr('찾은 여행 저절로 오류: ' + String(e && (e.message || e)).slice(0, 120)); } catch {} }

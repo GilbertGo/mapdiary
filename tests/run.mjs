@@ -1008,7 +1008,11 @@ await test('찾은 여행은 저절로 기록이 돼요 · 서류 사진뿐인 �
   await page.evaluate(() => __T.tripAuto());
   const r = await page.evaluate(() => ({ made: __T.ls.get('tripAutoMade', []), gone: __T.ls.get('tripSugGone', []), al: __T.albumsLoad().map(a => (a.days || []).length), sheets: document.querySelectorAll('.sheet-bg').length }));
   ok(r.made.length === 1 && r.al.join() === '2', '부산 이틀 여행 하나만 만들어요: ' + JSON.stringify(r));
-  ok(r.gone.includes('2025-07-10~2025-07-10') && r.gone.includes('2025-05-01~2025-05-02'), '서류 묶음은 건너뛴 표시, 만든 것도 표시: ' + r.gone);
+  ok(!r.gone.includes('2025-07-10~2025-07-10') && r.gone.includes('2025-05-01~2025-05-02'), '서류 묶음은 카드로 남고(저절로만 안 함), 만든 것은 표시: ' + r.gone);
+  ok(await page.evaluate(() => !!(__T.ls.get('tripAutoSkip', {}) || {})['2025-07-10~2025-07-10']), '서류 묶음은 저절로 건너뜀 표시');
+  // 점검자: 저절로 만든 여행을 지우고 날짜 범위가 조금 바뀌어도 다시 안 만들어요
+  const again = await page.evaluate(async () => { localStorage.setItem('albums', '[]'); const S = JSON.parse(localStorage.getItem('tripScan')); return __T.tripAutoList(S).map(s => s.key); });
+  ok(!again.some(k => k.startsWith('2025-05')), '지운 뒤 다시 찾아도 안 만듦: ' + again);
   ok(page.url() === u0 && r.sheets === 0, '보던 화면 그대로');
   await page.goto(BASE + '?my=1'); await sleep(1500); const tb = await page.$('button:has-text("여행")'); if (tb) { await tb.click(); await sleep(2000); }
   ok(/찾은 여행 1개를 기록으로 만들었어요/.test(await page.evaluate(() => (document.querySelector('.js-line') || {}).textContent || '')), '여행 칸 맨 위 한 줄');
