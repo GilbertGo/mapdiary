@@ -21791,7 +21791,7 @@ function tripFind(S, all) {   // 판 -653 all: 저절로 만들 때는 모두(�
   for (const x of pastTrips()) { if (x.album || !x.info || !x.info.startAt) continue; const tr = ls.get('track:' + x.t, []), e = (tr[tr.length - 1] || [])[2] || x.info.startAt;
     for (let i = tsDayN(tsDay(x.info.startAt)), j = Math.min(tsDayN(tsDay(e)), i + 30); i <= j; i++) covered.add(new Date(i * 864e5).toISOString().slice(0, 10)); }
   for (const [k, c] of Object.entries(N0)) {
-    if (c < 1 || tripDays.has(k) || k >= today || recDays.has(k) || covered.has(k)) continue;
+    if (c < (S.nr && k >= (S.nrFrom || '') ? 1 : 10) || tripDays.has(k) || k >= today || recDays.has(k) || covered.has(k)) continue;
     const key = 'dy:' + k; if (gone.has(key)) continue;
     let alb = ''; for (const [a, o] of Object.entries(S.al || {})) if ((o[k] || 0) * 2 >= c && !ALB_SKIP.test(a)) alb = a;
     const dg = geo.filter(q => tsDay(q[0]) === k), f = far.get(k), at = f ? f.g : [0, hl[0], hl[1]];
@@ -21883,7 +21883,7 @@ function tripSugMake(s, nm, card, getItems, resume, quiet) {   // 판 -653 quiet
       let items, rng = [s.a, s.b];
       if (getItems) ({ items, rng } = await getItems());
       else { const r0 = await galRange(Date.parse(s.a + 'T00:00:00Z') - 15 * 3600000, Date.parse(s.b + 'T00:00:00Z') + 39 * 3600000, s.alb);
-        items = galTime((r0.items || []).filter(x => !s.alb || x.bucket == null || x.bucket === s.alb).map(x => ({ ...x, name: x.name, uri: x.uri, ts: +x.ts || 0, lat: isFinite(x.lat) && x.lat !== 0 ? +x.lat : null, lng: isFinite(x.lng) && x.lng !== 0 ? +x.lng : null }))); }
+        items = galTime((r0.items || []).filter(x => (!s.alb || x.bucket == null || x.bucket === s.alb) && !(s.daily && RC_SKIP.test(String(x.bucket || '').trim()))).map(x => ({ ...x, name: x.name, uri: x.uri, ts: +x.ts || 0, lat: isFinite(x.lat) && x.lat !== 0 ? +x.lat : null, lng: isFinite(x.lng) && x.lng !== 0 ? +x.lng : null }))); }
       const S0 = s.alb && tsGet(), fb = s.fb || (S0 && S0.geo && S0.geo.length >= 5 ? tripHome(S0.geo) : null);   // 판 -457 앨범은 위치 없는 사진뿐이어도 집 자리에(짐작)
       const r = await ptMake(items, full, rng, prog, fb, own ? { al: own } : s.daily ? { solo: 1, daily: 1 } : quiet ? { solo: 1 } : null);   // 판 -653 저절로 만들 땐 있던 여행에 이어 붙이지 않아요 · 판 -647 점검자: 이어 할 땐 그 여행 묶음에(이름을 다시 지어 다른 묶음이 생기지 않게)
       ls.set('ptJob', null);
@@ -21931,12 +21931,12 @@ function tripAutoList(S) {   // 점검자: 앨범(회사·모임 앨범)은 누�
   return tripFind(S, 1).filter(s => !K.has(s.key) && !M.some(m => s.a <= m.b && s.b >= m.a) && !(s.daily && s.a < yr)).sort((p, q) => p.a < q.a ? 1 : -1); }
 async function tripPaper(s) {   // 고루 8장을 작게 보고 2/3 넘게 서류·화면(phFeat paper)이면 참
   try { const r0 = await galRange(Date.parse(s.a + 'T00:00:00Z') - 15 * 3600000, Date.parse(s.b + 'T00:00:00Z') + 39 * 3600000, s.alb);
-    const L = ((r0 && r0.items) || []).filter(x => x && !x.v && x.uri && (!s.alb || x.bucket == null || x.bucket === s.alb)); if (L.length < 3) return false;
+    const L = ((r0 && r0.items) || []).filter(x => x && !x.v && x.uri && (!s.alb || x.bucket == null || x.bucket === s.alb) && !(s.daily && RC_SKIP.test(String(x.bucket || '').trim()))); if (!L.length || (L.length < 3 && !s.daily)) return false;
     const n = Math.min(8, L.length); let pp = 0, seen = 0;
     for (let i = 0; i < n; i++) { const x = L[Math.floor((i + 0.5) * L.length / n)];
       try { const b = await Promise.race([galSmall(x.uri, 320), new Promise((_, j) => setTimeout(() => j(new Error('t')), 15000))]); if (!(b instanceof Blob)) continue;
         const f = await Promise.race([phFeat({ id: 'ta_' + s.key + '_' + i, blob: b }), new Promise(z => setTimeout(() => z(null), 8000))]); if (!f) continue; seen++; if (f.paper) pp++; } catch {} }
-    return seen >= 3 && pp / seen > 0.66; } catch { return false; } }
+    return seen >= Math.min(3, L.length) && seen > 0 && pp / seen > 0.66; } catch { return false; } }
 async function tripAuto() {
   const G = window.mdNativePhotos; if (!G || !G.range || tripAuto.on || GV) return; tripAuto.on = 1;
   const nap = ms => new Promise(z => setTimeout(z, ms));

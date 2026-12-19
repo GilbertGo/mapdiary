@@ -1053,9 +1053,10 @@ await test('집 근처 날·앨범 날도 그날 이야기 · 하루 기록 하�
     // 점검자: 여러 날에 걸친 기록의 둘째 날은 이미 기록이 있는 날
     const R0 = d0 - 70 * D + 3 * 3600000; n[day(R0 + D)] = 25; window.__k.R = day(R0 + D);
     localStorage.setItem('track:walk_cmp', JSON.stringify([[37.5, 127, R0], [37.51, 127, R0 + D + 3600000]])); localStorage.setItem('walkMode:walk_cmp', JSON.stringify('camp'));
-    localStorage.setItem('tripScan', JSON.stringify({ to: Date.now(), at: Date.now(), geo, n, al, alv: 1, all: 1 }));
+    window.__S2t = d0 - 53 * D + 3 * 3600000;
+    localStorage.setItem('tripScan', JSON.stringify({ to: Date.now(), at: Date.now(), geo, n, nr: { ...n }, nrFrom: '2000-01-01', al, alv: 1, all: 1 }));   // 판 -657: 폴더를 아는 날(nr)만 1장부터
     window.__good = new Promise(z => { const c = document.createElement('canvas'); c.width = 320; c.height = 240; const g = c.getContext('2d'); for (let x = 0; x < 320; x += 20) { g.fillStyle = `hsl(${x},60%,40%)`; g.fillRect(x, 0, 20, 240); } c.toBlob(z, 'image/jpeg', 0.8); });
-    window.mdNativePhotos = { range: async (a, b) => { const out = []; for (const s of [H, T]) for (let k = 0; k < 4; k++) { const t = s + k * 1200000; if (t >= a && t <= b) out.push({ uri: 'g' + t, ts: t, lat: 37.5005, lng: 127.0005, name: 'h' + k + '.jpg' }); } return { items: out }; },
+    window.mdNativePhotos = { range: async (a, b) => { const out = []; for (const s of [H, T, window.__S2t]) for (let k = 0; k < (s === window.__S2t ? 2 : 4); k++) { const t = s + k * 1200000; if (t >= a && t <= b) out.push({ uri: 'g' + t, ts: t, lat: 37.5005, lng: 127.0005, name: 'h' + k + '.jpg' }); } return { items: out }; },
       small: async () => window.__good, blob: async () => window.__good, between: async () => [] };
   });
   const K = await page.evaluate(() => window.__k);
@@ -1101,7 +1102,7 @@ await test('여행 나누기 · 둘로 나누고 되돌리기, 찾은 여행은 
     geo.push([t0 + D + 10 * 3600e3, 37.55, 126.98]);   // 그날 밤 집
     geo.push([t0 + 2 * D, 36.57, 128.73], [t0 + 3 * D, 36.56, 128.72]);   // 안동 이틀
     const n = {}; for (const g of geo) { const k = new Date(g[0]); const ks = `${k.getFullYear()}-${String(k.getMonth() + 1).padStart(2, '0')}-${String(k.getDate()).padStart(2, '0')}`; n[ks] = (n[ks] || 0) + 6; }
-    return __T.tripFind({ geo, n }).map(s => s.a + '~' + s.b); });
+    return __T.tripFind({ geo, n }).filter(s => !s.daily).map(s => s.a + '~' + s.b); });
   ok(f.length === 2, '집에 다녀오면 다른 여행 둘: ' + JSON.stringify(f));
 });
 await test('다닌 나라 수는 나라 기억이 지워져도 줄지 않아요 (판 -451)', async page => {
