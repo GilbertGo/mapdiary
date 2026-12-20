@@ -24574,7 +24574,7 @@ async function viewTripStory(x) {
   //   → 보던 기록이 그새 여행에 묶였으면 그 여행 화면으로 바꿔 열어요(다시 보일 때·사진이 바뀔 때·'+'를 누를 때)
   const alb0 = one && !GV ? ls.get('walkAlbum:' + aid, null) : null;
   const toAlb = () => { if (!one || GV) return false; const al = ls.get('walkAlbum:' + aid, null); if (!al || al === alb0 || !albumGet(al)) return false; location.replace('./?my=1&t=' + encodeURIComponent(al)); return true; };
-  if (one && !GV) { const chk = e => { if (!document.querySelector('.ts-page')) return removeEventListener('pageshow', chk); if (e.type === 'pageshow' || document.visibilityState === 'visible') toAlb(); };
+  if (one && !GV) { const chk = e => { if (!document.querySelector('.ts-page')) { document.removeEventListener('visibilitychange', chk); return removeEventListener('pageshow', chk); } if (e.type === 'pageshow' || document.visibilityState === 'visible') toAlb(); };
     addEventListener('pageshow', chk); document.addEventListener('visibilitychange', chk); }
   document.documentElement.classList.add('n-page', 'vw-lt', 'ts-on');
   const z0 = recTz((a.days || [])[0]);
@@ -25212,6 +25212,7 @@ async function viewMyOne(t) {
   if (!GV && isOld(t)) return viewOld(t);   // 판 -633 옛날 사진 기록은 사진과 그때만
   if (GV) GV.swap = 1;   // 판 -535 받은 사진은 그 자리에서 바꿔 끼워요
   const x = pastTrips().find(y => y.t === t);
+  if (x && !GV) x._al0 = ls.get('walkAlbum:' + t, null);   // 판 -670 점검자 (a): 예전 화면 '+'도 그새 여행에 묶였으면 여행 화면으로
   if (!x) { if (GV) return guestFail('보낸 사람이 이 기록을 지웠거나 링크가 바뀌었어요.'); location.replace('./?my=1'); return; }
   if (x.album && !qs.get('full')) { if (!GV) guestAuto(t); return viewTripStory(x); }   // 판 -420 여행은 결과 화면 먼저
   // 판 -453 여러 날을 한 기록에 담은 여행(여행·캠핑·백패킹, 현지 날짜 2일 넘게)도 결과 화면 먼저. 기록 중인 건 예전대로
@@ -25455,7 +25456,7 @@ async function viewMyOne(t) {
       phBox.style.display = ps.length || !GV ? '' : 'none'; phHd.textContent = ps.length ? `${ps.some(isVid) ? '사진·동영상' : '사진'} ${ps.length}` : '사진'; phN.textContent = '눌러서 크게'; vNote.style.display = ps.some(isVid) ? '' : 'none'; phSave.style.display = ps.length ? '' : 'none'; phN.style.display = ps.length ? '' : 'none'; phSave.textContent = ps.some(isVid) ? `⬇ 사진·동영상 ${ps.length}개 모두 휴대폰에 저장` : `⬇ 사진 ${ps.length}장 모두 휴대폰에 저장`;
       gal.replaceChildren(...ps.map(r => isVid(r) ? el('span', { class: 'gv', 'data-pid': r.id, onclick: function () { phTap(r, ps, this); } }, el('img', { src: r.thumb, alt: '동영상' }), el('i', { text: '▶ ' + fmtVidDur(r.dur) }))
         : el('img', { src: phSrc(r), alt: '사진', 'data-pid': r.id, loading: 'lazy', decoding: 'async', onclick: function () { phTap(r, ps, this); } })),
-        GV ? '' : el('button', { class: 'ph-add', type: 'button', 'aria-label': '사진 넣기', text: '+', onclick: () => phAddOpen(x.album ? ((albumGet(t) || {}).days || []) : [t]) }));   // 판 -415 C
+        GV ? '' : el('button', { class: 'ph-add', type: 'button', 'aria-label': '사진 넣기', text: '+', onclick: () => { const al = !x.album && ls.get('walkAlbum:' + t, null); if (al && al !== x._al0 && albumGet(al)) return location.replace('./?my=1&t=' + encodeURIComponent(al)); phAddOpen(x.album ? ((albumGet(t) || {}).days || []) : [t]); } }));   // 판 -415 C
       phLyr.clearLayers(); if (phOn) photoMarkers(m, phLyr, ps); phSelR = phSelR && ps.find(q => q.id === phSelR.id) || null; phSel(phSelR);
       if (!phSelR && ps.length) requestAnimationFrame(() => { const e = stripMid(gal), r = e && ps.find(q => String(q.id) === e.dataset.pid); if (r && !phSelR) phSel(r, true); });   // 처음엔 가운데(보이는) 사진
       await coverPrep(t, ps, 1500, true); if (phAll !== ps) return; coverAutoGet(t, ps.filter(r => !isVid(r)), true);   // 판 -622 처음 여는 기록도 사진을 보고 고른 뒤에(가운데 사진이 먼저 보였다 바뀌지 않게)
