@@ -810,7 +810,7 @@ await test('내 MPD 여행 칸 = 다녀온 나라가 빛나는 지구 (판 -637)
   ok(cut === false, '해를 넘긴 기간도 카드 안에서 줄을 나눠 다 보여요 (점검자)');
   ok(r.h === '3개 나라' && r.drawn, '지구를 그리고 나라 수: ' + JSON.stringify(r));
   ok(['한국', '일본', '스페인'].every(n => r.pins.includes(n)), '스페인과 일본이 한 지구에 다 보여요: ' + r.pins);
-  ok(!r.next, '판 -658 다음 여행 줄은 내 MPD에 없음(첫 화면 여행 계획에만): ' + r.next);
+  ok(!r.next, '판 -659 다음 여행 줄은 내 MPD에 없음(첫 화면 여행 계획에만): ' + r.next);
   ok(r.big.join(',') === '오사카 여행' && r.small.includes('산티아고') && r.small.includes('태안 캠핑') && !r.small.some(n => /1일차|2일차/.test(n)), '며칠 여행은 큰 카드·하루는 바둑판·여행 속 날은 안 따로: ' + JSON.stringify(r));
   ok(r.find, '지난 사진에서 여행 찾기 줄은 그대로');
   ok(r.sum === '3번의 여행 · 4일', '여행 수 줄: ' + r.sum);
@@ -1163,9 +1163,9 @@ await test('첫 화면: 기록하기는 떠 있는 단추 · 판 맨 위는 최�
   ok(await page.evaluate(() => !!document.querySelector('.sheet')), '누르면 기록하기 창');
 });
 
-// 판 -658 (사용자 '두 화면이 기능이 겹치는 듯' → 1안 역할 나누기): 첫 화면 = 지금·최근, 내 MPD = 지금까지 전부
+// 판 -659 (사용자 '두 화면이 기능이 겹치는 듯' → 1안 역할 나누기): 첫 화면 = 지금·최근, 내 MPD = 지금까지 전부
 //   최근 이야기 오른쪽 글은 '내 MPD ›', 같은 곳으로 가던 바로 가기 '내 MPD' 칸은 최근 이야기가 있을 땐 빼고 기록이 0개면 그대로(내 MPD로 가는 길이 사라지지 않게)
-await test('첫 화면과 내 MPD 역할 나누기: 내 MPD로 가는 입구는 하나 (판 -658)', async page => {
+await test('첫 화면과 내 MPD 역할 나누기: 내 MPD로 가는 입구는 하나 (판 -659)', async page => {
   // 기록은 없는데 지도 첫 화면이 열리는 때(꾸미기만 해 둔 기기): 최근 이야기 줄이 없으니 바로 가기 '내 MPD'는 남아요
   await page.goto(BASE + '?my=1'); await page.evaluate(() => { localStorage.setItem('homeStyle', JSON.stringify('map')); localStorage.setItem('homeMapNew', 'true'); localStorage.setItem('homeDeco', JSON.stringify({ pins: [] })); });
   await page.goto(BASE); await sleep(2000);
@@ -8319,6 +8319,36 @@ await test('큰 저장소가 늦게 열려도 길을 버리지 않고 기다림 
   ok(a.tr && a.big >= 1, '5초 늦게 열려도 길이 보여요(예전엔 4초 뒤 길 없이 열었음): ' + JSON.stringify({ tr: a.tr, big: a.big }));
   ok(/켜기 느림 [\d.]+초: .*길 읽기 [5-9]\./.test(a.log), '어디서 오래 걸렸는지 오류 기록에: ' + a.log.slice(0, 300));
   noErr(page, '늦은 큰 저장소');
+});
+// ─── 판 -658: 경로 보기에서 손으로 키운 뒤 길 선이 안 보였음 (사용자 순례길 캡처 '내가 걸은 경로가 왜 안나오지?') ───
+await test('경로 보기 · 손으로 키우면 길 선을 다시 그림 · 그래도 없으면 오류 기록 (판 -658)', async page => {
+  await page.goto(BASE + '?my=1'); await sleep(600);
+  await page.evaluate(async () => {
+    const set = (k, v) => localStorage.setItem(k, JSON.stringify(v)), T0 = Date.UTC(2018, 9, 5, 6), id = 'rv654', tr = [];
+    for (let i = 0; i <= 120; i++) tr.push([42.60 - i * .0002, -5.62 - i * .0003, T0 + i * 60000]);   // 두 시간 동안 남서쪽으로 걸음
+    set('track:' + id, tr); set('walkMode:' + id, 'travel'); set('trackName:' + id, '길 시험 1일차'); set('walkAlbum:' + id, 'album_rv'); set('walkTz:' + id, 'Europe/Madrid');
+    set('albums', [{ id: 'album_rv', name: '길 시험', mode: 'travel', days: [id], at: Date.now(), src: 'photos' }]);
+    const cv = document.createElement('canvas'); cv.width = 32; cv.height = 24; cv.getContext('2d').fillRect(0, 0, 32, 24); const jpg = await new Promise(z => cv.toBlob(z, 'image/jpeg', .9)); let n = 0;
+    for (const i of [10, 60, 110]) for (let k = 0; k < 4; k++) { const c = document.createElement('canvas'); c.width = 32; c.height = 24; const g = c.getContext('2d'); n++; g.fillStyle = `rgb(${n * 37 % 255},${n * 91 % 255},${n * 53 % 255})`; g.fillRect(0, 0, 32, 24);
+      await __T.photoPut({ id: `rv${i}_${k}`, t: id, ts: T0 + (i + k * 4) * 60000, lat: tr[i][0], lng: tr[i][1], blob: jpg, thumb: c.toDataURL() }); }
+  });
+  await page.goto(BASE + '?my=1&t=album_rv'); await sleep(3000);
+  const seen = () => page.evaluate(() => { const box = document.querySelector('.map-full').getBoundingClientRect(); return [...document.querySelectorAll('.map-full .leaflet-tsDone-pane path')].filter(p => { const r = p.getBoundingClientRect(); return (p.getAttribute('d') || '').length > 4 && r.right > box.left && r.left < box.right && r.bottom > box.top && r.top < box.bottom; }).length; });
+  await page.evaluate(() => document.querySelector('.ts-map .fs-btn').click()); await sleep(1500);
+  const cs = await page.evaluate(() => document.querySelectorAll('.rv-c').length); ok(cs >= 2, '경로 보기 카드: ' + cs);
+  await page.evaluate(() => document.querySelectorAll('.rv-c')[1].click()); await sleep(5000);
+  const a = await seen(); ok(a > 0, '둘째 곳에 오면 길 선이 보임: ' + a);
+  // 선이 사라진 상황을 만들고(휴대폰에서 생긴 일) 손으로 키움 → 다시 그려야 함
+  await page.evaluate(async () => { document.querySelectorAll('.map-full .leaflet-tsDone-pane path').forEach(p => p.remove()); const m = window.__tsMap, e = m.getContainer();
+    e.dispatchEvent(new Event('touchstart', { bubbles: true })); m.setZoom(m.getZoom() + 1.5, { animate: false }); });
+  await sleep(800);
+  const b = await seen(); ok(b > 0, '손으로 키운 뒤 길 선을 다시 그림: ' + b);
+  // 선이 그려져도 안 보이는 경우 → 오류 기록 한 줄
+  await page.evaluate(() => { document.querySelector('.map-full .leaflet-tsDone-pane').style.display = 'none'; const m = window.__tsMap; m.getContainer().dispatchEvent(new Event('touchstart', { bubbles: true })); m.panBy([30, 0], { animate: false }); });
+  await sleep(800);
+  const log = await page.evaluate(() => localStorage.getItem('errLog') || '');
+  ok(/경로 보기 선 안 보임: .* z[\d.]+ 길 121점 .*칸 none/.test(log), '오류 기록에 그때 상태: ' + log.slice(0, 300));
+  noErr(page, '경로 보기 다시 그리기');
 });
 await browser.close();
 server.close();
