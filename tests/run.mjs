@@ -7964,7 +7964,7 @@ await test('사진 ⋯ 여행 대표 사진 · 곳 사진 몇 장으로 셈하�
   await page.getByText('다른 곳으로 옮기기', { exact: true }).click(); await sleep(300);
   const sh = page.locator('.sheet-bg').last(), txt = await sh.innerText(), imgs = await sh.locator('.n-row img').count(), rows = await sh.locator('.n-row').count();
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '_587.png' });
-  ok(imgs === 4 && rows === 3 && /지금 여기에 있어요/.test(txt) && /어디에도 안 맞아요/.test(txt) && !/앞 사진들|따로 떼기/.test(txt), '그날 곳이 사진으로 · 지금 곳 표시: ' + imgs + ' · ' + txt.replace(/\n/g, ' / '));
+  ok(imgs === 4 && rows === 4 && /다른 여행으로 옮기기/.test(txt) && /지금 여기에 있어요/.test(txt) && /어디에도 안 맞아요/.test(txt) && !/앞 사진들|따로 떼기/.test(txt), '그날 곳이 사진으로 · 지금 곳 표시: ' + imgs + ' · ' + txt.replace(/\n/g, ' / '));
   await page.locator('.sheet-bg').last().getByText('성', { exact: true }).click(); await sleep(1500);
   const mv = await page.evaluate(() => localStorage.getItem('tsMv:album_587'));
   ok(/"k4":"with:k/.test(mv), '곳을 눌러도 안 옮겨져요: ' + mv);
