@@ -20821,14 +20821,18 @@ async function tripPhotoPick(days, done) {
   paint(); if (!L.length) { hd.textContent = ''; if (!edgeOn.size) go.textContent = '닫기'; }
   // 판 -667 (사용자 북한산 '셋이 같이 찍은 사진이 분명히 있었는데, 여기엔 없네 … 찾을 수 있는 방법을 추가해봐'): 나도 나온 사진은 일행 휴대폰에 있다가
   //   카톡으로 와서 '받은 때'로 저장돼 이 창(여행 날 사진)에 안 보여요 → 사진이 빠졌다 싶어 이 창을 연 사람이 바로 누를 수 있게 한 줄. 여행 뒤 90일 안에 저장한 사진을 장면으로 견줘요
-  const rKey = ls.get('walkAlbum:' + days[0], null) || days[0];
+  const rKey = (a => a && albumGet(a) ? a : days[0])(ls.get('walkAlbum:' + days[0], null));   // 점검자 9: recvLine과 같은 열쇠(여행 묶음이 없으면 그날)
   const rcvBt = el('button', { type: 'button', class: 'pp-more', text: '일행에게 받은 사진 찾기 ›', onclick: async () => {
     if (rcvBt.disabled) return; rcvBt.disabled = true; rcvBt.textContent = '받은 사진에서 같은 장면을 찾는 중이에요…';
     let R = null; try { R = await recvFind(days, rKey, true, true); } catch {}
     rcvBt.disabled = false; rcvBt.textContent = '일행에게 받은 사진 찾기 ›';
-    if (R && R.plan.length) { sb.remove(); return recvSheet(R.plan, days, rKey, { title: '일행에게 받은 사진' }); }
-    failSheet('받은 사진을 찾지 못했어요', R ? '여행이 끝난 뒤 90일 안에 휴대폰에 저장한 사진 중에 이 여행과 같은 장면이 없었어요(카톡 대화방에만 있고 저장하지 않은 사진은 못 찾아요)' : '이 앱은 사진첩을 살펴보지 못해요',
-      R ? ['카톡 대화방에서 그 사진을 저장한 뒤 다시 눌러 주세요', '또는 카톡·사진첩에서 그 사진을 골라 공유 → MPD 하면 어느 여행에 넣을지 바로 골라요'] : ['새 앱을 받아 주세요 (나 › 앱 받기)']); } });
+    if (!sb.isConnected) return;   // 점검자 8: 찾는 동안 창을 닫았으면 아무것도 안 띄움
+    if (R && R.plan.length) { sb.remove(); return recvSheet(R.plan, days, rKey, { title: '일행에게 받은 사진', w: rcvW(days, rKey) }); }
+    // 점검자 1: 시각 없는 사진은 저장한 때로 셈 → 90일 지난 여행은 지금 저장해도 못 찾아요. 그땐 공유 → MPD(기간 제한 없음)가 먼저
+    const rg = phPickRange(days), old = !rg || Date.now() > rg[1] + 90 * 864e5, share = '카톡 대화방이나 사진첩에서 그 사진을 골라 공유 → MPD 하면 어느 여행에 넣을지 바로 골라요';
+    if (!R) return failSheet('받은 사진을 찾지 못했어요', '사진첩을 읽지 못했어요(사진 보기 허락이 없을 수 있어요)', ['사진을 볼 수 있게 허락해 주세요 (설정 → 애플리케이션 → 권한 → 사진)', share]);
+    failSheet('받은 사진을 찾지 못했어요', '여행이 끝난 뒤 90일 안에 휴대폰에 저장한 사진 중에 같은 장면이 없었어요(카톡 대화방에만 있고 저장하지 않은 사진은 못 찾아요)',
+      old ? [share] : ['카톡 대화방에서 그 사진을 저장한 뒤 다시 눌러 주세요', '또는 ' + share]); } });
   const sb = labSheet('여행 사진', hd, fresh ? grid : null, preBox, have ? haveBt : null, gridHave, rcvBt, el('div', { class: 'pp-go' }, go)); sb.classList.add('pp-sheet');
   go.onclick = async () => {
     if (go.disabled) return;
@@ -21279,9 +21283,11 @@ async function recvFind(days, key, force, wide) {
   const S = ls.get('rcvAt', {}) || {}; if (!force && S[key] && Date.now() - S[key] < 12 * 36e5) return null;
   const rg = phPickRange(days); if (!rg) return null; const end = rg[1];
   const mine = []; for (const d of days) try { mine.push(...await photoList(d)); } catch {}
+  if (!force && !mine.some(p => !isVid(p) && !p.rcv)) return null;   // 판 -667 점검자 3: 내 사진이 없는 기록(러닝·자동 기록)은 견줄 장면이 없어 저절로는 안 찾음
+  const used = new Set((ls.get('rcvUsed', []) || []).map(String));   // 점검자 2: 다른 기록에 이미 넣은 받은 사진은 또 안 물음
   const no = new Set(ls.get('rcvNo:' + key, []) || []), gone = phGoneTsOf();
   const have = x => mine.some(p => !isVid(p) === !x.v && (Math.abs(p.ts - x.ts) < 3000 || (p.ots && x.ots && Math.abs(p.ots - x.ots) < 3000) || (x.ots && Math.abs(p.ts - x.ots) < 3000)));
-  const skip = x => !x || !x.uri || no.has(String(x.ots || x.ts)) || gone.some(h => tsSame(h, x.ts) || (x.ots && Math.abs(h - x.ots) < 3000)) || have(x);
+  const skip = x => !x || !x.uri || no.has(String(x.ots || x.ts)) || used.has(String(x.ots || x.ts)) || gone.some(h => tsSame(h, x.ts) || (x.ots && Math.abs(h - x.ots) < 3000)) || have(x);
   let A = [], B = [];
   try { const r = await galRange(rg[0], rg[1]); if (r && r.gm) A = galTime((r.items || []).map(x => ({ ...x, lat: Number.isFinite(x.lat) && x.lat !== 0 ? +x.lat : null, lng: Number.isFinite(x.lng) && x.lng !== 0 ? +x.lng : null })))
       .filter(x => +x.mod > end + 864e5 && !x.nt && !skip(x) && !RCV_CAM.test(String(x.bucket || '')) && !rcvFar(x, days)); } catch { return null; }   // 여행이 끝나고 하루 넘게 지나 저장한, 찍은 시각이 남은 사진
@@ -21311,11 +21317,13 @@ async function recvLine(days, key, mount) {
     mount.after(r0); }
   let R = null; try { R = await recvFind(days, key); } catch {}
   if (!R || !R.plan.length || !mount.isConnected) return;
-  const r1 = el('div', { class: 'js-line' }, el('span', { text: `여행 뒤에 받은 사진 ${R.plan.length}장이 있어요 · 이 여행 사진인가요?` }),
-    el('button', { type: 'button', class: 'a', text: '보기', onclick: () => recvSheet(R.plan, days, key, { line: r1 }) }),
-    el('button', { type: 'button', class: 'x', 'aria-label': '이 안내 숨기기', text: '✕', onclick: () => { const S = ls.get('rcvAt', {}) || {}; S[key] = Date.now() + 7 * 864e5; ls.set('rcvAt', S); r1.remove(); } }));   // ✕는 일주일 숨기기('이 여행 사진이 아니에요'만 다시 안 물음)
+  const w = rcvW(days, key), rg = phPickRange(days), oldT = !rg || Date.now() > rg[1] + 31 * 864e5;
+  const r1 = el('div', { class: 'js-line' }, el('span', { text: w === '여행' ? `여행 뒤에 받은 사진 ${R.plan.length}장이 있어요 · 이 여행 사진인가요?` : `다녀온 뒤에 받은 사진 ${R.plan.length}장이 있어요 · 이 기록 사진인가요?` }),
+    el('button', { type: 'button', class: 'a', text: '보기', onclick: () => recvSheet(R.plan, days, key, { line: r1, w }) }),
+    el('button', { type: 'button', class: 'x', 'aria-label': '이 안내 숨기기', text: '✕', onclick: () => { const S = ls.get('rcvAt', {}) || {}; S[key] = Date.now() + (oldT ? 3650 : 7) * 864e5; ls.set('rcvAt', S); r1.remove(); } }));   // ✕는 일주일 숨기기 · 판 -667 점검자 4: 끝난 지 한 달 넘은 기록은 다시 안 물음(사진 넣기 창에서 손으로는 찾음)
   let at = mount; while (at.nextElementSibling && at.nextElementSibling.classList.contains('js-line')) at = at.nextElementSibling; at.after(r1);   // 다른 안내 줄(되돌리기 등) 뒤에
 }
+function rcvW(days, key) { return albumGet(key) || (days || []).some(d => ['travel', 'camp', 'backpack'].includes(ls.get('walkMode:' + d, null))) ? '여행' : '기록'; }   // 판 -667 점검자 5: 산행·하루 기록엔 '여행'이라 안 씀
 function recvNo(key, plan) { const no = ls.get('rcvNo:' + key, []) || []; ls.set('rcvNo:' + key, [...no, ...plan.map(o => String(o.x.ots || o.x.ts))].slice(-3000)); }
 function rcvLabel(days, o) { if (!o.how) return '자리 모름'; const d = photoDayOf(days, o.ts), i = Math.max(0, days.indexOf(d)), t = new Date(o.ts);
   return `${days.length > 1 ? i + 1 + '일차 ' : ''}${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}${o.how === 'exif' ? '' : ' 쯤'}`; }
@@ -21335,14 +21343,15 @@ function recvSheet(plan, days, key, opt) {
   btn.onclick = async () => { if (!sel.size) { sb.remove(); return; } btn.disabled = true; btn.textContent = '넣는 중…'; const by = opt.lost ? '' : who.value.trim(); if (!opt.lost) ls.set('rcvBy', by);
     const L = plan.filter(o => sel.has(o)), ids = await recvInsert(L, days, key, by, noPlace().length ? daySel.value : null);
     recvNo(key, plan.filter(o => !sel.has(o))); recvNo(key, L);
+    if (ids.length) ls.set('rcvUsed', [...(ls.get('rcvUsed', []) || []), ...L.map(o => String(o.x.ots || o.x.ts))].slice(-3000));   // 판 -667 점검자 2
     sb.remove(); if (opt.line && opt.line.isConnected) opt.line.remove(); if (ids.length && opt.after) opt.after();   // 판 -660 날짜 잃은 사진은 넣은 뒤에야 '본 것'
     const W = opt.lost ? '날짜를 잃었던 사진' : '받은 사진';
     if (ids.length && !ids.fail) { toastLater(`${W} ${ids.length}장이 여행 속 제자리에 들어갔어요`); location.href = `./?my=1&t=${encodeURIComponent(opt.open || key)}`; }
     else if (ids.length) { toast(`${W} ${ids.length}장이 여행 속 제자리에 들어갔어요`); rcvGlow(); }   // 안 된 사진이 있으면 '안 됐어요' 창을 그대로 두고 화면을 옮기지 않아요
     else if (!ids.fail) toast('넣을 새 사진이 없었어요 · 이미 이 여행에 있어요'); };
-  sb.append(el('div', { class: 'sheet', role: 'dialog', 'aria-label': '받은 사진 넣기' }, el('h2', { text: opt.title || '여행 뒤에 받은 사진' }),
-    el('p', { class: 'sub', style: 'margin:0 0 6px', text: '찍은 때와 같은 장면을 보고 여행 속 그 자리에 넣어요. 넣지 않을 사진은 눌러서 ✓를 빼세요.' }), grid, opt.lost ? null : who, dayRow, btn,
-    el('button', { type: 'button', class: 'btn line full', style: 'margin-top:8px', text: '이 여행 사진이 아니에요', onclick: () => { recvNo(key, plan); sb.remove(); if (opt.line) opt.line.remove(); } })));
+  sb.append(el('div', { class: 'sheet', role: 'dialog', 'aria-label': '받은 사진 넣기' }, el('h2', { text: opt.title || (opt.w === '기록' ? '다녀온 뒤에 받은 사진' : '여행 뒤에 받은 사진') }),
+    el('p', { class: 'sub', style: 'margin:0 0 6px', text: `찍은 때와 같은 장면을 보고 ${opt.w === '기록' ? '기록' : '여행'} 속 그 자리에 넣어요. 넣지 않을 사진은 눌러서 ✓를 빼세요.` }), grid, opt.lost ? null : who, dayRow, btn,
+    el('button', { type: 'button', class: 'btn line full', style: 'margin-top:8px', text: opt.w === '기록' ? '이 기록 사진이 아니에요' : '이 여행 사진이 아니에요', onclick: () => { recvNo(key, plan); sb.remove(); if (opt.line) opt.line.remove(); } })));
   paint(); document.body.append(sb);
 }
 // ③ 공유 → MPD로 받은 사진: 어느 여행인지 고르기(찍은 시각 → 같은 장면 → 가장 최근 끝난 여행 차례로 추천)
