@@ -235,6 +235,26 @@ public class MdAppPlugin extends Plugin {
         finally { if (bm != null) bm.recycle(); }
     }
 
+    // 판 -665 얼굴 찾기 (사용자 '왜 이사진을 대표로?' — 성산대교 사진: 빨간 철골을 살빛으로 봐서 '사람 사진'으로 셈):
+    //   화면이 보낸 작은 JPEG(긴 쪽 640)에서 ML Kit(앱 안에 든 모델, 인터넷 없이)로 얼굴 수를 셈 → { n, big: 가장 큰 얼굴이 사진에서 차지하는 몫 }
+    static com.google.mlkit.vision.face.FaceDetector faceDet;
+    @PluginMethod
+    public void faces(PluginCall call) {   // 점검자: Tasks.await로 기다리면 플러그인 줄(모든 MdApp·파일·위치 호출) 전체가 멈춰서, ML Kit 자기 줄에서 끝나면 알려 주게
+        try {
+            byte[] d = android.util.Base64.decode(call.getString("b64", ""), android.util.Base64.DEFAULT);
+            final android.graphics.Bitmap bm = android.graphics.BitmapFactory.decodeByteArray(d, 0, d.length);
+            if (bm == null) { call.reject("decode"); return; }
+            if (faceDet == null) faceDet = com.google.mlkit.vision.face.FaceDetection.getClient(new com.google.mlkit.vision.face.FaceDetectorOptions.Builder()
+                .setPerformanceMode(com.google.mlkit.vision.face.FaceDetectorOptions.PERFORMANCE_MODE_ACCURATE).setMinFaceSize(0.04f).build());
+            final double all = (double) bm.getWidth() * bm.getHeight();
+            faceDet.process(com.google.mlkit.vision.common.InputImage.fromBitmap(bm, 0))
+                .addOnSuccessListener(fs -> {
+                    double big = 0; for (com.google.mlkit.vision.face.Face f : fs) { android.graphics.Rect b = f.getBoundingBox(); big = Math.max(big, (double) b.width() * b.height() / all); }
+                    JSObject r = new JSObject(); r.put("n", fs.size()); r.put("big", big); bm.recycle(); call.resolve(r); })
+                .addOnFailureListener(e -> { bm.recycle(); call.reject(String.valueOf(e.getMessage())); });
+        } catch (Throwable e) { call.reject(String.valueOf(e.getMessage())); }
+    }
+
     @PluginMethod
     public void photosRange(PluginCall call) {
         if (getPermissionState(photoAlias()) != PermissionState.GRANTED) { requestPermissionForAlias(photoAlias(), call, "rangePerm"); return; }
@@ -716,6 +736,9 @@ if (appId === 'io.github.gilbertgo.mapdiary') {   // 판 -530: 휴대폰 공유 
 }
 writeFileSync(mf, m);
 console.log('앱 고정·화면 바꾸기·기록 넘기기 플러그인 넣음 ·', jdir);
+// 판 -665 얼굴 찾기(MdApp.faces): ML Kit 얼굴 모델을 앱 안에 넣음(구글 플레이 서비스·인터넷 없이 모든 안드로이드 휴대폰에서)
+{ const gf = readFileSync(g, 'utf8'); if (!/\ndependencies \{/.test(gf)) throw new Error('build.gradle dependencies를 못 찾았어요');
+  writeFileSync(g, gf.replace(/\ndependencies \{/, m => m + "\n    implementation 'com.google.mlkit:face-detection:16.1.7'")); }
 // 시계 기록 받기 (2026-10-20 사용자 '와치에 러닝 데이터 폰으로 보내기 어렵다' → '저절로 연결'): 시계 MPD Run(같은 이름 io.github.gilbertgo.mdrun·같은 서명)이
 // 블루투스(Wearable Data Layer)로 보낸 기록(/mpd/run/{ID}, 압축한 기록 파일)을 받아 files/mdsync/{ID}.json에 둬요 → 휴대폰 MPD 앱이 켤 때 저절로 가져가요(syncPull)
 if (appId === 'io.github.gilbertgo.mdrun') {

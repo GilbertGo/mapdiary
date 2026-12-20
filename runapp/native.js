@@ -285,6 +285,7 @@ if (Capacitor.isNativePlatform()) {
   //   { n: 휴대폰이 켠 뒤 걸은 수(-1이면 아직 모름), boot: 켠 시각(ms), perm, has: 센서 있음 }. ask:true면 '신체 활동' 권한을 물어요
   window.mdNativeSteps = { now: ask => MdApp.stepsNow({ ask: !!ask }) };
   window.mdNativeBattery = { free: ask => MdApp.batteryFree({ ask: !!ask }) };
+  window.mdNativeFaces = { find: b64 => MdApp.faces({ b64 }) };   // 판 -665 얼굴 수 { n, big } (예전 판 앱은 '없는 기능' 오류 → 화면이 예전 방식으로)
   window.mdNativeShare = { take: () => MdApp.shareTake() };   // 판 -530: 다른 앱에서 '공유 → MPD'로 받은 글 { t, at } (가져가면 비움)   // 판 -386: 화면을 꺼도 위치를 촘촘히(배터리 최적화에서 빼기)
 
   // ---------- 저절로 백업: 내 파일 > Documents > MapDiary 에 조금씩 이어 써요(사진이 많아도 되게). 최근 3개만 남겨요 ----------
