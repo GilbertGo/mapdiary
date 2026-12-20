@@ -1064,7 +1064,7 @@ await test('집 근처 날·앨범 날도 그날 이야기 · 하루 기록 하�
   const K = await page.evaluate(() => window.__k);
   const L = await page.evaluate(() => __T.tripFind(__T.tsGet() || JSON.parse(localStorage.getItem('tripScan')), 1).map(s => ({ k: s.key, d: !!s.daily, nm: s.nm || '' })));
   ok(L.some(s => s.k === 'dy:' + K.H && s.d) && L.some(s => s.k === 'dy:' + K.T && /^PSSV 팀 · /.test(s.nm)), '집 근처 날과 앨범 날을 그날 이야기로 찾아요: ' + JSON.stringify(L));
-  ok(L.some(s => s.k === 'dy:' + K.S2 && s.d), '사진 2장뿐인 날도 그날 이야기로 찾아요 (판 -658)');
+  ok(L.some(s => s.k === 'dy:' + K.S2 && s.d), '사진 2장뿐인 날도 그날 이야기로 찾아요 (판 -659)');
   ok(!L.some(s => s.k === 'dy:' + K.R), '여러 날 기록이 걸친 날은 안 찾아요');
   ok(await page.evaluate(k => !__T.tripAutoList(__T.tsGet() || JSON.parse(localStorage.getItem('tripScan'))).some(s => s.key === 'dy:' + k), K.O), '1년 넘은 날은 저절로 안 만들어요');
   await page.evaluate(() => __T.tripAuto());
@@ -8282,6 +8282,36 @@ await test('큰 저장소가 늦게 열려도 길을 버리지 않고 기다림 
   ok(a.tr && a.big >= 1, '5초 늦게 열려도 길이 보여요(예전엔 4초 뒤 길 없이 열었음): ' + JSON.stringify({ tr: a.tr, big: a.big }));
   ok(/켜기 느림 [\d.]+초: .*길 읽기 [5-9]\./.test(a.log), '어디서 오래 걸렸는지 오류 기록에: ' + a.log.slice(0, 300));
   noErr(page, '늦은 큰 저장소');
+});
+// ─── 판 -658: 경로 보기에서 손으로 키운 뒤 길 선이 안 보였음 (사용자 순례길 캡처 '내가 걸은 경로가 왜 안나오지?') ───
+await test('경로 보기 · 손으로 키우면 길 선을 다시 그림 · 그래도 없으면 오류 기록 (판 -658)', async page => {
+  await page.goto(BASE + '?my=1'); await sleep(600);
+  await page.evaluate(async () => {
+    const set = (k, v) => localStorage.setItem(k, JSON.stringify(v)), T0 = Date.UTC(2018, 9, 5, 6), id = 'rv654', tr = [];
+    for (let i = 0; i <= 120; i++) tr.push([42.60 - i * .0002, -5.62 - i * .0003, T0 + i * 60000]);   // 두 시간 동안 남서쪽으로 걸음
+    set('track:' + id, tr); set('walkMode:' + id, 'travel'); set('trackName:' + id, '길 시험 1일차'); set('walkAlbum:' + id, 'album_rv'); set('walkTz:' + id, 'Europe/Madrid');
+    set('albums', [{ id: 'album_rv', name: '길 시험', mode: 'travel', days: [id], at: Date.now(), src: 'photos' }]);
+    const cv = document.createElement('canvas'); cv.width = 32; cv.height = 24; cv.getContext('2d').fillRect(0, 0, 32, 24); const jpg = await new Promise(z => cv.toBlob(z, 'image/jpeg', .9)); let n = 0;
+    for (const i of [10, 60, 110]) for (let k = 0; k < 4; k++) { const c = document.createElement('canvas'); c.width = 32; c.height = 24; const g = c.getContext('2d'); n++; g.fillStyle = `rgb(${n * 37 % 255},${n * 91 % 255},${n * 53 % 255})`; g.fillRect(0, 0, 32, 24);
+      await __T.photoPut({ id: `rv${i}_${k}`, t: id, ts: T0 + (i + k * 4) * 60000, lat: tr[i][0], lng: tr[i][1], blob: jpg, thumb: c.toDataURL() }); }
+  });
+  await page.goto(BASE + '?my=1&t=album_rv'); await sleep(3000);
+  const seen = () => page.evaluate(() => { const box = document.querySelector('.map-full').getBoundingClientRect(); return [...document.querySelectorAll('.map-full .leaflet-tsDone-pane path')].filter(p => { const r = p.getBoundingClientRect(); return (p.getAttribute('d') || '').length > 4 && r.right > box.left && r.left < box.right && r.bottom > box.top && r.top < box.bottom; }).length; });
+  await page.evaluate(() => document.querySelector('.ts-map .fs-btn').click()); await sleep(1500);
+  const cs = await page.evaluate(() => document.querySelectorAll('.rv-c').length); ok(cs >= 2, '경로 보기 카드: ' + cs);
+  await page.evaluate(() => document.querySelectorAll('.rv-c')[1].click()); await sleep(5000);
+  const a = await seen(); ok(a > 0, '둘째 곳에 오면 길 선이 보임: ' + a);
+  // 선이 사라진 상황을 만들고(휴대폰에서 생긴 일) 손으로 키움 → 다시 그려야 함
+  await page.evaluate(async () => { document.querySelectorAll('.map-full .leaflet-tsDone-pane path').forEach(p => p.remove()); const m = window.__tsMap, e = m.getContainer();
+    e.dispatchEvent(new Event('touchstart', { bubbles: true })); m.setZoom(m.getZoom() + 1.5, { animate: false }); });
+  await sleep(800);
+  const b = await seen(); ok(b > 0, '손으로 키운 뒤 길 선을 다시 그림: ' + b);
+  // 선이 그려져도 안 보이는 경우 → 오류 기록 한 줄
+  await page.evaluate(() => { document.querySelector('.map-full .leaflet-tsDone-pane').style.display = 'none'; const m = window.__tsMap; m.getContainer().dispatchEvent(new Event('touchstart', { bubbles: true })); m.panBy([30, 0], { animate: false }); });
+  await sleep(800);
+  const log = await page.evaluate(() => localStorage.getItem('errLog') || '');
+  ok(/경로 보기 선 안 보임: .* z[\d.]+ 길 121점 .*칸 none/.test(log), '오류 기록에 그때 상태: ' + log.slice(0, 300));
+  noErr(page, '경로 보기 다시 그리기');
 });
 await browser.close();
 server.close();
