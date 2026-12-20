@@ -5529,7 +5529,7 @@ await test('여행 요약 · 누런 방 사진은 대표가 안 되고, 다닌 �
   await page.setViewportSize({ width: 320, height: 568 }); await page.reload(); await page.waitForFunction(() => window.__tsSy && window.__tsSy.state.done, null, { timeout: 12000 }); await sleep(400);
   const sm = await page.evaluate(() => [...document.querySelectorAll('.sy-cd')].map(e => e.textContent)); ok(sm.length >= 3 && !sm.some(x => /\ufffd|[\ud800-\udbff](?![\udc00-\udfff])/.test(x)), '작은 휴대폰에서도 사진이 줄지 않고 그림 글자가 안 깨져요: ' + JSON.stringify(sm));
 });
-await test('대표 사진 · 얼굴 찾기가 되는 앱은 빨간 다리를 사람으로 안 보고 사람 사진을 앞세움, 웹·예전 앱은 예전대로 (판 -664)', async page => {
+await test('대표 사진 · 얼굴 찾기가 되는 앱은 빨간 다리를 사람으로 안 보고 사람 사진을 앞세움, 웹·예전 앱은 예전대로 (판 -665)', async page => {
   await page.goto(BASE + '?my=1'); await sleep(400);
   const r = await page.evaluate(async () => {
     const pic = k => { const c = document.createElement('canvas'); c.width = 96; c.height = 72; const g = c.getContext('2d'); g.fillStyle = '#6fa8ea'; g.fillRect(0, 0, 96, 22);
