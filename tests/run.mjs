@@ -961,18 +961,18 @@ await test('앨범·폴더 안도 여행 찾기 · 집 근처·위치 없는 사
     window.mdNativePhotos = { scan: async (f, t) => { const I = order.filter(i => ts[i] >= f && ts[i] <= t); return { perm: true, ts: I.map(i => ts[i]), bk: I.map(i => bk[i]), bn, geo: geo.filter(g => g[0] >= f && g[0] <= t) }; }, between: async () => [], range: async () => ({ items: [] }) };
     localStorage.removeItem('tripScan');
     const S = await __T.tripScanRun(false);
-    const all = __T.albSugs(S).map(x => x.nm + '|' + x.days + '|' + x.ph), auto = __T.sugAll(S).map(x => x.nm);
+    const all = __T.albSugs(S).map(x => x.nm + '|' + x.days + '|' + x.ph), auto = __T.sugAll(S).map(x => x.nm), dyn = __T.tripFind(S, 1).filter(x => x.daily).map(x => x.nm || '');
     // 컴퓨터 폴더: 이름 붙인 폴더 → 앨범, 연도·테이크아웃 폴더는 건너뛰기
     const pa = ['Takeout/Google 포토/Photos from 2024/a.jpg', '사진/2024/제주 가족여행/a.jpg', '제주 가족여행/2024-05-01/a.jpg', 'DCIM/Camera/a.jpg'].map(__T.pfAlb);
     const T0 = Date.parse('2024-05-01T10:00:00+09:00'), it = (n, p, d, lat) => ({ name: n, src: { path: p }, ts: T0 + d * D + n.length * 60000, lat: lat == null ? null : lat, lng: lat == null ? null : 127.1, alb: __T.pfAlb(p) });
     const items = [it('a.jpg', '동네 산책/a.jpg', 0, null), it('bb.jpg', '동네 산책/bb.jpg', 0, null), it('ccc.jpg', '동네 산책/ccc.jpg', 0, 37.4), it('d.jpg', 'Photos from 2024/d.jpg', 30, 37.4)];
     const pf = __T.pfFind(items).map(x => (x.alb || '-') + '|' + x.nm + '|' + x.ph);
-    return { al: Object.keys(S.al || {}), alv: S.alv, all, auto, pa, pf };
+    return { al: Object.keys(S.al || {}), alv: S.alv, all, auto, dyn, pa, pf };
   });
   ok(r.alv === 1 && r.al.includes('PSSV 팀') && r.al.includes('가족 나들이') && !r.al.includes('Camera') && !r.al.includes('KakaoTalk'), '앨범 이름을 모아야 해요(카메라·카톡 빼고): ' + JSON.stringify(r.al));
   ok(r.all.some(x => /^가족 나들이\|1\|15$/.test(x)), '집 근처 하루 나들이 앨범도 통째로: ' + r.all.join(' / '));
   ok(r.all.filter(x => /^PSSV 팀 · /.test(x)).length === 3 && r.all.some(x => /^PSSV 팀 · .*\|2\|24$/.test(x)), '긴 팀 앨범은 찍은 날 묶음마다: ' + r.all.join(' / '));
-  ok(r.auto.includes('가족 나들이') && !r.auto.includes('PSSV 팀') && r.auto.some(x => /^PSSV 팀 · \d/.test(x)), '저절로 카드: 2주 안 앨범은 통째로, 긴 앨범 날은 날짜 붙은 그날 이야기로 (판 -655): ' + r.auto.join(' / '));
+  ok(r.auto.includes('가족 나들이') && !r.auto.includes('PSSV 팀') && r.dyn.some(x => /^PSSV 팀 · \d/.test(x)), '저절로 카드: 2주 안 앨범은 통째로, 긴 앨범 날은 날짜 붙은 그날 이야기로 (판 -655·-658 사진 1장인 날도 이야기라 카드 자리 대신 찾은 목록 전체로 셈): ' + r.auto.join(' / '));
   ok(JSON.stringify(r.pa) === JSON.stringify(['', '제주 가족여행', '제주 가족여행', '']), '폴더 이름: ' + JSON.stringify(r.pa));
   ok(r.pf.some(x => x === '동네 산책|동네 산책|3'), '컴퓨터 폴더 이름으로 묶기(집 근처·위치 없는 사진도): ' + r.pf.join(' / '));
   const m = await page.evaluate(async () => {
