@@ -8330,6 +8330,10 @@ await test('섞인 사진 나누기 · 같은 때 먼 곳 사진은 새 여행�
   ok(sh && sh.on === 12 && /사진 12장을 새 여행으로 옮기기/.test(sh.go), '나누기 창: 먼 곳 사진 12장이 골라져 있음: ' + JSON.stringify(sh));
   await page.screenshot({ path: path.join(ROOT, 'tests/shots/mix-sheet.png') });
   if (process.env.CI) console.log('SHOT mix-sheet ' + fs.readFileSync(path.join(ROOT, 'tests/shots/mix-sheet.png')).toString('base64'));
+  const dy = await page.evaluate(async () => { const s = [...document.querySelectorAll('.sheet')].find(x => x.querySelector('h2') && x.querySelector('h2').textContent === '사진 나누기');
+    s.querySelector('.pp-more').click(); const h = [...s.querySelectorAll('.pp-have .pp-more')].find(b => /이날 모두 고르기/.test(b.textContent)); h.click(); await new Promise(z => setTimeout(z, 100));
+    const go = s.querySelector('.btn.primary'), r = go.getBoundingClientRect(); return { go: go.textContent, h: h.textContent, vis: r.bottom <= innerHeight + 1 && r.top >= 0 }; });
+  ok(/사진 2[0-9]장을 새 여행으로/.test(dy.go) && /이날 모두 빼기/.test(dy.h) && dy.vis, '날 이름을 누르면 그날 사진을 한꺼번에 고르고, 옮기기 단추는 늘 화면 안에(판 -662): ' + JSON.stringify(dy));
   await page.evaluate(() => document.querySelectorAll('.sheet-bg').forEach(e => e.remove()));
   const r = await page.evaluate(async () => {
     const G = await __T.mixFind('album_mx');
