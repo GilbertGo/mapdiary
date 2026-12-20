@@ -6767,6 +6767,50 @@ await test('받은 사진 제자리 찾기: 여행 뒤 받은 사진 한 줄 · 
   ok(r.after === 0 && r.back === 0, '되돌리기로 빼면 다시 묻지 않아요: ' + JSON.stringify([r.after, r.back]));
 });
 
+await test('일행에게 받은 사진 찾기: 몇 년 전 산행도 · 사진 넣기 창 한 줄 · 90일은 손으로만 (판 -667)', async page => {
+  await page.goto(BASE + '?my=1'); await sleep(600);
+  const r = await page.evaluate(async () => {
+    const set = (k, v) => localStorage.setItem(k, JSON.stringify(v)), id = 'walk_rc667', t0 = Math.floor((Date.now() - 900 * 864e5) / 6e4) * 6e4, tr = [];
+    for (let i = 0; i < 60; i++) tr.push([37.65 + i * 0.0004, 126.98 + i * 0.0003, t0 + i * 6e4, 300, 1]); set('track:' + id, tr); set('trackName:' + id, '북한산'); set('walkMode:' + id, 'hike');
+    const pic = (kind, j) => { const c = document.createElement('canvas'); c.width = 64; c.height = 48; const x = c.getContext('2d');
+      if (kind === 'rock') { x.fillStyle = '#6aa7e0'; x.fillRect(0, 0, 64, 20); x.fillStyle = '#8a7f72'; x.fillRect(0, 20, 64, 28); x.fillStyle = '#2f6b2a'; x.fillRect(30 + j, 8, 18, 22); }
+      else { x.fillStyle = `hsl(${(j * 97) % 360},70%,${30 + (j % 3) * 15}%)`; x.fillRect(0, 0, 64, 48); x.fillStyle = '#fff'; x.fillRect((j * 13) % 50, 5, 10, 38); }
+      const sd = kind === 'rock' ? 17 : j * 5 + 3; for (let i = 0; i < 260; i++) { const q = (i * 7919 + sd * 131) % 3001; x.fillStyle = `rgba(${q % 255},${(q * 3) % 255},${(q * 7) % 255},.55)`; x.fillRect(q % 63, (q >> 6) % 47, 2, 2); }
+      if (j) { x.fillStyle = 'rgba(255,255,255,.06)'; x.fillRect(0, 0, 64, 48); } return c; };
+    const blobOf = c => new Promise(z => c.toBlob(z, 'image/jpeg', .9));
+    { const c = pic('rock', 0); await __T.photoPut({ id: 'own_rock', t: id, ts: t0 + 10 * 6e4, lat: 37.654, lng: 126.983, blob: await blobOf(c), thumb: c.toDataURL('image/jpeg', .8) }); }
+    const end = t0 + 59 * 6e4, U = { 'c://k1': pic('rock', 3), 'c://k2': pic('rock', 5), 'c://own': pic('rock', 0) };
+    const K1 = { uri: 'c://k1', ts: end + 2 * 864e5, name: 'KakaoTalk_1.jpg', ex: 1, mod: end + 2 * 864e5 };   // 산행 이틀 뒤 카톡으로 받아 저장(찍은 시각 없음)
+    const K2 = { uri: 'c://k2', ts: end + 60 * 864e5, name: 'KakaoTalk_2.jpg', ex: 1, mod: end + 60 * 864e5 };   // 두 달 뒤 저장
+    const OWN = { uri: 'c://own', ts: t0 + 10 * 6e4, name: 'IMG_1.jpg', mod: t0 + 10 * 6e4 };
+    window.mdNativePhotos = { range: async (a, b) => ({ gm: 1, vid: true, items: [OWN, K1, K2].filter(x => x.ts >= a && x.ts <= b) }), small: async u => blobOf(U[u] || pic('other', 99)), blob: async u => blobOf(U[u] || pic('other', 99)) };
+    __T.ls.set('rcvAt', {});
+    const R = await __T.recvFind([id], id, true), R2 = await __T.recvFind([id], id, true, true);
+    // 산행(하루 기록)에도 맨 위 한 줄
+    const mount = document.createElement('div'); document.body.append(mount); __T.ls.set('rcvAt', {});
+    await __T.recvLine([id], id, mount); await new Promise(z => setTimeout(z, 300));
+    const line = [...document.querySelectorAll('.js-line')].map(x => x.textContent).join('|'); document.querySelectorAll('.js-line').forEach(e => e.remove());
+    // 사진 넣기(+) 창 아래 '일행에게 받은 사진 찾기' → 받은 사진 창
+    await __T.tripPhotoPick([id]); await new Promise(z => setTimeout(z, 300));
+    const bt = [...document.querySelectorAll('.pp-sheet button')].find(b => /일행에게 받은 사진 찾기/.test(b.textContent));
+    bt && bt.click(); let h = ''; for (let i = 0; i < 40 && !h; i++) { await new Promise(z => setTimeout(z, 150)); h = [...document.querySelectorAll('.sheet h2')].map(x => x.textContent).join('|'); }
+    const cells = document.querySelectorAll('.sheet .gs-c').length; document.querySelectorAll('.sheet-bg').forEach(e => e.remove());
+    // 찾을 게 없으면 '안 됐어요' 창(까닭·할 일)
+    window.mdNativePhotos = { range: async (a, b) => ({ gm: 1, vid: true, items: [OWN].filter(x => x.ts >= a && x.ts <= b) }), small: async u => blobOf(U[u] || pic('other', 99)), blob: async u => blobOf(U[u] || pic('other', 99)) };
+    await __T.tripPhotoPick([id]); await new Promise(z => setTimeout(z, 300));
+    const bt2 = [...document.querySelectorAll('.pp-sheet button')].find(b => /일행에게 받은 사진 찾기/.test(b.textContent)); bt2 && bt2.click();
+    let f = ''; for (let i = 0; i < 40 && !f; i++) { await new Promise(z => setTimeout(z, 150)); f = [...document.querySelectorAll('.save-fail')].map(x => x.textContent).join('|'); if (!/찾지 못했어요/.test(f)) f = ''; }
+    document.querySelectorAll('.sheet-bg').forEach(e => e.remove());
+    return { a: R.plan.map(o => o.x.uri), b: R2.plan.map(o => o.x.uri), line, bt: !!bt, h, cells, f };
+  });
+  console.log(JSON.stringify(r));
+  ok(r.a.includes('c://k1') && !r.a.includes('c://k2'), '몇 년 전 산행도 끝난 뒤 30일 안에 받은 사진을 찾아요(예전엔 지금이 31일 안일 때만): ' + JSON.stringify(r.a));
+  ok(r.b.includes('c://k1') && r.b.includes('c://k2'), '손으로 찾으면 90일 안까지: ' + JSON.stringify(r.b));
+  ok(/받은 사진 1장/.test(r.line), '산행(하루 기록)에도 맨 위 한 줄: ' + r.line);
+  ok(r.bt && /일행에게 받은 사진/.test(r.h) && r.cells >= 2, '사진 넣기 창의 한 줄을 누르면 받은 사진 창: ' + JSON.stringify(r));
+  ok(/찾지 못했어요/.test(r.f), '못 찾으면 까닭과 할 일 창: ' + r.f);
+});
+
 // ─── 판 -587: 사진 크게 보기 아래에 그 시각을 어떻게 정했는지 ───
 await test('사진 크게 보기: 시각을 어떻게 정했는지 한 줄 · 사진첩 넣기·클라우드에도 까닭이 남음 (판 -587)', async page => {
   const t = await seed(page);
