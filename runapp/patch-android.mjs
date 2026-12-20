@@ -360,9 +360,11 @@ public class MdAppPlugin extends Plugin {
         long from = call.getLong("from", 0L), to = call.getLong("to", 0L), gap = call.getLong("gap", 1800000L);
         boolean loc = Build.VERSION.SDK_INT >= 24 && (Build.VERSION.SDK_INT < 29 || getPermissionState("mediaLoc") == PermissionState.GRANTED);
         JSArray ts = new JSArray(), geo = new JSArray(), bn = new JSArray(), bk = new JSArray(); long lastGeo = Long.MIN_VALUE / 2; int reads = 0;
+        // 판 -660 날짜 잃은 사진: 카톡·옛 휴대폰에서 옮긴 사진은 찍은 시각(EXIF)이 지워져 사진첩 시각이 '저장한 때'예요 → 사진마다 lt 1/0
+        java.util.ArrayList<Long> lid = new java.util.ArrayList<>(), ltm = new java.util.ArrayList<>(); java.util.ArrayList<Integer> lbk = new java.util.ArrayList<>(), lf = new java.util.ArrayList<>();
         java.util.HashMap<String, Integer> bix = new java.util.HashMap<>();   // 판 -457 사진마다 앨범(폴더) 이름 번호 — 앨범마다 여행 찾기
         Uri base = MediaStore.Images.Media.EXTERNAL_CONTENT_URI;
-        String[] proj = { MediaStore.Images.Media._ID, MediaStore.Images.Media.DATE_TAKEN, MediaStore.Images.Media.BUCKET_DISPLAY_NAME };
+        String[] proj = { MediaStore.Images.Media._ID, MediaStore.Images.Media.DATE_TAKEN, MediaStore.Images.Media.BUCKET_DISPLAY_NAME, MediaStore.Images.Media.DISPLAY_NAME };
         String sel = MediaStore.Images.Media.DATE_TAKEN + " >= ? AND " + MediaStore.Images.Media.DATE_TAKEN + " <= ?";
         try (Cursor c = getContext().getContentResolver().query(base, proj, sel, new String[] { String.valueOf(from), String.valueOf(to) }, MediaStore.Images.Media.DATE_TAKEN + " ASC")) {
             while (c != null && c.moveToNext() && ts.length() < 60000) {
@@ -370,6 +372,7 @@ public class MdAppPlugin extends Plugin {
                 if (b.equals("mapdiary") || b.contains("screenshot") || b.contains("스크린샷") || b.contains("kakaotalk") || b.contains("download")) continue;
                 long t = c.getLong(1); ts.put(t);
                 String bnm = bucket == null ? "" : bucket; Integer ix = bix.get(bnm); if (ix == null) { ix = bn.length(); bix.put(bnm, ix); bn.put(bnm); } bk.put(ix);
+                lid.add(c.getLong(0)); ltm.add(t); lbk.add(ix); lf.add(lostName(c.getString(3), t) ? 1 : 0);
                 if (loc && t - lastGeo >= gap && reads < 3000) {
                     reads++;
                     Uri u = ContentUris.withAppendedId(base, c.getLong(0));
@@ -380,7 +383,42 @@ public class MdAppPlugin extends Plugin {
                 }
             }
         } catch (Exception e) { call.reject(String.valueOf(e.getMessage())); return; }
-        JSObject r = new JSObject(); r.put("perm", true); r.put("loc", loc); r.put("ts", ts); r.put("geo", geo); r.put("bn", bn); r.put("bk", bk); call.resolve(r);
+        // 한 앨범에서 3분 안 간격으로 8장 넘게 이어진 묶음은 처음·가운데·끝 세 장의 사진 속 찍은 시각을 봐요 — 셋 다 없으면 묶음 전체가 날짜 잃은 사진(옮기며 한꺼번에 저장)
+        java.util.HashMap<Integer, java.util.ArrayList<Integer>> byB = new java.util.HashMap<>();
+        for (int i = 0; i < lid.size(); i++) { java.util.ArrayList<Integer> L = byB.get(lbk.get(i)); if (L == null) { L = new java.util.ArrayList<>(); byB.put(lbk.get(i), L); } L.add(i); }
+        int er = 0; long tE = System.currentTimeMillis();   // 점검자: 한 번 부를 때 EXIF 읽기는 900번·4초까지(처음 전체 훑기가 반년씩 여러 번 불러서)
+        // 이름만 맞는 사진(카톡 '원본 보내기'는 이름이 숫자여도 찍은 시각이 남아요)은 그 사진의 찍은 시각을 봐서 있으면 날짜 잃음이 아니에요
+        for (int i = 0; i < lid.size(); i++) { if (lf.get(i) != 1 || er >= 900 || System.currentTimeMillis() - tE > 4000) continue; er++;
+            Uri u = ContentUris.withAppendedId(base, lid.get(i));
+            try (InputStream in = getContext().getContentResolver().openInputStream(loc && Build.VERSION.SDK_INT >= 29 ? MediaStore.setRequireOriginal(u) : u)) {
+                if (in != null) { android.media.ExifInterface ex = new android.media.ExifInterface(in);
+                    if (ex.getAttribute(android.media.ExifInterface.TAG_DATETIME_ORIGINAL) != null || ex.getAttribute(android.media.ExifInterface.TAG_DATETIME_DIGITIZED) != null) lf.set(i, 0); }
+            } catch (Exception e) { } }
+        for (java.util.ArrayList<Integer> L : byB.values()) {
+            int a = 0;
+            for (int j = 1; j <= L.size(); j++) {
+                if (j < L.size() && ltm.get(L.get(j)) - ltm.get(L.get(j - 1)) <= 180000L) continue;
+                int nG = j - a;
+                if (nG >= 8 && er < 900 && System.currentTimeMillis() - tE < 4000) { int[] pick = { L.get(a), L.get(a + nG / 2), L.get(j - 1) }; boolean any = false;
+                    for (int q : pick) { er++; Uri u = ContentUris.withAppendedId(base, lid.get(q));
+                        try (InputStream in = getContext().getContentResolver().openInputStream(loc && Build.VERSION.SDK_INT >= 29 ? MediaStore.setRequireOriginal(u) : u)) {
+                            if (in == null) { any = true; break; } android.media.ExifInterface ex = new android.media.ExifInterface(in);
+                            if (ex.getAttribute(android.media.ExifInterface.TAG_DATETIME_ORIGINAL) != null || ex.getAttribute(android.media.ExifInterface.TAG_DATETIME_DIGITIZED) != null) { any = true; break; }
+                        } catch (Exception e) { any = true; break; } }
+                    if (!any) for (int k = a; k < j; k++) lf.set(L.get(k), 1); }
+                a = j;
+            }
+        }
+        JSArray lt = new JSArray(); for (Integer v : lf) lt.put(v);
+        JSObject r = new JSObject(); r.put("perm", true); r.put("loc", loc); r.put("ts", ts); r.put("geo", geo); r.put("bn", bn); r.put("bk", bk); r.put("lt", lt); call.resolve(r);
+    }
+    // 판 -660 파일 이름 맨 앞 숫자가 저장 시각(1608809716526-7.jpg = 2020-12-24 20:35:16)과 10분 안이면 받은·옮긴 사진
+    static boolean lostName(String nm, long t) {
+        if (nm == null) return false;
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("^([0-9]{13}|[0-9]{10})(?![0-9])").matcher(nm);
+        if (!m.find()) return false;
+        String d = m.group(1); long v; try { v = Long.parseLong(d); } catch (Exception e) { return false; } if (d.length() == 10) v *= 1000L;
+        return Math.abs(v - t) < 600000L;
     }
 
     // 웹 화면이 intent:// 주소로 다른 앱을 열려고 할 때 (2026-10-27 사용자 '앱 안에서도 카톡 보내기 되게 해')
