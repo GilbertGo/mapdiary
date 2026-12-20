@@ -23840,11 +23840,13 @@ function tsTidy0(d) {
   // 판 -657 (사용자 제주 3일차 캡처 '이 사진은 왜 여기 있는지 · 시간.장소 정리 연계성이 안 맞아' — 오후 4:50 풀밭 사진이 밤 9:14 비행기 사진 뒤 '길에서 찍은 사진'에):
   //   카드에서 사진을 뺀 뒤에도 카드 시각(ts)은 뺀 사진 시각(4:50:09)에 남아, 그 사진이 어느 이동 줄 사이(앞 곳 < 사진 < 뒤 곳)에도 안 들어가 그날 맨 끝으로 갔고
   //   4:50:15 사진은 카드 뒤 이동 줄로 갔음 → 이동 줄 사이는 카드에 남은 사진의 첫 시각으로 재고(사진 없는 곳은 예전처럼 ts), 앞 곳 시각 이상·뒤 곳 시각 미만이면 그 줄
-  const kt = x => (x.ph || []).length ? Math.min(...x.ph.map(p => p.ts)) : x.ts, K = keep.map(kt);
+  const kt = x => (x.ph || []).length ? Math.min(...x.ph.map(p => p.ts)) : x.ts, K = []; keep.forEach((x, i) => K.push(i ? Math.max(K[i - 1], kt(x)) : kt(x)));   // 점검자 2: 앞에서부터 커지기만(창이 겹치지 않게)
   const win = i => [K[i], Math.max(K[i], K[i + 1])], inWin = (p, i) => { const [lo, hi] = win(i); return p.ts >= lo && p.ts < hi; };
+  const reuse = keep.map((a, i) => { const o = i + 1 < keep.length ? old.get(a) : null; return !!(o && o[0] === keep[i + 1] && !outPh.some(p => !inK.has(p.id) && inWin(p, i)) && !(o[1] && (o[1].ph || []).some(p => inK.has(p.id)))); });
+  const inOld = new Set(); keep.forEach((a, i) => { if (reuse[i]) { const l = old.get(a)[1]; (l && l.ph || []).forEach(p => inOld.add(p.id)); } });   // 판 -657 점검: 그대로 쓰는 줄의 사진은 다른 줄에 또 안 들어가게(곳 시작을 사진 첫 시각으로 재면 창이 겹칠 수 있음)
   const legs = []; for (let i = 0; i + 1 < keep.length; i++) { const a = keep[i], b = keep[i + 1], o = old.get(a);
-    if (o && o[0] === b && !outPh.some(p => !inK.has(p.id) && inWin(p, i)) && !(o[1] && (o[1].ph || []).some(p => inK.has(p.id)))) { legs.push(o[1]); continue; }
-    const ph = lph.filter(p => inWin(p, i));   // 판 -581 이동 줄 사진은 앞 곳 시작 뒤부터(tsDayData와 같게) · 판 -657 곳 시작 = 남은 사진 첫 시각
+    if (reuse[i]) { legs.push(o[1]); continue; }
+    const ph = lph.filter(p => !inOld.has(p.id) && inWin(p, i));   // 판 -581 이동 줄 사진은 앞 곳 시작 뒤부터(tsDayData와 같게) · 판 -657 곳 시작 = 남은 사진 첫 시각
     if (a.grp && a.grp === b.grp) { legs.push(ph.length ? { k: 'w', d: 0, ms: Math.max(60000, b.ts - a.te), ph, same: 1 } : null); continue; }
     legs.push(d.legOf ? d.legOf(a, b, ph) : null); }
   const used = new Set(); legs.forEach(l => l && l.ph.forEach(p => used.add(p.id)));
