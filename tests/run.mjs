@@ -603,9 +603,13 @@ await test('첫 화면 = 내 MPD', async page => {
   ok(r.fab && r.foot && r.mapBtn && !r.back, '기록하기 단추 · 판 번호 · 지도 단추 · 뒤로 알약 없음: ' + JSON.stringify(r));
   await page.click('.mm-fab'); await sleep(500);
   ok(await page.evaluate(() => !!document.querySelector('.sheet-bg')), '기록하기를 누르면 기록하기 창');
-  // 내 MPD 주소로 열면 예전처럼 '처음 화면' 알약
+  // 여행 칸 맨 위 줄(지난 사진에서 여행 찾기 등)이 그대로 — 점검자: 주석이 줄을 지웠던 것
+  ok(await page.evaluate(() => [...document.querySelectorAll('.ml-link')].some(b => /지난 사진/.test(b.textContent))), '여행 칸에 지난 사진에서 여행 찾기 줄');
+  // 맨몸 ?my=1(여행 화면 ‹ 등)도 같은 첫 화면으로 — 같은 화면이 두 모양이 되지 않게(판 -661)
   await page.goto(BASE + '?my=1'); await sleep(1500);
-  ok(await page.evaluate(() => !!document.querySelector('.n-ib.pill') && !document.querySelector('.mm-fab')), '?my=1은 예전 내 MPD 화면');
+  const m = await page.evaluate(() => ({ s: location.search, mm: document.documentElement.classList.contains('mm-home'), pill: !!document.querySelector('.n-ib.pill'), fab: !!document.querySelector('.mm-fab') }));
+  ok(m.s === '' && m.mm && !m.pill && m.fab, '?my=1도 첫 화면 모양: ' + JSON.stringify(m));
+  ok(await page.evaluate(() => !!document.querySelector('.n-ib.pill')) === false, '처음 화면 알약 없음');
   // 지도 모양을 다시 고른 사람은 그대로 지도
   await page.evaluate(() => localStorage.setItem('homeStyle', '"map"')); await page.goto(BASE); await sleep(2000);
   ok(await page.evaluate(() => !!document.querySelector('.mh-map')), '지도 모양을 고르면 지도 첫 화면');
@@ -777,9 +781,9 @@ await test('내 MPD: 다닌 나라 통계', async page => {
   page.errs = [];
   await page.goto(BASE + '?my=1'); await sleep(1500);
   noErr(page, '다닌 나라 카드');
-  const r = await page.evaluate(() => ({ n: (document.querySelector('.gl-h b') || {}).textContent, fl: (document.querySelector('.gl-h span') || {}).textContent || '' }));   // 판 -637 지구 카드
-  ok(r.n === '3개 나라' && /중국/.test(r.fl) && /일본/.test(r.fl) && /한국/.test(r.fl), '여행 칸 맨 위 나라 셋: ' + JSON.stringify(r));
-  await page.click('.gl-card'); await sleep(500);
+  const r = await page.evaluate(() => ({ n: (document.querySelector('.ws-fl b') || {}).textContent, fl: (document.querySelector('.ws-fl .fg') || {}).textContent || '' }));   // 판 -670 국기 한 줄(예전 판 -637 지구 카드)
+  ok(r.n === '3개 나라' && ['🇨🇳', '🇯🇵', '🇰🇷'].every(f => r.fl.includes(f)), '여행 칸 맨 위 나라 셋: ' + JSON.stringify(r));
+  await page.click('.ws-fl'); await sleep(500);
   const r2 = await page.evaluate(() => ({ fl: [...document.querySelectorAll('.ws-f b')].map(e => e.textContent), on: [...document.querySelectorAll('.ws-c.on b')].map(e => e.textContent), far: (document.querySelector('.ws-far') || {}).textContent || '', href: (document.querySelector('.ws-far') || {}).href || '', sum: (document.querySelector('.ws-sum') || {}).textContent || '' }));
   ok(r2.fl.join(',') === '일본,대한민국,중국' && r2.on.join(',') === '아시아', '국기는 처음 간 차례 · 대륙 아시아: ' + JSON.stringify(r2));
   ok(/중국/.test(r2.far) && r2.href.includes('album_w'), '가장 멀리 간 곳은 장가계 여행: ' + r2.far + ' ' + r2.href);
@@ -806,7 +810,7 @@ await test('여행 칸 카드는 시작한 날 차례 — 왼쪽이 더 최근 (
   ok(r.small.join('|') === '하루 B|하루 A', '하루 나들이도 최근이 왼쪽: ' + JSON.stringify(r));
 });
 
-await test('내 MPD 여행 칸 = 다녀온 나라가 빛나는 지구 (판 -637)', async page => {
+await test('내 MPD 여행 칸 = 다녀온 나라 국기 한 줄 · 카드 (판 -637 → 판 -670)', async page => {
   await page.goto(BASE + '?my=1');
   const st = await page.evaluate(() => { const set = (k, v) => localStorage.setItem(k, JSON.stringify(v)), D = 864e5;
     const mk = (id, nm, la, ln, t0, mode = 'travel') => { const tr = []; for (let i = 0; i < 20; i++) tr.push([la + i * 0.001, ln + i * 0.001, t0 + i * 120000]); set('track:' + id, tr); set('walkMode:' + id, mode); set('trackName:' + id, nm); };
@@ -821,9 +825,9 @@ await test('내 MPD 여행 칸 = 다녀온 나라가 빛나는 지구 (판 -637)
     return Object.keys(localStorage).filter(k => /^(track|walkMode|trackName|albums|walkAlbum)/.test(k)).map(k => k + localStorage.getItem(k)).sort().join('|'); });
   page.errs = [];
   await page.goto(BASE + '?my=1'); await sleep(2500);
-  noErr(page, '지구 카드');
-  const r = await page.evaluate(() => { const cv = document.querySelector('.gl-cv'), g = cv && cv.getContext('2d'), px = g ? g.getImageData(Math.round(cv.width / 2), Math.round(cv.height * 0.62), 1, 1).data : [];
-    return { h: (document.querySelector('.gl-h b') || {}).textContent, pins: [...document.querySelectorAll('.gl-pin')].map(e => e.textContent), drawn: !!(cv && cv.width > 100 && px[3] === 255),
+  noErr(page, '국기 한 줄');
+  const r = await page.evaluate(() => {
+    return { h: (document.querySelector('.ws-fl b') || {}).textContent, fg: (document.querySelector('.ws-fl .fg') || {}).textContent || '', glc: !!document.querySelector('.gl-card'), rt: document.querySelectorAll('.gl-big .gl-rt').length,
       next: (document.querySelector('.gl-next') || {}).textContent || '', nextHref: (document.querySelector('.gl-next') || {}).href || '',
       sum: (document.querySelector('.gl-h .s2') || {}).textContent || '', big: [...document.querySelectorAll('.gl-big .tx b')].map(e => e.textContent), small: [...document.querySelectorAll('.gl-tile .tx b')].map(e => e.textContent), find: !!document.querySelector('.ml-link'), bigGrid: (() => { const b = document.querySelector('.gl-big'), g = b && b.parentElement, cs = g && getComputedStyle(g); const rc = b && b.getBoundingClientRect(); return !!(cs && cs.display === 'grid' && cs.gridTemplateColumns.split(' ').length === 1 && g.scrollWidth <= g.clientWidth + 1 && rc.width > g.clientWidth - 2 && Math.abs(rc.width / rc.height - 4 / 3) < 0.05); })(),
         yrs: [...document.querySelectorAll('.gl-yr')].map(e => e.textContent), yrOk: [...document.querySelectorAll('.gl-grid')].every(g => { const ys = [...g.children].filter(e => e.classList.contains('gl-yr')).map(e => e.textContent); return new Set(ys).size === ys.length; }) }; });
@@ -838,14 +842,14 @@ await test('내 MPD 여행 칸 = 다녀온 나라가 빛나는 지구 (판 -637)
   await page.goto(BASE + '?my=1'); await sleep(2500);
   const cut = await page.evaluate(() => { const b = document.querySelector('.gl-big .tx small span'); if (!b) return 'x'; const t = b.textContent; b.textContent = '2025년 12월 30일 ~ 2026년 1월 2일'; const o = b.scrollWidth > b.clientWidth + 1 || b.getBoundingClientRect().right > b.closest('.gl-big').getBoundingClientRect().right; b.textContent = t; return o; });
   ok(cut === false, '해를 넘긴 기간도 카드 안에서 줄을 나눠 다 보여요 (점검자)');
-  ok(r.h === '3개 나라' && r.drawn, '지구를 그리고 나라 수: ' + JSON.stringify(r));
-  ok(['한국', '일본', '스페인'].every(n => r.pins.includes(n)), '스페인과 일본이 한 지구에 다 보여요: ' + r.pins);
+  ok(r.h === '3개 나라' && !r.glc && ['🇰🇷', '🇯🇵', '🇪🇸'].every(f => r.fg.includes(f)), '지구 대신 국기 한 줄과 나라 수: ' + JSON.stringify(r));
+  ok(r.rt === 1, '큰 여행 카드에 다닌 길 모양 (판 -670): ' + r.rt);
   ok(!r.next, '판 -661 다음 여행 줄은 내 MPD에 없음(첫 화면 여행 계획에만): ' + r.next);
   ok(r.big.join(',') === '오사카 여행' && r.small.includes('산티아고') && r.small.includes('태안 캠핑') && !r.small.some(n => /1일차|2일차/.test(n)), '며칠 여행은 큰 카드·하루는 바둑판·여행 속 날은 안 따로: ' + JSON.stringify(r));
   ok(r.find, '지난 사진에서 여행 찾기 줄은 그대로');
-  ok(r.sum === '3번의 여행 · 4일', '여행 수 줄: ' + r.sum);
-  await page.click('.gl-card'); await sleep(500);
-  ok(await page.$('.ws-flags'), '지구를 누르면 다닌 나라 자세히');
+  ok(r.sum === '', '판 -670 여행 수는 칸 제목 숫자 하나만: ' + r.sum);
+  await page.click('.ws-fl'); await sleep(500);
+  ok(await page.$('.ws-flags'), '국기 줄을 누르면 다닌 나라 자세히');
   const after = await page.evaluate(() => Object.keys(localStorage).filter(k => /^(track|walkMode|trackName|albums|walkAlbum)/.test(k)).map(k => k + localStorage.getItem(k)).sort().join('|'));
   ok(st === after, '기록은 읽기만');
   noErr(page, '지구 카드 누르기');
@@ -1201,10 +1205,10 @@ await test('다닌 나라 수는 나라 기억이 지워져도 줄지 않아요 
     mk('walk_c1', 29.05, 110.48, Date.parse('2026-11-24T09:00:00+09:00')); mk('walk_c2', 34.69, 135.5, Date.parse('2026-04-10T10:00:00+09:00')); mk('walk_c3', 37.58, 126.96, Date.parse('2026-10-01T08:00:00+09:00'));
     set('ccCell', { '29,110.5': 'cn', '34.5,135.5': 'jp', '35,135.5': 'jp', '37.5,127': 'kr', '37.5,126.5': 'kr' }); set('myView', 'trip'); });
   await page.goto(BASE + '?my=1'); await sleep(1500);
-  const a = await page.evaluate(() => (document.querySelector('.gl-h b') || {}).textContent);
+  const a = await page.evaluate(() => (document.querySelector('.ws-fl b') || {}).textContent);
   await page.evaluate(() => { localStorage.setItem('ccCell', JSON.stringify({ '29,110.5': 'cn' })); });   // 저장 칸 비우기로 나라 기억이 거의 지워짐
   await page.goto(BASE + '?my=1'); await sleep(1500);
-  const b = await page.evaluate(() => ({ n: (document.querySelector('.gl-h b') || {}).textContent, cache: __T.LS_CACHE || null }));
+  const b = await page.evaluate(() => ({ n: (document.querySelector('.ws-fl b') || {}).textContent, cache: __T.LS_CACHE || null }));
   ok(a === '3개 나라' && b.n === '3개 나라', '나라 수가 그대로여야 해요: ' + a + ' → ' + JSON.stringify(b));
 });
 
