@@ -8410,8 +8410,8 @@ await test('하루뿐인 여행 나누기 · 곳 카드 꾹 누르기 · 집 생
   ok(!z.fail && Math.abs(z.lat - 37.48) < .01, '위치 없는 동영상만 골라도 새 기록으로(자리는 그날 길에서): ' + JSON.stringify(z));
   noErr(page, '하루뿐인 여행 나누기');
 });
-// ─── 판 -660: 뉴질랜드 여행 사진 몇 장을 같은 때 처가집 여행으로 바로 (사용자 '처가집으로 바꾸려면?' → '편하게 해. 직관적이게') ───
-await test('사진 다른 여행으로 옮기기 · 같은 날 기록에 · 날째로 · 창에 옮길 곳 · 되돌리기 (판 -660)', async page => {
+// ─── 판 -663: 뉴질랜드 여행 사진 몇 장을 같은 때 처가집 여행으로 바로 (사용자 '처가집으로 바꾸려면?' → '편하게 해. 직관적이게') ───
+await test('사진 다른 여행으로 옮기기 · 같은 날 기록에 · 날째로 · 창에 옮길 곳 · 되돌리기 (판 -663)', async page => {
   await page.goto(BASE + '?my=1'); await sleep(600);
   await page.evaluate(async () => {
     const set = (k, v) => localStorage.setItem(k, JSON.stringify(v)), H = 3600e3, D = 864e5, T0 = Date.UTC(2023, 9, 2, 23);
@@ -8434,6 +8434,8 @@ await test('사진 다른 여행으로 옮기기 · 같은 날 기록에 · 날�
   for (let k = 0; k < 20 && !(await page.evaluate(() => !!document.querySelector('[data-to]'))); k++) await sleep(300);
   const s0 = await page.evaluate(() => { const s = [...document.querySelectorAll('.sheet')].find(x => x.querySelector('[data-to]')); return s && { h: s.querySelector('h2').textContent, rows: [...s.querySelectorAll('[data-to]')].map(b => b.textContent), go: s.querySelector('.btn.primary').textContent, dis: s.querySelector('.btn.primary').disabled, names: s.querySelector('[aria-label="새 여행 이름"]').closest('.stack').parentElement.hidden }; });
   ok(s0 && s0.h === '사진 옮기기' && /처가집/.test(s0.rows[0]) && /새 여행으로/.test(s0.rows[s0.rows.length - 1]) && s0.dis && /옮길 곳을 골라/.test(s0.go) && s0.names, '창: 옮길 곳에 처가집 먼저·새 여행 맨 아래·고르기 전엔 단추가 물음·이름 칸 숨김: ' + JSON.stringify(s0));
+  const s2 = await page.evaluate(() => { const b = document.querySelector('.sheet .btn.primary'), r = b.getBoundingClientRect(); return r.bottom <= innerHeight + 1 && r.top >= 0; });
+  ok(s2, '옮기기 단추는 옮길 곳 목록이 있어도 늘 화면 안에(판 -662 아래 붙은 단추)');
   await page.evaluate(() => document.querySelector('[data-to="album_cg"]').click());
   const s1 = await page.evaluate(() => { const b = document.querySelector('.sheet .btn.primary'); return { t: b.textContent, dis: b.disabled }; });
   ok(!s1.dis && s1.t === "사진 1장을 '처가집'(으)로 옮기기", '처가집을 누르면 단추가 그곳 이름으로: ' + JSON.stringify(s1));
