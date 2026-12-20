@@ -521,86 +521,33 @@ await test('사진 찍은 곳을 길에 넣기', async page => {
   ok(r.c === 3, '되돌리면 빠져요: ' + JSON.stringify(r));
 });
 
-// 판 -667 첫 화면 = 내 삶 지도(사용자 '첫화면이 마음에 안든다' → 시안 → '여행 자주 안 다닌 사람도 만족하게' → '둘다보여줘봐' → '그래')
-await test('내 삶 지도: 동네만 다니는 사람은 동네 길이 화면 가득 · 막대는 달마다 (판 -667)', async page => {
+// 판 -404: 첫 화면 지도는 최근 12개 말고도 지금 보이는 곳을 지나는 기록의 사진을 핀으로 더해요
+await test('첫 화면 지도: 보이는 곳 기록 사진 핀', async page => {
   await page.goto(BASE); await sleep(500);
   await page.evaluate(async () => {
     const cv = document.createElement('canvas'); cv.width = 8; cv.height = 8; const b = await new Promise(r => cv.toBlob(r, 'image/jpeg'));
     const set = (k, v) => localStorage.setItem(k, JSON.stringify(v)), now = Date.now();
-    for (let i = 0; i < 14; i++) { const id = 'walk_pv' + String(i).padStart(2, '0'), t0 = now - (i + 1) * 3 * 864e5, la = 37.5 + i * 0.002, ln = 127 + i * 0.002;
-      set('track:' + id, [[37.5, 127, t0], [la, ln, t0 + 1800e3], [37.5005, 127.0005, t0 + 3600e3]]); set('walkMode:' + id, 'walk'); set('trackName:' + id, i === 13 ? 'OLDPIN' : 'R' + i);
-      await __T.photoPut({ id: 'pvp' + i, t: id, ts: t0 + 600e3, lat: la, lng: ln, blob: b, thumb: cv.toDataURL() }); }
+    for (let i = 0; i < 14; i++) { const id = 'walk_pv' + String(i).padStart(2, '0'), t0 = now - (i + 1) * 864e5, la = 37.5 + i * 0.01, ln = 127 + i * 0.01;
+      set('track:' + id, [[la, ln, t0], [la + 0.003, ln + 0.003, t0 + 3600e3]]); set('walkMode:' + id, 'walk'); set('trackName:' + id, i === 13 ? 'OLDPIN' : 'R' + i);
+      await __T.photoPut({ id: 'pvp' + i, t: id, ts: t0 + 600e3, lat: la + 0.001, lng: ln + 0.001, blob: b, thumb: cv.toDataURL() }); }
     set('homeStyle', 'map'); set('homeMapNew', true);
   });
-  page.errs = [];
   await page.goto(BASE); await sleep(4500);
-  const r = await page.evaluate(() => { const b = document.querySelector('.mh-map'); return { sp: b && b._span, gl: b ? b.querySelectorAll('path.lm-gl').length : 0, lens: !!(b && b.lensEl && !b.lensEl.hidden), arc: b ? b.querySelectorAll('path.lm-arc').length : 0,
-    it: (b._items || []).length, yr: (document.querySelector('.lm-yr b') || {}).textContent, lab: [...document.querySelectorAll('.lm-lab span')].map(e => e.textContent), dark: document.documentElement.classList.contains('lm-on') }; });
-  ok(/^m\d{4}-\d\d$/.test(r.sp || '') && r.gl > 0 && !r.lens && !r.arc, '여행이 없으면 동네 길이 화면 가득(돋보기·하늘길 없음): ' + JSON.stringify(r));
-  ok(r.it > 0, '동네 길 위에 사진 핀: ' + JSON.stringify(r));
-  ok(/월$/.test(r.yr || '') && r.lab.some(t => /월$/.test(t)), '막대와 제목은 달: ' + JSON.stringify(r));
-  ok(r.dark, '어두운 지도 첫 화면');
-  noErr(page, '동네 첫 화면');
+  const r = await page.evaluate(() => { const it = (document.querySelector('.mh-map') || {})._items || []; return it.map(i => i.r.name); });
+  ok(r.includes('OLDPIN'), '13번째(오래된) 기록도 보이는 곳이면 사진 핀: ' + JSON.stringify(r));
 });
 
-await test('내 삶 지도: 여행은 집에서 하늘길 · 동네는 돋보기 · 같은 자리의 시간 (판 -667)', async page => {
+// 판 -408: 끝난 여행의 마지막 날이 가장 최근 기록이면 첫 화면 지도는 그 여행 모든 날에 맞춰요(마지막 날 골목만 크게 X)
+await test('첫 화면 지도: 다녀온 여행은 전체가 한눈에', async page => {
   await page.goto(BASE); await sleep(500);
-  await page.evaluate(async () => { const set = (k, v) => localStorage.setItem(k, JSON.stringify(v)), now = Date.now(), Y = new Date().getFullYear();
-    const cv = document.createElement('canvas'); cv.width = 8; cv.height = 8; const bl = await new Promise(r => cv.toBlob(r, 'image/jpeg'));
-    for (let i = 0; i < 4; i++) { const id = 'walk_lh' + i, t1 = Math.min(new Date(Y - (i % 2) - (i > 1 ? 1 : 0), 9, 10 + i, 10).getTime(), now - (i + 6) * 864e5);   // 집 둘레 산책 · 해마다 가을 같은 자리 사진
-      set('track:' + id, [[37.5, 127, t1], [37.505, 127.004, t1 + 1800e3], [37.5, 127, t1 + 3600e3]]); set('walkMode:' + id, 'walk'); set('trackName:' + id, '산책 ' + i);
-      await __T.photoPut({ id: 'lhp' + i, t: id, ts: t1 + 900e3, lat: 37.5051, lng: 127.0041, blob: bl, thumb: cv.toDataURL() }); }
-    const ids = []; [[29.12, 110.48], [29.33, 110.55]].forEach(([la, ln], i) => { const id = 'walk_tf' + i, t0 = now - (3 - i) * 864e5; ids.push(id);
-      set('track:' + id, [[la, ln, t0], [la + 0.002, ln + 0.002, t0 + 3600e3]]); set('walkMode:' + id, 'travel'); set('trackName:' + id, '장가계 ' + (i + 1) + '일차'); set('walkAlbum:' + id, 'album_tf'); });
+  await page.evaluate(() => { const set = (k, v) => localStorage.setItem(k, JSON.stringify(v)), now = Date.now(), ids = [];
+    [[29.12, 110.48], [29.33, 110.55], [29.35, 110.54]].forEach(([la, ln], i) => { const id = 'walk_tf' + i /* 첫날은 인천공항에서 날아감 */, t0 = now - (4 - i) * 864e5; ids.push(id);
+      set('track:' + id, (i ? [] : [[37.46, 126.44, t0 - 4 * 3600e3]]).concat([[la, ln, t0], [la + 0.002, ln + 0.002, t0 + 3600e3]]));   set('walkMode:' + id, 'travel'); set('trackName:' + id, '장가계 ' + (i + 1) + '일차'); });
     set('albums', [{ id: 'album_tf', name: '장가계', mode: 'travel', days: ids, at: now - 5 * 864e5 }]); set('walkMode:album_tf', 'travel');
     set('homeStyle', 'map'); set('homeMapNew', true); });
-  page.errs = [];
-  await page.goto(BASE); await sleep(4500);
-  const r = await page.evaluate(() => { const b = document.querySelector('.mh-map'), m = b && b._m(), D = b && b._D(), bb = m && m.getBounds();
-    return { it: (b._items || []).map(i => i.r.name), arc: b.querySelectorAll('path.lm-arc').length, home: D && D.home, inView: !!(bb && bb.contains([37.5, 127]) && bb.contains([29.33, 110.55])),
-      lens: !!(b.lensEl && !b.lensEl.hidden), lensGl: b.lensEl ? b.lensEl.querySelectorAll('path.lm-gl').length : 0, same: b._same && b._same.tag, yr: (document.querySelector('.lm-yr b') || {}).textContent }; });
-  ok(r.it.includes('장가계') && r.arc >= 1 && r.inView, '집과 장가계가 한눈에 · 하늘길: ' + JSON.stringify(r));
-  ok(r.home && Math.abs(r.home[0] - 37.5) < 0.02, '집 = 기록을 가장 많이 시작한 곳: ' + JSON.stringify(r.home));
-  ok(r.lens && r.lensGl > 0, '동네 산책은 돋보기 안에: ' + JSON.stringify(r));
-  ok(/^같은 자리 · /.test(r.same || ''), '같은 자리에서 여러 해 찍은 사진 묶음: ' + r.same);
-  ok(r.yr === String(new Date().getFullYear()), '막대·제목은 올해: ' + r.yr);
-  const before = await page.evaluate(() => Object.keys(localStorage).filter(k => /^(track|walkMode|trackName|albums|walkAlbum)/.test(k)).map(k => k + localStorage.getItem(k)).sort().join('|'));
-  await page.evaluate(() => document.querySelectorAll('.upd-bg').forEach(e => e.remove()));
-  await page.evaluate(() => document.querySelector('.lm-lc').click()); await sleep(1500);
-  ok(await page.evaluate(() => !!document.querySelector('.lm-hood .leaflet-container')), '돋보기를 누르면 동네 지도가 크게');
-  await page.evaluate(() => history.back()); await sleep(700);
-  ok(await page.evaluate(() => !document.querySelector('.lm-hood')), '휴대폰 뒤로 = 동네 지도 닫기');
-  const after = await page.evaluate(() => Object.keys(localStorage).filter(k => /^(track|walkMode|trackName|albums|walkAlbum)/.test(k)).map(k => k + localStorage.getItem(k)).sort().join('|'));
-  ok(before === after, '첫 화면은 기록을 읽기만');
-  noErr(page, '내 삶 지도');
-});
-
-await test('내 삶 지도: 집 밖에 있어도 파란 점 · 여행 중 일정 모두 · 기록 0개 (판 -667 점검자)', async page => {
-  await page.context().grantPermissions(['geolocation']); await page.context().setGeolocation({ latitude: 35.18, longitude: 129.07, accuracy: 20 });   // 집(서울 둘레)에서 먼 부산
-  await page.goto(BASE); await sleep(500);
-  await page.evaluate(async () => { const set = (k, v) => localStorage.setItem(k, JSON.stringify(v)), now = Date.now();
-    const cv = document.createElement('canvas'); cv.width = 8; cv.height = 8; const bl = await new Promise(r => cv.toBlob(r, 'image/jpeg'));
-    for (let i = 0; i < 4; i++) { const t0 = new Date(new Date().getFullYear() - i, 9, 12, 10).getTime(), t1 = Math.min(t0, now - (i + 2) * 864e5); set('track:walk_aw' + i, [[37.5, 127, t1], [37.505, 127.004, t1 + 3600e3]]); set('walkMode:walk_aw' + i, 'walk'); set('trackName:walk_aw' + i, 'W' + i);
-      await __T.photoPut({ id: 'awp' + i, t: 'walk_aw' + i, ts: t1 + 900e3, lat: 37.5051, lng: 127.0041, blob: bl, thumb: cv.toDataURL() }); }
-    set('track:walk_awt', [[29.33, 110.55, now - 9 * 864e5], [29.34, 110.56, now - 9 * 864e5 + 3600e3]]); set('walkMode:walk_awt', 'travel'); set('trackName:walk_awt', 'FAR');
-    set('homeMe', { lat: 35.18, lng: 129.07, at: now }); set('homeStyle', 'map'); set('homeMapNew', true); });
-  page.errs = [];
-  await page.goto(BASE); await sleep(4000);
-  const r = await page.evaluate(() => { const b = document.querySelector('.mh-map'), m = b._m(), bb = m.getBounds(); return { dot: !!b.querySelector('.c-me'), inView: bb.contains([35.18, 129.07]) }; });
-  ok(r.dot && r.inView, '집 밖(부산)에 있어도 큰 지도에 파란 점: ' + JSON.stringify(r));
-  await page.evaluate(() => document.querySelectorAll('.upd-bg').forEach(e => e.remove()));
-  const st = await page.evaluate(() => { const s = document.querySelector('.lm-lens .lm-stk'); const i = s && s.closest('.leaflet-marker-icon'); if (i) i.click(); return !!i; }); await sleep(800);
-  ok(st && await page.evaluate(() => !document.querySelector('.lm-hood')), '돋보기 안 사진 묶음을 누르면 동네 지도는 안 열림(사진만): ' + st);
-  noErr(page, '집 밖 첫 화면');
-  // 여행 중, 기록 0개: 오늘 일정 번호 점이 모두 화면 안
-  const p2 = await page.context().newPage(); p2.errs = []; p2.on('pageerror', e => p2.errs.push(String(e))); await p2.goto(BASE); await sleep(800);
-  await p2.evaluate(() => { localStorage.clear(); const d = new Date(), ymd = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-    __T.planSave({ id: 'pl_lm', name: '오사카', start: ymd, nd: 2, it: [{ id: 'a', d: 0, t: '09:00', n: 'A', k: 'spot', lat: 34.69, lng: 135.5 }, { id: 'b', d: 0, t: '12:00', n: 'B', k: 'spot', lat: 35.01, lng: 135.77 }], at: Date.now(), u: Date.now() });
-    localStorage.setItem('homeStyle', JSON.stringify('map')); localStorage.setItem('homeMapNew', 'true'); });
-  await p2.goto(BASE); await sleep(3000);
-  const t = await p2.evaluate(() => { const m = document.querySelector('.mh-map')._m(), bb = m.getBounds(); return { n: document.querySelectorAll('.mh-num').length, a: bb.contains([34.69, 135.5]), b: bb.contains([35.01, 135.77]), yr: (document.querySelector('.lm-yr b') || {}).textContent }; });
-  ok(t.n === 2 && t.a && t.b && t.yr === '오늘', '기록 0개여도 여행 중이면 오늘 일정 둘 다 보임: ' + JSON.stringify(t));
-  ok(!p2.errs.length, '오류 없음: ' + p2.errs.join(' | ')); await p2.close();
+  await page.goto(BASE); await sleep(2500);
+  const r = await page.evaluate(() => { const m = document.querySelector('.mh-map'), b = m && m._tripFit && m._tripFit(); return b ? { s: b.getSouth(), n: b.getNorth() } : null; });
+  ok(r && r.s < 29.13 && r.n > 29.35 && r.n < 30, '여행 첫날부터 마지막 날까지(인천공항은 빼고): ' + JSON.stringify(r));
 });
 
 // 판 -409: 첫 화면 지도는 지금 위치(파란 점)를 늘 보이고, 처음 보일 곳도 내 둘레부터(최근 기록이 먼 장가계여도)
@@ -611,29 +558,21 @@ await test('첫 화면 지도: 지금 내 위치가 늘 보임', async page => {
     set('track:walk_me1', [[29.33, 110.55, now - 864e5], [29.34, 110.56, now - 864e5 + 3600e3]]); set('walkMode:walk_me1', 'travel'); set('trackName:walk_me1', 'FAR');
     set('homeStyle', 'map'); set('homeMapNew', true); });
   await page.goto(BASE); await sleep(3500);
-  await page.goto(BASE); await sleep(3500);   // 판 -667: 기록이 적으면 지난 위치(homeMe)가 집 — 집에서 다녀온 곳까지 한눈에
-  const r = await page.evaluate(() => { const b = document.querySelector('.mh-map'), m = b && b._m && b._m(), bb = m && m.getBounds(); return { dot: !!document.querySelector('.mh-map .c-me'), me: b && b._me && b._me(), inView: !!(bb && bb.contains([37.5665, 126.978])), far: !!(bb && bb.contains([29.33, 110.55])), it: (b._items || []).map(i => i.r.name) }; });
+  const r = await page.evaluate(() => { const b = document.querySelector('.mh-map'), m = b && b._m && b._m(), c = m && m.getCenter(); return { dot: !!document.querySelector('.mh-map .c-me'), me: b && b._me && b._me(), c: c && [c.lat, c.lng], inView: !!(m && m.getBounds().contains([37.5665, 126.978])), z: m && m.getZoom() }; });
   ok(r.dot && r.me && Math.abs(r.me.lat - 37.5665) < 1e-3, '파란 점: ' + JSON.stringify(r));
-  ok(r.inView && r.far && r.it.includes('FAR'), '지금 위치와 다녀온 곳이 한눈에: ' + JSON.stringify(r));
+  ok(r.inView && r.z >= 11, '처음 보일 곳은 내 둘레: ' + JSON.stringify(r));
+  await page.goto(BASE); await sleep(1500);
+  const r2 = await page.evaluate(() => !!document.querySelector('.mh-map .c-me'));
+  ok(r2, '다시 켜면 지난 위치로 바로 점: ' + r2);
 });
 
 await test('첫 화면 지도: 보기 기간 고르기', async page => {
   await page.goto(BASE); await sleep(500);
   await page.evaluate(() => { const set = (k, v) => localStorage.setItem(k, JSON.stringify(v)), now = Date.now(), t18 = new Date('2018-10-05T08:00:00+02:00').getTime();
     set('track:walk_sp18', [[43.36, -5.85, t18], [43.37, -5.86, t18 + 3600e3]]); set('walkMode:walk_sp18', 'walk'); set('trackName:walk_sp18', 'Y2018');
-    for (let i = 0; i < 3; i++) { set('track:walk_spnow' + i, [[37.5, 127, now - (i + 1) * 864e5], [37.51, 127.01, now - (i + 1) * 864e5 + 3600e3]]); set('walkMode:walk_spnow' + i, 'walk'); set('trackName:walk_spnow' + i, 'YNOW'); }
+    set('track:walk_spnow', [[37.5, 127, now - 864e5], [37.51, 127.01, now - 864e5 + 3600e3]]); set('walkMode:walk_spnow', 'walk'); set('trackName:walk_spnow', 'YNOW');
     set('homeStyle', 'map'); set('homeMapNew', true); });
   await page.goto(BASE); await sleep(2500);
-  await page.evaluate(() => document.querySelectorAll('.upd-bg').forEach(e => e.remove()));
-  {   // 판 -667 시간 막대: 밀면 그해 길과 이야기만
-    const lab = await page.$$eval('.lm-lab span', e => e.map(x => x.textContent));
-    ok(lab.includes('2018') || lab.includes('’18'), '막대는 2018부터: ' + JSON.stringify(lab));
-    await page.evaluate(() => { const i = document.querySelector('.lm-rg'); i.value = '0'; i.dispatchEvent(new Event('input')); i.dispatchEvent(new Event('change')); }); await sleep(3000);
-    const s = await page.evaluate(() => ({ yr: (document.querySelector('.lm-yr b') || {}).textContent, sp: (document.querySelector('.mh-map') || {})._span, it: ((document.querySelector('.mh-map') || {})._items || []).map(i => i.r.name), st: [...document.querySelectorAll('.c-st > b')].map(e => e.textContent) }));
-    ok(s.yr === '2018' && s.sp === 'y2018' && s.it.includes('Y2018') && !s.it.includes('YNOW'), '막대를 2018로 밀면 그해 길만: ' + JSON.stringify(s));
-    ok(s.st.includes('Y2018') && !s.st.includes('YNOW'), '아래 이야기 카드도 그해만: ' + JSON.stringify(s.st));
-    await page.evaluate(() => sessionStorage.removeItem('homeSpan')); await page.goto(BASE); await sleep(2500);
-    await page.evaluate(() => document.querySelectorAll('.upd-bg').forEach(e => e.remove())); }
   await page.click('.mh-sum'); await sleep(400);
   const ops = await page.$$eval('.mh-span-op b', e => e.map(x => x.textContent));
   ok(ops.includes('2018년') && ops.includes('전체') && ops[0] === '최근', '기간 목록: ' + JSON.stringify(ops));
@@ -808,9 +747,9 @@ await test('내 MPD: 다닌 나라 통계', async page => {
   page.errs = [];
   await page.goto(BASE + '?my=1'); await sleep(1500);
   noErr(page, '다닌 나라 카드');
-  const r = await page.evaluate(() => ({ n: (document.querySelector('.ws-line b') || {}).textContent, fl: (document.querySelector('.ws-line .fl') || {}).textContent || '' }));   // 판 -667 지구는 첫 화면으로, 여기엔 한 줄
-  ok(r.n === '다닌 나라 3곳' && [...r.fl.replace(/\s/g, '')].length >= 6, '여행 칸 맨 위 나라 셋: ' + JSON.stringify(r));
-  await page.click('.ws-line'); await sleep(500);
+  const r = await page.evaluate(() => ({ n: (document.querySelector('.gl-h b') || {}).textContent, fl: (document.querySelector('.gl-h span') || {}).textContent || '' }));   // 판 -637 지구 카드
+  ok(r.n === '3개 나라' && /중국/.test(r.fl) && /일본/.test(r.fl) && /한국/.test(r.fl), '여행 칸 맨 위 나라 셋: ' + JSON.stringify(r));
+  await page.click('.gl-card'); await sleep(500);
   const r2 = await page.evaluate(() => ({ fl: [...document.querySelectorAll('.ws-f b')].map(e => e.textContent), on: [...document.querySelectorAll('.ws-c.on b')].map(e => e.textContent), far: (document.querySelector('.ws-far') || {}).textContent || '', href: (document.querySelector('.ws-far') || {}).href || '', sum: (document.querySelector('.ws-sum') || {}).textContent || '' }));
   ok(r2.fl.join(',') === '일본,대한민국,중국' && r2.on.join(',') === '아시아', '국기는 처음 간 차례 · 대륙 아시아: ' + JSON.stringify(r2));
   ok(/중국/.test(r2.far) && r2.href.includes('album_w'), '가장 멀리 간 곳은 장가계 여행: ' + r2.far + ' ' + r2.href);
@@ -837,7 +776,7 @@ await test('여행 칸 카드는 시작한 날 차례 — 왼쪽이 더 최근 (
   ok(r.small.join('|') === '하루 B|하루 A', '하루 나들이도 최근이 왼쪽: ' + JSON.stringify(r));
 });
 
-await test('내 MPD 여행 칸 = 다닌 나라 한 줄 + 카드 (판 -637·-667)', async page => {
+await test('내 MPD 여행 칸 = 다녀온 나라가 빛나는 지구 (판 -637)', async page => {
   await page.goto(BASE + '?my=1');
   const st = await page.evaluate(() => { const set = (k, v) => localStorage.setItem(k, JSON.stringify(v)), D = 864e5;
     const mk = (id, nm, la, ln, t0, mode = 'travel') => { const tr = []; for (let i = 0; i < 20; i++) tr.push([la + i * 0.001, ln + i * 0.001, t0 + i * 120000]); set('track:' + id, tr); set('walkMode:' + id, mode); set('trackName:' + id, nm); };
@@ -853,10 +792,10 @@ await test('내 MPD 여행 칸 = 다닌 나라 한 줄 + 카드 (판 -637·-667)
   page.errs = [];
   await page.goto(BASE + '?my=1'); await sleep(2500);
   noErr(page, '지구 카드');
-  const r = await page.evaluate(() => {
-    return { h: (document.querySelector('.ws-line b') || {}).textContent, globe: !!document.querySelector('.gl-cv'),
+  const r = await page.evaluate(() => { const cv = document.querySelector('.gl-cv'), g = cv && cv.getContext('2d'), px = g ? g.getImageData(Math.round(cv.width / 2), Math.round(cv.height * 0.62), 1, 1).data : [];
+    return { h: (document.querySelector('.gl-h b') || {}).textContent, pins: [...document.querySelectorAll('.gl-pin')].map(e => e.textContent), drawn: !!(cv && cv.width > 100 && px[3] === 255),
       next: (document.querySelector('.gl-next') || {}).textContent || '', nextHref: (document.querySelector('.gl-next') || {}).href || '',
-      sum: (document.querySelector('.ws-line small') || {}).textContent || '', big: [...document.querySelectorAll('.gl-big .tx b')].map(e => e.textContent), small: [...document.querySelectorAll('.gl-tile .tx b')].map(e => e.textContent), find: !!document.querySelector('.ml-link'), bigGrid: (() => { const b = document.querySelector('.gl-big'), g = b && b.parentElement, cs = g && getComputedStyle(g); const rc = b && b.getBoundingClientRect(); return !!(cs && cs.display === 'grid' && cs.gridTemplateColumns.split(' ').length === 1 && g.scrollWidth <= g.clientWidth + 1 && rc.width > g.clientWidth - 2 && Math.abs(rc.width / rc.height - 4 / 3) < 0.05); })(),
+      sum: (document.querySelector('.gl-h .s2') || {}).textContent || '', big: [...document.querySelectorAll('.gl-big .tx b')].map(e => e.textContent), small: [...document.querySelectorAll('.gl-tile .tx b')].map(e => e.textContent), find: !!document.querySelector('.ml-link'), bigGrid: (() => { const b = document.querySelector('.gl-big'), g = b && b.parentElement, cs = g && getComputedStyle(g); const rc = b && b.getBoundingClientRect(); return !!(cs && cs.display === 'grid' && cs.gridTemplateColumns.split(' ').length === 1 && g.scrollWidth <= g.clientWidth + 1 && rc.width > g.clientWidth - 2 && Math.abs(rc.width / rc.height - 4 / 3) < 0.05); })(),
         yrs: [...document.querySelectorAll('.gl-yr')].map(e => e.textContent), yrOk: [...document.querySelectorAll('.gl-grid')].every(g => { const ys = [...g.children].filter(e => e.classList.contains('gl-yr')).map(e => e.textContent); return new Set(ys).size === ys.length; }) }; });
   ok(r.bigGrid, '여행 카드는 한 줄에 한 장, 4:3으로 사진이 덜 잘림 (판 -657)');
   ok(r.yrOk && r.yrs.length > 0, '연도 제목이 나오고, 목록마다 해마다 한 번 (판 -657): ' + JSON.stringify(r.yrs));
@@ -869,13 +808,14 @@ await test('내 MPD 여행 칸 = 다닌 나라 한 줄 + 카드 (판 -637·-667)
   await page.goto(BASE + '?my=1'); await sleep(2500);
   const cut = await page.evaluate(() => { const b = document.querySelector('.gl-big .tx small span'); if (!b) return 'x'; const t = b.textContent; b.textContent = '2025년 12월 30일 ~ 2026년 1월 2일'; const o = b.scrollWidth > b.clientWidth + 1 || b.getBoundingClientRect().right > b.closest('.gl-big').getBoundingClientRect().right; b.textContent = t; return o; });
   ok(cut === false, '해를 넘긴 기간도 카드 안에서 줄을 나눠 다 보여요 (점검자)');
-  ok(r.h === '다닌 나라 3곳' && !r.globe, '지구는 첫 화면으로 옮기고 여기엔 나라 수 한 줄: ' + JSON.stringify(r));
+  ok(r.h === '3개 나라' && r.drawn, '지구를 그리고 나라 수: ' + JSON.stringify(r));
+  ok(['한국', '일본', '스페인'].every(n => r.pins.includes(n)), '스페인과 일본이 한 지구에 다 보여요: ' + r.pins);
   ok(!r.next, '판 -661 다음 여행 줄은 내 MPD에 없음(첫 화면 여행 계획에만): ' + r.next);
   ok(r.big.join(',') === '오사카 여행' && r.small.includes('산티아고') && r.small.includes('태안 캠핑') && !r.small.some(n => /1일차|2일차/.test(n)), '며칠 여행은 큰 카드·하루는 바둑판·여행 속 날은 안 따로: ' + JSON.stringify(r));
   ok(r.find, '지난 사진에서 여행 찾기 줄은 그대로');
   ok(r.sum === '3번의 여행 · 4일', '여행 수 줄: ' + r.sum);
-  await page.click('.ws-line'); await sleep(500);
-  ok(await page.$('.ws-flags'), '한 줄을 누르면 다닌 나라 자세히');
+  await page.click('.gl-card'); await sleep(500);
+  ok(await page.$('.ws-flags'), '지구를 누르면 다닌 나라 자세히');
   const after = await page.evaluate(() => Object.keys(localStorage).filter(k => /^(track|walkMode|trackName|albums|walkAlbum)/.test(k)).map(k => k + localStorage.getItem(k)).sort().join('|'));
   ok(st === after, '기록은 읽기만');
   noErr(page, '지구 카드 누르기');
@@ -1229,11 +1169,11 @@ await test('다닌 나라 수는 나라 기억이 지워져도 줄지 않아요 
     mk('walk_c1', 29.05, 110.48, Date.parse('2026-11-24T09:00:00+09:00')); mk('walk_c2', 34.69, 135.5, Date.parse('2026-04-10T10:00:00+09:00')); mk('walk_c3', 37.58, 126.96, Date.parse('2026-10-01T08:00:00+09:00'));
     set('ccCell', { '29,110.5': 'cn', '34.5,135.5': 'jp', '35,135.5': 'jp', '37.5,127': 'kr', '37.5,126.5': 'kr' }); set('myView', 'trip'); });
   await page.goto(BASE + '?my=1'); await sleep(1500);
-  const a = await page.evaluate(() => (document.querySelector('.ws-line b') || {}).textContent);
+  const a = await page.evaluate(() => (document.querySelector('.gl-h b') || {}).textContent);
   await page.evaluate(() => { localStorage.setItem('ccCell', JSON.stringify({ '29,110.5': 'cn' })); });   // 저장 칸 비우기로 나라 기억이 거의 지워짐
   await page.goto(BASE + '?my=1'); await sleep(1500);
-  const b = await page.evaluate(() => ({ n: (document.querySelector('.ws-line b') || {}).textContent, cache: __T.LS_CACHE || null }));
-  ok(a === '다닌 나라 3곳' && b.n === '다닌 나라 3곳', '나라 수가 그대로여야 해요: ' + a + ' → ' + JSON.stringify(b));
+  const b = await page.evaluate(() => ({ n: (document.querySelector('.gl-h b') || {}).textContent, cache: __T.LS_CACHE || null }));
+  ok(a === '3개 나라' && b.n === '3개 나라', '나라 수가 그대로여야 해요: ' + a + ' → ' + JSON.stringify(b));
 });
 
 // 판 -420 내 MPD 모드별: 여행 · 산행 · 운동 · 일상
@@ -2600,7 +2540,7 @@ await test('지도 한자 이름 · 다른 선명한 지도는 설정을 따르�
   ok(/mdTileLayer\(\{ keep: true, hzLate: true \}\)/.test(src) && /function hzMaybe\(\)/.test(src), '기록 지도에 漢 단추(hzMaybe)가 빠졌어요(판 -386)');
   const kd = await page.evaluate(() => [__T.hzKind(29.12, 110.48), __T.hzKind(35.68, 139.76), __T.hzKind(21.03, 105.85), __T.hzKind(37.57, 126.98), __T.hzKind(22.3, 114.17)]);
   ok(JSON.stringify(kd) === '["cn","jp","vn","","cn"]', '기록 지도 단추 종류가 틀려요(장가계는 漢이어야, 판 -387): ' + JSON.stringify(kd));
-  ok(/mdTileLayer\(\{ keep: true, ko: true(, dark: true)? \}\)/.test(src), '첫 화면 지도(lmMap)는 한글만이어야 해요(판 -367 사용자 \'첫화면은 한글로만 보여줘\')');
+  ok(/mdTileLayer\(\{ keep: true, ko: true \}\)/.test(src), '첫 화면 지도(mhMap)는 한글만이어야 해요(판 -367 사용자 \'첫화면은 한글로만 보여줘\')');
   const ko = await page.evaluate(() => __T.mapHzArgs({ keep: true, ko: true }));
   ok(ko[0] === 'kr' && ko[1] === 'off', '첫 화면 지도는 중국 이름을 우리 한자 읽기 한 줄로만 바꿔야 해요(판 -394, 네 줄·漢 단추는 없이): ' + JSON.stringify(ko));
   ok(/koHanjaWire\(mm, jp, offOnly\)/.test(src) && /const hz = !offOnly && ls\.get\('mapHanzi'/.test(src), '첫 화면 지도가 설정을 켜면 네 줄 이름이 돼요(판 -394)');
@@ -3027,7 +2967,7 @@ await test('첫 화면 · 선명한 지도는 12초 뒤에도 빼지 않고 숨�
   ok(/c\.style\.opacity = '0'; \} catch \{\} \}, 12000\)/.test(src), '12초 뒤엔 선명한 지도를 숨겨야 해요');
   ok(/if \(!ly\._mdOk\) return; const c = m\.getCenter\(\)/.test(src), '중국 이름 읽기는 선명한 지도 자료가 들어온 뒤에만 해야 해요(판 -401)');
   ok(!/cPinIcon\(withPh \? it\.r\.cover\.thumb : null, \{ k: it\.r\.M\.k/.test(src), '첫 화면 핀에 탈것(✈) 그림이 다시 나와요(판 -401)');
-  ok((src.match(/recent\.filter\(r => r\.cover \|\| r\.first\)/g) || []).length >= 1, '위치 없는 사진도 핀으로 써야 해요(모두 보기 지도 · 판 -667 첫 화면은 내 삶 지도)');
+  ok((src.match(/recent\.filter\(r => r\.cover \|\| r\.first\)/g) || []).length === 2, '위치 없는 사진도 핀으로 써야 해요(지도 두 곳)');
   await page.goto(BASE); await sleep(1500); noErr(page, '첫 화면');
 });
 
