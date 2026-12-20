@@ -1099,7 +1099,7 @@ await test('찾은 여행은 저절로 기록이 돼요 · 서류 사진뿐인 �
   ok(/이야기 1개를 만들었어요/.test(await page.evaluate(() => (document.querySelector('.js-line') || {}).textContent || '')), '여행 칸 맨 위 한 줄');
 });
 
-await test('집 근처 날·앨범 날도 그날 이야기 · 하루 기록 하나, 여행 묶음 없이 (판 -655)', async page => {
+await test('집 근처 날·앨범 날도 그날 이야기 카드 · 저절로는 안 만들어요 (판 -655·-669)', async page => {
   await page.goto(BASE + '?my=1'); await sleep(400);
   await page.evaluate(() => {
     const D = 864e5, day = t => new Date(t).toISOString().slice(0, 10), geo = [], n = {}, al = { 'PSSV 팀': {} };
@@ -1120,13 +1120,15 @@ await test('집 근처 날·앨범 날도 그날 이야기 · 하루 기록 하�
   ok(L.some(s => s.k === 'dy:' + K.H && s.d) && L.some(s => s.k === 'dy:' + K.T && /^PSSV 팀 · /.test(s.nm)), '집 근처 날과 앨범 날을 그날 이야기로 찾아요: ' + JSON.stringify(L));
   ok(!L.some(s => s.k === 'dy:' + K.S2), '사진 2장뿐인 날은 안 찾아요');
   ok(!L.some(s => s.k === 'dy:' + K.R), '여러 날 기록이 걸친 날은 안 찾아요');
-  ok(await page.evaluate(k => !__T.tripAutoList(__T.tsGet() || JSON.parse(localStorage.getItem('tripScan'))).some(s => s.key === 'dy:' + k), K.O), '1년 넘은 날은 저절로 안 만들어요');
+  // 판 -669 사용자 '너무 무리하게 많은 기록을 양산해. 계속 돌아가고': 그날 이야기는 저절로 안 만들어요(누를 때만)
+  const al = await page.evaluate(() => __T.tripAutoList(__T.tsGet() || JSON.parse(localStorage.getItem('tripScan'))).map(s => s.key));
+  ok(!al.some(k => /^dy:/.test(k)), '그날 이야기는 저절로 만들기 목록에 없어요: ' + al);
   await page.evaluate(() => __T.tripAuto());
-  const r = await page.evaluate(() => { const M = __T.ls.get('tripAutoMade', []); return { M: M.map(x => x.al), modes: M.map(x => __T.ls.get('walkMode:' + x.al, null)), names: M.map(x => __T.ls.get('trackName:' + x.al, '')), alb: M.map(x => __T.ls.get('walkAlbum:' + x.al, null)), albums: __T.albumsLoad().length }; });
-  ok(r.M.length === 2 && r.modes.every(m => m === 'daily') && r.alb.every(a => !a) && r.albums === 0, '하루 기록 둘, 종류 일상, 여행 묶음 없음: ' + JSON.stringify(r));
-  ok(r.names.some(x => /^PSSV 팀 · \d/.test(x)) && r.names.some(x => /^\d+월 \d+일/.test(x)), '이름 = 앨범 이름 · 날짜 / 날짜: ' + r.names);
-  const again = await page.evaluate(() => __T.tripAutoList(__T.tsGet() || JSON.parse(localStorage.getItem('tripScan'))).map(s => s.key));
-  ok(!again.includes('dy:' + K.H) && !again.includes('dy:' + K.T), '만든 날은 다시 안 만들어요: ' + again);
+  const r = await page.evaluate(() => (__T.ls.get('tripAutoMade', []) || []).length);
+  ok(r === 0, '저절로 만든 하루 기록 없음: ' + r);
+  // 하던 저절로 그날 이야기 일(ptJob q)은 이어 하지 않고 지워요
+  const j = await page.evaluate(k => { __T.ls.set('ptJob', { q: 1, at: Date.now(), n: 0, s: { key: 'dy:' + k, daily: 1, a: k, b: k } }); __T.ptJobResume(); return __T.ls.get('ptJob', null); }, K.H);
+  ok(!j, '하던 그날 이야기 일은 멈춰요: ' + JSON.stringify(j));
 });
 
 await test('여행 나누기 · 둘로 나누고 되돌리기, 찾은 여행은 집에 다녀오면 따로 (판 -454)', async page => {
