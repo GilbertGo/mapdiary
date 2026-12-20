@@ -575,6 +575,34 @@ await test('내 삶 지도: 여행은 집에서 하늘길 · 동네는 돋보기
   noErr(page, '내 삶 지도');
 });
 
+await test('내 삶 지도: 집 밖에 있어도 파란 점 · 여행 중 일정 모두 · 기록 0개 (판 -667 점검자)', async page => {
+  await page.context().grantPermissions(['geolocation']); await page.context().setGeolocation({ latitude: 35.18, longitude: 129.07, accuracy: 20 });   // 집(서울 둘레)에서 먼 부산
+  await page.goto(BASE); await sleep(500);
+  await page.evaluate(async () => { const set = (k, v) => localStorage.setItem(k, JSON.stringify(v)), now = Date.now();
+    const cv = document.createElement('canvas'); cv.width = 8; cv.height = 8; const bl = await new Promise(r => cv.toBlob(r, 'image/jpeg'));
+    for (let i = 0; i < 4; i++) { const t0 = new Date(new Date().getFullYear() - i, 9, 12, 10).getTime(), t1 = Math.min(t0, now - (i + 2) * 864e5); set('track:walk_aw' + i, [[37.5, 127, t1], [37.505, 127.004, t1 + 3600e3]]); set('walkMode:walk_aw' + i, 'walk'); set('trackName:walk_aw' + i, 'W' + i);
+      await __T.photoPut({ id: 'awp' + i, t: 'walk_aw' + i, ts: t1 + 900e3, lat: 37.5051, lng: 127.0041, blob: bl, thumb: cv.toDataURL() }); }
+    set('track:walk_awt', [[29.33, 110.55, now - 9 * 864e5], [29.34, 110.56, now - 9 * 864e5 + 3600e3]]); set('walkMode:walk_awt', 'travel'); set('trackName:walk_awt', 'FAR');
+    set('homeMe', { lat: 35.18, lng: 129.07, at: now }); set('homeStyle', 'map'); set('homeMapNew', true); });
+  page.errs = [];
+  await page.goto(BASE); await sleep(4000);
+  const r = await page.evaluate(() => { const b = document.querySelector('.mh-map'), m = b._m(), bb = m.getBounds(); return { dot: !!b.querySelector('.c-me'), inView: bb.contains([35.18, 129.07]) }; });
+  ok(r.dot && r.inView, '집 밖(부산)에 있어도 큰 지도에 파란 점: ' + JSON.stringify(r));
+  await page.evaluate(() => document.querySelectorAll('.upd-bg').forEach(e => e.remove()));
+  const st = await page.evaluate(() => { const s = document.querySelector('.lm-lens .lm-stk'); const i = s && s.closest('.leaflet-marker-icon'); if (i) i.click(); return !!i; }); await sleep(800);
+  ok(st && await page.evaluate(() => !document.querySelector('.lm-hood')), '돋보기 안 사진 묶음을 누르면 동네 지도는 안 열림(사진만): ' + st);
+  noErr(page, '집 밖 첫 화면');
+  // 여행 중, 기록 0개: 오늘 일정 번호 점이 모두 화면 안
+  const p2 = await page.context().newPage(); p2.errs = []; p2.on('pageerror', e => p2.errs.push(String(e))); await p2.goto(BASE); await sleep(800);
+  await p2.evaluate(() => { localStorage.clear(); const d = new Date(), ymd = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    __T.planSave({ id: 'pl_lm', name: '오사카', start: ymd, nd: 2, it: [{ id: 'a', d: 0, t: '09:00', n: 'A', k: 'spot', lat: 34.69, lng: 135.5 }, { id: 'b', d: 0, t: '12:00', n: 'B', k: 'spot', lat: 35.01, lng: 135.77 }], at: Date.now(), u: Date.now() });
+    localStorage.setItem('homeStyle', JSON.stringify('map')); localStorage.setItem('homeMapNew', 'true'); });
+  await p2.goto(BASE); await sleep(3000);
+  const t = await p2.evaluate(() => { const m = document.querySelector('.mh-map')._m(), bb = m.getBounds(); return { n: document.querySelectorAll('.mh-num').length, a: bb.contains([34.69, 135.5]), b: bb.contains([35.01, 135.77]), yr: (document.querySelector('.lm-yr b') || {}).textContent }; });
+  ok(t.n === 2 && t.a && t.b && t.yr === '오늘', '기록 0개여도 여행 중이면 오늘 일정 둘 다 보임: ' + JSON.stringify(t));
+  ok(!p2.errs.length, '오류 없음: ' + p2.errs.join(' | ')); await p2.close();
+});
+
 // 판 -409: 첫 화면 지도는 지금 위치(파란 점)를 늘 보이고, 처음 보일 곳도 내 둘레부터(최근 기록이 먼 장가계여도)
 await test('첫 화면 지도: 지금 내 위치가 늘 보임', async page => {
   await page.context().grantPermissions(['geolocation']); await page.context().setGeolocation({ latitude: 37.5665, longitude: 126.978, accuracy: 20 });
