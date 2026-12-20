@@ -20456,7 +20456,7 @@ function mixAwayHit(x, own, other) {   // x: 위치 있는 사진, own: 이 여�
   if (!mixLL(x) || !other || !other.length) return false;
   if (!other.some(p => Math.abs(p[2] - x.ts) < 12 * 3600e3 && dist(p[0], p[1], x.lat, x.lng) < 100000)) return false;
   let a = null, b = null; for (const p of own || []) { if (!(p[2] > 0) || p[2] === +x.ts) continue; if (p[2] < x.ts) { if (!a || p[2] > a[2]) a = p; } else if (!b || p[2] < b[2]) b = p; }
-  return [a, b].some(p => p && !mixReach(dist(p[0], p[1], x.lat, x.lng), x.ts - p[2]));
+  const N = [a, b].filter(Boolean); return !!N.length && N.every(p => !mixReach(dist(p[0], p[1], x.lat, x.lng), x.ts - p[2]));   // 점검자 1: 앞·뒤 둘 다 못 가는 거리일 때만(김포→제주 착륙 사진처럼 한쪽만 먼 건 내 사진)
 }
 function mixPts(t) { const A = albumGet(t), o = []; for (const d of A ? (A.days || []) : [t]) for (const p of trackLoad(d)) if (p && p[2] > 0) o.push([+p[0], +p[1], +p[2]]); return o; }
 async function mixAway(aid, P) {   // → [{ to, name, ids }] 같은 때 다른 여행으로 갈 사진(위치 짐작 사진은 앞뒤가 다 그쪽이면 같이)
@@ -20495,7 +20495,7 @@ async function mixLine(aid, mount) {
   // 판 -664 방금 한 번에 옮겼으면 맨 위에 되돌리기 줄(하루 동안, 다른 일로 되돌리기 자료가 바뀌면 안 보임)
   { const D = ls.get('mixDone', null), M = ls.get('mixUndo', null);
     if (D && D.a === aid && Date.now() - D.at < 864e5 && M && M.b === D.b) { const row = el('div', { class: 'js-line' }, el('span', { text: `사진 ${D.n}장을 ‘${D.name}’(으)로 옮겼어요` }),
-      el('button', { type: 'button', class: 'a', text: '되돌리기', onclick: async () => { const b = await mixUndoDo(); ls.set('mixDone', null); if (!b) return failSheet('되돌리지 못했어요', '되돌리기에 쓸 자료가 이 휴대폰에 없어요', ['⋯ → 사진 옮기기로 다시 옮겨 주세요']); toastLater('옮기기 전으로 되돌렸어요'); location.reload(); } }),
+      el('button', { type: 'button', class: 'a', text: '되돌리기', onclick: async e => { const bt = e.currentTarget; if (bt.disabled) return; bt.disabled = true; bt.textContent = '되돌리는 중…'; const b = await mixUndoDo(); ls.set('mixDone', null); if (D.k) ls.set('jsLineNo', [...(ls.get('jsLineNo', []) || []), D.k].slice(-300)); /* 점검자 3·6 */ if (!b) return failSheet('되돌리지 못했어요', '되돌리기에 쓸 자료가 이 휴대폰에 없어요', ['⋯ → 사진 옮기기로 다시 옮겨 주세요']); toastLater('옮기기 전으로 되돌렸어요'); location.reload(); } }),
       el('button', { type: 'button', class: 'x', 'aria-label': '이 안내 숨기기', text: '✕', onclick: () => { ls.set('mixDone', null); row.remove(); } }));
       mount.after(row); return; } }
   let G = []; try { G = await mixFind(aid); } catch {} if (!mount.isConnected) return;
@@ -20503,7 +20503,7 @@ async function mixLine(aid, mount) {
   const key = 'mx|' + aid + '|' + g.kind + '|' + g.ids.length;
   const one = g.kind === 'to' ? async b => { b.disabled = true; b.textContent = '옮기는 중…';   // 판 -664 옮길 곳이 뚜렷하면 한 번에(창 없이), 되돌리기는 맨 위 줄
       const r = await mixDoTo(aid, g.ids, g.to, () => {}); if (r.fail) { b.disabled = false; b.textContent = '옮기기'; return failSheet('사진을 옮기지 못했어요', r.fail, ['아무것도 바뀌지 않았어요', '잠시 뒤 다시 눌러 주세요', '그래도 안 되면 알려 주세요(오류 기록은 저절로 보내요)']); }
-      const M = ls.get('mixUndo', null); ls.set('mixDone', { a: aid, b: M && M.b, n: r.n, name: r.name || g.name, at: Date.now() }); location.reload(); } : null;
+      const M = ls.get('mixUndo', null); ls.set('mixDone', { a: aid, b: M && M.b, n: r.n, name: r.name || g.name, at: Date.now(), k: key }); location.reload(); } : null;
   const row = el('div', { class: 'js-line' }, el('span', { text: MIX_TXT[g.kind](g.ids.length, g), style: one ? 'cursor:pointer' : '', onclick: one ? () => mixSheet(aid, g) : null }),
     el('button', { type: 'button', class: 'a', text: one ? '옮기기' : '나누기', onclick: e => one ? one(e.currentTarget) : mixSheet(aid, g) }),
     el('button', { type: 'button', class: 'x', 'aria-label': '이 안내 숨기기', text: '✕', onclick: () => { ls.set('jsLineNo', [...(ls.get('jsLineNo', []) || []), key].slice(-300)); row.remove(); } }));
@@ -20891,7 +20891,7 @@ async function vidAuto(days, key) {
     const mid = (() => { const tr = trackLoad(days[0]); return tr.length ? tr[tr.length >> 1] : null; })(), nearH = !!(H && mid && dist(mid[0], mid[1], H[0], H[1]) < 40000);
     // 판 -664 같은 때 다른 여행이 있는 곳에서 찍힌 동영상은 그 여행 것
     const ownP = [], othP = []; for (const d of days) for (const q of trackLoad(d)) if (q && q[2] > 0) ownP.push([+q[0], +q[1], +q[2]]);
-    { const a0 = rg[0], b0 = rg[1]; for (const x of pastTrips()) { if (x.album || days.includes(x.t)) continue; const tr = trackLoad(x.t); if (!tr.length || tr[tr.length - 1][2] < a0 || tr[0][2] > b0) continue; for (const q of tr) othP.push([+q[0], +q[1], +q[2]]); } }
+    { const a0 = rg[0], b0 = rg[1]; for (const x of pastTrips()) { if (x.album || days.includes(x.t) || !(['travel', 'camp', 'backpack'].includes(ls.get('walkMode:' + x.t, null)) || albumGet(ls.get('walkAlbum:' + x.t, null)))) continue; const tr = trackLoad(x.t); if (!tr.length || tr[tr.length - 1][2] < a0 || tr[0][2] > b0) continue; for (const q of tr) othP.push([+q[0], +q[1], +q[2]]); } }
     const vOk = x => vidKeep(x, RT, H, nearH) && !(Number.isFinite(+x.lat) && x.lat != null && mixAwayHit(x, ownP, othP));
     let skipV = 0;
     const add = V.filter(x => !hasV(have, x) && !phGoneHit(x) && !mixOutHit(x) && (vOk(x) || (skipV++, false)));   // 판 -651 다른 여행으로 나눠 옮긴 동영상은 다시 안 넣어요
@@ -20937,7 +20937,8 @@ async function phAutoDay(days, key) {
     const have = []; for (const d of days.concat(others)) try { (await photoList(d)).forEach(p => { if (!isVid(p)) { have.push([p.ts, p.lat, p.lng]); if (p.ots) have.push([p.ots]); } }); } catch {}
     // 판 -664 같은 때 다른 여행이 있는 곳에서 찍힌 사진은 그 여행 것 — 이 여행엔 안 넣음(가족이 보낸 먼 곳 사진)
     const ownP = []; for (const d of days) for (const q of trackLoad(d)) if (q && q[2] > 0) ownP.push([+q[0], +q[1], +q[2]]);
-    const othP = []; for (const t of others) for (const q of trackLoad(t)) if (q && q[2] > 0) othP.push([+q[0], +q[1], +q[2]]);
+    const pulls = t => ['travel', 'camp', 'backpack'].includes(ls.get('walkMode:' + t, null)) || !!albumGet(ls.get('walkAlbum:' + t, null));   // 점검자 2: 그 기록도 사진을 저절로 받아 가는 여행일 때만 거름(안 그러면 사진이 어디에도 안 들어감)
+    const othP = []; for (const t of others) if (pulls(t)) for (const q of trackLoad(t)) if (q && q[2] > 0) othP.push([+q[0], +q[1], +q[2]]);
     const ids = [], touched = new Set(); let skipHome = 0, skipAway = 0, St = Date.now();
     const okT = (x, w) => { const ws = W.filter(z => z.d === w.d || (x.ts >= z.a && x.ts < z.b)); return ws.some(z => x.ts >= z.t0 - 3 * 3600e3 && x.ts <= z.t1 + 3 * 3600e3); };
     for (const x of L) {

@@ -8483,8 +8483,9 @@ await test('같은 때 다른 여행 곳 사진 · 저절로 안 넣음 · 섞�
     const nzOther = [[-38.14, 176.25, T - H], [-38.15, 176.26, T + H]], kr = [[35.1, 129.0, T - H], [35.1, 129.01, T + H]];
     return { nz: __T.mixAwayHit({ lat: -38.14, lng: 176.25, ts: T }, kr, nzOther),   // 한국 여행 한가운데 뉴질랜드 사진 → 그곳 여행 것
       fly: __T.mixAwayHit({ lat: 37.46, lng: 126.44, ts: T }, [[34.69, 135.5, T - 5 * H]], [[37.55, 126.98, T - 2 * H], [37.56, 126.97, T + H]]),   // 오사카에서 날아와 인천공항 사진(집 둘레 하루 기록 있음) → 내 여행 그대로
+      jeju: __T.mixAwayHit({ lat: 33.51, lng: 126.49, ts: T }, [[37.56, 126.80, T - 55 * 60e3], [33.50, 126.52, T + 20 * 60e3]], [[37.55, 126.85, T - 3 * H]]),   // 점검자 1: 김포→제주 55분, 착륙 사진(김포 둘레에 다른 하루 기록) → 내 사진
       none: __T.mixAwayHit({ lat: -38.14, lng: 176.25, ts: T }, kr, []) }; });   // 그곳 여행이 없으면 안 거름(누구 사진인지 모름)
-  ok(u.nz && !u.fly && !u.none, '그곳 여행 것만 거름: ' + JSON.stringify(u));
+  ok(u.nz && !u.fly && !u.jeju && !u.none,'그곳 여행 것만 거름: ' + JSON.stringify(u));
   await page.evaluate(async () => {
     const set = (k, v) => localStorage.setItem(k, JSON.stringify(v)), H = 3600e3, D = 864e5, T0 = Date.UTC(2023, 9, 2, 23);
     const cv = document.createElement('canvas'); cv.width = 32; cv.height = 24; cv.getContext('2d').fillRect(0, 0, 32, 24);
