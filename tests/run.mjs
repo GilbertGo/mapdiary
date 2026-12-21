@@ -4841,6 +4841,20 @@ await test('여행 결과 화면 · 시간·자리가 떨어진 사진은 다른
   });
   ok(JSON.stringify(r2.usj) === '[["유니버설",8]]' && r2.usjLegs === 0, '이름 붙인 곳 5시간 사진은 한 카드: ' + JSON.stringify(r2));
   ok(JSON.stringify(r2.fly) === '[1,1]' && JSON.stringify(r2.flyLeg) === '["f"]', '사진 없는 가운데 곳을 빼도 비행 줄은 비행: ' + JSON.stringify(r2));
+  // 판 -674 (사용자 충주 캠핑 '국수 사진이 분리가 돼 있네'): 사진으로 만든 날, 가게 안 위치 없는 사진(가까운 사진 자리 gs)과 나와서 찍은 사진은 한 카드
+  const r3 = await page.evaluate(async () => { const set = (k, v) => localStorage.setItem(k, JSON.stringify(v)), M = 6e4, t0 = new Date('2023-12-17T13:20:00+09:00').getTime();
+    const cv = document.createElement('canvas'); cv.width = 64; cv.height = 48; const x = cv.getContext('2d');
+    const add = async (id, n, m, la, ln, gs) => { x.fillStyle = '#' + ((n * 4241 + 77) % 0xffffff).toString(16).padStart(6, '0'); x.fillRect(0, 0, 64, 48); const bl = await new Promise(z => cv.toBlob(z, 'image/jpeg'));
+      await __T.photoPut({ id: id + '_' + n, t: id, ts: t0 + m * M, lat: la, lng: ln, ...(gs ? { gs: 1 } : {}), thumb: cv.toDataURL('image/jpeg'), blob: bl }); };
+    const id = 'noodle674', A = [36.8983, 127.9245], N = [36.9756, 127.9650], tr = [];
+    for (let i = 0; i <= 115; i++) { const f = Math.max(0, Math.min(1, (i - 6) / 108)); tr.push([A[0] + (N[0] - A[0]) * f, A[1] + (N[1] - A[1]) * f, t0 + i * M]); }
+    set('track:' + id, tr); set('walkMode:' + id, 'camp'); set('walkNote:' + id, '사진으로 거꾸로 만든 기록이에요');
+    await add(id, 1, 4, A[0], A[1]); await add(id, 2, 5, A[0] + 0.0001, A[1]); await add(id, 3, 6, A[0], A[1] + 0.0001);
+    await add(id, 4, 61, N[0], N[1], 1); await add(id, 5, 62, N[0], N[1], 1); await add(id, 6, 115, N[0], N[1]);
+    const d = __T.tsTidy(__T.tsDayData(id, null, await __T.photoList(id)));
+    return d.sp.filter(s => (s.ph || []).length).map(s => s.ph.map(p => p.id.slice(-1)).join(''));
+  });
+  ok(r3.some(c => c === '456'), '사진으로 만든 날 같은 가게 안·밖 사진은 한 카드: ' + JSON.stringify(r3));
   noErr(page, '여행 결과 카드 나누기');
 });
 

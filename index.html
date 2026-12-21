@@ -5261,9 +5261,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.12.21-673';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.12.21-674';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "사진으로 만든 여행에서 길 한가운데에 놓였던 예전 위치 없는 사진도 여행을 열면 가까운 시각 사진 옆으로 옮겨요 · 여행의 수정하기 창이 종류가 안 적힌 여행을 등산으로 바꾸던 것을 고쳤어요 · 사진으로 만든 여행에서 위치 없는 사진(가게 안 사진 등)이 가는 길 한가운데에 따로 떨어지던 것을 고쳐, 시각이 가장 가까운 사진 옆에 붙어요 · 여행 사진을 꾹 누르면 다른 곳으로 옮기기가 나와요 · 나 → 저장 공간 · 시험에서 MPD가 쓰는 공간을 잴 수 있어요 · 동영상을 작게 줄이기와 사진첩에서 바로 재생과 클라우드 재생을 이 휴대폰에서 시험해 견줘 봐요 · 시험은 사본으로만 해서 기록과 사진은 그대로예요";
+const UI_NOTES = "사진으로 만든 여행에서 같은 가게에서 찍은 사진이 두 카드로 나뉘던 것을 한 카드로 묶어요 · 사진으로 만든 여행에서 길 한가운데에 놓였던 예전 위치 없는 사진도 여행을 열면 가까운 시각 사진 옆으로 옮겨요 · 여행의 수정하기 창이 종류가 안 적힌 여행을 등산으로 바꾸던 것을 고쳤어요 · 사진으로 만든 여행에서 위치 없는 사진(가게 안 사진 등)이 가는 길 한가운데에 따로 떨어지던 것을 고쳐, 시각이 가장 가까운 사진 옆에 붙어요 · 여행 사진을 꾹 누르면 다른 곳으로 옮기기가 나와요 · 나 → 저장 공간 · 시험에서 MPD가 쓰는 공간을 잴 수 있어요 · 동영상을 작게 줄이기와 사진첩에서 바로 재생과 클라우드 재생을 이 휴대폰에서 시험해 견줘 봐요 · 시험은 사본으로만 해서 기록과 사진은 그대로예요";
 // 판 -531: 쓰는 사람에게 띄울 큰 변화 한 줄(새 기능·화면이 크게 바뀜일 때만). 비우면 새 판 창을 안 띄움 — 작은 고침·개발 이야기는 여기 쓰지 말 것
 const UI_BIG = '';
 window.MPD_VER = UI_VER;
@@ -24165,17 +24165,19 @@ function tsTidy0(d) {
     sp.sort((a, b) => a.ts - b.ts); }
   // 판 -592 (사용자 신파치 식당 캡처 '같은 식당인데. 따로 묶었네 · 제대로 고쳐'): 가게 앞 줄 서기·간판 사진과 안에서 먹은 사진이 GPS가 둘로 나뉘어 두 카드였음
   //   → 사진이 있는 이웃 두 카드가 사진 가운데 100m 안·사이 30분 안이고, 그사이 길 점·사진이 250m·150m 밖으로 안 나갔으면 한 곳(한쪽에만 사람이 남긴 이름이면 그 이름, 둘 다 다른 이름이면 따로)
-  { const ps = (d.ps || []).filter(real), trA = d.tr || [], cOf = x => { const R = rph(x); return R.length ? mid(R) : [x.lat, x.lng]; };
+  { // 판 -674 (사용자 충주 캠핑 '국수 사진이 분리가 돼 있네'): 사진으로 만든 날은 길이 사진 사이를 그은 짐작이라 길 점으로 '멀리 갔다'를 보지 않고, 가장 가까운 사진 자리에 둔 짐작 사진(gs)도 자리로 봄, 사이 3시간까지
+    const pd = ptDayIs(d.id), rp = x => pd ? (x.ph || []).filter(p => Number.isFinite(p.lat) && Number.isFinite(p.lng)) : rph(x);
+    const ps = (d.ps || []).filter(real), trA = pd ? [] : (d.tr || []), cOf = x => { const R = rp(x); return R.length ? mid(R) : [x.lat, x.lng]; };
     const went = (c, t0, t1) => trA.some(q => q[2] > t0 && q[2] < t1 && dist(c[0], c[1], q[0], q[1]) > 250) || ps.some(p => p.ts > t0 && p.ts < t1 && dist(c[0], c[1], p.lat, p.lng) > 150);
     let ai = -1;
     for (let i = 0; i < sp.length; i++) { const b = sp[i]; if (!(b.ph || []).length) continue;
-      const a = ai >= 0 ? sp[ai] : null; ai = i; if (!a || !rph(a).length || !rph(b).length) continue;
+      const a = ai >= 0 ? sp[ai] : null; ai = i; if (!a || !rp(a).length || !rp(b).length) continue;
       const frN = x => { const T = x.ph.map(p => p.ts), t0 = Math.min(...T), t1 = Math.max(...T), c = cOf(x); const f = (d.fr || []).filter(f => Math.min(t1, f.te) - Math.max(t0, f.ts) >= -60000 && dist(c[0], c[1], f.lat, f.lng) <= 300).pop(); return f ? f.n : ''; };   // 점검자 2차 1: 카드에서 남긴 이름표(fr)도 이름으로 봄
       const na = tsOwnName(a) || frN(a), nb = tsOwnName(b) || frN(b); if ((na && nb && na !== nb) || (a.k !== 'stay' && b.k !== 'stay' && a.k !== b.k)) continue;
       if (sp.slice(sp.indexOf(a) + 1, i).some(own)) continue;   // 점검자 2차 2: 사이에 사람이 남긴 곳이 있으면 안 합침
       const ca = cOf(a), cb = cOf(b), aEnd = Math.max(...a.ph.map(p => p.ts)), bBeg = Math.min(...b.ph.map(p => p.ts));
       const same = na && na === nb;   // 판 -594: 같은 이름을 남긴 이웃 카드(넓은 공원 두 자리)는 600m 안이면 한 카드
-      if (dist(ca[0], ca[1], cb[0], cb[1]) >= (same ? 600 : 100) || bBeg - aEnd > 30 * 60000 || (!same && went(ca, aEnd, bBeg))) continue;
+      if (dist(ca[0], ca[1], cb[0], cb[1]) >= (same ? 600 : 100) || bBeg - aEnd > (pd ? 180 : 30) * 60000 || (!same && went(ca, aEnd, bBeg))) continue;
       const m = Object.assign({}, a, { ph: a.ph.concat(b.ph).sort((x, y) => x.ts - y.ts), te: Math.max(a.te || a.ts, b.te || b.ts), grp: a.grp || a });
       if (!na && nb) ['n', 'un', 'gid', 'k', 'food'].forEach(k => { if (b[k] !== undefined) m[k] = b[k]; }); if (!m.m && b.m) m.m = b.m;
       const ia = sp.indexOf(a); sp.splice(ia, i - ia + 1, m); ai = i = ia; cut = true; } }   // a부터 b까지(사이 사진 없는 머묾 포함) 한 카드로
