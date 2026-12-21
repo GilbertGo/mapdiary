@@ -4951,7 +4951,7 @@ await test('여행 결과 화면 · 시간·자리가 떨어진 사진은 다른
     for (let i = 0; i < 8; i++) for (let j = 0; j < 6; j++) { const sc = 22; x.fillStyle = `hsl(${(sc * 97 + i * 31 + j * 53) % 360},${40 + (i * 7 + sc * 13) % 50}%,${25 + (j * 11 + i * 5 + sc * 17) % 55}%)`; x.fillRect(i * 8, j * 8, 8, 8); }
     const before = new Set((await __T.photoList('gapB')).map(p => p.id));
     const f = new File([await new Promise(z => cv.toBlob(z, 'image/jpeg', 0.95))], 'KakaoTalk_2.jpg', { type: 'image/jpeg', lastModified: t1 + 47 * 864e5 });
-    await __T.photoAddFiles(['gapB'], [f]); await new Promise(z => setTimeout(z, 4500));
+    await __T.photoAddFiles(['gapB'], [f]); await new Promise(z => setTimeout(z, 7000));
     const p = (await __T.photoList('gapB')).find(q => !before.has(q.id)); return p ? { at: Math.round((p.ts - t1) / M), tq: p.tq || '' } : null; });
   ok(r9 && r9.at === 200 && r9.tq === 'rcv-scene', '시각 모름 사진은 넣자마자 같은 장면 옆으로: ' + JSON.stringify(r9));
   // 판 -679 (사용자 '그대로인데?' · '옮길 일 없게하는것도 너의 목표야' · '옮기기 기능은 있어야해'): 열면 묻지 않고 같은 장면 옆으로 옮기고 맨 위 '되돌리기', 되돌리면 다시 안 옮김
