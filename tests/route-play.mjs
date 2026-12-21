@@ -52,7 +52,7 @@ const nums = p => p.$$eval('.vw-3 b', e => e.map(x => x.textContent)), st = p =>
 { const go = loop().slice(0, 50), back = go.slice().reverse().map((q, i) => [q[0], q[1], go[49][2] + (i + 1) * 9000, 20, 1]); const { c, p, errs } = await open([...go, ...back]); await p.waitForSelector('.mapbox[data-rt=done]', { timeout: 40000 }); await p.waitForTimeout(1500);
   await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await p.waitForTimeout(300); const on = await p.$$eval('.leaflet-rtFlow-pane path', e => e.length); ok('화면을 껐다 켜도 흐르던 빛이 안 사라짐', on >= 12 && !errs.length, { on, errs });
   await p.click('.vw-bar button[aria-label="공유"]'); await p.waitForTimeout(5000); await p.screenshot({ path: path.join(HERE, 'shots/rt-9-back.png') }); ok('왕복 길 공유 그림', !errs.length, errs); ok('창에 덮이면 빛이 쉼', !(await p.$('.leaflet-rtFlow-pane path')) ); await c.close(); }
-// 판 -679 여행 결과의 경로 보기: 사진 있는 걷기 하루 · 이틀 여행 · 비행 낀 날
+// 판 -680 여행 결과의 경로 보기: 사진 있는 걷기 하루 · 이틀 여행 · 비행 낀 날
 async function trip(days, opt = {}) {   // days: [{ id, tr, ph: [길 점 번호] }]
   const c = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, timezoneId: 'Asia/Seoul', locale: 'ko-KR', serviceWorkers: 'block', reducedMotion: opt.still ? 'reduce' : 'no-preference' });
   await c.route('**/*', r => { const u = r.request().url(); if (u.startsWith(BASE)) return r.continue(); const H = { 'access-control-allow-origin': '*' };
@@ -89,4 +89,11 @@ const stayAt = [40, 120, 200], PH = [], L1 = []; { let add = 0; loop(240).forEac
   const g2 = L1.slice(0, 60).map(q => [q[0], q[1], q[2] + 864e5, 20, 1]), l = g2[59], f2 = L1.slice(100, 160).map(q => [+(q[0] - 4).toFixed(6), q[1], q[2] - L1[100][2] + l[2] + 42e5, 20, 1]);
   const { c, p, errs } = await trip([{ id: 'rtd1', tr: L1, ph: PH }, { id: 'rtd2', tr: [...g2, ...f2], ph: [...PH.filter(i => i < 60), ...PH.filter(i => i > 100 && i < 160).map(i => i - 40)] }]); await openRv(p); await p.waitForSelector('.leaflet-tsFlow-pane path', { timeout: 15000, state: 'attached' });
   await p.evaluate(() => document.querySelector('.rv-c[data-k^="1-"]').click()); await p.waitForTimeout(5500); await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await p.waitForTimeout(1200); ok('비행 날엔 앞 날 길의 빛이 되살아나지 않음', !(await p.$('.leaflet-tsFlow-pane path')) && (await curK(p)).startsWith('1-') && !errs.length, { k: await curK(p), errs }); await c.close(); }
+{ // 그리는 동안·끝난 뒤·다음 곳으로 넘긴 뒤에도 지도 확대는 그대로(판 -601 '어지러워')
+  const gap = p => p.evaluate(() => { const e = [...document.querySelectorAll('.ts-map .ts-pin')].map(x => x._leaflet_pos).filter(Boolean); return e.length > 1 ? Math.round(Math.hypot(e[0].x - e[1].x, e[0].y - e[1].y)) : 0; });
+  const { c, p, errs } = await trip([{ id: ID, tr: L1, ph: PH }]); await openRv(p); await p.waitForFunction(() => document.querySelector('.ts-map').dataset.rt === 'play', null, { timeout: 10000 }); await p.waitForTimeout(1700); const a = await gap(p); await p.waitForFunction(() => !document.querySelector('.ts-map').dataset.rt, null, { timeout: 10000 }); await p.waitForTimeout(1700); const e = await gap(p); await p.click('.rv-play'); await p.waitForTimeout(2900); const n = await gap(p);
+  ok('지도 확대는 처음부터 끝까지 그대로', a > 0 && a === e && e === n && !errs.length, { a, e, n, errs }); await c.close(); }
+{ // 그리는 중에 넘겨도 확대 그대로
+  const gap = p => p.evaluate(() => { const e = [...document.querySelectorAll('.ts-map .ts-pin')].map(x => x._leaflet_pos).filter(Boolean); return e.length > 1 ? Math.round(Math.hypot(e[0].x - e[1].x, e[0].y - e[1].y)) : 0; });
+  const { c, p, errs } = await trip([{ id: ID, tr: L1, ph: PH }]); await openRv(p); await p.waitForFunction(() => document.querySelector('.ts-map').dataset.rt === 'play', null, { timeout: 10000 }); await p.waitForTimeout(1700); const a = await gap(p); await p.evaluate(() => document.querySelectorAll('.rv-c')[1].click()); await p.waitForTimeout(2900); const n = await gap(p); ok('그리는 중 다음 곳으로 넘겨도 확대는 그대로', a > 0 && a === n && !errs.length, { a, n, errs }); await c.close(); }
 await b.close(); srv.close(); console.log(bad ? `❌ ${bad}개 실패` : '✅ 길 그려지기 시험 모두 됨'); process.exit(bad ? 1 : 0);
