@@ -4915,7 +4915,7 @@ await test('여행 결과 화면 · 시간·자리가 떨어진 사진은 다른
     for (let i = 0; i <= 420; i++) { const f = i / 420; tr.push([A[0] + (B[0] - A[0]) * f, A[1] + (B[1] - A[1]) * f, t0 + i * M, 20]); }
     set('track:' + id, tr); set('walkMode:' + id, 'date');
     await add(id, 1, t0 + 33 * M, 1, A); await add(id, 2, t0 + 35 * M, 2, A); await add(id, 3, t0 + 400 * M, 3, B);
-    for (let k = 0; k < 7; k++) await add(id, 10 + k, late + k, k % 2 ? 1 : 2, null);
+    for (let k = 0; k < 7; k++) await add(id, 10 + k, late + k * 10000, k % 2 ? 1 : 2, null);
     const far = __T.phFarOf([id], await __T.photoList(id)).map(p => p.id.split('_')[1]).sort();
     const L = await __T.tsFixFind([id]), old = (await __T.oldFind([id])).length;
     return { far, fix: L.map(o => [o.p.id.split('_')[1], Math.round((o.ts - t0) / M), o.far || 0, !!o.ll]).sort(), old };
@@ -4946,6 +4946,11 @@ await test('여행 결과 화면 · 시간·자리가 떨어진 사진은 다른
   ok(r5.other && r5.other[0] === 'gapA' && r5.other[1] === '강릉 나들이', '다른 여행 사진은 그 여행으로: ' + JSON.stringify(r5));
   ok(r5.nm.includes('gapB_8') && r5.in9 === 30 && r5.vid === 200 && r5.ok11, '닮은 사진 없음은 따로 · 기록 날 안 시각 모름·동영상도 같은 장면 옆: ' + JSON.stringify(r5));
   ok(r5.nt.length === 1 && r5.nt[0] === 1, '파일로 넣은 사진에 찍은 시각이 없으면 시각 모름: ' + JSON.stringify(r5));
+  // 판 -679 (사용자 '그대로인데?'): 누르지 않아도 여행 결과 화면에서는 같은 장면 옆에 보임(기록은 그대로)
+  await page.goto(BASE + '?my=1&t=far676&all=1'); await page.waitForFunction(() => window.__T, null, { timeout: 30000 }).catch(() => {}); await sleep(6000);
+  const r6 = await page.evaluate(async () => { const ids = [...document.querySelectorAll('[data-pid]')].map(e => e.getAttribute('data-pid')).filter((v, i, A) => A.indexOf(v) === i);
+    const ts = (await __T.photoList('far676')).find(p => p.id === 'far676_10').ts; return { ids, i10: ids.indexOf('far676_10'), i3: ids.indexOf('far676_3'), kept: ts > new Date('2026-10-01').getTime() }; });
+  ok(r6.i10 >= 0 && r6.i3 >= 0 && r6.i10 < r6.i3 && r6.kept, '시각 모름 사진은 화면에서 저절로 같은 장면 옆(기록은 안 바뀜): ' + JSON.stringify(r6).slice(0, 400));
   noErr(page, '여행 결과 카드 나누기');
 });
 
