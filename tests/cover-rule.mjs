@@ -1,4 +1,4 @@
-// 판 -684 여행 대표 사진 규칙: 직접 고른 사진이 늘 먼저 · 동물·물건 빼기 · 여행지 사진만 · 괜찮은 대표는 그대로 — 바깥 요청은 막고, 사진 알아보기는 가짜(그림 왼쪽 아래 빛깔로 답함), 사진은 그려 만든 것
+// 판 -686 여행 대표 사진 규칙: 직접 고른 사진이 늘 먼저 · 동물·물건 빼기 · 여행지 사진만 · 괜찮은 대표는 그대로 — 바깥 요청은 막고, 사진 알아보기는 가짜(그림 왼쪽 아래 빛깔로 답함), 사진은 그려 만든 것
 import { chromium } from 'playwright';
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.join(HERE, '..'), LF = path.join(HERE, 'node_modules/leaflet/dist');
