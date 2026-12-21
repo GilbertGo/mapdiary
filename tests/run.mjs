@@ -4937,13 +4937,14 @@ await test('여행 결과 화면 · 시간·자리가 떨어진 사진은 다른
     { const bl = await new Promise(z => cv.toBlob(z, 'image/jpeg', 0.95)); await __T.photoPut({ id: 'gapB_8', t: 'gapB', ts: t1 + 40 * 864e5 + 5, lat: 37.5, lng: 127.0, thumb: cv.toDataURL('image/jpeg', 0.95), blob: bl }); }   // 닮은 사진 없음
     await add('gapB', 9, t1 + 250 * M, 21, { nt: 1 });            // 기록 날 안이지만 시각 모름
     await add('gapB', 10, t1 + 40 * 864e5 + 9, 22, { v: 1, dur: 3 });   // 동영상
+    await add('gapB', 11, t1 + 45 * M, 21, { nt: 1 });            // 시각 모름이지만 이미 같은 장면 옆(15분) → 안 물음
     const L = await __T.tsFixFind(['gapB']), g = id => L.find(o => o.p.id === 'gapB_' + id);
     const f = new File([await new Promise(z => { draw(3); cv.toBlob(z, 'image/jpeg', 0.9); })], 'KakaoTalk_1.jpg', { type: 'image/jpeg', lastModified: t1 + 100 * M });
     await __T.photoAddFiles(['gapB'], [f]); const nt = (await __T.photoList('gapB')).filter(p => !/_\d+$/.test(p.id)).map(p => p.nt || 0);
-    return { other: g(7) && [g(7).to, g(7).other], nm: (L.nomatch || []).map(p => p.id), in9: g(9) && Math.round((g(9).ts - t1) / M), vid: g(10) && Math.round((g(10).ts - t1) / M), nt };
+    return { other: g(7) && [g(7).to, g(7).other], nm: (L.nomatch || []).map(p => p.id), in9: g(9) && Math.round((g(9).ts - t1) / M), vid: g(10) && Math.round((g(10).ts - t1) / M), ok11: !g(11) && !(L.nomatch || []).some(p => p.id === 'gapB_11'), nt };
   });
   ok(r5.other && r5.other[0] === 'gapA' && r5.other[1] === '강릉 나들이', '다른 여행 사진은 그 여행으로: ' + JSON.stringify(r5));
-  ok(r5.nm.includes('gapB_8') && r5.in9 === 30 && r5.vid === 200, '닮은 사진 없음은 따로 · 기록 날 안 시각 모름·동영상도 같은 장면 옆: ' + JSON.stringify(r5));
+  ok(r5.nm.includes('gapB_8') && r5.in9 === 30 && r5.vid === 200 && r5.ok11, '닮은 사진 없음은 따로 · 기록 날 안 시각 모름·동영상도 같은 장면 옆: ' + JSON.stringify(r5));
   ok(r5.nt.length === 1 && r5.nt[0] === 1, '파일로 넣은 사진에 찍은 시각이 없으면 시각 모름: ' + JSON.stringify(r5));
   noErr(page, '여행 결과 카드 나누기');
 });
