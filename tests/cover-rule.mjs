@@ -1,4 +1,4 @@
-// 판 -@@ 여행 대표 사진 규칙: 직접 고른 사진이 늘 먼저 · 동물·물건 빼기 · 여행지 사진만 · 괜찮은 대표는 그대로 — 바깥 요청은 막고, 사진 알아보기는 가짜(그림 왼쪽 아래 빛깔로 답함), 사진은 그려 만든 것
+// 판 -684 여행 대표 사진 규칙: 직접 고른 사진이 늘 먼저 · 동물·물건 빼기 · 여행지 사진만 · 괜찮은 대표는 그대로 — 바깥 요청은 막고, 사진 알아보기는 가짜(그림 왼쪽 아래 빛깔로 답함), 사진은 그려 만든 것
 import { chromium } from 'playwright';
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.join(HERE, '..'), LF = path.join(HERE, 'node_modules/leaflet/dist');
@@ -10,7 +10,7 @@ let bad = 0; const ok = (n, v, x) => { console.log((v ? '✅ ' : '❌ ') + n + (
 const b = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {}), CORS = { 'access-control-allow-origin': '*' };
 const FAKE = `export const FilesetResolver = { forVisionTasks: async () => ({}) };
 const px = c => c.getContext('2d').getImageData(4, c.height - 5, 1, 1).data;
-export const ObjectDetector = { createFromOptions: async () => (await new Promise(z => setTimeout(z, 600)), { detect(c) { window.__det = (window.__det || 0) + 1; const [r, g, b] = px(c), A = (n, k) => ({ detections: [{ categories: [{ categoryName: n, score: .54 }], boundingBox: { originX: 0, originY: 0, width: c.width * k, height: c.height } }] });
+export const ObjectDetector = { createFromOptions: async () => (await new Promise(z => setTimeout(z, 600)), { detect(c) { window.__det = (window.__det || 0) + 1; if (sessionStorage.getItem('detBad')) throw new Error('mem'); const [r, g, b] = px(c), A = (n, k) => ({ detections: [{ categories: [{ categoryName: n, score: .54 }], boundingBox: { originX: 0, originY: 0, width: c.width * k, height: c.height } }] });
   return r > 200 && b > 200 && g < 90 ? A('horse', .92) : r < 90 && g > 200 && b > 200 ? A('book', .99) : { detections: [] }; } }) };
 export const ImageClassifier = { createFromOptions: async () => ({ classify(c) { const [r, g, b] = px(c); return { classifications: [{ categories: [(r > 200 && b > 200) || (g > 200 && b > 200) ? { categoryName: 'studio couch', score: .2 } : { categoryName: 'valley', score: .7 }] }] }; } }) };`;
 async function open(o) {
@@ -36,15 +36,15 @@ async function open(o) {
       await new Promise(z => { const t = db.transaction('photos', 'readwrite'); t.objectStore('photos').put({ id, t: R, ts: T0 + i * 9e5, lat: (id.startsWith('far') ? 37.4 : 37) + i * 1e-3, lng: 128 + i * 1e-3, blob: bl, thumb: th, ...(fav ? { fav: 1 } : {}) }); t.oncomplete = z; }); }
     db.close(); if (o.auto) s('coverAuto:' + key, o.mem || { id: o.auto, n: o.ph.length, v: 2 }); if (o.hand) s('walkCover:' + key, o.hand);
   }, o);
-  const key = o.solo ? 'cvday1' : 'album_cvtest'; await p.goto(BASE + '?my=1&t=' + key, { waitUntil: 'domcontentloaded' });
-  await p.waitForSelector('.sy-up img, .ts-sy img, img[data-pid]', { timeout: 40000 }).catch(() => {}); await p.waitForTimeout(o.wait || 7000); await p.screenshot({ path: path.join(HERE, `shots/cv-${o.name}.png`) });
+  const key = o.solo ? 'cvday1' : 'album_cvtest'; if (o.detBad) await p.evaluate(() => sessionStorage.setItem('detBad', '1')); if (o.cell) await p.addInitScript(() => Object.defineProperty(navigator, 'connection', { value: { type: 'cellular', addEventListener() {} } })); const s0 = Date.now(); await p.goto(BASE + '?my=1&t=' + key, { waitUntil: 'domcontentloaded' });
+  await p.waitForSelector('.sy-up img, .ts-sy img, img[data-pid]', { timeout: 40000 }).catch(() => {}); const first = Date.now() - s0; await p.waitForTimeout(o.wait || 7000); await p.screenshot({ path: path.join(HERE, `shots/cv-${o.name}.png`) });
   if (o.again) { await p.addInitScript(() => { const S = Storage.prototype.setItem; window.__sets = 0; Storage.prototype.setItem = function (k, v) { if (String(k).startsWith('coverAuto:')) window.__sets++; return S.call(this, k, v); }; }); await p.waitForTimeout(3000); await p.reload({ waitUntil: 'domcontentloaded' }); await p.waitForTimeout(o.wait || 7000); }
   const r = await p.evaluate(key => ({ sets: window.__sets || 0, a: JSON.parse(localStorage.getItem('coverAuto:' + key) || 'null'), hand: JSON.parse(localStorage.getItem('walkCover:' + key) || 'null'), det: window.__det || 0, top: (document.querySelector('.ts-sy img') || document.querySelector('img[data-pid]') || { dataset: {} }).dataset.pid || null }), key);
-  r.errs = errs; await c.close(); return r;
+  r.errs = errs; r.first = first; await c.close(); return r;
 }
 const PH = [['pet1', 'pet'], ['pet2', 'pet'], ['book1', 'book'], ['field1', 'field']], E = r => !r.errs.length;
-{ const r = await open({ name: 'trip', ph: PH, auto: 'pet1' }); ok('여행 · 강아지로 골라 둔 대표를 풍경으로 바꿈(화면도)', r.a && r.a.id === 'field1' && r.a.r === 3 && r.top === 'field1' && E(r), r); }
-{ const r = await open({ name: 'new', ph: PH }); ok('여행 · 처음 고를 때도 강아지·책은 안 뽑음', r.a && r.a.id === 'field1' && r.a.r === 3 && r.top === 'field1' && E(r), r); }
+{ const r = await open({ name: 'trip', ph: PH, auto: 'pet1', again: true }); ok('여행 · 강아지로 골라 둔 대표를 풍경으로 바꿈(화면도)', r.a && r.a.id === 'field1' && r.a.r === 3 && r.top === 'field1' && E(r), r); }
+{ const r = await open({ name: 'new', ph: PH, again: true }); ok('여행 · 처음 고를 때도 강아지·책은 안 뽑음', r.a && r.a.id === 'field1' && r.a.r === 3 && r.top === 'field1' && E(r), r); }
 { const r = await open({ name: 'keep', ph: [['f1', 'field'], ['f2', 'field'], ['pet1', 'pet']], auto: 'f2' }); ok('괜찮은 대표는 그대로, 한 장만 봄', r.a && r.a.id === 'f2' && r.a.ok === 1 && r.det === 1 && E(r), r); }
 { const r = await open({ name: 'grow', ph: [['f1', 'field'], ['f2', 'field'], ['f3', 'field'], ['f4', 'field', 1]], auto: 'f2', mem: { id: 'f2', n: 1, v: 2, r: 3, ok: 1 } }); ok('규칙으로 고른 대표는 사진이 네 배가 돼도 그대로', r.a && r.a.id === 'f2' && r.top === 'f2' && r.det === 0 && E(r), r); }
 { const r = await open({ name: 'allpet', ph: [['pet1', 'pet'], ['pet2', 'pet']], auto: 'pet1' }); ok('강아지 사진뿐인 여행은 있던 대표 그대로', r.a && r.a.id === 'pet1' && E(r), r); }
@@ -55,4 +55,7 @@ const PH = [['pet1', 'pet'], ['pet2', 'pet'], ['book1', 'book'], ['field1', 'fie
 { const r = await open({ name: 'daily', ph: PH, auto: 'pet1', solo: true, mode: 'daily' }); ok('일상 기록의 강아지 대표는 그대로', r.a && r.a.id === 'pet1' && E(r), r); }
 { const r = await open({ name: 'place', ph: [['far1', 'field'], ...Array.from({ length: 8 }, (_, i) => ['f' + i, 'field'])], auto: 'far1' }); ok('가는 길에 잠깐 찍은 사진이 대표면 여행지 사진으로', r.a && /^f\d$/.test(r.a.id) && r.a.r === 3 && E(r), r); }
 { const r = await open({ name: 'fav', ph: [['pet1', 'pet', 1], ['f1', 'field'], ['f2', 'field', 1]], again: true }); ok('같은 차례면 하트 누른 사진, 하트 누른 강아지는 아님 · 다시 열어도 다시 안 고름', r.a && r.a.id === 'f2' && r.det === 0 && r.sets === 0 && E(r), r); }
+{ const r = await open({ name: 'detbad', ph: PH, auto: 'f0', detBad: true, mem: { id: 'pet1', n: 4, v: 2 } }); ok('사진을 못 읽으면 괜찮다고 적지 않음(다음에 다시)', r.a && r.a.id === 'pet1' && !r.a.r && E(r), r); }
+{ const r = await open({ name: 'cell', ph: PH, auto: 'pet1', cell: true }); ok('데이터망이면 안 받고 예전 대표 그대로', r.a && r.a.id === 'pet1' && !r.a.r && r.det === 0 && E(r), r); }
+{ const r = await open({ name: 'favnew', ph: [['pet1', 'pet', 1], ['f1', 'field'], ['f2', 'field']], auto: 'f1' }); ok('하트가 새로 생겨도 규칙에 맞는 대표 그대로', r.a && r.a.id === 'f1' && r.a.r === 3 && r.top === 'f1' && E(r), r); }
 await b.close(); srv.close(); console.log(bad ? `\n❌ ${bad}개` : '\n✅ 모두 통과'); process.exit(bad ? 1 : 0);
