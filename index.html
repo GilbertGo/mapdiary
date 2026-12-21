@@ -2546,20 +2546,40 @@ async function tsFixFind(days) {
     for (const p of far) { const f = PHR.get(p.id); if (!f || f.q < 0.33) continue; let best = null, bs = 0;
       for (const o of own) { const g = PHR.get(o.id); if (!g || g.q < 0.33) continue; const s = phSim(f, g); if (s > bs) { bs = s; best = o; } }
       if (!best || bs < PH_FAR_SIM) continue; const k = (used.get(best.id) || 0) + 1; used.set(best.id, k);
-      out.push({ p, ts: best.ts + k * 4000, tq: 'rcv-scene', far: 1, to: best.t !== p.t ? best.t : null, ll: !Number.isFinite(p.lat) && Number.isFinite(best.lat) ? [best.lat, best.lng] : null }); } }
+      out.push({ p, ts: best.ts + k * 4000, tq: 'rcv-scene', far: 1, to: best.t !== p.t ? best.t : null, ll: !Number.isFinite(p.lat) && Number.isFinite(best.lat) ? [best.lat, best.lng] : null }); }
+    // 판 -676 빈틈 4: 이 여행에 닮은 사진이 없으면 다른 여행(사진을 넣은 때 앞 120일 안)에서 찾아요 — 더 엄격하게(PH_FAR_OTHER)
+    let rest = far.filter(p => !out.some(o => o.p.id === p.id));
+    if (rest.length) { const ds = new Set(days), m0 = Math.min(...rest.map(p => p.ts)) - 120 * 864e5, m1 = Math.max(...rest.map(p => p.ts)), oth = [];
+      for (const x of pastTrips()) { const s0 = x.info.startAt; if (!(s0 > 0) || s0 < m0 || s0 > m1) continue;
+        for (const d of (x.album ? (albumGet(x.t) || {}).days || [] : [x.t])) if (!ds.has(d) && !isOld(d)) { const L2 = await photoList(d).catch(() => []), f2 = new Set(phFarOf([d], L2).map(q => q.id)); for (const q of L2) if (!isVid(q) && !f2.has(q.id)) oth.push([q, x.info.name || '기록']); }
+        if (oth.length > 400) break; }
+      if (oth.length) { await Promise.race([Promise.all(oth.map(([q]) => phFeat(q).catch(() => null))), new Promise(z => setTimeout(z, 8000))]);
+        for (const p of rest) { const f = PHR.get(p.id); if (!f || f.q < 0.33) continue; let best = null, bs = 0;
+          for (const o of oth) { const g = PHR.get(o[0].id); if (!g || g.q < 0.33) continue; const s = phSim(f, g); if (s > bs) { bs = s; best = o; } }
+          if (!best || bs < PH_FAR_OTHER) continue; const q = best[0], k = (used.get(q.id) || 0) + 1; used.set(q.id, k);
+          out.push({ p, ts: q.ts + k * 4000, tq: 'rcv-scene', far: 1, to: q.t, other: best[1], ll: !Number.isFinite(p.lat) && Number.isFinite(q.lat) ? [q.lat, q.lng] : null }); } }
+      rest = far.filter(p => !out.some(o => o.p.id === p.id)); }
+    out.nomatch = rest; }   // 빈틈 3: 닮은 사진을 못 찾은 사진(누르면 보여 줌)
   return out;
 }
 // 판 -676: 기록 날(길 처음~끝)에서 하루 넘게 떨어진 시각의 사진 = 찍은 시각을 모르는 사진(저장한 때로 들어감). 이미 옮긴 사진(tq)·동영상은 빼요
 var PH_FAR_SIM = 0.62;
+var PH_FAR_OTHER = 0.7;
 function phFarOf(days, L) { const sp = {}; const spanOf = t => { if (!(t in sp)) { const tr = trackLoad(t); sp[t] = tr.length ? [tr[0][2], tr[tr.length - 1][2]] : null; } return sp[t]; };
-  return (L || []).filter(p => { if (!p || isVid(p) || p.tq || p.ots || p.old || !(+p.ts > 0)) return false; const s = spanOf(p.t); return !!s && (p.ts < s[0] - 864e5 || p.ts > s[1] + 864e5); }); }
+  return (L || []).filter(p => { if (!p || p.tq || p.ots || p.old || p.rcv || !(+p.ts > 0)) return false;   /* 빈틈 2: 동영상도(첫 장면으로 견줌) */ if (p.nt && !p.rcv) return true; const s = spanOf(p.t); return !!s && (p.ts < s[0] - 864e5 || p.ts > s[1] + 864e5); }); }   // 시각 모름(nt) 표시가 있는 사진도(같은 날 받아 저장한 카톡 사진·반나절~하루 어긋난 파일)
 async function tsFixLine(t, mount) {
   if (GV || !t || !mount) return;   // 판 -485 사진첩 없이도(받은 때 시각 짐작)
   const own = joinOwn(t), A = albumGet(own), days = phPickDays(A ? A.days || [] : [t]);
-  let L = []; try { L = await tsFixFind(days); } catch {} if (!L.length || !mount.isConnected) return;
+  let L = []; try { L = await tsFixFind(days); } catch {} const N = L.nomatch || []; if (!mount.isConnected) return;
+  if (N.length && !(ls.get('tsFixNo', []) || []).includes('nm|' + own + '|' + N.map(p => p.id).sort().join(',').slice(0, 300))) { const nk = 'nm|' + own + '|' + N.map(p => p.id).sort().join(',').slice(0, 300);   // 판 -676 빈틈 3
+    const nr = el('div', { class: 'js-line' }, el('span', { text: `찍은 시각을 모르는 사진 ${N.length}장은 닮은 사진을 못 찾아 그날 맨 끝에 있어요` }),
+      el('button', { type: 'button', class: 'a', text: '보기', onclick: () => showPhoto(N[0], N) }),
+      el('button', { type: 'button', class: 'x', 'aria-label': '이 안내 숨기기', text: '✕', onclick: () => { ls.set('tsFixNo', [...(ls.get('tsFixNo', []) || []), nk].slice(-200)); nr.remove(); } }));
+    mount.after(nr); }
+  if (!L.length) return;
   const key = own + '|' + L.map(x => x.p.id).sort().join(',').slice(0, 300); if ((ls.get('tsFixNo', []) || []).includes(key)) return;
   const row = el('div', { class: 'js-line' },
-    el('span', { text: `${L.every(x => x.far) ? '찍은 시각을 몰라 엉뚱한 때에 놓인 사진' : '받은 사진'} ${L.length}장이 ${L.every(x => x.far) ? '있어요 · 같은 장면 옆으로' : '받은 시각에 놓여 있어요 · 찍은 차례로'} 옮길까요?${L.some(x => x.cut) ? ' (화면엔 벌써 찍은 자리로 보여요)' : ''}` }),
+    el('span', { text: `${L.every(x => x.far) ? '찍은 시각을 몰라 엉뚱한 때에 놓인 사진' : '받은 사진'} ${L.length}장이 ${L.every(x => x.far) ? '있어요 · 같은 장면 옆으로' : '받은 시각에 놓여 있어요 · 찍은 차례로'} 옮길까요?${L.some(x => x.other) ? ` (${[...new Set(L.filter(x => x.other).map(x => '‘' + x.other + '’'))].slice(0, 2).join(', ')} 여행 사진 같아요)` : ''}${L.some(x => x.cut) ? ' (화면엔 벌써 찍은 자리로 보여요)' : ''}` }),
     el('button', { type: 'button', class: 'a', text: '옮기기', onclick: async e => { e.target.disabled = true; const done = [];
       for (const x of L) { try { if (await photoPut({ ...x.p, ts: x.ts, ots: x.p.ts, tq: x.tq || 'near', ...(x.ll ? { lat: x.ll[0], lng: x.ll[1], gs: 1 } : {}), ...(x.to ? { t: x.to } : {}) }) !== false) done.push([x.p.id, x.p.t, x.p.ts, x.ll ? 1 : 0, x.to || null]); } catch {} }
       const cut = {};   // 판 -485 받은 사진을 따라 사진으로 그린 길이 그 자리로 되돌아간 조각도 빼요(되돌리기에 남김)
@@ -20242,7 +20262,8 @@ async function photoAddFiles(days, files, prog = () => {}) {
   const recs = [], fail = [], have = await phHaveTs(days, true); let dup = 0;   // 판 -479: 사람이 직접 고른 사진은 예전에 지웠어도 넣어요(지운 표시는 저절로 넣기만 막음)
   const L = []; for (const f of files) { let ex = {}; try { ex = await photoTsOf(f); } catch {} L.push({ f, ex, ts: f.mdTs || ex.ts || f.lastModified || Date.now(), ll: ex.lat != null || !!f.mdLL }); }
   { const sp = days.map(d => trackLoad(d)).filter(tr => tr.length).map(tr => [tr[0][2], tr[tr.length - 1][2]]);   // 판 -676: 찍은 시각이 없어 파일 저장 때를 쓰는데 기록 날과 반나절 넘게 어긋나면 '시각 모름'
-    for (const x of L) if (!x.f.mdTs && !x.ex.ts && sp.length && !sp.some(s => x.ts >= s[0] - 432e5 && x.ts <= s[1] + 432e5)) x.f.mdNt = 1; }
+    for (const x of L) if (!x.f.mdTs && !x.ex.ts) { const im = /^image\//.test(x.f.type || '') && !/png|gif/i.test(x.f.type || '') && !/screenshot|스크린샷|screen_|캡처/i.test(x.f.name || '');   // 빈틈 1: 사진은 찍은 시각이 없으면 늘 '시각 모름'(저장한 때는 찍은 때가 아님), 화면 캡처·그림 파일 빼고
+      if (im || (sp.length && !sp.some(s => x.ts >= s[0] - 432e5 && x.ts <= s[1] + 432e5))) x.f.mdNt = 1; } }
   const haveP = []; for (const d of days) try { haveP.push(...(await photoList(d)).filter(p => p.lat != null)); } catch {}   // 판 -430 같은 자리 시간대 어긋남 비교용
   if (window.mdNativePhotos && L.some(x => !x.ll)) {   // 앱: 찍은 시각(±3초)이 같은 사진첩 사진의 진짜 위치
     const ts = L.filter(x => !x.ll).map(x => x.ts), a = Math.min(...ts), b = Math.max(...ts);
