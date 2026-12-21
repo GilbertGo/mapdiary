@@ -1,4 +1,4 @@
-// 판 -680 가족 앨범 · 모임 앨범: 두 사람이 가짜 서버로 만들기 → 초대 → 올리기(끊김 포함) → 댓글 → 원본 → 내리기
+// 판 -681 가족 앨범 · 모임 앨범: 두 사람이 가짜 서버로 만들기 → 초대 → 올리기(끊김 포함) → 댓글 → 원본 → 내리기
 import { famStore } from './famstore.mjs';
 export async function albumTest(page, { BASE, ok, noErr, sleep, newPage }) {
   const S = famStore(), re = /firestore\.googleapis\.com/, txt = p => p.evaluate(() => document.getElementById('app').innerText);
