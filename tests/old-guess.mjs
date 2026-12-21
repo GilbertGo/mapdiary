@@ -35,6 +35,8 @@ const rep = (A, n) => Array.from({ length: n }, (_, i) => A[i % A.length]);
 await run('고깃집처럼 한자리에서 서로 다른 것을 찍은 7장 = 안 뜸', rep(STD, 7), false);
 await run('같은 저녁 14장이어도 안 뜸', rep(STD, 14), false);
 await run('두어 장만 손으로 자른 요즘 사진 = 안 뜸', [...rep(STD, 9), CUT[0], CUT[1]], false);
+await run('제각각 잘랐어도 절반이 안 되면 안 뜸', [...rep(STD, 9), ...CUT.slice(0, 5)], false);
+await run('제각각 자른 사진이어도 7장이면 안 뜸', CUT.slice(0, 7), false);
 await run('같은 비율로만 자른 사진 = 안 뜸', rep([CUT[0]], 9), false);
 await run('손으로 제각각 잘라 낸 인화 사진 10장 = 뜸', CUT, true);
 await b.close(); srv.close(); console.log(bad ? `❌ ${bad}개 실패` : '✅ 옛날 사진 짐작 시험 모두 됨'); process.exit(bad ? 1 : 0);
