@@ -2562,7 +2562,7 @@ async function tsFixFind(days) {
   // 판 -485 사진첩에서 못 알아봐도(예전 앱·시각이 지워진 사진) 받은 때 시각으로 다녀온 곳에 다시 놓인 사진
   for (const r of recvSus(all, c => trackLoad((all.find(q => q === c) || c).t))) if (!out.some(o => o.p.id === r.x.id)) out.push({ p: r.x, ts: r.ts, tq: 'near', cut: r.cut });
   // 판 -676 (사용자 데이트 기록 캡처 '이거는 왜 자리 잘못잡았어?' — 찍은 시각이 지워진 사진 7장이 넣은 날(47일 뒤) 저장 시각으로 들어가 그날 맨 끝에): 기록 날과 하루 넘게 어긋난 사진은 같은 장면의 내 사진 옆으로
-  const far = phFarOf(days, all.filter(p => !out.some(o => o.p.id === p.id))), now = ls.get('walkNow', null);
+  const fNo = new Set(ls.get('farNo', []) || []), far = phFarOf(days, all.filter(p => !out.some(o => o.p.id === p.id))).filter(p => !fNo.has(p.id)), now = ls.get('walkNow', null);
   if (far.length) { const fs = new Set(far.map(p => p.id)), own = all.filter(p => !isVid(p) && !fs.has(p.id) && !phFarOf(days, [p]).length);
     const off = p => phFarOf(days, [{ ...p, nt: 0 }]).length > 0;   // 시각이 정말 하루 넘게 어긋남(아니면 '시각 모름' 표시만 있고 그날 안)
     await Promise.race([Promise.all([...far, ...own].map(p => phFeat(p).catch(() => null))), new Promise(z => setTimeout(z, 8000))]);
@@ -2607,6 +2607,17 @@ async function tsFixLine(t, mount) {
       el('button', { type: 'button', class: 'a', text: '보기', onclick: () => showPhoto(N[0], N) }),
       el('button', { type: 'button', class: 'x', 'aria-label': '이 안내 숨기기', text: '✕', onclick: () => { ls.set('tsFixNo', [...(ls.get('tsFixNo', []) || []), nk].slice(-200)); nr.remove(); } }));
     mount.after(nr); }
+  // 판 -679 (사용자 '옮길 일 없게하는것도 너의 목표야' · '만에 하나를 위해. 옮기기 기능은 있어야해'): 찍은 시각을 몰라 엉뚱한 때에 놓인 사진(far)은 묻지 않고
+  //   같은 장면 옆으로 옮기고 맨 위에 '되돌리기'만(3일). 되돌린 사진은 farNo로 다시 안 옮김. 그래도 틀리면 사진을 꾹 눌러 '다른 곳으로 옮기기'
+  //   2차 점검자: 되돌리기는 여행마다(farUndo:{여행}) · 같은 여행 안 짝만 저절로(다른 여행 짝은 예전처럼 누를 때만) · 같은 여행을 두 번 동시에 안 함
+  await farAuto(own, L);
+  { const U = ls.get('farUndo:' + own, null);
+    if (U && Date.now() - U.at < 3 * 864e5 && U.L.length) {
+      const fr = el('div', { class: 'js-line' }, el('span', { text: `찍은 시각을 몰라 엉뚱한 때에 있던 사진 ${U.L.length}장을 같은 장면 옆으로 옮겼어요` }),
+        el('button', { type: 'button', class: 'a', text: '되돌리기', onclick: async e => { e.target.disabled = true; await farUndo(own); fr.remove(); } }),
+        el('button', { type: 'button', class: 'x', 'aria-label': '이 안내 숨기기', text: '✕', onclick: () => { const u = ls.get('farUndo:' + own, null); if (u) ls.set('farUndo:' + own, { ...u, at: 0 }); fr.remove(); } }));
+      mount.after(fr); }
+    L = L.filter(x => !x.far || x.other); }
   if (!L.length) return;
   const key = own + '|' + L.map(x => x.p.id).sort().join(',').slice(0, 300); if ((ls.get('tsFixNo', []) || []).includes(key)) return;
   const row = el('div', { class: 'js-line' },
@@ -2620,6 +2631,30 @@ async function tsFixLine(t, mount) {
       dispatchEvent(new Event('photo-changed')); toastLater(`받은 사진 ${done.length}장을 찍은 차례로 옮겼어요${done.length < L.length ? ` · ${L.length - done.length}장은 저장이 안 돼 그대로예요` : ''} · 되돌리기: ⋯ → 사진 차례 되돌리기`); location.reload(); } }),
     el('button', { type: 'button', class: 'x', 'aria-label': '이 안내 숨기기', text: '✕', onclick: () => { ls.set('tsFixNo', [...(ls.get('tsFixNo', []) || []), key].slice(-200)); row.remove(); } }));
   mount.after(row);
+}
+// 판 -679: 저절로 옮긴 시각 모름 사진 되돌리기 — 원래 기록·시각·자리로, 다시 저절로 옮기지 않게 farNo, 화면 기억(farMap:)도 지움
+// 판 -680 (사용자 '애초에 자리 배치하는 로직도 문제없게해. 옮길 일 없게'): 시각 모름 사진을 넣는 바로 그때 같은 장면 옆으로 놓아요(여행을 열 때까지 기다리지 않음)
+async function farAuto(own, L) { let n = 0;
+  if (FAR_RUN.has(own)) return 0; { FAR_RUN.add(own); try { const no = new Set(ls.get('farNo', []) || []), F = L.filter(x => x.far && !x.other && !no.has(x.p.id)), done = [];
+    for (const x of F) { try { const cur = (await photoList(x.p.t)).find(q => q.id === x.p.id); if (!cur || cur.ts !== x.p.ts || cur.tq) continue;   // 그사이 바뀐 사진은 그대로
+      if (await photoPut({ ...cur, ts: x.ts, ots: cur.ts, tq: x.tq || 'rcv-scene', ...(x.ll ? { lat: x.ll[0], lng: x.ll[1], gs: 1 } : {}), ...(x.to ? { t: x.to } : {}) }) !== false) done.push([x.p.id, x.p.t, x.p.ts, x.ll ? 1 : 0, x.to || null, x.ts]); } catch {} }
+    n = done.length; if (done.length) { const U0 = ls.get('farUndo:' + own, null), keep = U0 && Date.now() - U0.at < 3 * 864e5 ? U0.L.filter(o => !done.some(d => d[0] === o[0])) : [];
+      ls.set('farUndo:' + own, { own, L: keep.concat(done), at: Date.now() }); try { window.mpdErr && window.mpdErr(`시각 모름 사진 옮김: ${done.length}장`); } catch {} try { syncPush(); } catch {} } } finally { FAR_RUN.delete(own); } } return n;
+}
+var FAR_T = new Map(), FAR_NT = new Set();
+function farFlush() { for (const t of FAR_NT) farSoon(t); FAR_NT.clear(); }   // 점검자: 사진을 넣는 일(photoReplace까지)이 끝난 뒤에만 — 그 사이 옮기면 낡은 사본이 덮음
+function farSoon(t) { if (GV || !t) return; const own = joinOwn(t); clearTimeout(FAR_T.get(own));
+  FAR_T.set(own, setTimeout(async function go() { if (document.querySelector('[aria-label="불러온 사진"]')) { FAR_T.set(own, setTimeout(go, 2500)); return; }   // 불러온 사진 창이 열려 있으면 닫힌 뒤
+    FAR_T.delete(own); try { const A = albumGet(own), days = phPickDays(A ? A.days || [] : [t]); const n = await farAuto(own, await tsFixFind(days));
+    if (n) dispatchEvent(new Event('photo-changed')); } catch {} }, 3000)); }
+var FAR_RUN = new Set();
+async function farUndo(own) {
+  const k = 'farUndo:' + own, U = ls.get(k, null); if (!U) return;
+  //   2차 점검자: 그 뒤 손으로 옮긴 사진은 안 건드림 · 되돌린 사진은 tq 'nt-keep'(다른 기기·클라우드로도 퍼져 다시 저절로 안 옮김)
+  for (const [id, rec, ts, ll, to, nts] of U.L) { try { const p = (await photoList(to || rec)).find(q => q.id === id); if (p && (!nts || p.ts === nts)) { const q = { ...p, ts, t: rec, tq: 'nt-keep' }; delete q.ots; if (ll) { q.lat = null; q.lng = null; delete q.gs; } await photoPut(q); } } catch {} }
+  ls.set('farNo', [...(ls.get('farNo', []) || []), ...U.L.map(x => x[0])].slice(-2000));
+  try { for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (k && /^farMap:/.test(k)) localStorage.removeItem(k); } } catch {}
+  ls.set(k, null); try { syncPush(); } catch {} dispatchEvent(new Event('photo-changed'));
 }
 async function tsFixUndo() {
   const U = ls.get('tsFixUndo', null); if (!U) return null;
@@ -3104,6 +3139,7 @@ async function addPhotos(t, files, now, later) {
     } catch (e) { out.fail = out.fail || []; out.fail.push(e && e.message === 'heic' ? 'heic' : e && /quota|space/i.test(String(e.name) + e.message) ? 'full' : 'decode'); }
   }
   PH_ANCH.delete(t);
+  if (out.some(r => r && r.nt)) FAR_NT.add(t);   // 판 -680: 넣는 일이 다 끝난 뒤(farFlush) 같은 장면 옆으로
   return out;
 }
 // ---------- 사진 위치 고르기: 지도에 다닌 길을 깔고, 누른 곳으로 옮겨요 ----------
@@ -3176,7 +3212,7 @@ function pickPhotoPlace(rec) {
         el('button', { class: 'btn primary small grow', text: '이 위치로 저장', onclick: async () => {
           if (!at) return toast('지도에서 사진을 찍은 곳을 눌러 주세요');
           rec.lat = +at[0].toFixed(6); rec.lng = +at[1].toFixed(6); rec.mv = 1; delete rec.gs;   // 판 -385: 손으로 옮긴 사진은 진짜 위치로 다시 옮기지 않아요
-          try { await photoPut(rec); } catch {} dispatchEvent(new Event('photo-changed')); toast('사진 위치를 바꿨어요'); close(at);
+          try { const cur = (await photoList(rec.t)).find(q => q.id === rec.id) || rec; const q = { ...cur, lat: rec.lat, lng: rec.lng, mv: 1 }; delete q.gs; await photoPut(q); } catch {} dispatchEvent(new Event('photo-changed')); toast('사진 위치를 바꿨어요'); close(at);
         } }))));
     document.body.append(sb);
     info.textContent = at ? '지도를 누르면 그곳으로 옮겨져요.' : '사진을 찍은 곳을 지도에서 눌러 주세요.';
@@ -3211,7 +3247,7 @@ function reviewPhotos(recs) {
     el('img', { src: r.thumb, alt: '', style: 'width:56px;height:56px;border-radius:10px;object-fit:cover;flex:none' }),
     el('div', { class: 'grow', style: 'min-width:0' }, el('b', { text: `${new Date(r.ts).getMonth() + 1}/${new Date(r.ts).getDate()} ${fmtClock(r.ts)}` }),
       el('div', { class: 'sub', style: 'font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap', text: (r.m ? `“${r.m}” · ` : '') + (r.lat != null ? '위치 있음' : '위치 없음 · 지도에 안 보여요') })),
-    el('button', { class: 'btn line small', style: 'height:36px;white-space:nowrap;padding:0 10px', text: r.m ? '✎' : '📝', 'aria-label': '사진 메모', onclick: async () => { const v = await askText('사진 한 줄', '한 줄 메모', r.m || '', '예: 정상에서 다 같이', '비우면 지워요.', 80, true); if (v == null) return; r.m = v || undefined; try { await photoPut(r); } catch {} dispatchEvent(new Event('photo-changed')); draw(); } }),
+    el('button', { class: 'btn line small', style: 'height:36px;white-space:nowrap;padding:0 10px', text: r.m ? '✎' : '📝', 'aria-label': '사진 메모', onclick: async () => { const v = await askText('사진 한 줄', '한 줄 메모', r.m || '', '예: 정상에서 다 같이', '비우면 지워요.', 80, true); if (v == null) return; r.m = v || undefined; try { const cur = (await photoList(r.t)).find(q => q.id === r.id) || r; cur.m = r.m; await photoPut(cur); } catch {} dispatchEvent(new Event('photo-changed')); draw(); } }),
     el('button', { class: 'btn line small', style: 'height:36px;white-space:nowrap', onclick: async () => { await pickPhotoPlace(r); draw(); } }, ico('pin', 16), '위치'))));
   draw();
   sb.append(el('div', { class: 'sheet', role: 'dialog', 'aria-label': '불러온 사진' },
@@ -3556,6 +3592,7 @@ function phTimeHow(r) {
   if (q === 'rcv-order') return '사진 속 시각이 없어 같이 받은 사진 차례로 짐작';
   if (q === 'rcv-day') return '시각을 몰라 그날 끝에 둠';
   if (q === 'exif') return '사진 속 찍은 시각으로 바로잡음';
+  if (q === 'nt-keep') return '사진 속 시각이 없어 받은(저장한) 때 · 옮긴 것을 되돌림';
   if (r.nt) return '사진 속 시각이 없어 받은(저장한) 때';
   if (r.rcv) return '사진에 적힌 시각';
   if (r.cam) return '';
@@ -3589,7 +3626,7 @@ function showPhoto(p, list, cover, opt) {   // opt.z: 다른 창(labSheet 4200) 
   const isCover = r => { if (!cover || !r) return false; const cid = ls.get('walkCover:' + cover, null); if (cid) return cid === r.id; const a = ls.get(CV_K + cover, null); return !!(a && a.id === r.id); };
   const moreSheet = r => { const go = (txt, fn) => el('button', { class: 'n-row', style: 'width:100%;border:none;font:inherit;text-align:left;cursor:pointer', onclick: () => { sb.remove(); fn(); } }, el('span', { style: 'flex:1', text: txt }));
     const sb = labSheet('사진',
-      go(r.m ? '한 줄 메모 고치기' : '한 줄 메모 쓰기', async () => { const v = await askText('사진 한 줄', '한 줄 메모', r.m || '', '예: 정상에서 다 같이', '비우면 지워요.', 80, true); if (v == null) return; r.m = v || undefined; try { await photoPut(r); } catch {} drawMemo(); }),
+      go(r.m ? '한 줄 메모 고치기' : '한 줄 메모 쓰기', async () => { const v = await askText('사진 한 줄', '한 줄 메모', r.m || '', '예: 정상에서 다 같이', '비우면 지워요.', 80, true); if (v == null) return; r.m = v || undefined; try { const cur = (await photoList(r.t)).find(q => q.id === r.id) || r; cur.m = r.m; await photoPut(cur); } catch {} drawMemo(); }),
       go('위치 바꾸기', () => pickPhotoPlace(r)),
       cover && !isVid(r) ? go(isCover(r) ? (opt && opt.move && !opt.day ? '✓ 지금 여행 대표 사진이에요' : '✓ 지금 대표 사진이에요') : (opt && opt.move && !opt.day ? '여행 대표 사진으로 설정' : '대표 사진으로 설정'), () => { if (!isCover(r)) coverSet(cover, r.id); }) : null,
       cover && isVid(r) && r.thumb && opt && opt.move ? (ls.get('sumTop:' + cover, null) === r.id ? go('요약 맨 위에서 이 동영상 빼기', () => { localStorage.removeItem('sumTop:' + cover); dispatchEvent(new Event('photo-changed')); toast('요약 맨 위를 대표 사진으로 되돌렸어요'); }) : go('요약 맨 위에 이 동영상', () => { if (!ls.set('sumTop:' + cover, r.id)) return; dispatchEvent(new Event('photo-changed')); toast('요약 맨 위를 이 동영상으로 바꿨어요 · 첫 화면 카드는 대표 사진 그대로'); })) : null,   // 판 -638 사용자 '동영상을 요약페이지에 쓸수있게하자': 요약 한 장 맨 위만(첫 화면·목록 카드는 사진 그대로)
@@ -5355,7 +5392,7 @@ const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
 const UI_VER = '2026.12.21-680';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "앨범이 새로 바뀌었어요 맨 위에 가족 앨범 아래에 산악회나 동창 같은 모임 앨범을 여러 개 만들 수 있어요 · 사진 한 장씩이 아니라 다녀온 여행을 통째로 올리고 뺄 사진만 눌러 빼요 · 올리는 동안 다른 화면을 봐도 되고 끊기면 남은 사진만 이어서 올려요 · 앨범에 올린 기록은 카드에 작은 사람 표시가 보여요 · 앨범 사진에서 원본 보기를 누르면 올린 사람 휴대폰에서 원본을 꺼내 와요 · 기록 지도에서 걸은 길이 출발점부터 차례로 그려져 어느 쪽으로 다녔는지 바로 보여요 · 길이 그려지는 동안 거리와 시간도 같이 올라가고 왼쪽 아래 동그란 버튼으로 다시 볼 수 있어요 · 공유 그림에도 가는 방향 화살표가 보여요 · 며칠 다녀온 여행이 하루로 보이던 것을 고쳤어요 사진만 남은 날을 되살려요 · 찍은 시각이 지워진 사진이 넣은 날 시각으로 여행 맨 끝에 놓이던 것을 같은 장면 옆으로 옮길 수 있게 했어요 · 사진을 옮길 때 여러 장을 골라 한꺼번에 옮길 수 있어요 · 가족에게 받은 먼 곳 사진이 그날 기록에 섞이지 않게 따로 만들어요 · 사진을 옮긴 자리에 이상한 영어 글자가 나오던 것을 고쳤어요 · 하루짜리 기록에서도 다른 일로 찍은 사진을 따로 빼거나 다른 기록으로 옮길 수 있어요 · 같은 때 갈 수 없는 먼 곳 사진이 섞이면 하루 기록에서도 알려 드려요 · 내 MPD 탭이 전체와 여행과 산행과 러닝과 일상으로 바뀌었어요 · 전체 탭에서 모든 기록을 달마다 모아 보고 달력으로도 바꿔 봐요 · 러닝은 달마다 한 장으로 묶여요 · 여행 가서 오른 산과 달린 길은 산행과 러닝 탭에 어느 여행 중이었는지와 함께 나와요 · 백패킹으로 오른 산도 산행 탭에 나와요 · 사진으로 만든 여행 날이 산행 탭에 잘못 섞이던 것을 고쳤어요 · 기록을 꾹 누르면 종류를 바로 바꿀 수 있어요 · 사진으로 만든 여행에서 같은 가게에서 찍은 사진이 두 카드로 나뉘던 것을 한 카드로 묶어요 · 사진으로 만든 여행에서 길 한가운데에 놓였던 예전 위치 없는 사진도 여행을 열면 가까운 시각 사진 옆으로 옮겨요 · 여행의 수정하기 창이 종류가 안 적힌 여행을 등산으로 바꾸던 것을 고쳤어요 · 사진으로 만든 여행에서 위치 없는 사진(가게 안 사진 등)이 가는 길 한가운데에 따로 떨어지던 것을 고쳐, 시각이 가장 가까운 사진 옆에 붙어요 · 여행 사진을 꾹 누르면 다른 곳으로 옮기기가 나와요 · 나 → 저장 공간 · 시험에서 MPD가 쓰는 공간을 잴 수 있어요 · 동영상을 작게 줄이기와 사진첩에서 바로 재생과 클라우드 재생을 이 휴대폰에서 시험해 견줘 봐요 · 시험은 사본으로만 해서 기록과 사진은 그대로예요";
+const UI_NOTES = "앨범이 새로 바뀌었어요 맨 위에 가족 앨범 아래에 산악회나 동창 같은 모임 앨범을 여러 개 만들 수 있어요 · 사진 한 장씩이 아니라 다녀온 여행을 통째로 올리고 뺄 사진만 눌러 빼요 · 올리는 동안 다른 화면을 봐도 되고 끊기면 남은 사진만 이어서 올려요 · 앨범에 올린 기록은 카드에 작은 사람 표시가 보여요 · 앨범 사진에서 원본 보기를 누르면 올린 사람 휴대폰에서 원본을 꺼내 와요 · 찍은 시각을 모르는 사진은 넣는 바로 그때 같은 장면 사진 옆에 놓아요 · 찍은 시각을 몰라 여행 맨 끝에 놓이던 사진을 묻지 않고 같은 장면 사진 옆으로 옮기고 맨 위에 되돌리기를 보여요 · 기록 지도에서 걸은 길이 출발점부터 차례로 그려져 어느 쪽으로 다녔는지 바로 보여요 · 길이 그려지는 동안 거리와 시간도 같이 올라가고 왼쪽 아래 동그란 버튼으로 다시 볼 수 있어요 · 공유 그림에도 가는 방향 화살표가 보여요 · 며칠 다녀온 여행이 하루로 보이던 것을 고쳤어요 사진만 남은 날을 되살려요 · 찍은 시각이 지워진 사진이 넣은 날 시각으로 여행 맨 끝에 놓이던 것을 같은 장면 옆으로 옮길 수 있게 했어요 · 사진을 옮길 때 여러 장을 골라 한꺼번에 옮길 수 있어요 · 가족에게 받은 먼 곳 사진이 그날 기록에 섞이지 않게 따로 만들어요 · 사진을 옮긴 자리에 이상한 영어 글자가 나오던 것을 고쳤어요 · 하루짜리 기록에서도 다른 일로 찍은 사진을 따로 빼거나 다른 기록으로 옮길 수 있어요 · 같은 때 갈 수 없는 먼 곳 사진이 섞이면 하루 기록에서도 알려 드려요 · 내 MPD 탭이 전체와 여행과 산행과 러닝과 일상으로 바뀌었어요 · 전체 탭에서 모든 기록을 달마다 모아 보고 달력으로도 바꿔 봐요 · 러닝은 달마다 한 장으로 묶여요 · 여행 가서 오른 산과 달린 길은 산행과 러닝 탭에 어느 여행 중이었는지와 함께 나와요 · 백패킹으로 오른 산도 산행 탭에 나와요 · 사진으로 만든 여행 날이 산행 탭에 잘못 섞이던 것을 고쳤어요 · 기록을 꾹 누르면 종류를 바로 바꿀 수 있어요 · 사진으로 만든 여행에서 같은 가게에서 찍은 사진이 두 카드로 나뉘던 것을 한 카드로 묶어요 · 사진으로 만든 여행에서 길 한가운데에 놓였던 예전 위치 없는 사진도 여행을 열면 가까운 시각 사진 옆으로 옮겨요 · 여행의 수정하기 창이 종류가 안 적힌 여행을 등산으로 바꾸던 것을 고쳤어요 · 사진으로 만든 여행에서 위치 없는 사진(가게 안 사진 등)이 가는 길 한가운데에 따로 떨어지던 것을 고쳐, 시각이 가장 가까운 사진 옆에 붙어요 · 여행 사진을 꾹 누르면 다른 곳으로 옮기기가 나와요 · 나 → 저장 공간 · 시험에서 MPD가 쓰는 공간을 잴 수 있어요 · 동영상을 작게 줄이기와 사진첩에서 바로 재생과 클라우드 재생을 이 휴대폰에서 시험해 견줘 봐요 · 시험은 사본으로만 해서 기록과 사진은 그대로예요";
 // 판 -531: 쓰는 사람에게 띄울 큰 변화 한 줄(새 기능·화면이 크게 바뀜일 때만). 비우면 새 판 창을 안 띄움 — 작은 고침·개발 이야기는 여기 쓰지 말 것
 const UI_BIG = '가족 앨범과 모임 앨범이 생겼어요. 다녀온 여행을 통째로 올려 같이 봐요';
 window.MPD_VER = UI_VER;
@@ -20500,6 +20537,7 @@ async function photoAddFiles(days, files, prog = () => {}) {
     const day = photoDayOf(days, ts), r = await addPhotos(day, [f], null, true); recs.push(...r); if (r.fail) fail.push(...r.fail); have.push(ts);
     if (r.length && (i % 3 === 2 || i === L.length - 1)) dispatchEvent(new Event('photo-changed')); }
   for (const d of new Set(recs.map(r => r.t))) try { await photoReplace(d); } catch {}
+  farFlush();
   dispatchEvent(new Event('photo-changed'));
   const why = fail.includes('heic') ? 'HEIC 사진이라 못 읽었어요 · 카메라 설정에서 \'고효율 사진\'을 끄거나 JPG로 바꿔 넣어 주세요' : fail.includes('full') ? '휴대폰 저장 공간이 모자라요' : fail.length ? '사진을 열지 못했어요' : '';
   toast(recs.length ? `✅ ${recs.length}개 넣었어요${dup ? ` · 이미 있는 ${dup}개는 뺐어요` : ''}${fail.length ? ` · ⚠ ${fail.length}개 못 넣음: ${why}` : ''}` : dup && !fail.length ? `모두 이미 들어 있는 사진이에요 (${dup}개)` : `⚠ 넣지 못했어요 · ${why || '파일을 확인해 주세요'}`, true, fail.length ? 8000 : 4000);
@@ -21263,6 +21301,7 @@ async function vidAuto(days, key) {
         if (hasV(now, x) || phGoneHit(x)) continue;
         const f = await galFile(x); const recs = await addPhotos(day, [f], null, true); recs.forEach(p => ids.push([p.id, day])); touched.add(day); } catch {} } } finally { GAL_LOCK.on = 0; }
     for (const d of touched) try { await photoReplace(d); } catch {}
+    farFlush();
     if (ids.length) { vaPut(key, ids, 0); dispatchEvent(new Event('photo-changed')); }
     try { if (ids.length || r.bigVid || skipV) window.mpdErr && window.mpdErr(`동영상 저절로: 찾음 ${V.length} · 넣음 ${ids.length} · 너무 큼 ${r.bigVid || 0} · 다른 때·집 ${skipV}`); } catch {}
     return { n: ids.length, big: r.bigVid || 0, ...(ph || {}) };
@@ -21319,6 +21358,7 @@ async function phAutoDay(days, key) {
         recs.forEach(p => ids.push([p.id, day])); touched.add(day); have.push([x.ts, x.lat, x.lng]); } catch {}
     }
     for (const d of touched) try { await photoReplace(d); } catch {}
+    farFlush();
     S[key] = Date.now(); const ks = Object.keys(S); if (ks.length > 300) ks.sort((p, q) => S[p] - S[q]).slice(0, ks.length - 300).forEach(k => delete S[k]); ls.set('phScan', S);   // 다 끝난 뒤에만 표시
     if (ids.length) { vaPut(key, ids, ids.length); dispatchEvent(new Event('photo-changed')); }
     try { if (ids.length || skipAway) window.mpdErr && window.mpdErr(`여행 사진 저절로: 사진첩 ${L.length} · 넣음 ${ids.length} · 집 둘레 ${skipHome} · 다른 여행 곳 ${skipAway} · ${Math.round((Date.now() - St) / 1000)}초`); } catch {}
@@ -21791,6 +21831,7 @@ async function galleryOffer0(days, manual) {   // 판 -574: 여행 날 하루 �
       recs.push(...await addPhotos(x.day, [f], null, true)); } catch {}
   }
   for (const d of new Set(found.map(x => x.day))) try { await photoReplace(d); } catch {}   // 판 -407: 위치 모르는 사진도 길 위에
+  farFlush();
   dispatchEvent(new Event('photo-changed'));
   const nV = recs.filter(isVid).length, big = found.big ? ` · 200MB 넘는 동영상 ${found.big}개는 너무 커서 뺐어요` : '';
   toast(recs.length ? `그 시간에 찍은 ${nV ? `사진·동영상 ${recs.length}개` : `사진 ${recs.length}장`}을 기록에 넣었어요 · 사진첩 원본은 그대로예요${big}` : '사진을 넣지 못했어요');
@@ -25125,7 +25166,15 @@ async function viewTripStory(x) {
   // 판 -485 받은 때 시각으로 다녀온 곳에 다시 놓인 받은 사진은 화면에서만 찍은 자리 차례로, 그 사진 따라 되돌아간 사진 길도 화면에서만 빼요(기록은 '옮기기'를 눌러야)
   const rcvCut = {}, rcvFix = L => { for (const k in rcvCut) delete rcvCut[k]; try { const R = recvSus(L, c => trackLoad(c.t));   /* 판 -491 받은 링크도(ots·tq·gs를 실어 보냄) */ if (!R.length) return L; const m = new Map(R.map(r => [r.x, r]));
     R.forEach(r => (rcvCut[r.x.t] = rcvCut[r.x.t] || []).push(r.cut)); return L.map(p => m.has(p) ? Object.assign({}, p, { ts: m.get(p).ts, _tqv: 'near' }) : p); } catch { return L; } };
-  phs = rcvFix(phs);
+  // 판 -679 (사용자 데이트 기록 캡처 '그대로인데?' — 판 -676은 맨 위 '옮기기'를 눌러야만 옮겨서 화면은 그대로였음): 찍은 시각을 몰라 엉뚱한 때에 놓인 사진은
+  //   누르지 않아도 화면에서만 같은 장면 사진 옆(시각·자리)으로 보여요(기록은 '옮기기'를 눌러야, 결과는 여행마다 하루 기억 farMap:, 처음엔 3초까지만 기다림)
+  let FM = {}; if (!GV) { const fk = 'farMap:' + aid, C = ls.get(fk, null);
+    if (C && C.m && Date.now() - C.at < 864e5) FM = C.m;
+    else { const job = tsFixFind(phPickDays(a.days || [aid])).then(L => { const m = {}; for (const o of L || []) if (o.far) m[o.p.id] = [o.p.ts, o.ts, o.ll ? o.ll[0] : null, o.ll ? o.ll[1] : null, o.to || null]; ls.set(fk, { at: Date.now(), m }); return m; }).catch(() => null);
+      FM = (await Promise.race([job, new Promise(z => setTimeout(() => z(null), 3000))])) || {}; } }
+  const farFix = L => { if (!Object.keys(FM).length) return L; const fNo = new Set(ls.get('farNo', []) || []); return L.map(p => { const f = FM[p.id]; if (!f || p.ts !== f[0] || fNo.has(p.id) || (f[4] && !(a.days || []).includes(f[4]))) return p;   /* 점검자: 다른 여행 사진·되돌린 사진은 화면에서도 그대로 */   // 이미 옮겼거나 바뀐 사진은 그대로
+    const q = Object.assign({}, p, { ts: f[1], _tqv: 'near' }); if (f[2] != null && !Number.isFinite(p.lat)) Object.assign(q, { lat: f[2], lng: f[3], gs: 1 }); if (f[4] && (a.days || []).includes(f[4])) q.t = f[4]; return q; }); };
+  phs = farFix(rcvFix(phs));
   const trOf = id => rcvCut[id] ? recvTrim(trackLoad(id), rcvCut[id]) : trackLoad(id);
   // 판 -449 (사용자 큐슈 여행 캡처 둘 '이 두개가 안 맞네 · 인천공항사진이 두번째에선 안 보여'): 길(점 2개 넘음)이 있는 날만 결과 화면에 넣어서,
   //   사진만 있고 길이 없는 날(인천공항에서 찍고 비행기 탄 날 등)의 사진이 빠졌음 → 길이 없으면 그날 사진 찍은 자리를 차례로 이어 길 대신 써요(화면에서만, 기록은 안 바꿈)
@@ -25757,7 +25806,7 @@ async function viewTripStory(x) {
     { let d0 = null; mapEl.addEventListener('pointerdown', e => { d0 = rv ? null : { x: e.clientX, y: e.clientY, t: Date.now() }; }, { passive: true });
       mapEl.addEventListener('pointerup', e => { const d = d0; d0 = null; if (!d || rv || Date.now() - d.t > 600 || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 12) return;
         if (e.target.closest && e.target.closest('.fs-btn, .leaflet-control-attribution a')) return; setTimeout(() => { if (!rv) rvOpen(); }, 0); }, { passive: true }); } setTimeout(() => { if (mapEl.isConnected) { m.invalidateSize(); drawMap(); follow && follow.pick(); } }, 300); }, 0);
-  const re = async () => { if (!page.isConnected) return removeEventListener('photo-changed', re); phs = rcvFix(await photoList(aid)); if (Object.keys(joinTo).length) phs = phs.map(p => joinTo[p.t] ? Object.assign({}, p, { t: joinTo[p.t] }) : p); D = dayNums(mvAp(one ? mkD() : ids.map(id => tsTidy(tsDayData(id, z0, phs, trackLoad(id).length < 2 ? dayTr(id) : trOf(id)))))); await phPrep(D.flatMap(d => d.sp.map(s => s.ph))); drawAll(); paintSum(); drawMap(); rvRedo(); if (!rv && rcvShow()) rcvGlow(); };
+  const re = async () => { if (!page.isConnected) return removeEventListener('photo-changed', re); phs = farFix(rcvFix(await photoList(aid))); if (Object.keys(joinTo).length) phs = phs.map(p => joinTo[p.t] ? Object.assign({}, p, { t: joinTo[p.t] }) : p); D = dayNums(mvAp(one ? mkD() : ids.map(id => tsTidy(tsDayData(id, z0, phs, trackLoad(id).length < 2 ? dayTr(id) : trOf(id)))))); await phPrep(D.flatMap(d => d.sp.map(s => s.ph))); drawAll(); paintSum(); drawMap(); rvRedo(); if (!rv && rcvShow()) rcvGlow(); };
   addEventListener('photo-changed', re);
   if (!GV) { holdMenu(body, t => { const r = t.closest && t.closest('[data-day]'); if (!r || t.closest('img,video,button,.ts-v,.sc-im,.sc-m,.ts-st p')) return null; const n = +r.dataset.day; return { n, rows: [...body.querySelectorAll(`[data-day="${n}"]`)] }; }, h => dayMenu(h.n));
     try { const B = JSON.parse(sessionStorage.getItem('dayDelBar') || 'null'); if (B && B.aid === aid) { sessionStorage.removeItem('dayDelBar'); undoBar(`${B.nm} 지웠어요`, () => dayBack(B.k));
@@ -29612,7 +29661,7 @@ function viewWalk() {
       savePhotoBlob(f, `MapDiary_${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}${k ? '_' + k : ''}.${photoExt(f)}`); });
     if (inp === camIn || inp === vidIn) files.forEach(f => { try { f.mdCam = 1; } catch {} });   // 판 -573 MPD 카메라로 찍은 사진(사진첩 맞추기에서 빼요)
     toast(inp === vidIn ? '동영상을 넣는 중이에요…' : '사진을 넣는 중이에요…');
-    const recs = await addPhotos(id, files, lastFix), n = recs.length, nv = recs.filter(isVid).length;
+    const recs = await addPhotos(id, files, lastFix), n = recs.length, nv = recs.filter(isVid).length; farFlush();
     toast(n ? `${n - nv ? `사진 ${n - nv}장` : ''}${n - nv && nv ? ' · ' : ''}${nv ? `동영상 ${nv}개` : ''}를 기록에 붙였어요` : '넣지 못했어요');
     // 2026-11-07 '귀찮게 하지 마': 찍을 때마다 뜨던 메모 창은 없앰(메모는 사진을 눌러 ✎). 불러온 사진은 위치 없는 게 있을 때만 확인 창
     if (inp === galIn) reviewPhotos(recs);
