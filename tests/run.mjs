@@ -8340,7 +8340,7 @@ await test('여행 하루만 지우기 · 날짜 칸을 꾹 누르면 수정하�
   // 짧게 누르거나 밀면 안 뜸
   await page.evaluate(() => document.querySelectorAll('.ts-dl')[2].scrollIntoView({ block: 'center' })); await page.mouse.click(120, 420); await sleep(200);
   ok(!(await page.evaluate(() => document.querySelector('.sheet-bg .n-row'))), '짧게 누르면 메뉴가 안 떠요');
-  const m = await hold620(page, '.ts-dl', 2); ok(m.length === 2 && /^수정하기/.test(m[0]) && /^이날 지우기/.test(m[1]) && /사진 3장/.test(m[1]), '꾹 누르면 수정하기·이날 지우기: ' + JSON.stringify(m));
+  const m = await hold620(page, '.ts-dl', 2); ok(m.length === 3 && /^수정하기/.test(m[0]) && /^종류 바꾸기/.test(m[1]) && /^이날 지우기/.test(m[2]) && /사진 3장/.test(m[2]), '꾹 누르면 수정하기·종류 바꾸기(판 -675)·이날 지우기: ' + JSON.stringify(m));
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '-menu.png' });
   await menu620(page, /이날 지우기/); await sleep(3000);
   const a = await page.evaluate(async () => ({ n: document.querySelectorAll('.ts-dl').length, bar: (document.querySelector('.mv-undo') || {}).textContent || '', days: JSON.parse(localStorage.getItem('albums'))[0].days.join(), tr: localStorage.getItem('track:walk_h2'), ph: (await __T.photoList('walk_h2')).length, gone: 'walk_h2' in JSON.parse(localStorage.getItem('recGone')), pg: 'phh_2_0' in JSON.parse(localStorage.getItem('phGone')), other: (await __T.photoList('album_h')).length }));
