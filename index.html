@@ -1892,15 +1892,17 @@ await (async () => {
   const P = Storage.prototype, o = { get: P.getItem, set: P.setItem, del: P.removeItem, key: P.key, len: Object.getOwnPropertyDescriptor(P, 'length').get };
   LS_O = { get: k => o.get.call(localStorage, k), key: i => o.key.call(localStorage, i), len: () => o.len.call(localStorage) };
   // 예전 localStorage에 남은 길 → 큰 저장소로 옮김(다 써진 다음에만 작은 칸에서 지움)
+  const delRead = () => { try { const a = JSON.parse(o.get.call(localStorage, 'bigDel') || '[]'); return new Set(Array.isArray(a) ? a : []); } catch { return new Set(); } };   // 쓸 때마다 다시 읽어요(창이 둘이어도 서로 안 덮게)
+  const delPut = (k, on) => { try { const D = delRead(); if (D.has(k) === on) return; on ? D.add(k) : D.delete(k); D.size ? o.set.call(localStorage, 'bigDel', JSON.stringify([...D])) : o.del.call(localStorage, 'bigDel'); } catch {} };
   const mv = []; try { for (let i = 0; i < o.len.call(localStorage); i++) { const k = o.key.call(localStorage, i); if (k && BIG_RX.test(k)) mv.push(k); } } catch {}
+  for (const k of delRead()) { BIG.delete(k); if (mv.includes(k)) delPut(k, false); }   // 지운 뒤 작은 칸에 새로 저장된 것은 새것을 살려요
   if (mv.length) { const vals = mv.map(k => o.get.call(localStorage, k));
     const ok = await new Promise(res => { try { const t = db.transaction('kv', 'readwrite'), st = t.objectStore('kv'); mv.forEach((k, i) => { if (vals[i] != null && !BIG.has(k)) st.put(vals[i], k); }); t.oncomplete = () => res(true); t.onerror = t.onabort = () => res(false); } catch { res(false); } });
     if (ok) mv.forEach((k, i) => { if (!BIG.has(k) && vals[i] != null) BIG.set(k, vals[i]); try { o.del.call(localStorage, k); } catch {} }); }
   // 판 -676: 지우자마자 화면을 옮기면(되돌리기 뒤 등) 지우기가 다 써지기 전에 끊겨 다음에 열 때 길이 되살아났음 → 지울 이름을 작은 칸에 먼저 적고, 켤 때 다시 지워요
-  const DEL = new Set((() => { try { return JSON.parse(o.get.call(localStorage, 'bigDel') || '[]'); } catch { return []; } })()), delSave = () => { try { DEL.size ? o.set.call(localStorage, 'bigDel', JSON.stringify([...DEL])) : o.del.call(localStorage, 'bigDel'); } catch {} };
   let extra = null; const ex = () => extra || (extra = [...BIG.keys()]);
-  const put = (k, v) => { if (v == null) { DEL.add(k); delSave(); } else if (DEL.delete(k)) delSave(); try { const t = db.transaction('kv', 'readwrite'); v == null ? t.objectStore('kv').delete(k) : t.objectStore('kv').put(v, k); bigLast = new Promise(z => { t.addEventListener('complete', () => { if (v == null && !BIG.has(k) && DEL.delete(k)) delSave(); z(); }); t.addEventListener('abort', () => z()); }); t.onerror = t.onabort = () => { if (v != null && BIG.get(k) === v) { try { o.set.call(localStorage, k, v); BIG.delete(k); extra = null; } catch {} } }; } catch {} };
-  for (const k of [...DEL]) { BIG.delete(k); put(k, null); }
+  const put = (k, v) => { delPut(k, v == null); try { const t = db.transaction('kv', 'readwrite'); v == null ? t.objectStore('kv').delete(k) : t.objectStore('kv').put(v, k); bigLast = new Promise(z => { t.addEventListener('complete', () => { if (v == null && !BIG.has(k)) delPut(k, false); z(); }); t.addEventListener('abort', () => z()); }); t.onerror = t.onabort = () => { if (v != null && BIG.get(k) === v) { try { o.set.call(localStorage, k, v); BIG.delete(k); extra = null; } catch {} } }; } catch {} };
+  for (const k of delRead()) put(k, null);
   P.getItem = function (k) { if (this === localStorage && BIG_RX.test(k = String(k)) && BIG.has(k)) return BIG.get(k); return o.get.call(this, k); };
   P.setItem = function (k, v) { if (this === localStorage && BIG_RX.test(k = String(k))) { v = String(v); if (!BIG.has(k)) extra = null; BIG.set(k, v); put(k, v); try { o.del.call(this, k); } catch {} return; } return o.set.call(this, k, v); };
   P.removeItem = function (k) { if (this === localStorage && BIG_RX.test(k = String(k)) && BIG.has(k)) { BIG.delete(k); extra = null; put(k, null); } return o.del.call(this, k); };
@@ -20531,10 +20533,10 @@ function mixOf(aid) {
   if (!trackLoad(aid).length) return null;
   return { id: aid, solo: 1, name: ls.get('trackName:' + aid, '') || '기록', mode: ls.get('walkMode:' + aid, null) || 'daily', days: [aid] };
 }
-// 한 번 건너뛰고 안 돌아온 것: 우리나라 안(시차 착각이 없음)에서 바로 앞뒤 사진이 그 시간에 갈 수 없는 거리고, 앞쪽·뒤쪽 사진이 서로 50km 넘게 떨어져 있으면 적은 쪽
+// 한 번 건너뛰고 안 돌아온 것: 우리나라 안(시차 착각이 없음)에서 바로 앞뒤 사진이 비행기(시속 1000km)로도 그 시간에 갈 수 없는 거리고(창밖을 찍은 사진 때문에 타고 내리는 시간은 안 더해요), 앞쪽·뒤쪽 사진이 서로 50km 넘게 떨어져 있으면 적은 쪽
 function mixJump(P) {
   const L = P.filter(x => !x.gs && mixLL(x)).sort((a, b) => a.ts - b.ts), J = []; if (L.length < 4) return [];
-  for (let i = 1; i < L.length; i++) { const a = L[i - 1], b = L[i], d = dist(a.lat, a.lng, b.lat, b.lng); if (d > 50000 && !mixReach(d, b.ts - a.ts) && famKr(a.lat, a.lng) && famKr(b.lat, b.lng)) J.push(i); }
+  for (let i = 1; i < L.length; i++) { const a = L[i - 1], b = L[i], d = dist(a.lat, a.lng, b.lat, b.lng); if (d > 50000 && d > 30000 + Math.abs(b.ts - a.ts) * 1000 / 3600 && famKr(a.lat, a.lng) && famKr(b.lat, b.lng)) J.push(i); }
   if (J.length !== 1) return []; const F = L.slice(0, J[0]), B = L.slice(J[0]);
   if (F.some(a => B.some(b => dist(a.lat, a.lng, b.lat, b.lng) < 50000))) return [];
   return (B.length <= F.length ? B : F).map(x => x.id);
@@ -20574,7 +20576,7 @@ async function mixFind(aid) {   // → [{ kind: 'to'|'who'|'end'|'start'|'vid', 
   if (P.length < 4) return out;
   let H = null; try { H = await homeGuess(); } catch {}
   for (const g of mixWho(P.filter(x => !x.gs && !W.has(x.id)), H)) { const ids = mixGs(P, g).filter(id => !W.has(id)); if (ids.length < 3) continue; ids.forEach(id => W.add(id)); out.push({ kind: 'who', ids }); }
-  if (!out.length) { const j = mixJump(P); if (j.length) { const ids = mixGs(P, j); if (ids.length >= 3 && ids.length < P.length) { ids.forEach(id => W.add(id)); out.push({ kind: 'who', ids }); } } }   // 판 -676
+  if (!out.length && (mixOf(aid) || {}).solo) { const j = mixJump(P); if (j.length) { const ids = mixGs(P, j); if (ids.length >= 3 && ids.length < P.length) { ids.forEach(id => W.add(id)); out.push({ kind: 'who', ids }); } } }   // 판 -676
   if ((mixOf(aid) || {}).solo) return out;   // 하루 기록은 저녁에 집에서 찍은 것도 그날 이야기라 '여행 앞뒤'는 안 물어요
   const R = P.filter(x => !W.has(x.id)), E = mixEdge(R, H);
   if (E.end.length) out.push({ kind: 'end', ids: mixGs(R, E.end) });
@@ -20594,7 +20596,7 @@ async function mixLine(aid, mount) {
   // 판 -664 방금 한 번에 옮겼으면 맨 위에 되돌리기 줄(하루 동안, 다른 일로 되돌리기 자료가 바뀌면 안 보임)
   { const D = ls.get('mixDone', null), M = ls.get('mixUndo', null);
     if (D && D.a === aid && Date.now() - D.at < 864e5 && M && M.b === D.b) { const row = el('div', { class: 'js-line' }, el('span', { text: `사진 ${D.n}장을 ‘${D.name}’(으)로 옮겼어요` }),
-      el('button', { type: 'button', class: 'a', text: '되돌리기', onclick: async e => { const bt = e.currentTarget; if (bt.disabled) return; bt.disabled = true; bt.textContent = '되돌리는 중…'; const b = await mixUndoDo(); ls.set('mixDone', null); if (D.k) ls.set('jsLineNo', [...(ls.get('jsLineNo', []) || []), D.k].slice(-300)); /* 점검자 3·6 */ if (!b) return failSheet('되돌리지 못했어요', '되돌리기에 쓸 자료가 이 휴대폰에 없어요', ['⋯ → 사진 옮기기로 다시 옮겨 주세요']); toastLater('옮기기 전으로 되돌렸어요'); location.reload(); } }),
+      el('button', { type: 'button', class: 'a', text: '되돌리기', onclick: async e => { const bt = e.currentTarget; if (bt.disabled) return; bt.disabled = true; bt.textContent = '되돌리는 중…'; const b = await mixUndoDo(); if (b === false) { ls.set('mixDone', null); row.remove(); return; } ls.set('mixDone', null); if (D.k) ls.set('jsLineNo', [...(ls.get('jsLineNo', []) || []), D.k].slice(-300)); /* 점검자 3·6 */ if (!b) return failSheet('되돌리지 못했어요', '되돌리기에 쓸 자료가 이 휴대폰에 없어요', ['⋯ → 사진 옮기기로 다시 옮겨 주세요']); toastLater('옮기기 전으로 되돌렸어요'); location.reload(); } }),
       el('button', { type: 'button', class: 'x', 'aria-label': '이 안내 숨기기', text: '✕', onclick: () => { ls.set('mixDone', null); row.remove(); } }));
       mount.after(row); return; } }
   let G = []; try { G = await mixFind(aid); } catch {} if (!mount.isConnected) return;
@@ -20748,7 +20750,7 @@ async function mixDo(aid, ids, name, keepName, prog = () => {}) {
   for (const o of plan) {
     for (const p of o.mv) out.push([+p.ts, +p.ots || 0, BID]);
     if (o.whole) { ls.set('walkAlbum:' + o.d, BID); continue; }
-    ls.set('track:' + o.nid, o.tN); ls.set('walkMode:' + o.nid, ls.get('walkMode:' + o.d, 'travel') || 'travel'); if (!A.solo) ls.set('walkAlbum:' + o.nid, BID); ls.set('walkTz:' + o.nid, o.tz);
+    ls.set('track:' + o.nid, o.tN); ls.set('walkMode:' + o.nid, A.solo ? 'daily' : ls.get('walkMode:' + o.d, 'travel') || 'travel'); if (!A.solo) ls.set('walkAlbum:' + o.nid, BID); ls.set('walkTz:' + o.nid, o.tz);
     ls.set('walkNote:' + o.nid, note(o.mv.length, locd(o.mv).length));
     if (o.tO) { ls.set('track:' + o.d, o.tO); const w = ls.get('walkNote:' + o.d, '') || ''; if (NOTE_RE.test(w)) ls.set('walkNote:' + o.d, w.replace(NOTE_RE, `📷 사진 ${o.st.length}장으로 거꾸로 만든 기록이에요(위치 있는 사진 ${locd(o.st).length}장).`)); }   // 사용자가 덧붙인 메모는 그대로
     prog('사진을 옮기는 중…');
@@ -20843,6 +20845,7 @@ async function mixUndoDo() {
   const M = ls.get('mixUndo', null); if (!M) return null;
   let U = null; try { U = await trGet('mixUndo'); } catch {} if (!U || !U.a || U.b !== M.b) { ls.set('mixUndo', null); return null; }
   const A0 = U.a, aid = A0.id, alive = d => !isGone(d);
+  if ((U.nd || []).some(([, d]) => !alive(d))) { failSheet('되돌리지 못했어요', '사진이 원래 있던 기록을 지우셔서 돌려놓을 곳이 없어요', ['사진은 지금 있는 기록에 그대로 있어요']); return false; }   // 판 -676 점검자: 지운 기록으로 돌려보내면 사진이 안 보이게 됐음
   // 새로 만든 날에 지금 있는 사진은 모두(나눈 뒤 더 넣은 것도) 원래 날로 — 적어 둔 것은 그 자리로, 아니면 나뉘어 나온 날로
   for (const [nid, d] of U.nd || []) { for (const p of await photoList(nid).catch(() => [])) { const o = U.mvAt[p.id]; try { await phPatch(p.id, o ? { t: alive(o[0]) ? o[0] : d, ...(Number.isFinite(o[1]) ? { lat: o[1], lng: o[2] } : {}) } : { t: d }); } catch {} } }
   if (U.d !== undefined) for (const [id, o] of Object.entries(U.mvAt || {})) { const r = await phGet(id).catch(() => null); if (!r || r.t === o[0] || !alive(o[0]) || !(U.into || []).includes(r.t)) continue;   // 판 -663 있던 여행의 기록에 넣은 사진은 원래 날로
@@ -21972,7 +21975,7 @@ async function ptMake(items, name, rng, prog = () => {}, fb = null, opt = null) 
   list.sort((a, b) => a.ts - b.ts);
   // 판 -676 (사용자 '이게 왜 묶인가지부터 봐봐 · 카톡으로 받은 우리 아이들 사진이야'): 그날 이야기는 날짜만 보고 모아서, 같은 때 갈 수 없는 먼 곳에서 찍은 사진(받은 원본엔 시각·위치가 그대로 있음)도 한 기록에 들어갔음
   //   → 그런 사진은 이 기록에 안 넣고 같은 날 다른 기록으로 따로
-  let away = []; if (opt && opt.daily && !opt.part) { const X = new Set(mixJump(list.map((x, i) => ({ id: i, ts: x.ts, lat: x.lat == null ? NaN : +x.lat, lng: x.lng == null ? NaN : +x.lng })))); if (X.size >= 3) { away = list.filter((x, i) => X.has(i)); list = list.filter((x, i) => !X.has(i)); out.away = away.length; } }
+  let away = []; if (opt && opt.daily && !opt.part) { const PJ = list.map((x, i) => ({ id: i, k: 0, ts: x.ts, gs: x.lat == null, lat: x.lat == null ? NaN : +x.lat, lng: x.lng == null ? NaN : +x.lng })), X = new Set(mixGs(PJ, mixJump(PJ))); if (X.size >= 3) { away = list.filter((x, i) => X.has(i)); list = list.filter((x, i) => !X.has(i)); out.away = away.length; } }
   const byDay = new Map(); for (const x of list) { const k = ptDay(x.ts, tz); if (!byDay.has(k)) byDay.set(k, []); byDay.get(k).push(x); }
   const keys = [...byDay.keys()]; if (!keys.length) return { ...out, err: 'none' };
   let nm = String(name || '').trim().slice(0, 30);
@@ -22032,7 +22035,9 @@ async function ptMake(items, name, rng, prog = () => {}, fb = null, opt = null) 
     }
   }
   if (!dayIds.length) return { ...out, err: 'none' };
-  if (away.length) { const L = dayLabel(keys[0]); let a = ''; try { a = await areaOf(away.filter(x => x.lat != null).map(x => [x.lat, x.lng, x.ts]), 5); } catch {} try { await ptMake(away, a ? `${L} ${a}` : `${L} 받은 사진`, rng, prog, null, { solo: 1, daily: 1, part: AL + '|far' }); } catch {} }
+  if (away.length) { const L = dayLabel(keys[0]); let a = ''; try { a = await areaOf(away.filter(x => x.lat != null).map(x => [x.lat, x.lng, x.ts]), 5); } catch {} let q = null; try { q = await ptMake(away, a ? `${L} ${a}` : `${L} 받은 사진`, rng, prog, null, { solo: 1, daily: 1, part: AL + '|far' }); } catch {}
+    if (q && q.al) { out.awayTo = q.name; out.awayN = q.ph; const T = [...(ls.get('mixOut', []) || [])]; for (const x of away) if (!T.some(t => t[0] === Math.round(x.ts) && t[2] === q.al)) T.push([Math.round(x.ts), +x.ots || 0, q.al]); ls.set('mixOut', T.slice(-3000)); }   // 저절로 넣기가 이 기록에 다시 넣지 않게
+    else if (!q || q.err !== 'none') out.awayFail = away.length; }   // 'none' = 사람이 지운 기록이라 다시 안 만듦
   if (opt && opt.daily && keys.length === 1) return { ...out, al: dayIds[0], name: nm, tz, n: 1, daily: 1 };   // 판 -655 그날 이야기는 여행 묶음 없음
   const old = albumGet(AL);
   if (opt && opt.al && old) {   // 판 -470: 있던 여행은 이름·출처를 그대로 두고 날만 시각 차례로 더해요
@@ -22276,7 +22281,7 @@ function tripSugMake(s, nm, card, getItems, resume, quiet) {   // 판 -653 quiet
       if (r.err && quiet) { tripSugMake.busy = false; if (r.err === 'noloc' || r.err === 'none') { mark(); return 'skip'; } return null; }   // 판 -653 점검자: 저장 칸 가득 같은 오류는 표시 없이 멈춤(다음에 다시)   // 판 -653: 사진이 없거나 위치가 없으면 다시 안 해요
       if (r.err) { tripSugMake.busy = false; prog(r.err === 'noloc' ? '사진에 위치 정보가 없어서 못 만들었어요.' : '그 기간 사진을 못 찾았어요.'); setTimeout(() => sb.remove(), 2500); return; }
       if (quiet) { mark(); tripSugMake.busy = false; ls.set('tripAutoMade', [...(ls.get('tripAutoMade', []) || []), { al: r.al, nm: r.name, at: Date.now(), a: s.a, b: s.b }].slice(-2000)); return r; }   // 판 -653: 보던 화면은 그대로
-      mark(); toastLater(`'${r.name}' ${r.n}일을 만들었어요 · 사진 ${r.ph - (r.vid || 0)}장${r.vid ? ` · 동영상 ${r.vid}개` : ''}`);
+      mark(); toastLater(`'${r.name}' ${r.n}일을 만들었어요 · 사진 ${r.ph - (r.vid || 0)}장${r.vid ? ` · 동영상 ${r.vid}개` : ''}${r.awayTo ? ` · 같은 때 먼 곳에서 찍은 ${r.awayN}장은 '${r.awayTo}'(으)로 따로 뒀어요` : r.awayFail ? ` · 같은 때 먼 곳에서 찍은 ${r.awayFail}장은 넣지 못했어요` : ''}`);
       try { if (cloudUser) await Promise.race([cloudSync(true), new Promise(z => setTimeout(z, 1500))]); } catch {}
       location.href = location.pathname + '?my=1&t=' + encodeURIComponent(r.al);
     } catch (e) { tripSugMake.busy = false; ls.set('ptJob', null); try { window.mpdErr && window.mpdErr('찾은 여행 만들기 오류: ' + String(e && (e.message || e)).slice(0, 120)); } catch {}
@@ -24347,7 +24352,7 @@ function tsMoveApply(L, mv) {
   const anyLL = () => { for (const d of L) { if (!d) continue; for (const S of d.sp || []) if (Number.isFinite(S.lat)) return S; if (d.tr && d.tr[0]) return { lat: d.tr[0][0], lng: d.tr[0][1] }; for (const p of [...(d.rest || []), ...(d.restB || [])]) if (Number.isFinite(p.lat)) return p; } return null; };   // 다른 날이라도(카드 자리 NaN이면 지도가 안 그려짐)
   const legAt = (d, i) => { if (i < 0 || i >= d.sp.length - 1) return null; if (!d.legs[i]) { const A = d.sp[i], B = d.sp[i + 1], dd = Number.isFinite(A.lat) && Number.isFinite(B.lat) ? dist(A.lat, A.lng, B.lat, B.lng) : 0;
       const ms = Math.max(60000, B.ts - (A.te || A.ts)); d.legs[i] = { k: dd > 2000 && dd / ms * 3600 > 12 ? 'c' : 'w', d: dd, ms, ph: [], fromPh: 1, um: 1 }; } return d.legs[i]; };
-  const ord = keys.map(id => { const w = find(id); return w ? { id, v: String(mv[id]), w, ts: (w.c === 'sp' ? w.d.sp[w.i].ph : w.c === 'leg' ? w.d.legs[w.i].ph : w.d[w.c])[w.k].ts } : null; }).filter(Boolean).sort((a, b) => a.ts - b.ts);
+  const ord = keys.map(id => { const w = find(id); return w ? { id, v: String(mv[id]).replace(/^new:.*/, 'new'), w, ts: (w.c === 'sp' ? w.d.sp[w.i].ph : w.c === 'leg' ? w.d.legs[w.i].ph : w.d[w.c])[w.k].ts } : null; }).filter(Boolean).sort((a, b) => a.ts - b.ts);
   //   ① 여기부터 새 곳: 그 사진과, 같은 곳에서 그 뒤에 찍은 사진(따로 옮긴 사진 빼고)을 새 카드로
   for (const o of ord.filter(o => o.v === 'new').reverse()) { const w = find(o.id); if (!w) continue; const d = w.d;   // 늦은 사진부터(한 곳을 셋으로 나눠도 카드 시간 차례 그대로 — 2차 점검자)
     let at, moved = [];
@@ -24869,10 +24874,15 @@ async function viewTripStory(x) {
     const k0 = at.c === 'restB' ? (d.sp.length ? fi(d.sp[0]) - 0.5 : nxD - 0.5) : at.c === 'rest' ? (d.sp.length ? fi(d.sp[d.sp.length - 1]) + 0.5 : nxD - 0.5) : at.c === 'leg' ? fi(d.sp[at.i]) + 0.5 : fi(cur);
     const prev = flat[Math.ceil(k0) - 1], next = flat[Math.floor(k0) + 1];   // 이동 줄·길에서 찍은 사진이면 앞 곳 = 바로 앞 카드(날을 넘어도)
     const set = (v, msg) => { const m0 = MV(), m = { ...m0 }, many = pick.size > 1;
-      if (v == null) for (const id of pick) delete m[id]; else if (many && v === 'new') {   // 고른 사진끼리 한 곳으로: 남는 사진은 있던 곳에 그대로
+      // 점검자: 고른 사진에 매여 있던(with) 안 고른 사진은 있던 곳에 남게 다른 사진에 다시 매요
+      for (const x of pick) { const F = Object.keys(m0).filter(k => m0[k] === 'with:' + x && !pick.has(k)); if (!F.length) continue;
+        let S = null; for (const dd of D) for (const q of dd.sp) if ((q.ph || []).some(p => p.id === x)) S = q; if (!S) continue;
+        const q = S.ph.find(p => !pick.has(p.id) && !m0[p.id]); if (q) { F.forEach(k => { m[k] = 'with:' + q.id; }); continue; }
+        const f = S.ph.find(p => F.includes(p.id)) || { id: F[0] }; m[f.id] = String(m0[x] || '').startsWith('new') ? 'new' : m0[x] || 'sp:' + Math.round(S.ts); F.forEach(k => { if (k !== f.id) m[k] = 'with:' + f.id; }); }
+      if (v == null) for (const id of pick) { delete m[id]; for (const k of Object.keys(m)) if (m[k] === 'new:' + id) delete m[k]; } else if (many && v === 'new') {   // 고른 사진끼리 한 곳으로: 남는 사진은 있던 곳에 그대로
         const L = dayPh.filter(p => pick.has(p.id)), f = L[0], G = grp.some(p => p.id === f.id) ? grp : (d.sp.find(S => (S.ph || []).some(p => p.id === f.id)) || {}).ph || [f], stay = G.filter(p => !pick.has(p.id));
         L.slice(1).forEach(p => { m[p.id] = 'with:' + f.id; });
-        if (G[0] && G[0].id === f.id && stay.length) { delete m[f.id]; m[stay[0].id] = 'new'; }   // 그 곳 첫 사진부터 골랐으면 남는 쪽을 뗌
+        if (G[0] && G[0].id === f.id && stay.length) { delete m[f.id]; m[stay[0].id] = 'new:' + f.id; }   // 그 곳 첫 사진부터 골랐으면 남는 쪽을 뗌
         else { m[f.id] = 'new'; stay.filter(p => p.ts >= f.ts && !m[p.id]).forEach(p => { const q = stay.find(z => z.id !== p.id); m[p.id] = q ? 'with:' + q.id : 'sp:' + Math.round(cur ? cur.ts : p.ts); }); } }
       else for (const id of pick) m[id] = v;
       if (!ls.set('tsMv:' + aid, m)) return;   // 저장 못 하면 ls.set이 '안 됐어요' 창을 띄워요
@@ -24894,7 +24904,7 @@ async function viewTripStory(x) {
       return el('button', { class: 'n-row', disabled: here || undefined, 'data-near': !here && (c === prev || c === next) ? '1' : undefined, style: `width:100%;border:none;font:inherit;text-align:left;display:flex;align-items:center;gap:12px;cursor:${here ? 'default' : 'pointer'};${here ? 'background:#EEF7FA;' : ''}`, onclick: here ? null : () => set(anchor(c.S), '옮겼어요') },
         thumbs(c.S), el('div', { style: 'flex:1;min-width:0' }, el('div', { text: nm || when }), el('div', { style: 'font-size:12.5px;color:' + (here ? '#1D9EC0' : 'var(--muted,#888)') + ';margin-top:2px', text: here ? '지금 여기에 있어요' : nm ? when : '' }))); };
     const list = el('div', { class: 'stack', style: 'gap:8px' }), head = el('div', { style: 'font-size:15px;font-weight:700' });
-    const paint = () => { const C = cards(), n = pick.size, moved = [...pick].some(id => MV()[id]), allIn = cur && (cur.ph || []).every(p => pick.has(p.id)) && n >= (cur.ph || []).length;
+    const paint = () => { const C = cards(), n = pick.size, moved = (M => [...pick].some(id => M[id] || Object.values(M).includes('new:' + id)))(MV()), allIn = cur && (cur.ph || []).every(p => pick.has(p.id)) && n >= (cur.ph || []).length;
       head.textContent = n > 1 ? `사진 ${n}장을 같이 옮겨요` : '같이 옮길 사진이 있으면 더 눌러 주세요';
       list.replaceChildren(...[mixOf(aid) ? go(one ? '다른 기록으로 옮기기' : '다른 여행으로 옮기기', one ? '따로 빼거나 맞는 기록으로' : '이 여행 사진이 아니면 맞는 여행으로', () => { sb.remove(); mixSheet(aid, { kind: 'pick', ids: [...pick] }); }) : null,   // 판 -663
         ...C.flatMap((c, i) => { const p = C[i - 1], o = [];
@@ -24967,7 +24977,7 @@ async function viewTripStory(x) {
         dayGoneList(t).length ? go('지운 날 되돌리기', () => dayBackOpen(), false, dayGoneList(t).map(o => o.nm).join(', ').slice(0, 60)) : null,   // 판 -620
         !one && !live && (ids.length >= 2 || albumGet(t)) ? go('여행 나누기', () => albumSplitOpen(t), false, ids.length >= 2 ? '두 여행이 하나로 묶였을 때 날짜에서 둘로' : '같은 날 다른 일 사진을 골라 따로 · 곳 카드를 꾹 눌러도 돼요') : null,   // 판 -659 하루뿐인 여행도
         !GV && !live && hasPh && mixOf(t) && (one || ids.length >= 2) ? go('사진 골라 옮기기', () => mixSheet(t, null), false, one ? '다른 일 사진을 새 기록으로 따로 빼거나 다른 기록으로' : '다른 여행이나 새 여행으로') : null,   // 판 -651
-        !GV && (V => V && (V.a.id === t || V.b === t || V.d === t))(U('mixUndo')) ? go('사진 옮기기 되돌리기', async () => { const b = await mixUndoDo(); toastLater('사진을 옮기기 전으로 되돌렸어요'); goT(b); }) : null,
+        !GV && (V => V && (V.a.id === t || V.b === t || V.d === t))(U('mixUndo')) ? go('사진 옮기기 되돌리기', async () => { const b = await mixUndoDo(); if (b === false) return; toastLater('사진을 옮기기 전으로 되돌렸어요'); goT(b); }) : null,
         !live && joinCands(t).length >= 2 ? go('여행으로 합치기', () => albumJoinOpen(t), false, '따로 된 날들을 여행 하나로') : null,
         (V => V && (V.id === t || Object.keys(V.wa || {}).includes(t)))(U('albumJoinUndo')) ? go('합치기 되돌리기', () => { const b = albumJoinUndo(); toastLater('합치기 전으로 되돌렸어요'); goT(b); }) : null,
         (V => V && (V.to === t || V.al === t || V.al === joinOwn(t)))(U('sdUndo')) ? go('같은 날 합치기 되돌리기', async () => { const b = await sdUndo(); toastLater('합치기 전으로 되돌렸어요'); goT(b); }) : null,
@@ -25601,7 +25611,7 @@ async function viewMyOne(t) {
         undoDays.length ? go('길 채우기 되돌리기', () => { undoDays.forEach(gapUndo); toastLater('채우기 전 길로 되돌렸어요'); location.reload(); }) : null,
         x.album && !GV && !live && (dayIds.length >= 2 || albumGet(t)) ? go('여행 나누기', () => albumSplitOpen(t), false, dayIds.length >= 2 ? '두 여행이 하나로 묶였을 때 날짜에서 둘로' : '같은 날 다른 일 사진을 골라 따로') : null,   // 판 -454 · 판 -659 하루뿐인 여행도
         !GV && !live && hasPh && mixOf(t) && (!x.album || dayIds.length >= 2) ? go('사진 골라 옮기기', () => mixSheet(t, null), false, x.album ? '다른 여행이나 새 여행으로' : '다른 일 사진을 새 기록으로 따로 빼거나 다른 기록으로') : null,   // 판 -651
-        !GV && (U => U && (U.a.id === t || U.b === t || U.d === t))(ls.get('mixUndo', null)) ? go('사진 옮기기 되돌리기', async () => { const b = await mixUndoDo(); toastLater('사진을 옮기기 전으로 되돌렸어요'); location.href = './?my=1' + (b ? '&t=' + encodeURIComponent(b) : ''); }) : null,
+        !GV && (U => U && (U.a.id === t || U.b === t || U.d === t))(ls.get('mixUndo', null)) ? go('사진 옮기기 되돌리기', async () => { const b = await mixUndoDo(); if (b === false) return; toastLater('사진을 옮기기 전으로 되돌렸어요'); location.href = './?my=1' + (b ? '&t=' + encodeURIComponent(b) : ''); }) : null,
         !GV && !live && joinCands(t).length >= 2 ? go('여행으로 합치기', () => albumJoinOpen(t), false, '따로 된 날들을 여행 하나로') : null,   // 판 -458
         !GV && (U => U && (U.id === t || Object.keys(U.wa || {}).includes(t)))(ls.get('albumJoinUndo', null)) ? go('합치기 되돌리기', () => { const b = albumJoinUndo(); toastLater('합치기 전으로 되돌렸어요'); location.href = './?my=1' + (b ? '&t=' + encodeURIComponent(b) : ''); }) : null,
         !GV && (U => U && (U.to === t || U.al === t || U.al === joinOwn(t)))(ls.get('sdUndo', null)) ? go('같은 날 합치기 되돌리기', async () => { const b = await sdUndo(); toastLater('합치기 전으로 되돌렸어요'); location.href = './?my=1' + (b ? '&t=' + encodeURIComponent(b) : ''); }) : null,   // 판 -517

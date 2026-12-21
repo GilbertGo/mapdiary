@@ -8306,7 +8306,13 @@ await test('하루 기록 · 같은 때 갈 수 없는 먼 곳 사진은 한 번
   const j = await page.evaluate(() => { const T = 1.79e12, H = 36e5, s = [37.5, 126.9], n = [33.25, 126.43], mk = L => L.map(([p, h], i) => ({ id: i, lat: p[0], lng: p[1], ts: T + h * H })); return {
     fly: __T.mixJump(mk([[s, 0], [s, 1], [n, 4], [n, 5], [n, 6]])).length, back: __T.mixJump(mk([[s, 0], [s, .1], [n, .2], [s, .3], [s, .4]])).length, far: __T.mixJump(mk([[s, 0], [s, .1], [s, .2], [n, .3], [n, .4]])).length, jp: __T.mixJump(mk([[s, 0], [s, .1], [s, .2], [[34.69, 135.5], .3], [[34.69, 135.5], .4]])).length }; });
   ok(j.fly === 0 && j.back === 0 && j.far === 2 && j.jp === 0, '비행기로 갈 수 있는 시간·되돌아온 것·외국(시차 착각)은 안 건드려요: ' + JSON.stringify(j));
+  const w = await page.evaluate(() => { const T = 1.79e12, M = 6e4; return __T.mixJump([[37.55, 126.8, 0], [37.55, 126.8, 9], [37.4, 126.75, 40], [33.7, 126.45, 85], [33.5, 126.5, 100], [33.5, 126.5, 130]].map((p, i) => ({ id: i, lat: p[0], lng: p[1], ts: T + p[2] * M }))).length; });
+  ok(w === 0, '비행기 창밖을 찍은 평범한 제주행은 섞인 사진이 아니에요: ' + w);
   noErr(page, '하루 기록 따로 빼기');
+  // 점검자: 원래 기록을 지운 뒤 되돌리면 사진이 안 보이는 곳으로 가던 것
+  await page.evaluate(() => localStorage.removeItem('jsLineNo')); await page.reload(); await sleep(3000); await page.click('.js-line .a'); await sleep(5000);
+  const g = await page.evaluate(async () => { localStorage.setItem('recGone', JSON.stringify([...JSON.parse(localStorage.getItem('recGone') || '[]'), 'walk_o1'])); const r = await __T.mixUndoDo(); return { r, w: /원래 있던 기록을 지우셔서/.test(document.body.innerText) }; });
+  const h = await look676(page), k = Object.keys(h.o).find(t => t !== 'walk_o1'); ok(g.r === false && g.w && k && h.o[k][0] === 5, '되돌릴 곳이 없으면 아무것도 안 바꿔요: ' + JSON.stringify([g, h.o]));
 });
 await test('사진 여러 장 한꺼번에 옮기기 · 남는 사진은 그대로 · undefined 없음 (판 -676)', async page => {
   await page.goto(BASE + '?my=1'); await sleep(400); await seed676(page); page.errs = [];
@@ -8322,6 +8328,14 @@ await test('사진 여러 장 한꺼번에 옮기기 · 남는 사진은 그대�
   await page.evaluate(() => __tsMove('po_9')); await sleep(500); await page.click('[data-mv="po_10"]'); await pickRow('이 사진들만 따로');
   const c2 = await cards(); ok(c2.split('|').includes('9,10') && c2.split('|').includes('8,11,12'), '고른 둘만 따로, 남는 셋은 있던 곳에: ' + c2);
   await page.click('.mv-undo button'); await sleep(1200);
+  // 점검자: 곳의 앞 사진들을 따로 뒀다가 '처음대로' · 묶음 첫 사진만 다시 옮겨도 나머지는 그 자리
+  await page.evaluate(() => __tsMove('po_8')); await sleep(500); await page.click('[data-mv="po_9"]'); await pickRow('이 사진들만 따로');
+  await page.evaluate(() => __tsMove('po_8')); await sleep(500); await page.click('[data-mv="po_9"]'); await pickRow('^처음대로');
+  ok((await cards()) === c0, '처음대로 누르면 처음 자리: ' + await cards());
+  await page.evaluate(() => __tsMove('po_9')); await sleep(500); for (const k of [10, 11]) await page.click(`[data-mv="po_${k}"]`); await pickRow('이 사진들만 따로');
+  await page.evaluate(() => __tsMove('po_9')); await sleep(500); await pickRow('^오후 1:29');
+  const c4 = (await cards()).split('|'); ok(c4.includes('0,1,2,9') && c4.includes('10,11'), '하나만 옮기면 나머지는 안 따라가요: ' + c4.join('|'));
+  await page.evaluate(() => { localStorage.removeItem('tsMv:walk_o1'); dispatchEvent(new Event('photo-changed')); }); await sleep(1200); await page.evaluate(() => document.querySelectorAll('.mv-undo').forEach(e => e.remove()));
   await page.evaluate(() => __tsMove('po_6')); await sleep(500); await page.click('[data-mv="po_7"]'); await pickRow('^오후 5:31');
   ok(!(await page.evaluate(() => /undefined/.test(document.body.innerText))), '사진이 다 빠진 곳에 undefined가 안 나와요'); ok((await cards()) === '0,1,2|3|4,5,6,7|8,9,10,11,12', '빈 곳은 없어져요: ' + await cards());
   noErr(page, '여러 장 옮기기');
