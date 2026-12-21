@@ -3273,8 +3273,8 @@ const CV_K = 'coverAuto:';
 //   지금 대표가 이렇게 걸릴 때만 바꾸고 아니면 그대로(보여 주던 사진을 자꾸 안 바꿈). 못 받으면(인터넷·예전 브라우저) 예전 셈 그대로. 하루 일상·데이트·걷기는 강아지가 주인공일 수 있어 안 봄. 사람이 고른 대표는 안 바꿈
 const SUBJ = new Map(), SUBJ_P = new Map(); let SUBJ_LD = null, SUBJ_T = 0, SUBJ_OFF = false;
 const SUBJ_PET = /^(cat|dog)$/, SUBJ_FARM = /^(horse|sheep|cow)$/, SUBJ_OBJ = /^(book|laptop|cell phone|keyboard|mouse|remote|tv|cup|bottle|wine glass|bowl|fork|knife|spoon|banana|apple|orange|sandwich|broccoli|carrot|hot dog|pizza|donut|cake|dining table|bed|toilet|sink|refrigerator|microwave|oven|toaster|clock|vase|scissors|teddy bear|hair drier|toothbrush)$/;
-function subjTrip(t) { t = String(t || ''); return t.startsWith('album_') || ['travel', 'camp', 'backpack', 'hike'].includes(ls.get('walkMode:' + t, 'hike')); }
-function subjOn(t) { return !SUBJ_OFF && !(typeof GV !== 'undefined' && GV) && subjTrip(t) && (!!ls.get('subjGot', 0) || (navigator.onLine !== false && gvVidNet())); }   // 처음 한 번 받는 14MB는 와이파이에서만
+function subjTrip(t) { t = String(t || ''); if (t.startsWith('album_')) { const m = (albumGet(t) || {}).mode; return !m || ['travel', 'camp', 'backpack', 'hike'].includes(m); } return ['travel', 'camp', 'backpack', 'hike'].includes(ls.get('walkMode:' + t, 'hike')); }
+function subjOn(t) { const c = navigator.connection; return !SUBJ_OFF && !(typeof GV !== 'undefined' && GV) && (!!ls.get('subjGot', 0) || (navigator.onLine !== false && !(c && (c.type === 'cellular' || c.saveData)))) && subjTrip(t); }   // 처음 한 번 받는 14MB는 와이파이에서만
 function subjLoad() { return SUBJ_LD || (SUBJ_LD = trGet('subj').then(o => { if (o && typeof o === 'object') for (const k in o) if (!SUBJ.has(k)) SUBJ.set(k, o[k]); }).catch(() => {})); }
 function subjDet() { if (subjDet.p) return subjDet.p; const B = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MP_VER}`;
   return subjDet.p = (async () => { const V = await import(`${B}/vision_bundle.mjs`), fs = await V.FilesetResolver.forVisionTasks(`${B}/wasm`);
@@ -3290,8 +3290,9 @@ async function subjOf(p) { await subjLoad(); if (SUBJ.has(p.id)) return SUBJ.get
     try { const im = new Image(); im.src = 'data:image/jpeg;base64,' + b; await im.decode(); const S = subjSum(det.detect(im).detections, im.naturalWidth * im.naturalHeight); SUBJ.set(p.id, S); clearTimeout(SUBJ_T); SUBJ_T = setTimeout(() => trSet('subj', Object.fromEntries(SUBJ)), 2500); return S; } catch { return null; } })().finally(() => SUBJ_P.delete(p.id));
   SUBJ_P.set(p.id, pr); return pr; }
 // 지금 대표가 괜찮으면(hold) 거기서 끝, 아니면 1등 후보부터 하나씩 보고 괜찮은 1등이 나오면 그만(많아도 14장)
-async function subjCheck(C, cur, t, hold) { if (!subjOn(t)) return; const seen = new Set(), look = async p => { seen.add(p.id); const S = await subjOf(p), f = PHR.get(p.id); if (f && S) f.sub = subjBad(f, S) ? 1 : 0; return !!(f && f.sub); };
-  if (cur && PHR.get(cur.id) && !(await look(cur)) && hold) return; for (let i = 0; i < 14 && subjOn(t); i++) { const V = coverVals(C, t); let b = -1; V.forEach((v, j) => { if (PHR.get(C[j].id) && (b < 0 || v > V[b])) b = j; }); if (b < 0 || seen.has(C[b].id)) return; if (!(await look(C[b]))) return; } }
+async function subjCheck(C, cur, t, hold) { if (!subjOn(t)) return; const seen = new Set(), look = async p => { seen.add(p.id); const S = await subjOf(p), f = PHR.get(p.id); if (f && (S || !SUBJ_OFF)) f.sub = S && subjBad(f, S) ? 1 : 0; return !!(f && f.sub); };   // 못 읽는 사진은 괜찮은 것으로(열 때마다 다시 보지 않게)
+  if (cur && PHR.get(cur.id) && !(await look(cur)) && hold) return; for (let i = 0; i < 14 && subjOn(t); i++) { const V = coverVals(C, t); let b = -1; V.forEach((v, j) => { if (PHR.get(C[j].id) && (b < 0 || v > V[b])) b = j; }); if (b < 0 || seen.has(C[b].id)) return; if (!(await look(C[b]))) return; }
+  if (subjOn(t)) C.forEach(p => { const f = PHR.get(p.id); if (f && f.sub == null) f.sub = 0; }); }   // 열네 장이 다 걸리면 거기까지
 const subjSeen = p => { const f = p && PHR.get(p.id); return !!f && f.sub != null; };
 function coverScore(f) { if (!f) return -1; const sky = Math.min((f.sky || 0) / 0.35, 1), sk = Math.min((f.sk || 0) / 0.12, 1); return 0.38 * sky + 0.3 * sk * ((f.sky || 0) > 0.05 ? 1 : 0.45) + 0.22 * (f.q || 0) + 0.1 * (f.cf || 0); }
 // 판 -619 (사용자 장가계 요약 캡처: 대표 사진이 호텔 전열기) 까닭: 나무·조명 빛이 살빛 셈에 걸려 '사람 사진'으로 보였음 → 살빛이 화면을 덮으면(0.28 넘음) 사람으로 안 보고, 온통 누런 사진은 내리고,
@@ -3309,14 +3310,15 @@ function coverAutoPick(im, cur, t, deep) { const C = coverCand(im, deep ? CV_DEE
 // 판 -622 (사용자 첫 화면 캡처: 하루 여행 카드가 물건 사진) 까닭: 예전 셈이 골라 둔 기억(v 없음)을 여행 묶음을 열 때만 다시 봐서, 하루 기록과 첫 화면 카드는 예전 사진 그대로였음(그 사진은 지금 셈으로 10장 중 7등).
 //   → 사진 48장까지는 어느 화면이든 다 보고 고른 것과 같으니 예전 기억을 거기서 한 번 다시 봄. 더 큰 여행은 첫 화면을 다 그린 뒤 뒤에서(cvIdle)
 const cvFull = (im, deep) => !!deep || im.length <= 48, cvPpl = p => { const f = PHR.get(p.id); return !!f && f.sk > 0.04 && f.sk < 0.34; };
-const cvOk = (a, cur, im, deep, t) => !!cur && (!deep || a.v === 2) && im.length < 2 * (a.n || 1) && (cur.fav || !im.some(r => r.fav)) && (!faceOn() || !!a.fc) && (!t || !subjOn(t) || !!a.ob);   // 판 -665 얼굴을 볼 수 있는 앱이면 살빛으로만 고른 것(fc 없음)은 한 번 다시 봄
+const cvOk = (a, cur, im, deep, t) => !!cur && (!deep || a.v === 2) && im.length < 2 * (a.n || 1) && (cur.fav || !im.some(r => r.fav) || (a.fv > 0 && a.fv === im.filter(r => r.fav).length)) && (!faceOn() || !!a.fc) && (!t || !subjOn(t) || !!a.ob);   // 판 -665 얼굴을 볼 수 있는 앱이면 살빛으로만 고른 것(fc 없음)은 한 번 다시 봄
 function coverAutoGet(t, im, deep) { deep = cvFull(im, deep); const a = ls.get(CV_K + t, null), cur = a && im.find(r => r.id === a.id);
   if (cvOk(a, cur, im, deep, t)) return cur; if (cur && subjOn(t) && !subjSeen(cur) && cvOk(a, cur, im, deep)) return cur;   // 판 -680 물체만 아직 안 봤으면 볼 때까지 그대로
     // 판 -573 즐겨찾기가 새로 생기면 다시 봄
-  const pk = coverAutoPick(im, cur, t, deep); if (!pk) return cur || null; if (!pk.sure) return cur || pk.p;   // 못 읽은 사진이 많으면(늦은 휴대폰) 바꾸지도 기억하지도 않음
+  const pk = coverAutoPick(im, cur, t, deep); if (!pk) return cur || null; if (!pk.sure) return cur || pk.p; if (subjOn(t) && !subjSeen(pk.p) && !(subjSeen(cur) && cvOk(a, cur, im, deep))) return cur || pk.p;   // 판 -680 물체를 아직 안 본 1등은 보여만 주고 기억하지 않음
+    // 못 읽은 사진이 많으면(늦은 휴대폰) 바꾸지도 기억하지도 않음
   // 보여 주던 사진은 되도록 그대로: 새 1등이 많이 나을 때만 바꿈(예전 방법으로 고른 것(v 없음)은 한 번만 다시 보고, 새 1등의 70%는 되면 그대로)
   const bad = !!cur && !!(PHR.get(cur.id) || {}).sub && subjTrip(t), only = !bad && subjSeen(cur) && cvOk(a, cur, im, deep);   // 판 -680 동물·물건 대표는 바꾸고, 물체를 보려고만 다시 온 것이면 괜찮은 대표는 그대로
-  const keep = only || cur && cur !== pk.p && pk.cur > 0 && !(bad && !(PHR.get(pk.p.id) || {}).sub) && (a.v === 2 || (pk.fc && !a.fc) ? pk.s <= pk.cur * 1.15 : pk.cur >= pk.s * (cvPpl(cur) && !cvPpl(pk.p) ? 0.6 : 0.75)), p = keep ? cur : pk.p; ls.set(CV_K + t, Object.assign({ id: p.id, n: im.length }, deep || (a && a.v === 2) ? { v: 2 } : {}, pk.fc ? { fc: 1 } : {}, subjSeen(p) ? { ob: 1 } : {})); return p; }
+  const keep = only || (bad && !!(PHR.get(pk.p.id) || {}).sub) || cur && cur !== pk.p && pk.cur > 0 && !(bad && !(PHR.get(pk.p.id) || {}).sub) && (a.v === 2 || (pk.fc && !a.fc) ? pk.s <= pk.cur * 1.15 : pk.cur >= pk.s * (cvPpl(cur) && !cvPpl(pk.p) ? 0.6 : 0.75)), p = keep ? cur : pk.p; ls.set(CV_K + t, Object.assign({ id: p.id, n: only ? a.n : im.length }, deep || (a && a.v === 2) ? { v: 2 } : {}, pk.fc ? { fc: 1 } : {}, subjSeen(p) ? { ob: 1, fv: im.filter(r => r.fav).length } : {})); return p; }
 // 판 -621 (사용자 장가계 캡처: 판 -619 뒤에도 전열기 그대로): 사람이 고른 대표(walkCover:)는 앱이 안 바꾸지만, 방 안 물건·종이처럼 아주 안 어울리면 표지 위에 '대표 사진 바꾸기'를 띄워 한 번에 바꾸게
 async function coverDoubt(t, im) { const id = ls.get('walkCover:' + t, null), u = id && im.find(r => r.id === id); if (!u || ls.get('cvKeep:' + t, null) === id) return null; const C = coverCand(im, CV_DEEP); if (!C.includes(u)) C.push(u); await Promise.all(C.map(p => phFeat(p).catch(() => null))); if (!PHR.get(u.id) || C.filter(p => !PHR.get(p.id)).length > C.length * 0.2) return null;
   const V = coverVals(C, t); let b = 0; V.forEach((v, i) => { if (v > V[b]) b = i; }); const ai = ((ls.get('aiPk:' + t, null) || {})[u.id] || [])[4];   // 빛깔만으로는 노을·등불·음식과 못 가려서(점검자) 호텔·공항에서 찍었거나 AI가 '기록용'으로 본 사진만
@@ -3324,7 +3326,9 @@ async function coverDoubt(t, im) { const id = ls.get('walkCover:' + t, null), u 
 const CV_RUN = new Map();
 function coverPrep(t, ps, ms = 1500, deep = false) { const im = (ps || []).filter(r => !isVid(r)); if (!im.length || coverHand(t, im)) return Promise.resolve(); deep = cvFull(im, deep);
   const a = ls.get(CV_K + t, null), cur = a && im.find(r => r.id === a.id); if (a && cvOk(a, cur, im, deep, t)) return Promise.resolve();
-  const rk = t + (deep ? '|d' : ''); if (!CV_RUN.has(rk)) { const pr = Promise.all(coverCand(im, deep ? CV_DEEP : 48).concat(cur || []).map(p => phFeat(p).catch(() => null))).then(() => subjCheck(coverCand(im, deep ? CV_DEEP : 48).concat(cur || []).filter((p, i, L) => L.indexOf(p) === i), cur, t, !!cur && cvOk(a, cur, im, deep)).catch(() => {})).finally(() => CV_RUN.delete(rk)).then(() => { coverAutoGet(t, im, deep); }); CV_RUN.set(rk, pr); }   // 판 -622 다 보면 바로 기억(화면이 먼저 떠나도 다음엔 새 사진)
+  const rk = t + (deep ? '|d' : ''); if (!CV_RUN.has(rk)) { const pr = Promise.all(coverCand(im, deep ? CV_DEEP : 48).concat(cur || []).map(p => phFeat(p).catch(() => null))).then(() => subjCheck(coverCand(im, deep ? CV_DEEP : 48).concat(cur || []).filter((p, i, L) => L.indexOf(p) === i), cur, t, !!cur && cvOk(a, cur, im, deep)).catch(() => {})).finally(() => CV_RUN.delete(rk)).then(() => { coverAutoGet(t, im, deep); }); CV_RUN.set(rk, pr); }
+  if (cur && a && cvOk(a, cur, im, deep)) return Promise.resolve();   // 판 -680 물체만 아직 안 본 것이면 화면은 바로 띄우고 뒤에서 봄(바뀌면 여행 화면이 다시 그림)
+  // 판 -622 다 보면 바로 기억(화면이 먼저 떠나도 다음엔 새 사진)
   return Promise.race([CV_RUN.get(rk), new Promise(z => setTimeout(z, ms))]); }
 // 판 -622 목록 카드(내 MPD·발견)의 사진: 고른 것 → 골라 둔 것 → 이번만 가운데. 안 본 기록은 뒤에서 하나씩 봐 두고(한 화면에 열둘까지) 다음에 열 때부터 보임
 const CV_Q = [], CV_SEEN = new Map(); let CV_QN = 0;   // CV_SEEN: 이 화면에서 한 번 보여 준 사진은 다시 그려도 그대로(점검자)

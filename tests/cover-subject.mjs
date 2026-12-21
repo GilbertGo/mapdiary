@@ -9,7 +9,7 @@ fs.mkdirSync(path.join(HERE, 'shots'), { recursive: true });
 let bad = 0; const ok = (n, v, x) => { console.log((v ? '✅ ' : '❌ ') + n + (v || x === undefined ? '' : ' · ' + JSON.stringify(x))); if (!v) bad++; };
 const b = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {}), CORS = { 'access-control-allow-origin': '*' };
 const FAKE = `export const FilesetResolver = { forVisionTasks: async () => ({}) };
-export const ObjectDetector = { createFromOptions: async () => ({ detect(im) { window.__det = (window.__det || 0) + 1; const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight; const x = c.getContext('2d'); x.drawImage(im, 0, 0);
+export const ObjectDetector = { createFromOptions: async () => (await new Promise(z => setTimeout(z, 1200)), { detect(im) { window.__det = (window.__det || 0) + 1; const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight; const x = c.getContext('2d'); x.drawImage(im, 0, 0);
   const [r, g, b] = x.getImageData(4, c.height - 5, 1, 1).data, A = (n, k) => ({ detections: [{ categories: [{ categoryName: n, score: .54 }], boundingBox: { originX: 0, originY: 0, width: c.width * k, height: c.height } }] });
   return r > 200 && b > 200 && g < 90 ? A('horse', .92) : r < 90 && g > 200 && b > 200 ? A('book', .99) : { detections: [] }; } }) };`;
 async function open(o) {
@@ -31,13 +31,14 @@ async function open(o) {
       if (k === 'field') { n(150, 160, 175, 0, 150, 30); n(70, 100, 50, 150, 400, 60); }
       return new Promise(z => c.toBlob(z, 'image/jpeg', .9)); };
     const db = await new Promise(z => { const r = indexedDB.open('baldojang', 1); r.onupgradeneeded = () => r.result.createObjectStore('photos', { keyPath: 'id' }).createIndex('t', 't'); r.onsuccess = () => z(r.result); });
-    let i = 0; for (const [id, k] of o.ph) { const bl = await draw(k), th = await new Promise(z => { const f = new FileReader(); f.onload = () => z(f.result); f.readAsDataURL(bl); }); i++;
-      await new Promise(z => { const t = db.transaction('photos', 'readwrite'); t.objectStore('photos').put({ id, t: R, ts: T0 + i * 9e5, lat: 37 + i * 1e-3, lng: 128 + i * 1e-3, blob: bl, thumb: th }); t.oncomplete = z; }); }
+    let i = 0; for (const [id, k, fav] of o.ph) { const bl = await draw(k), th = await new Promise(z => { const f = new FileReader(); f.onload = () => z(f.result); f.readAsDataURL(bl); }); i++;
+      await new Promise(z => { const t = db.transaction('photos', 'readwrite'); t.objectStore('photos').put({ id, t: R, ts: T0 + i * 9e5, lat: 37 + i * 1e-3, lng: 128 + i * 1e-3, blob: bl, thumb: th, ...(fav ? { fav: 1 } : {}) }); t.oncomplete = z; }); }
     db.close(); if (o.auto) s('coverAuto:' + key, { id: o.auto, n: o.ph.length, v: 2 }); if (o.hand) s('walkCover:' + key, o.hand);
   }, o);
   const key = o.solo ? 'cvday1' : 'album_cvtest'; await p.goto(BASE + '?my=1&t=' + key, { waitUntil: 'domcontentloaded' });
   await p.waitForSelector('.sy-up img, .ts-sy img, img[data-pid]', { timeout: 40000 }).catch(() => {}); await p.waitForTimeout(o.wait || 7000); await p.screenshot({ path: path.join(HERE, `shots/cv-${o.name}.png`) });
-  const r = await p.evaluate(key => ({ a: JSON.parse(localStorage.getItem('coverAuto:' + key) || 'null'), hand: JSON.parse(localStorage.getItem('walkCover:' + key) || 'null'), det: window.__det || 0, top: (document.querySelector('.ts-sy img') || document.querySelector('img[data-pid]') || { dataset: {} }).dataset.pid || null }), key);
+  if (o.again) { await p.addInitScript(() => { const S = Storage.prototype.setItem; window.__sets = 0; Storage.prototype.setItem = function (k, v) { if (String(k).startsWith('coverAuto:')) window.__sets++; return S.call(this, k, v); }; }); await p.waitForTimeout(3000); await p.reload({ waitUntil: 'domcontentloaded' }); await p.waitForTimeout(o.wait || 7000); }
+  const r = await p.evaluate(key => ({ sets: window.__sets || 0, a: JSON.parse(localStorage.getItem('coverAuto:' + key) || 'null'), hand: JSON.parse(localStorage.getItem('walkCover:' + key) || 'null'), det: window.__det || 0, top: (document.querySelector('.ts-sy img') || document.querySelector('img[data-pid]') || { dataset: {} }).dataset.pid || null }), key);
   r.errs = errs; await c.close(); return r;
 }
 const PH = [['pet1', 'pet'], ['pet2', 'pet'], ['book1', 'book'], ['field1', 'field']];
@@ -48,4 +49,6 @@ const PH = [['pet1', 'pet'], ['pet2', 'pet'], ['book1', 'book'], ['field1', 'fie
 { const r = await open({ name: 'hand', ph: PH, hand: 'pet1' }); ok('사람이 고른 대표는 강아지여도 안 바꿈', r.hand === 'pet1' && r.top === 'pet1' && !r.errs.length, r); }
 { const r = await open({ name: 'off', ph: PH, auto: 'pet1', noDet: true }); ok('물체 찾기를 못 받으면 예전 대표 그대로, 오류 없음', r.a && r.a.id === 'pet1' && !r.errs.length, r); }
 { const r = await open({ name: 'daily', ph: PH, auto: 'pet1', solo: true, mode: 'daily' }); ok('일상 기록의 강아지 대표는 그대로(물체 찾기 안 함)', r.a && r.a.id === 'pet1' && r.det === 0 && !r.errs.length, r); }
+{ const r = await open({ name: 'fav', ph: [['pet1', 'pet', 1], ['f1', 'field'], ['f2', 'field']], again: true }); ok('하트 누른 강아지도 여행 대표는 아님, 다시 열어도 새로 안 고름', r.a && r.a.id !== 'pet1' && r.a.ob === 1 && r.sets === 0 && r.det === 0 && !r.errs.length, r); }
+{ const r = await open({ name: 'allpet2', ph: [['pet1', 'pet'], ['pet2', 'pet']], auto: 'pet2' }); ok('강아지뿐이면 다른 강아지로도 안 바꿈', r.a && r.a.id === 'pet2' && !r.errs.length, r); }
 await b.close(); srv.close(); console.log(bad ? `❌ ${bad}개 실패` : '✅ 대표 사진 물체 시험 모두 됨'); process.exit(bad ? 1 : 0);
