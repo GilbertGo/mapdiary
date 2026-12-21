@@ -8311,7 +8311,7 @@ await test('하루 기록 · 같은 때 갈 수 없는 먼 곳 사진은 한 번
   noErr(page, '하루 기록 따로 빼기');
   // 점검자: 원래 기록을 지운 뒤 되돌리면 사진이 안 보이는 곳으로 가던 것
   await page.evaluate(() => localStorage.removeItem('jsLineNo')); await page.reload(); await sleep(3000); await page.click('.js-line .a'); await sleep(5000);
-  const g = await page.evaluate(async () => { localStorage.setItem('recGone', JSON.stringify([...JSON.parse(localStorage.getItem('recGone') || '[]'), 'walk_o1'])); const r = await __T.mixUndoDo(); return { r, w: /원래 있던 기록을 지우셔서/.test(document.body.innerText) }; });
+  const g = await page.evaluate(async () => { localStorage.setItem('recGone', JSON.stringify({ ...JSON.parse(localStorage.getItem('recGone') || '{}'), walk_o1: 20700 })); const r = await __T.mixUndoDo(); return { r, w: /원래 있던 기록을 지우셔서/.test(document.body.innerText) }; });
   const h = await look676(page), k = Object.keys(h.o).find(t => t !== 'walk_o1'); ok(g.r === false && g.w && k && h.o[k][0] === 5, '되돌릴 곳이 없으면 아무것도 안 바꿔요: ' + JSON.stringify([g, h.o]));
 });
 await test('사진 여러 장 한꺼번에 옮기기 · 남는 사진은 그대로 · undefined 없음 (판 -676)', async page => {
@@ -8354,14 +8354,14 @@ await test('사진만 남은 여행 날 되살리기 · 지운 날과 다시 만
   await page.goto(BASE + '?my=1'); await sleep(400);
   const r = await page.evaluate(async () => { const S = (k, v) => localStorage.setItem(k, JSON.stringify(v)), T = k => Date.parse(k + 'T10:00:00+09:00'), D = ['2026-08-02', '2026-08-03', '2026-08-04', '2026-08-05', '2026-08-06'];
     const cv = document.createElement('canvas'); cv.width = 32; cv.height = 24; const b = await new Promise(z => cv.toBlob(z, 'image/jpeg')), put = (id, t, ts, lat, lng) => __T.photoPut({ id, t, ts, lat, lng, blob: b, thumb: cv.toDataURL('image/jpeg') });
-    for (const [i, k] of D.entries()) for (let j = 0; j < 4; j++) await put(`h${i}_${j}`, 'walk_h' + i, T(k) + j * 24e5, 33.25 + j * 0.01, 126.43); for (let j = 0; j < 4; j++) { await put('hk' + j, 'walk_hk', T('2025-05-01') + j * 6e5, 33.3, 126.5); await put('hz' + j, 'walk_hz', T('2025-05-01') + j * 6e5, 33.3, 126.5); }
+    for (const [i, k] of D.entries()) for (let j = 0; j < 4; j++) await put(`h${i}_${j}`, 'walk_h' + i, T(k) + j * 24e5, 33.25 + j * 0.0002, 126.43); for (let j = 0; j < 4; j++) { await put('hk' + j, 'walk_hk', T('2025-05-01') + j * 6e5, 33.3, 126.5); await put('hz' + j, 'walk_hz', T('2025-05-01') + j * 6e5, 33.3, 126.5); }
     S('albums', [{ id: 'album_h', name: '제주 여행', mode: 'travel', days: D.map((k, i) => 'walk_h' + i), src: 'photos', ptv: 2, at: 1 }, { id: 'album_hk', name: '예전 여행', mode: 'travel', days: ['walk_hk'], src: 'photos', ptv: 2, at: 1 }]); S('recGone', { walk_h4: 20700 });
-    S('track:walk_h0', [[33.25, 126.43, T(D[0])], [33.26, 126.43, T(D[0]) + 36e5]]); S('walkMode:walk_h0', 'travel'); S('walkAlbum:walk_h0', 'album_h'); S('trackName:walk_h0', '제주 여행 4일차'); S('walkTz:walk_h0', 'Asia/Seoul');
+    S('track:walk_h0', [[33.25, 126.43, T(D[0])], [33.26, 126.43, T(D[0]) + 36e5]]); S('walkMode:walk_h0', 'travel'); S('walkAlbum:walk_h0', 'album_h'); S('trackName:walk_h0', '서귀포 여행 4일차'); S('trackName:walk_h2', '우도 가족사진'); S('walkTz:walk_h0', 'Asia/Seoul');
     S('track:walk_hz', [[33.3, 126.5, T('2025-05-01')], [33.3, 126.5, T('2025-05-01') + 36e5]]); S('walkMode:walk_hz', 'daily'); S('trackName:walk_hz', '다시 만든 것');
     const b0 = __T.albumInfo('album_h').durText, n = await __T.dayHeal(), n2 = await __T.dayHeal();
     return { b0, n, n2, dur: __T.albumInfo('album_h').durText, nm: ['h0', 'h1', 'h2', 'h3', 'h4', 'hk'].map(d => localStorage.getItem('trackName:walk_' + d)), ph: (await __T.photoList('walk_h2')).length }; });
   ok(!r.b0 && r.n === 3 && r.n2 === 0 && r.dur === '3박 4일' && r.ph === 4, '하루로 보이던 여행이 3박 4일로, 두 번 하지 않음: ' + JSON.stringify(r));
-  ok(/1일차/.test(r.nm[0]) && /4일차/.test(r.nm[3]) && r.nm[4] === null && r.nm[5] === null, '날 이름은 날짜대로, 지운 날과 다른 기록으로 다시 만든 날은 안 살아나요: ' + JSON.stringify(r.nm));
+  ok(/서귀포 여행 4일차/.test(r.nm[0]) && /제주 여행 2일차/.test(r.nm[1]) && /우도 가족사진/.test(r.nm[2]) && /제주 여행 4일차/.test(r.nm[3]) && r.nm[4] === null && r.nm[5] === null, '날 이름은 날짜대로, 지운 날과 다른 기록으로 다시 만든 날은 안 살아나요: ' + JSON.stringify(r.nm));
   noErr(page, '빠진 날 되살리기');
 });
 

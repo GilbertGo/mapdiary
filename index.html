@@ -22211,31 +22211,45 @@ function tripFar(S) {   // 날마다 집에서 가장 먼 위치(tripFind와 같
 // 판 -677 (사용자 전체 탭 캡처 '제주여행도 당일이 아닌데'): 2026-11-30~12-03에 휴대폰 작은 저장 칸이 가득 차, 사진으로 만든 여행의 어떤 날은 사진만 남고 길·이름이 저장되지 않았음
 //   (3박 4일이 하루로 보이고 다른 기기엔 그 날이 아예 안 감) → 여행 묶음엔 있는데 길이 없는 날(지운 날 아님)을 이 휴대폰에 남은 그날 사진으로 다시 만들어요. 사진·있던 날은 안 건드림
 async function dayHeal() {
-  if (GV || dayHeal.on || tripSugMake.busy || ptOpen.busy || ls.get('walkNow', null) || navigator.onLine === false) return 0; dayHeal.on = 1; let sum = 0;
-  try { for (const a0 of albumsLoad().filter(a => a.src === 'photos')) { const miss = (a0.days || []).filter(d => !isGone(d) && !trackLoad(d).length); if (!miss.length) continue;
-      let made = 0;
-      for (const d of miss) { const P = (await photoList(d).catch(() => [])).filter(p => +p.ts > 0).sort((x, y) => x.ts - y.ts); if (!P.length) continue;
+  const busy = () => !!(tripSugMake.busy || ptOpen.busy || ls.get('walkNow', null) || ls.get('ptJob', null));
+  if (GV || !LS_O || dayHeal.on || busy() || navigator.onLine === false) return 0; dayHeal.on = 1; let sum = 0, off = false; const said = [];   // 큰 저장소를 못 연 때(!LS_O)는 멀쩡한 길도 없어 보이니 손대지 않아요
+  try { for (const a0 of albumsLoad().filter(a => a.src === 'photos')) { if (off || busy()) break; const miss = (a0.days || []).filter(d => !isGone(d) && !trackLoad(d).length); if (!miss.length) continue;
+      let made = 0; const first = new Map(); for (const d of miss) { const t = Math.min(...(await photoList(d).catch(() => [])).map(p => +p.ts || Infinity)); if (Number.isFinite(t)) first.set(d, tsDayN(tsDay(t))); }   // 아직 안 만든 날까지 보고 'n일차'를 세요
+      for (const d of miss) { if (off || busy()) break; const other = ls.get('walkAlbum:' + d, null); if (other && other !== a0.id && albumGet(other)) continue;   // 다른 여행으로 간 날은 그쪽 것
+        const read = async () => (await photoList(d).catch(() => [])).filter(p => +p.ts > 0).sort((x, y) => x.ts - y.ts), P = await read(); if (!P.length) continue;
+        const still = () => { const A = albumGet(a0.id); return A && (A.days || []).includes(d) && !isGone(d) && !trackLoad(d).length && !busy() ? A : null; };
+        const sg = ls.get('cloudSig', null); if (sg) { let c = null; try { c = JSON.parse(await cGet(`recs/${d}`)); } catch { if (sg[d]) continue; }   // 클라우드에 진짜 길이 있으면 짐작 대신 그것
+          let t0 = null; try { t0 = JSON.parse(c.ls['track:']); } catch {}
+          if (Array.isArray(t0) && t0.length > 1) { if (still()) { recApply(d, c); if (trackLoad(d).length) made++; } continue; } }
         let L = P.filter(p => mixLL(p) && !p.gs); if (!L.length) L = P.filter(mixLL); if (!L.length) continue;
-        const k = tsDay(P[0].ts); let dup = false;   // 그 뒤 같은 사진으로 다시 만든 기록이 있으면 두 번 만들지 않아요
-        for (let i = 0; i < localStorage.length && !dup; i++) { const q = localStorage.key(i); if (!q || !q.startsWith('track:')) continue; const o = q.slice(6), tr = trackLoad(o); if (o === d || !tr.length || tsDay(tr[0][2]) > k || tsDay(tr[tr.length - 1][2]) < k) continue;
+        const k = tsDay(P[0].ts), recs = []; for (let i = 0; i < localStorage.length; i++) { const q = localStorage.key(i); if (q && q.startsWith('track:')) recs.push(q.slice(6)); }
+        let dup = false;   // 그 뒤 같은 사진으로 다시 만든 기록이 있으면 두 번 만들지 않아요
+        for (const o of recs) { if (dup) break; const tr = trackLoad(o); if (o === d || !tr.length || tsDay(tr[0][2]) > k || tsDay(tr[tr.length - 1][2]) < k) continue;
           const T = new Set((await photoList(o).catch(() => [])).map(p => Math.round((+p.ots || +p.ts) / 1000))); dup = P.filter(p => T.has(Math.round((+p.ots || +p.ts) / 1000))).length * 2 > P.length; }
         if (dup) continue;
-        const st = {}, tr = await ptTrack(L.map(p => ({ ts: +p.ts, lat: +p.lat, lng: +p.lng })), st, () => {}).catch(() => []), t1 = Math.max(+P[P.length - 1].ts, +P[0].ts + 60000);
-        const T = tr.length > 1 ? tr : [[+L[0].lat, +L[0].lng, Math.round(+P[0].ts)], [+L[0].lat, +L[0].lng, Math.round(t1)]];
-        const A = albumGet(a0.id); if (!A || !(A.days || []).includes(d) || isGone(d) || trackLoad(d).length) continue;   // 그새 지웠거나 맞추기로 왔으면 그대로
-        const tz = await ptTz(+L[0].lat, +L[0].lng).catch(() => null);
-        ls.set('walkMode:' + d, A.mode || 'travel'); ls.set('walkAlbum:' + d, A.id); if (tz) ls.set('walkTz:' + d, tz); ls.set('trackName:' + d, `${A.name} 1일차`);
-        ls.set('walkNote:' + d, `📷 사진 ${P.length}장으로 거꾸로 만든 기록이에요(위치 있는 사진 ${P.filter(p => mixLL(p) && !p.gs).length}장). ${st.road ? PT_NOTE2 : PT_NOTE}`);
-        if (!ls.set('track:' + d, T)) { MD_KEYS.forEach(q => localStorage.removeItem(q + d)); continue; }
+        const la = +L[0].lat, ln = +L[0].lng, st = {}, tr = await ptTrack(L.map(p => ({ ts: +p.ts, lat: +p.lat, lng: +p.lng })), st, () => {}).catch(() => { st.off = 1; return []; });
+        if (st.off) { off = true; break; }   // 길 찾기가 안 되면 곧은 줄로 굳히지 않고 다음에 켤 때 다시
+        const t1 = Math.max(+P[P.length - 1].ts, +P[0].ts + 60000), T = tr.length > 1 ? tr : [[la, ln, Math.round(+P[0].ts)], [la, ln, Math.round(t1)]];
+        // 시간대: 가까운 자리의 같은 여행 날 것 → 없으면 물어봄. 못 받아 휴대폰 시간대가 온 것 같으면(외국) 적지 않아요
+        const sib = (a0.days || []).filter(x => x !== d && ls.get('walkTz:' + x, null)).map(x => [x, trackLoad(x)[0]]).filter(x => x[1] && dist(x[1][0], x[1][1], la, ln) < 300000).sort((x, y) => Math.abs(x[1][2] - P[0].ts) - Math.abs(y[1][2] - P[0].ts))[0];
+        let tz = sib ? ls.get('walkTz:' + sib[0], null) : await ptTz(la, ln).catch(() => null); if (!sib && tz === devTz() && !famKr(la, ln)) tz = null;
+        const P2 = await read(); if (P2.length !== P.length || P2.some((p, i) => p.id !== P[i].id)) continue;   // 그새 사진을 지웠거나 옮겼으면 다음에
+        const A = still(); if (!A) continue;   // 여기부터 저장까지는 기다림 없이(그새 지운 날이 살아나지 않게)
+        const loc = x => tsDayN(ptDay(trackLoad(x)[0][2], ls.get('walkTz:' + x, null) || devTz())), me = tsDayN(ptDay(T[0][2], tz || devTz())), live = (A.days || []).filter(x => trackLoad(x).length);
+        let no = 0; for (const x of live) { const nm = String(ls.get('trackName:' + x, '') || ''), m = nm.startsWith(A.name + ' ') && /^(\d+)일차$/.exec(nm.slice(A.name.length + 1)); if (m) { no = +m[1] + me - loc(x); break; } }   // 있던 날 이름은 안 바꾸고 거기에 맞춰 세요
+        if (no < 1) no = me - Math.min(me, ...live.map(loc), ...first.values()) + 1;
+        const put = [], w = (q, v) => { if (localStorage.getItem(q + d) != null) return; ls.set(q + d, v); put.push(q); };   // 남아 있던 이름·메모는 그대로
+        w('walkMode:', A.mode || 'travel'); w('walkAlbum:', A.id); if (tz) w('walkTz:', tz); w('trackName:', `${A.name} ${no}일차`);
+        w('walkNote:', `📷 사진 ${P.length}장으로 거꾸로 만든 기록이에요(위치 있는 사진 ${P.filter(p => mixLL(p) && !p.gs).length}장). ${st.road ? PT_NOTE2 : PT_NOTE}`);
+        if (!ls.set('track:' + d, T)) { put.forEach(q => localStorage.removeItem(q + d)); continue; }
         made++; }
       if (!made) continue; sum += made;
-      const A = albumGet(a0.id), at = d => (trackLoad(d)[0] || [])[2] || Infinity, ds = (A.days || []).slice().sort((x, y) => at(x) - at(y)); albumSave({ ...A, days: ds });
-      const live = ds.filter(d => trackLoad(d).length), d0 = Math.min(...live.map(d => tsDayN(tsDay(at(d)))));   // 빠진 날 때문에 어긋난 'n일차'도 날짜대로(앱이 지은 이름만)
-      for (const d of live) { const m = /^(.+) \d+일차$/.exec(ls.get('trackName:' + d, '') || ''); if (m) ls.set('trackName:' + d, `${m[1]} ${tsDayN(tsDay(at(d))) - d0 + 1}일차`); }
-      try { window.mpdErr && window.mpdErr(`빠진 날 되살림: ${A.name} · ${made}일 · 남은 빈 날 ${ds.length - live.length}`); } catch {}
-      toast(`'${A.name}'에서 사진만 남아 있던 ${made}일을 되살렸어요`); }
+      const A = albumGet(a0.id); if (!A) continue; const at = d => (trackLoad(d)[0] || [])[2] || 9e15, ds = (A.days || []).slice().sort((x, y) => at(x) - at(y)); albumSave({ ...A, days: ds });
+      try { window.mpdErr && window.mpdErr(`빠진 날 되살림: ${A.name} · ${made}일 · 남은 빈 날 ${ds.filter(d => !trackLoad(d).length).length}`); } catch {}
+      said.push([A.name, made]); }
   } catch (e) { try { window.mpdErr && window.mpdErr('빠진 날 되살리기 오류: ' + String(e && (e.message || e)).slice(0, 100)); } catch {} } finally { dayHeal.on = 0; }
-  if (sum) { try { await bigDone(); } catch {} dispatchEvent(new Event('photo-changed')); try { syncPush(); } catch {} }
+  if (sum) { if (said.length) toast(said.length > 1 ? `여행 ${said.length}개에서 사진만 남아 있던 ${sum}일을 되살렸어요` : `'${said[0][0]}'에서 사진만 남아 있던 ${sum}일을 되살렸어요`);
+    try { await bigDone(); } catch {} dispatchEvent(new Event('photo-changed')); try { syncPush(); } catch {} }
   return sum;
 }
 async function ptFixDays() {
