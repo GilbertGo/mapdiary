@@ -58,4 +58,5 @@ const PH = [['pet1', 'pet'], ['pet2', 'pet'], ['book1', 'book'], ['field1', 'fie
 { const r = await open({ name: 'detbad', ph: PH, auto: 'f0', detBad: true, mem: { id: 'pet1', n: 4, v: 2 } }); ok('사진을 못 읽으면 괜찮다고 적지 않음(다음에 다시)', r.a && r.a.id === 'pet1' && !r.a.r && E(r), r); }
 { const r = await open({ name: 'cell', ph: PH, auto: 'pet1', cell: true }); ok('데이터망이면 안 받고 예전 대표 그대로', r.a && r.a.id === 'pet1' && !r.a.r && r.det === 0 && E(r), r); }
 { const r = await open({ name: 'favnew', ph: [['pet1', 'pet', 1], ['f1', 'field'], ['f2', 'field']], auto: 'f1' }); ok('하트가 새로 생겨도 규칙에 맞는 대표 그대로', r.a && r.a.id === 'f1' && r.a.r === 3 && r.top === 'f1' && E(r), r); }
+{ const r = await open({ name: 'veryold', ph: [['book1', 'book'], ['f1', 'field'], ['f2', 'field']], mem: { id: 'book1', n: 3 }, auto: 'book1', noDet: true }); ok('아주 예전 기억(v 없음)은 규칙을 못 써도 예전처럼 다시 봄', r.a && r.a.v === 2 && r.a.id !== 'book1' && E(r), r); }
 await b.close(); srv.close(); console.log(bad ? `\n❌ ${bad}개` : '\n✅ 모두 통과'); process.exit(bad ? 1 : 0);
