@@ -4953,7 +4953,7 @@ await test('여행 결과 화면 · 시간·자리가 떨어진 사진은 다른
     const p10 = (await __T.photoList('far676')).find(p => p.id === 'far676_10'); const line = [...document.querySelectorAll('.js-line')].map(e => e.textContent).join('|');
     return { i10: ids.indexOf('far676_10'), i3: ids.indexOf('far676_3'), moved: !!p10 && p10.ts < late, line }; }, late6);
   ok(r6.i10 >= 0 && r6.i3 >= 0 && r6.i10 < r6.i3 && r6.moved && /같은 장면 옆으로 옮겼어요/.test(r6.line), '시각 모름 사진은 열면 저절로 같은 장면 옆 + 되돌리기 줄: ' + JSON.stringify(r6).slice(0, 400));
-  const r7 = await page.evaluate(async (late) => { await __T.farUndo(); const p10 = (await __T.photoList('far676')).find(p => p.id === 'far676_10'); return { back: !!p10 && p10.ts > late, no: (JSON.parse(localStorage.getItem('farNo') || '[]')).includes('far676_10') }; }, late6);
+  const r7 = await page.evaluate(async (late) => { await __T.farUndo('far676'); const p10 = (await __T.photoList('far676')).find(p => p.id === 'far676_10'); return { back: !!p10 && p10.ts > late, no: (JSON.parse(localStorage.getItem('farNo') || '[]')).includes('far676_10') }; }, late6);
   await page.goto(BASE + '?my=1&t=far676&all=1'); await page.waitForFunction(() => window.__T, null, { timeout: 30000 }).catch(() => {}); await sleep(6000);
   const r8 = await page.evaluate(async (late) => (await __T.photoList('far676')).find(p => p.id === 'far676_10').ts > late, late6);
   ok(r7.back && r7.no && r8, '되돌리면 제자리로, 다시 열어도 안 옮김: ' + JSON.stringify({ r7, r8 }));

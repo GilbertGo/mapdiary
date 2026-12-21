@@ -2592,17 +2592,19 @@ async function tsFixLine(t, mount) {
     mount.after(nr); }
   // 판 -679 (사용자 '옮길 일 없게하는것도 너의 목표야' · '만에 하나를 위해. 옮기기 기능은 있어야해'): 찍은 시각을 몰라 엉뚱한 때에 놓인 사진(far)은 묻지 않고
   //   같은 장면 옆으로 옮기고 맨 위에 '되돌리기'만(3일). 되돌린 사진은 farNo로 다시 안 옮김. 그래도 틀리면 사진을 꾹 눌러 '다른 곳으로 옮기기'
-  { const no = new Set(ls.get('farNo', []) || []), F = L.filter(x => x.far && !no.has(x.p.id)), done = [];
-    for (const x of F) { try { if (await photoPut({ ...x.p, ts: x.ts, ots: x.p.ts, tq: x.tq || 'rcv-scene', ...(x.ll ? { lat: x.ll[0], lng: x.ll[1], gs: 1 } : {}), ...(x.to ? { t: x.to } : {}) }) !== false) done.push([x.p.id, x.p.t, x.p.ts, x.ll ? 1 : 0, x.to || null]); } catch {} }
-    if (done.length) { const U0 = ls.get('farUndo', null), keep = U0 && U0.own === own && Date.now() - U0.at < 3 * 864e5 ? U0.L : [];
-      ls.set('farUndo', { own, L: keep.concat(done), at: Date.now() }); try { window.mpdErr && window.mpdErr(`시각 모름 사진 옮김: ${done.length}장`); } catch {} try { syncPush(); } catch {} }
-    const U = ls.get('farUndo', null);
-    if (U && U.own === own && Date.now() - U.at < 3 * 864e5 && U.L.length) {
+  //   2차 점검자: 되돌리기는 여행마다(farUndo:{여행}) · 같은 여행 안 짝만 저절로(다른 여행 짝은 예전처럼 누를 때만) · 같은 여행을 두 번 동시에 안 함
+  if (!FAR_RUN.has(own)) { FAR_RUN.add(own); try { const no = new Set(ls.get('farNo', []) || []), F = L.filter(x => x.far && !x.other && !no.has(x.p.id)), done = [];
+    for (const x of F) { try { const cur = (await photoList(x.p.t)).find(q => q.id === x.p.id); if (!cur || cur.ts !== x.p.ts || cur.tq) continue;   // 그사이 바뀐 사진은 그대로
+      if (await photoPut({ ...cur, ts: x.ts, ots: cur.ts, tq: x.tq || 'rcv-scene', ...(x.ll ? { lat: x.ll[0], lng: x.ll[1], gs: 1 } : {}), ...(x.to ? { t: x.to } : {}) }) !== false) done.push([x.p.id, x.p.t, x.p.ts, x.ll ? 1 : 0, x.to || null, x.ts]); } catch {} }
+    if (done.length) { const U0 = ls.get('farUndo:' + own, null), keep = U0 && Date.now() - U0.at < 3 * 864e5 ? U0.L.filter(o => !done.some(d => d[0] === o[0])) : [];
+      ls.set('farUndo:' + own, { own, L: keep.concat(done), at: Date.now() }); try { window.mpdErr && window.mpdErr(`시각 모름 사진 옮김: ${done.length}장`); } catch {} try { syncPush(); } catch {} } } finally { FAR_RUN.delete(own); } }
+  { const U = ls.get('farUndo:' + own, null);
+    if (U && Date.now() - U.at < 3 * 864e5 && U.L.length) {
       const fr = el('div', { class: 'js-line' }, el('span', { text: `찍은 시각을 몰라 엉뚱한 때에 있던 사진 ${U.L.length}장을 같은 장면 옆으로 옮겼어요` }),
-        el('button', { type: 'button', class: 'a', text: '되돌리기', onclick: async e => { e.target.disabled = true; await farUndo(); fr.remove(); } }),
-        el('button', { type: 'button', class: 'x', 'aria-label': '이 안내 숨기기', text: '✕', onclick: () => { const u = ls.get('farUndo', null); if (u) ls.set('farUndo', { ...u, at: 0 }); fr.remove(); } }));
+        el('button', { type: 'button', class: 'a', text: '되돌리기', onclick: async e => { e.target.disabled = true; await farUndo(own); fr.remove(); } }),
+        el('button', { type: 'button', class: 'x', 'aria-label': '이 안내 숨기기', text: '✕', onclick: () => { const u = ls.get('farUndo:' + own, null); if (u) ls.set('farUndo:' + own, { ...u, at: 0 }); fr.remove(); } }));
       mount.after(fr); }
-    L = L.filter(x => !x.far); }
+    L = L.filter(x => !x.far || x.other); }
   if (!L.length) return;
   const key = own + '|' + L.map(x => x.p.id).sort().join(',').slice(0, 300); if ((ls.get('tsFixNo', []) || []).includes(key)) return;
   const row = el('div', { class: 'js-line' },
@@ -2618,12 +2620,14 @@ async function tsFixLine(t, mount) {
   mount.after(row);
 }
 // 판 -679: 저절로 옮긴 시각 모름 사진 되돌리기 — 원래 기록·시각·자리로, 다시 저절로 옮기지 않게 farNo, 화면 기억(farMap:)도 지움
-async function farUndo() {
-  const U = ls.get('farUndo', null); if (!U) return;
-  for (const [id, rec, ts, ll, to] of U.L) { try { const p = (await photoList(to || rec)).find(q => q.id === id); if (p) { const q = { ...p, ts, t: rec }; delete q.ots; delete q.tq; if (ll) { q.lat = null; q.lng = null; delete q.gs; } await photoPut(q); } } catch {} }
+var FAR_RUN = new Set();
+async function farUndo(own) {
+  const k = 'farUndo:' + own, U = ls.get(k, null); if (!U) return;
+  //   2차 점검자: 그 뒤 손으로 옮긴 사진은 안 건드림 · 되돌린 사진은 tq 'nt-keep'(다른 기기·클라우드로도 퍼져 다시 저절로 안 옮김)
+  for (const [id, rec, ts, ll, to, nts] of U.L) { try { const p = (await photoList(to || rec)).find(q => q.id === id); if (p && (!nts || p.ts === nts)) { const q = { ...p, ts, t: rec, tq: 'nt-keep' }; delete q.ots; if (ll) { q.lat = null; q.lng = null; delete q.gs; } await photoPut(q); } } catch {} }
   ls.set('farNo', [...(ls.get('farNo', []) || []), ...U.L.map(x => x[0])].slice(-2000));
   try { for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (k && /^farMap:/.test(k)) localStorage.removeItem(k); } } catch {}
-  ls.set('farUndo', null); try { syncPush(); } catch {} dispatchEvent(new Event('photo-changed'));
+  ls.set(k, null); try { syncPush(); } catch {} dispatchEvent(new Event('photo-changed'));
 }
 async function tsFixUndo() {
   const U = ls.get('tsFixUndo', null); if (!U) return null;
@@ -3560,6 +3564,7 @@ function phTimeHow(r) {
   if (q === 'rcv-order') return '사진 속 시각이 없어 같이 받은 사진 차례로 짐작';
   if (q === 'rcv-day') return '시각을 몰라 그날 끝에 둠';
   if (q === 'exif') return '사진 속 찍은 시각으로 바로잡음';
+  if (q === 'nt-keep') return '사진 속 시각이 없어 받은(저장한) 때 · 옮긴 것을 되돌림';
   if (r.nt) return '사진 속 시각이 없어 받은(저장한) 때';
   if (r.rcv) return '사진에 적힌 시각';
   if (r.cam) return '';
