@@ -8638,6 +8638,29 @@ await test('경로 보기 · 손으로 키우면 길 선을 다시 그림 · 그
   ok(/경로 보기 선 안 보임: .* z[\d.]+ 길 121점 .*칸 none/.test(log), '오류 기록에 그때 상태: ' + log.slice(0, 300));
   noErr(page, '경로 보기 다시 그리기');
 });
+// 판 -671 💾 저장 공간 시험(?lab=store): 재기만 하고 자료를 안 바꿈 · 클라우드 재생이 막혀도 오류 없이 '재생 못 함' · 결과 한 줄이 오류 기록에
+await test('저장 공간 시험 · 재기만 하고 자료 그대로', async page => {
+  const id = await seed(page);
+  await page.evaluate(async id => {
+    await __T.photoPut({ id: 'ls_v1', t: id, ts: 1761958800000, v: 1, dur: 12, blob: new Blob([new Uint8Array(3 * 1048576)], { type: 'video/mp4' }), thumb: '' });
+    await __T.photoPut({ id: 'ls_v2', t: id, ts: 1761958900000, v: 1, dur: 20, blob: new Blob([new Uint8Array(2 * 1048576)], { type: 'video/mp4' }), thumb: '' });
+    await __T.photoPut({ id: 'ls_p1', t: id, ts: 1761959000000, blob: new Blob([new Uint8Array(300 * 1024)], { type: 'image/jpeg' }), thumb: 'data:image/jpeg;base64,AAAA' });
+    localStorage.setItem('cloudVid', JSON.stringify({ ls_v2: 'u/test/v/abc' }));
+  }, id);
+  const before = await page.evaluate(async id => (await __T.photoList(id)).map(p => p.id + ':' + (p.blob ? p.blob.size : 0)).sort().join(','), id);
+  await page.goto(BASE + '?lab=store'); await sleep(2000);
+  const txt = await page.evaluate(() => document.body.innerText);
+  ok(/동영상 \(MPD 안 사본\)\s*2개 · 5\.0MB/.test(txt), '동영상 2개 5MB: ' + txt.slice(0, 400));
+  ok(/클라우드에 이미 올라간 동영상\s*1개 · 2\.0MB/.test(txt), '올라간 동영상 1개');
+  ok(/☁ /.test(await page.evaluate(() => document.querySelector('select').options[0].text)), '올라간 동영상이 먼저 골라짐');
+  await page.evaluate(() => [...document.querySelectorAll('button')].find(b => /^3 · /.test(b.textContent)).click()); await sleep(1500);
+  ok(/재생 시작까지\s*재생 못 함/.test(await page.evaluate(() => document.body.innerText)), '창고가 막히면 재생 못 함으로');
+  const log = await page.evaluate(() => localStorage.getItem('errLog') || '');
+  ok(/저장 공간 시험: 동영상 2개 5\.0MB/.test(log), '오류 기록 한 줄: ' + log.slice(-300));
+  const after = await page.evaluate(async id => (await __T.photoList(id)).map(p => p.id + ':' + (p.blob ? p.blob.size : 0)).sort().join(','), id);
+  ok(before === after && /ls_v1:3145728/.test(after), '자료 그대로: ' + after);
+  noErr(page, '저장 공간 시험');
+});
 await browser.close();
 server.close();
 console.log(`\n결과: 통과 ${pass} · 실패 ${fail}` + (fails.length ? '\n실패: ' + fails.join(', ') : ''));
