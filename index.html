@@ -2349,7 +2349,7 @@ const foodLine = f => ['🍽 ' + (f.r ? '★'.repeat(f.r) + '☆'.repeat(5 - f.r
 function albumsMergeIn(arr) {   // 클라우드·받은 자료의 여행 묶음을 합쳐요(날은 더하기만) · 판 -454: 다른 여행으로 옮긴 날·지운 여행은 다시 안 붙임
   const m = albumsLoad(); arr.forEach(x => { if (!x || !x.id) return; const y = m.find(z => z.id === x.id), own = d => { if (isGone(d)) return false; const w = ls.get('walkAlbum:' + d, null); return !w || w === x.id; };   /* 판 -620 지운 날은 다시 안 붙임 */
     if (y) y.days = [...new Set([...y.days, ...(x.days || []).filter(own)])]; else if (!albumGoneHas(x.id)) m.push(x); }); ls.set('albums', m.slice(0, ALB_MAX)); }
-function albumGoneHas(id) { return (ls.get('albumGone', []) || []).includes(id); }
+function albumGoneHas(id) { return (ls.get('albumGone', []) || []).includes(id) || !!albumDelAll()[id]; }
 function albumSplitDays(aid) {
   const a = albumGet(aid); if (!a) return [];
   const st = new Map(pastTrips().map(x => [x.t, x.info && x.info.startAt]));
@@ -2814,9 +2814,31 @@ const albumGet = aid => albumsLoad().find(a => a.id === aid) || null;
 //   오래된 여행(산티아고 2018·중국 2025.1)이 목록에서 밀려 지워졌어요(하루 기록의 walkAlbum 표시는 남아 있음) → 400개까지 + 켤 때 표시로 되살림(albumHeal)
 var ALB_MAX = 400;
 function albumSave(a) { return ls.set('albums', [a, ...albumsLoad().filter(x => x.id !== a.id)].slice(0, ALB_MAX)); }
+// 판 -685 (사용자 '예전에 만들어진 뉴질랜드 여행' 지우기): 사람이 지운 여행 번호 — 클라우드로도 퍼져 다른 기기에서도 사라짐
+//   예전엔 여행을 지워도 다른 기기 목록엔 그대로 남았고, 두 여행이 같이 담고 있는 날은 남길 여행에서까지 사진이 지워졌음
+//   ⚠ 두 여행이 같이 담은 날을 앱이 저절로 정리하지는 않음(실제 기록에 이런 여행이 다섯 벌 — 어느 쪽이 맞는지는 사람만 앎)
+function albumDelAll() { const g = ls.get('albumDel', {}); return g && typeof g === 'object' && !Array.isArray(g) ? g : {}; }
+function albumDelAdd(o) {   // o: { 여행 번호: 지운 때 } → 표시를 남기고 목록에서 뺌(기록·사진은 안 건드림)
+  if (GV || !o || typeof o !== 'object' || Array.isArray(o)) return; const g = albumDelAll(); let ch = 0;
+  for (const [id, t] of Object.entries(o)) if (/^album_[\w-]{1,40}$/.test(id) && !g[id]) { g[id] = +t || Date.now(); ch = 1;
+    for (const k of ['albumSplitUndo', 'albumJoinUndo']) { const U = ls.get(k, null); if (U && [U.a && U.a.id, U.b, U.id, U.made, ...(U.A || []).map(a => a.id)].includes(id)) ls.set(k, null); } }   // 지운 여행을 되살리는 되돌리기는 거둠(되살아났다 다음 맞추기에 남은 여행까지 사라졌음)
+  if (ch && !ls.set('albumDel', g)) return;
+  // 이 휴대폰에만 있는 날(아직 안 올린 날·기록 중인 날)이 있는 여행은 그 날들을 담아 둔 채 남김 — 다른 데도 없는 날의 묶음이 흩어지지 않게
+  const L = albumsLoad(), K = L.filter(a => !g[a.id]), has = new Set(K.flatMap(a => a.days || []));
+  const N = L.map(a => { if (!g[a.id]) return a; const own = (a.days || []).filter(d => !has.has(d) && !isGone(d) && localStorage.getItem('track:' + d) != null); return own.length ? (own.length === a.days.length ? a : { ...a, days: own }) : null; }).filter(Boolean);
+  if (JSON.stringify(N) === JSON.stringify(L) || !ls.set('albums', N)) return;
+  for (const a of L) if (g[a.id]) for (const d of a.days || []) if (has.has(d) && ls.get('walkAlbum:' + d, null) === a.id) ls.set('walkAlbum:' + d, K.find(x => (x.days || []).includes(d)).id);
+}
+// 'n일차' 번호: 여행에서 몇 번째 날짜인지(같은 날짜 기록이 여럿이면 같은 번호 — 예전엔 기록 개수로 세어 4일차가 9일차가 됐음)
+function albumDayOrd(ids, st) {
+  const at = st || (id => ((ls.get('track:' + id, []) || [])[0] || [])[2] || 0), K = new Map(), m = new Map();
+  ids.map(id => ({ id, t: at(id) })).filter(o => o.t).sort((p, q) => p.t - q.t).forEach(o => { const k = ptDay(o.t, recTz(o.id)); if (!K.has(k)) K.set(k, K.size + 1); m.set(o.id, K.get(k)); });
+  for (const id of ids) if (!m.has(id)) m.set(id, K.size + 1);   // 길 없는 날은 다른 날 번호를 밀지 않게 맨 뒤 번호
+  return m;
+}
 function albumHeal() {
   if (GV || albumHeal.done) return 0; albumHeal.done = 1;
-  const A = albumsLoad(), have = new Set(A.map(a => a.id)), gone = new Set(ls.get('albumGone', []) || []), by = {};
+  const A = albumsLoad(), have = new Set(A.map(a => a.id)), gone = new Set([...(ls.get('albumGone', []) || []), ...Object.keys(albumDelAll())]), by = {};
   for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (!k || !k.startsWith('walkAlbum:')) continue;
     const d = k.slice(10), aid = ls.get(k, null); if (!aid || have.has(aid) || gone.has(aid) || localStorage.getItem('track:' + d) == null) continue; (by[aid] = by[aid] || []).push(d); }
   const made = [];
@@ -5489,7 +5511,7 @@ const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
 const UI_VER = '2026.12.22-686';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "여행 대표 사진을 새 규칙으로 골라요 강아지나 물건이나 서류나 화면 사진 대신 여행지 풍경과 함께 간 사람 사진이 나와요 직접 고른 대표 사진은 바뀌지 않아요 · 앨범에 올린 여행을 누르면 사진만이 아니라 다닌 길과 지도와 메모와 동영상까지 여행 화면 그대로 열려요 · 동영상도 올릴 것만 골라 앨범에 올리고 사진 없는 기록도 올릴 수 있어요 · 이미 올린 여행도 올린 사람이 MPD를 열면 길이 저절로 붙어요 · 가족 앨범은 길을 모두 보여 주고 모임 앨범은 출발과 도착 둘레 100m만 가려요 · 음식이나 여행 사진을 옛날 사진 같다고 잘못 알리던 것을 고쳤어요 · 사진으로 만든 여행에서 진짜 위치가 있는 사진이 다른 사진 자리로 옮겨지던 것을 고치고 이미 옮겨진 사진은 여행을 열면 제자리로 돌려놓아요 · 앨범이 새로 바뀌었어요 맨 위에 가족 앨범 아래에 산악회나 동창 같은 모임 앨범을 여러 개 만들 수 있어요 · 사진 한 장씩이 아니라 다녀온 여행을 통째로 올리고 뺄 사진만 눌러 빼요 · 올리는 동안 다른 화면을 봐도 되고 끊기면 남은 사진만 이어서 올려요 · 앨범에 올린 기록은 카드에 작은 사람 표시가 보여요 · 앨범 사진에서 원본 보기를 누르면 올린 사람 휴대폰에서 원본을 꺼내 와요 · 여행의 경로 보기를 열면 보던 동네에서 다닌 길이 걸은 차례로 그려지고 멈춰 있는 동안 옅은 빛이 가는 쪽으로 흘러요 · 찍은 시각을 모르는 사진은 넣는 바로 그때 같은 장면 사진 옆에 놓아요 · 찍은 시각을 몰라 여행 맨 끝에 놓이던 사진을 묻지 않고 같은 장면 사진 옆으로 옮기고 맨 위에 되돌리기를 보여요 · 기록 지도에서 걸은 길이 출발점부터 차례로 그려져 어느 쪽으로 다녔는지 바로 보여요 · 길이 그려지는 동안 거리와 시간도 같이 올라가고 왼쪽 아래 동그란 버튼으로 다시 볼 수 있어요 · 공유 그림에도 가는 방향 화살표가 보여요 · 며칠 다녀온 여행이 하루로 보이던 것을 고쳤어요 사진만 남은 날을 되살려요 · 찍은 시각이 지워진 사진이 넣은 날 시각으로 여행 맨 끝에 놓이던 것을 같은 장면 옆으로 옮길 수 있게 했어요 · 사진을 옮길 때 여러 장을 골라 한꺼번에 옮길 수 있어요 · 가족에게 받은 먼 곳 사진이 그날 기록에 섞이지 않게 따로 만들어요 · 사진을 옮긴 자리에 이상한 영어 글자가 나오던 것을 고쳤어요 · 하루짜리 기록에서도 다른 일로 찍은 사진을 따로 빼거나 다른 기록으로 옮길 수 있어요 · 같은 때 갈 수 없는 먼 곳 사진이 섞이면 하루 기록에서도 알려 드려요 · 내 MPD 탭이 전체와 여행과 산행과 러닝과 일상으로 바뀌었어요 · 전체 탭에서 모든 기록을 달마다 모아 보고 달력으로도 바꿔 봐요 · 러닝은 달마다 한 장으로 묶여요 · 여행 가서 오른 산과 달린 길은 산행과 러닝 탭에 어느 여행 중이었는지와 함께 나와요 · 백패킹으로 오른 산도 산행 탭에 나와요 · 사진으로 만든 여행 날이 산행 탭에 잘못 섞이던 것을 고쳤어요 · 기록을 꾹 누르면 종류를 바로 바꿀 수 있어요 · 사진으로 만든 여행에서 같은 가게에서 찍은 사진이 두 카드로 나뉘던 것을 한 카드로 묶어요 · 사진으로 만든 여행에서 길 한가운데에 놓였던 예전 위치 없는 사진도 여행을 열면 가까운 시각 사진 옆으로 옮겨요 · 여행의 수정하기 창이 종류가 안 적힌 여행을 등산으로 바꾸던 것을 고쳤어요 · 사진으로 만든 여행에서 위치 없는 사진(가게 안 사진 등)이 가는 길 한가운데에 따로 떨어지던 것을 고쳐, 시각이 가장 가까운 사진 옆에 붙어요 · 여행 사진을 꾹 누르면 다른 곳으로 옮기기가 나와요 · 나 → 저장 공간 · 시험에서 MPD가 쓰는 공간을 잴 수 있어요 · 동영상을 작게 줄이기와 사진첩에서 바로 재생과 클라우드 재생을 이 휴대폰에서 시험해 견줘 봐요 · 시험은 사본으로만 해서 기록과 사진은 그대로예요";
+const UI_NOTES = "여행 대표 사진을 새 규칙으로 골라요 강아지나 물건이나 서류나 화면 사진 대신 여행지 풍경과 함께 간 사람 사진이 나와요 직접 고른 대표 사진은 바뀌지 않아요 · 여행을 지우면 다른 휴대폰과 컴퓨터에서도 같이 사라지고 다른 여행에도 들어 있는 날의 사진은 그대로 남아요 · 사진을 다른 여행으로 옮긴 뒤 4일차가 9일차처럼 바뀌던 것을 고쳤어요 · 앨범에 올린 여행을 누르면 사진만이 아니라 다닌 길과 지도와 메모와 동영상까지 여행 화면 그대로 열려요 · 동영상도 올릴 것만 골라 앨범에 올리고 사진 없는 기록도 올릴 수 있어요 · 이미 올린 여행도 올린 사람이 MPD를 열면 길이 저절로 붙어요 · 가족 앨범은 길을 모두 보여 주고 모임 앨범은 출발과 도착 둘레 100m만 가려요 · 음식이나 여행 사진을 옛날 사진 같다고 잘못 알리던 것을 고쳤어요 · 사진으로 만든 여행에서 진짜 위치가 있는 사진이 다른 사진 자리로 옮겨지던 것을 고치고 이미 옮겨진 사진은 여행을 열면 제자리로 돌려놓아요 · 앨범이 새로 바뀌었어요 맨 위에 가족 앨범 아래에 산악회나 동창 같은 모임 앨범을 여러 개 만들 수 있어요 · 사진 한 장씩이 아니라 다녀온 여행을 통째로 올리고 뺄 사진만 눌러 빼요 · 올리는 동안 다른 화면을 봐도 되고 끊기면 남은 사진만 이어서 올려요 · 앨범에 올린 기록은 카드에 작은 사람 표시가 보여요 · 앨범 사진에서 원본 보기를 누르면 올린 사람 휴대폰에서 원본을 꺼내 와요 · 여행의 경로 보기를 열면 보던 동네에서 다닌 길이 걸은 차례로 그려지고 멈춰 있는 동안 옅은 빛이 가는 쪽으로 흘러요 · 찍은 시각을 모르는 사진은 넣는 바로 그때 같은 장면 사진 옆에 놓아요 · 찍은 시각을 몰라 여행 맨 끝에 놓이던 사진을 묻지 않고 같은 장면 사진 옆으로 옮기고 맨 위에 되돌리기를 보여요 · 기록 지도에서 걸은 길이 출발점부터 차례로 그려져 어느 쪽으로 다녔는지 바로 보여요 · 길이 그려지는 동안 거리와 시간도 같이 올라가고 왼쪽 아래 동그란 버튼으로 다시 볼 수 있어요 · 공유 그림에도 가는 방향 화살표가 보여요 · 며칠 다녀온 여행이 하루로 보이던 것을 고쳤어요 사진만 남은 날을 되살려요 · 찍은 시각이 지워진 사진이 넣은 날 시각으로 여행 맨 끝에 놓이던 것을 같은 장면 옆으로 옮길 수 있게 했어요 · 사진을 옮길 때 여러 장을 골라 한꺼번에 옮길 수 있어요 · 가족에게 받은 먼 곳 사진이 그날 기록에 섞이지 않게 따로 만들어요 · 사진을 옮긴 자리에 이상한 영어 글자가 나오던 것을 고쳤어요 · 하루짜리 기록에서도 다른 일로 찍은 사진을 따로 빼거나 다른 기록으로 옮길 수 있어요 · 같은 때 갈 수 없는 먼 곳 사진이 섞이면 하루 기록에서도 알려 드려요 · 내 MPD 탭이 전체와 여행과 산행과 러닝과 일상으로 바뀌었어요 · 전체 탭에서 모든 기록을 달마다 모아 보고 달력으로도 바꿔 봐요 · 러닝은 달마다 한 장으로 묶여요 · 여행 가서 오른 산과 달린 길은 산행과 러닝 탭에 어느 여행 중이었는지와 함께 나와요 · 백패킹으로 오른 산도 산행 탭에 나와요 · 사진으로 만든 여행 날이 산행 탭에 잘못 섞이던 것을 고쳤어요 · 기록을 꾹 누르면 종류를 바로 바꿀 수 있어요 · 사진으로 만든 여행에서 같은 가게에서 찍은 사진이 두 카드로 나뉘던 것을 한 카드로 묶어요 · 사진으로 만든 여행에서 길 한가운데에 놓였던 예전 위치 없는 사진도 여행을 열면 가까운 시각 사진 옆으로 옮겨요 · 여행의 수정하기 창이 종류가 안 적힌 여행을 등산으로 바꾸던 것을 고쳤어요 · 사진으로 만든 여행에서 위치 없는 사진(가게 안 사진 등)이 가는 길 한가운데에 따로 떨어지던 것을 고쳐, 시각이 가장 가까운 사진 옆에 붙어요 · 여행 사진을 꾹 누르면 다른 곳으로 옮기기가 나와요 · 나 → 저장 공간 · 시험에서 MPD가 쓰는 공간을 잴 수 있어요 · 동영상을 작게 줄이기와 사진첩에서 바로 재생과 클라우드 재생을 이 휴대폰에서 시험해 견줘 봐요 · 시험은 사본으로만 해서 기록과 사진은 그대로예요";
 // 판 -531: 쓰는 사람에게 띄울 큰 변화 한 줄(새 기능·화면이 크게 바뀜일 때만). 비우면 새 판 창을 안 띄움 — 작은 고침·개발 이야기는 여기 쓰지 말 것
 const UI_BIG = '가족 앨범과 모임 앨범이 생겼어요. 다녀온 여행을 통째로 올려 같이 봐요';
 window.MPD_VER = UI_VER;
@@ -7823,7 +7845,7 @@ async function cloudSync(quiet) {
       if (full) ls.set('cloudFullAt', Date.now()); }
     // 3) 여행 묶음·모임방 목록·이름 등 (합치기)
     stage = '계획·이름 합치기';
-    if (Array.isArray(one.albums)) { albumsMergeIn(one.albums); }   // 판 -454: 나눈 여행의 날을 다시 붙이지 않음
+    albumDelAdd(one.albumDel); if (Array.isArray(one.albums)) { albumsMergeIn(one.albums); albumDelAdd(one.albumDel); }   // 판 -454: 나눈 여행의 날을 다시 붙이지 않음
     if (Array.isArray(one.rooms)) ls.set('rooms', [...roomsLoad(), ...one.rooms.filter(x => x && !roomsLoad().some(y => y.code === x.code))]);
     if (Array.isArray(one.myPosts)) ls.set('myPosts', [...new Set([...ls.get('myPosts', []), ...one.myPosts])].slice(-300));
     if (one.nick && !ls.get('nick', '')) ls.set('nick', one.nick);
@@ -7831,7 +7853,7 @@ async function cloudSync(quiet) {
     if (Array.isArray(one.plans) || one.planGone) planMerge(one.plans, one.planGone, one.planInto, one.planAlive);   // 🗓 여행 계획도 모음에(2026-11-14)
     planHeroTake(one.planHero);
     const TM = await tripMeSync(one.tripMe); tmTook = TM.took;   // 판 -329: 같은 계정이면 여행 일행에서도 같은 사람   // 판 -324: 계획 사진 주소도(이 기기에 없는 계획 사진만 채움)
-    const mine1 = JSON.stringify({ albums: albumsLoad(), rooms: ls.get('rooms', []), myPosts: ls.get('myPosts', []), nick: ls.get('nick', ''), plans: planAll(), planGone: ls.get('planGone', {}), planInto: ls.get('planInto', {}), planAlive: ls.get('planAlive', {}), planHero: planHeroAll(), phGone: phGoneAll(), phGoneTs: phGoneTsAll(), recGone: goneAll(), tripMe: TM.up, me: { nick: ls.get('nick', ''), bio: ls.get('myBio', ''), ph: ls.get('myPhoto', ''), at: ls.get('myAt', 0) } });
+    const mine1 = JSON.stringify({ albums: albumsLoad(), albumDel: albumDelAll(), rooms: ls.get('rooms', []), myPosts: ls.get('myPosts', []), nick: ls.get('nick', ''), plans: planAll(), planGone: ls.get('planGone', {}), planInto: ls.get('planInto', {}), planAlive: ls.get('planAlive', {}), planHero: planHeroAll(), phGone: phGoneAll(), phGoneTs: phGoneTsAll(), recGone: goneAll(), tripMe: TM.up, me: { nick: ls.get('nick', ''), bio: ls.get('myBio', ''), ph: ls.get('myPhoto', ''), at: ls.get('myAt', 0) } });
     oneLen = mine1.length; stage = '모음 올리기'; if (mine1 !== oneR) await cPut('x/one', mine1);
     try { dcGot = await decoSync(cGet, cPut); } catch {}
     try { await pdocSync(cGet, cPut); } catch (e) { try { window.mpdErr && window.mpdErr('예약 캡처 맞추기: ' + String(e && e.message || e).slice(0, 80)); } catch {} }   // 판 -532: 예약 캡처도 내 기기끼리   // 판 -323: 첫 화면 꾸미기·바탕 사진도 같은 계정이면 다른 기기(PC)에 (사진이 커서 x/one과 따로)
@@ -21302,7 +21324,7 @@ async function mixDo(aid, ids, name, keepName, prog = () => {}) {
   ls.set('mixOut', out.slice(-3000));
   // 날 이름: 앱이 지은 'OO 여행 n일차'만 새 차례로
   const relabel = (ids, old, nm) => { const re = new RegExp('^' + old.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' \\d+일차$');
-    ids.map(id => ({ id, t: (ls.get('track:' + id, [])[0] || [])[2] || 0 })).sort((p, q) => p.t - q.t).forEach((o, i) => { const cur = ls.get('trackName:' + o.id, '') || ''; if (re.test(cur) || (!cur && fresh.has(o.id))) ls.set('trackName:' + o.id, `${nm} ${i + 1}일차`); }); };
+    albumDayOrd(ids).forEach((no, id) => { const cur = ls.get('trackName:' + id, '') || ''; if (re.test(cur) || (!cur && fresh.has(id))) ls.set('trackName:' + id, `${nm} ${no}일차`); }); };
   const fresh = new Set(plan.filter(o => !o.whole).map(o => o.nid));
   if (!A.solo) { relabel(bDays, A.name, name); relabel(keepDays, A.name, keepName); }
   if (cv0 && S.has(String(cv0))) { localStorage.removeItem('walkCover:' + aid); localStorage.removeItem('cvKeep:' + aid); ls.set('walkCover:' + BID, cv0); }   // 대표 사진이 옮겨 갔으면 그 사진은 새 여행의 대표로
@@ -21364,11 +21386,12 @@ async function mixDoTo(aid, ids, dst, prog = () => {}) {
     B.days.forEach(id => ls.set('walkAlbum:' + id, B.id));
     const re = new RegExp('^' + dName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' \\d+일차$'), nw = new Set([...fresh.values()].map(f => f.nid));   // 앱이 지은 'OO n일차' 이름과 새 기록만 새 차례로
     const oA = new RegExp('^' + A.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' \\d+일차$');   // 점검자 1: 날째로 온 'OO 여행 n일차'도 받는 여행 이름으로
-    if (D0) B.days.forEach((id, i) => { const c = ls.get('trackName:' + id, '') || ''; if (re.test(c) || nw.has(id) || (whole.includes(id) && oA.test(c))) ls.set('trackName:' + id, `${dName} ${i + 1}일차`); });
-    else B.days.forEach((id, i) => { if (nw.has(id)) ls.set('trackName:' + id, `${dName} ${i + 1}일차`); });   // 하루 기록과 묶을 때 새 날 이름
+    const nB = albumDayOrd(B.days);
+    if (D0) B.days.forEach(id => { const c = ls.get('trackName:' + id, '') || ''; if (re.test(c) || nw.has(id) || (whole.includes(id) && oA.test(c))) ls.set('trackName:' + id, `${dName} ${nB.get(id)}일차`); });
+    else B.days.forEach(id => { if (nw.has(id)) ls.set('trackName:' + id, `${dName} ${nB.get(id)}일차`); });   // 하루 기록과 묶을 때 새 날 이름
   } else if (!A.solo && !ls.set('albums', [{ ...A, days: keepDays }, ...albumsLoad().filter(x => x.id !== A.id)].slice(0, ALB_MAX))) { ls.set('mixUndo', null); trSet('mixUndo', null); return { fail: '휴대폰 저장 칸이 가득 차서 옮기지 못했어요' }; }
   { const oA = new RegExp('^' + A.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' \\d+일차$');   // 점검자 6: 남는 날 이름도 새 차례로(앱이 지은 이름만)
-    keepDays.slice().sort((p, q) => tStart(p) - tStart(q)).forEach((id, i) => { const c = ls.get('trackName:' + id, '') || ''; if (oA.test(c)) ls.set('trackName:' + id, `${A.name} ${i + 1}일차`); }); }
+    albumDayOrd(keepDays).forEach((no, id) => { const c = ls.get('trackName:' + id, '') || '', w = ls.get('walkAlbum:' + id, null); if (oA.test(c) && (!w || w === A.id)) ls.set('trackName:' + id, `${A.name} ${no}일차`); }); }   // 판 -685 다른 여행 것인 날 이름은 안 바꿈
   prog('사진을 옮기는 중…');
   const out = ls.get('mixOut', []) || [];   // 옮긴 사진 시각: 사진첩 저절로 넣기가 원래 여행에 다시 넣지 않게
   for (const d of touched) for (const p of all.get(d)) if (S.has(String(p.id))) out.push([+p.ts, +p.ots || 0, TOK]);
@@ -21387,7 +21410,9 @@ async function mixUndoDo() {
   const M = ls.get('mixUndo', null); if (!M) return null;
   let U = null; try { U = await trGet('mixUndo'); } catch {} if (!U || !U.a || U.b !== M.b) { ls.set('mixUndo', null); return null; }
   const A0 = U.a, aid = A0.id, alive = d => !isGone(d);
-  if ((U.nd || []).some(([, d]) => !alive(d))) { failSheet('되돌리지 못했어요', '사진이 원래 있던 기록을 지우셔서 돌려놓을 곳이 없어요', ['사진은 지금 있는 기록에 그대로 있어요']); return false; }   // 판 -677 점검자: 지운 기록으로 돌려보내면 사진이 안 보이게 됐음
+  if ((U.nd || []).some(([, d]) => !alive(d))) { failSheet('되돌리지 못했어요', '사진이 원래 있던 기록을 지우셔서 돌려놓을 곳이 없어요', ['사진은 지금 있는 기록에 그대로 있어요']); return false; }
+  if (!A0.solo && !albumGet(aid) && albumGoneHas(aid)) { failSheet('되돌리지 못했어요', '사진이 원래 있던 여행을 지우셔서 돌려놓을 곳이 없어요', ['사진은 지금 있는 여행에 그대로 있어요']); return false; }   // 판 -685 예전엔 새 여행만 없어지고 날이 흩어졌음
+  // 판 -677 점검자: 지운 기록으로 돌려보내면 사진이 안 보이게 됐음
   // 새로 만든 날에 지금 있는 사진은 모두(나눈 뒤 더 넣은 것도) 원래 날로 — 적어 둔 것은 그 자리로, 아니면 나뉘어 나온 날로
   for (const [nid, d] of U.nd || []) { for (const p of await photoList(nid).catch(() => [])) { const o = U.mvAt[p.id]; try { await phPatch(p.id, o ? { t: alive(o[0]) ? o[0] : d, ...(Number.isFinite(o[1]) ? { lat: o[1], lng: o[2] } : {}) } : { t: d }); } catch {} } }
   if (U.d !== undefined) for (const [id, o] of Object.entries(U.mvAt || {})) { const r = await phGet(id).catch(() => null); if (!r || r.t === o[0] || !alive(o[0]) || !(U.into || []).includes(r.t)) continue;   // 판 -663 있던 여행의 기록에 넣은 사진은 원래 날로
@@ -22594,7 +22619,7 @@ async function ptMake(items, name, rng, prog = () => {}, fb = null, opt = null) 
   albumSave({ ...(old || {}), id: AL, name: old ? old.name : nm, mode: 'travel', days: [...new Set([...(old ? old.days : []), ...dayIds])], at: old ? old.at : Date.now(), last: Date.now(), src: 'photos', ptv: 2 });
   ls.set('walkMode:' + AL, 'travel');
   if (!(opt && opt.dayNo)) { const a = albumGet(AL), re = new RegExp('^' + nm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' \\d+일차$');   // 판 -346: 나눠 넣어도 날 이름은 날짜 차례로(자동으로 지은 이름만)
-    (a.days || []).map(id => ({ id, t: (ls.get('track:' + id, [])[0] || [])[2] || 0 })).sort((p, q) => p.t - q.t).forEach((o, i) => { if (re.test(ls.get('trackName:' + o.id, '') || '')) ls.set('trackName:' + o.id, `${nm} ${i + 1}일차`); }); }
+    albumDayOrd(a.days || []).forEach((no, id) => { if (re.test(ls.get('trackName:' + id, '') || '')) ls.set('trackName:' + id, `${nm} ${no}일차`); }); }
   return { ...out, al: AL, name: nm, tz, n: keys.length, more: !!mine };
 }
 // ---------- 🔎 사진첩에서 지난 여행 찾기 (판 -434, 사용자 '과거를 이렇게 정리해주니 참 좋다' → '자동으로 찾아서 추천해주는 방식으로 해봐') ----------
@@ -25249,7 +25274,8 @@ var DAY_KEEP = 30 * 864e5, DAY_X = ['gapUndo:', 'gapAutoOff:', 'fillFix:'];
 function dayGoneAll() { const L = ls.get('dayGone', []); return Array.isArray(L) ? L.filter(o => o && o.k) : []; }
 function dayGoneList(aid) { const a = aid && albumGet(aid); if (!a) return []; const D = new Set(a.days || []);   // 합쳐서 여행 번호가 바뀌면 같이 있던 날로 찾아요
   return dayGoneAll().filter(o => Date.now() - o.at < DAY_KEEP && (o.aid === aid || (!albumGet(o.aid) && (o.sib || []).some(d => D.has(d))))); }
-async function dayDelAsk(aid, ids, nm) {   // 파일이 이 휴대폰에 없는(창고 주소만) 동영상은 남겨 둘 수 없어 그때만 물어요
+async function dayDelAsk(aid, ids, nm) {
+  { const o = albumsLoad().find(a => a.id !== aid && (a.days || []).some(d => ids.includes(d))); if (o && !confirm(`이 날은 다른 여행 ‘${o.name}’에도 들어 있어요. 지우면 그 여행에서도 사라져요. 지울까요?`)) return null; }   // 판 -685   // 파일이 이 휴대폰에 없는(창고 주소만) 동영상은 남겨 둘 수 없어 그때만 물어요
   let far = 0; for (const id of ids) far += (await photoList(id)).filter(p => isVid(p) && !p.blob).length;
   if (far && !confirm(`다른 휴대폰에서 넣은 동영상 ${far}개는 지우면 되돌릴 수 없어요. 지울까요?`)) return null;
   return dayDelDo(aid, ids, nm);
@@ -25327,19 +25353,22 @@ function holdMenu(box, pick, open) {
 }
 // 판 -620 기록·여행 하나 지우기(⋯ 메뉴와 꾹 누르기가 같이 씀) — 지웠으면 true
 async function recDelAsk(t) {
-  const A = albumGet(t), ids = A ? (A.days || []) : [t], name = (A ? A.name : ls.get('trackName:' + t, '')) || '이 기록';
-  if (ids.includes(ls.get('walkNow', null))) { toast('기록 중인 MPD는 먼저 끝내야 지울 수 있어요'); return false; }
+  const A = albumGet(t), all = A ? (A.days || []) : [t];
+  const inOther = d => A ? albumsLoad().find(a => a.id !== t && (a.days || []).includes(d)) : null, stay = all.filter(inOther), ids = all.filter(d => !stay.includes(d));   // 판 -685 다른 여행도 담고 있는 날은 남김
+  const name = (A ? A.name : ls.get('trackName:' + t, '')) || '이 기록';
+  if (all.includes(ls.get('walkNow', null))) { toast('기록 중인 MPD는 먼저 끝내야 지울 수 있어요'); return false; }
   { const w = A ? null : ls.get('walkAlbum:' + t, null), W = w && albumGet(w);   // 여행의 하루는 꾹 누르기와 같은 길 — 묻지 않고 지우고 30일 안에 되돌리기
     if (W && W.days.includes(t) && W.days.length > 1) { const t0 = (trackLoad(t)[0] || [])[2], d = t0 ? tzAt(t0, recTz(t)) : null;
       if (!(await dayDelAsk(w, [t], d ? `${d.getMonth() + 1}월 ${d.getDate()}일 ${'일월화수목금토'[d.getDay()]}` : name))) return false;
       toastLater(`'${name}'을(를) 지웠어요 · 되돌리기: ${W.name} ⋯ → 지운 날 되돌리기`); return true; } }
-  if (!confirm(`'${name}'${A ? ` 여행(${ids.length}일치 기록)` : ''}을(를) 이 휴대폰에서 지울까요? 사진과 별표도 함께 지워지고, 되돌릴 수 없어요.\n(이미 보낸 지도 링크나 모임방에 올린 MPD는 그대로 남아요)`)) return false;
-  if (A) await dayGoneDrop(t);
+  if (!confirm(`'${name}'${A ? ` 여행(${ids.length ? ids.length + '일치 기록' : '목록에서만'})` : ''}을(를) 지울까요? ${ids.length ? '사진과 별표도 함께 지워지고, ' : ''}되돌릴 수 없어요.${stay.length ? `\n다른 여행에도 들어 있는 ${stay.length}일치 기록과 사진은 그대로 남아요.` : ''}\n(이미 보낸 지도 링크나 모임방에 올린 MPD는 그대로 남아요)`)) return false;
+  if (A && !stay.length) await dayGoneDrop(t);
+  for (const d of stay) { const w = ls.get('walkAlbum:' + d, null), o = inOther(d); if (o && (!w || w === t)) ls.set('walkAlbum:' + d, o.id); }   // 남는 날의 주인은 남는 여행
   ['tsMv:', 'sumPick:', 'sumPh:', 'sumTop:'].forEach(k => { try { localStorage.removeItem(k + t); } catch {} });
   guestDrop(t); cloudForget(ids); goneMark(ids); ids.forEach(id => { if (rxMiss(id)) rxSet(id, null); });   // 시계·다른 앱이 다시 보내도 되살아나지 않게 · 판 -360 보낸 링크도 서버에서
   const own = A ? null : ls.get('walkAlbum:' + t, null);   // 칸을 지우기 전에 읽어요(예전엔 지운 뒤 읽어 여행 묶음에 지운 날 번호가 남았음)
   for (const id of ids) { for (const p of await photoList(id)) await photoDel(p.id); MD_KEYS.forEach(k => { try { localStorage.removeItem(k + id); } catch {} }); }
-  if (A) { ls.set('albums', albumsLoad().filter(z => z.id !== t)); ['walkMode:', 'walkPlaces:'].forEach(k => { try { localStorage.removeItem(k + t); } catch {} }); }
+  if (A) { ls.set('albums', albumsLoad().filter(z => z.id !== t)); albumDelAdd({ [t]: Date.now() }); ['walkMode:', 'walkPlaces:'].forEach(k => { try { localStorage.removeItem(k + t); } catch {} }); }
   else { const al = own && albumGet(own); if (al) { al.days = al.days.filter(z => z !== t); if (al.days.length) albumSave(al); else ls.set('albums', albumsLoad().filter(z => z.id !== own)); } }
   toastLater(`'${name}'을(를) 지웠어요`); return true;
 }
