@@ -1893,7 +1893,7 @@ const KAKAO_JS_KEY = 'e4b8d1e0ff74836b51247c87ae6aeb98';   // 2026-10-27 카카�
 const app = document.getElementById('app');
 const qs = new URLSearchParams(location.search);
 // 🔎 발견 점검 화면(?lab=check)으로 열면 켜자마자 저절로 하는 일(공개 서버 연결·클라우드 맞추기·새 판 확인·앱끼리 넘기기·저절로 백업)을 쉬어요: 읽기만 하는 화면이라서
-var LAB_QUIET = qs.get('lab') === 'check' || qs.get('lab') === 'store';   // 판 -671 저장 공간 시험도 재기만 하는 화면이라 같이 쉬어요
+var LAB_QUIET = qs.get('lab') === 'check';
 // 🧪 영상 2.0 시험판 (2026-11-13 사용자 '나안, 별도 시험용 주소'): 개발 가지를 운영 주소가 아닌 다른 주소(raw.githack.com 등)로 열면
 //   영상 화면만 보여요. 다른 주소라 운영 MPD(gilbertgo.github.io)의 기록·사진·설정을 읽지도 바꾸지도 못해요(브라우저가 주소마다 저장소를 따로 둬서).
 //   켜자마자 하는 일(공개 서버 연결·클라우드·새 판 확인·백업)도 쉬어요. 기록은 백업 파일을 불러와서 시험해요
@@ -26470,10 +26470,11 @@ async function lsGather() {   // 사진 창고를 한 칸씩 읽기만 해요(�
   return out;
 }
 function lsTrip(t) { const aid = ls.get('walkAlbum:' + t, null), a = aid && albumGet(aid); return a ? { k: a.id, n: a.name || '여행' } : { k: t, n: ls.get('trackName:' + t, '') || '기록' }; }
-function lsPlayTime(src, box) {   // 그 주소로 재생이 시작될 수 있을 때까지 걸린 시간(ms), 못 열면 null
+function lsPlayTime(src, box, wait) {   // 그 주소로 재생이 시작될 수 있을 때까지 걸린 시간(ms), 못 열면 null
   return new Promise(res => { const t0 = performance.now(), v = el('video', { controls: true, playsinline: true, preload: 'auto', style: 'width:100%;max-height:240px;border-radius:12px;background:#000' });
     v.muted = true; let done = false; const fin = x => { if (done) return; done = true; clearTimeout(to); res(x); };
-    const to = setTimeout(() => fin(null), 30000);
+    const to = setTimeout(() => fin(null), wait || 30000);
+    const old = box.querySelector('video'); if (old) { try { old.pause(); } catch {} if (/^blob:/.test(old.src)) URL.revokeObjectURL(old.src); }
     v.addEventListener('loadeddata', () => fin(performance.now() - t0)); v.addEventListener('error', () => fin(null));
     v.src = src; box.replaceChildren(v); });
 }
@@ -26524,6 +26525,7 @@ function viewLabStore() {
       b1.disabled = false; b1.textContent = '1 · 다시 줄여 보기';
       if (!out) { o1.replaceChildren(note('이 휴대폰에선 줄이지 못했어요(동영상을 다시 녹화하는 기능이 막혀 있어요).')); R.s1 = { a: r.blob.size, b: 0, ms: 0, fail: 1 }; save(); log(); return paint(); }
       R.s1 = { a: r.blob.size, b: out.size, ms: performance.now() - t0, dur: r.dur || 0 }; save(); log();
+      o1.querySelectorAll('video').forEach(v => { try { v.pause(); } catch {} URL.revokeObjectURL(v.src); });
       const u0 = URL.createObjectURL(r.blob), u1 = URL.createObjectURL(out);
       o1.replaceChildren(kv('원본 → 줄인 것', `${lsMB(r.blob.size)} → ${lsMB(out.size)} (${Math.round(out.size / r.blob.size * 100)}%)`), kv('걸린 시간', lsSec(R.s1.ms)),
         el('div', { class: 'row', style: 'gap:6px' }, el('div', { style: 'flex:1', class: 'stack' }, note('원본'), el('video', { src: u0, controls: true, playsinline: true, style: 'width:100%;border-radius:10px;background:#000' })),
@@ -26534,15 +26536,16 @@ function viewLabStore() {
     const o2 = el('div', { class: 'stack', style: 'gap:6px' }), pv2 = el('div');
     const can2 = IN_NATIVE && !!galPlug();
     const b2 = el('button', { class: 'btn primary full', text: '2 · 사진첩에서 찾아 재생해 보기', disabled: !can2, onclick: async () => {
-      const r = await cur(); if (!r) return; b2.disabled = true; b2.textContent = '사진첩에서 찾는 중…';
+      const r = await cur(); if (!r) return failSheet('동영상을 읽지 못했어요', '이 휴대폰 MPD 안에 파일이 없어요.', ['다른 동영상을 골라 주세요']); b2.disabled = true; b2.textContent = '사진첩에서 찾는 중…';
       const s2 = { n: 0, ok: 0, find: null, play: null, how: '' }; let x = null; const t0 = performance.now();
       try { x = await lsGalFind(r); } catch {} s2.find = performance.now() - t0;
       if (x) { const C = window.Capacitor; let ms = null;
-        if (C && C.convertFileSrc) { ms = await lsPlayTime(C.convertFileSrc(x.uri), pv2); if (ms != null) s2.how = '바로 재생'; }
-        if (ms == null) { const t1 = performance.now(); try { const b = await window.mdNativePhotos.blob(x.uri); if (b) { const m2 = await lsPlayTime(URL.createObjectURL(b), pv2); if (m2 != null) { ms = performance.now() - t1; s2.how = '파일 읽어 재생'; } } } catch {} }
+        if (C && C.convertFileSrc) { ms = await lsPlayTime(C.convertFileSrc(x.uri), pv2, 12000); if (ms != null) s2.how = '바로 재생'; }
+        if (ms == null && +x.size > 80 * 1048576) s2.how = '파일이 커서 바로 재생만 재 봄';
+        else if (ms == null) { const t1 = performance.now(); try { const b = await window.mdNativePhotos.blob(x.uri); if (b) { const m2 = await lsPlayTime(URL.createObjectURL(b), pv2); if (m2 != null) { ms = performance.now() - t1; s2.how = '파일 읽어 재생'; } } } catch {} }
         s2.play = ms; }
       b2.textContent = '여러 동영상 찾는 중…';   // 찾는 비율: 최근 동영상 20개(재생은 안 함)
-      for (const y of pick.slice(0, 20)) { s2.n++; try { const rr = await phGet(y.id); if (rr && await lsGalFind(rr)) s2.ok++; } catch {} }
+      for (const y of pick.slice(0, 20)) { s2.n++; b2.textContent = `여러 동영상 찾는 중… ${s2.n}/${Math.min(20, pick.length)}`; try { const rr = await phGet(y.id); if (rr && await lsGalFind(rr)) s2.ok++; } catch {} }
       R.s2 = s2; save(); log(); b2.disabled = false; b2.textContent = '2 · 다시 해 보기';
       o2.replaceChildren(kv('이 동영상', x ? '사진첩에서 찾음' : '사진첩에서 못 찾음'), kv('찾는 데 걸린 시간', lsSec(s2.find)), kv('재생 시작까지', x ? (s2.play == null ? '재생 못 함' : `${lsSec(s2.play)} · ${s2.how}`) : '—'),
         kv('최근 동영상 중 사진첩에서 찾은 것', `${s2.ok} / ${s2.n}`), note('못 찾은 동영상은 사진첩에서 지웠거나, 받은 동영상처럼 찍은 시각이 달라진 것이에요. 이 방식으로 바꾸면 이런 동영상은 MPD 사본을 남겨 둬야 해요.')); paint(); } });
@@ -26565,10 +26568,10 @@ function viewLabStore() {
         note(`비울 수 있는 공간 ${free} · 재생 시작 ${play} · 인터넷 없을 때 ${off}`));
       sum.replaceChildren(el('b', { text: '결과 한눈에' }),
         row('1 · 작게 줄이기', r1 == null ? '1번을 해 보면 셈해요' : `약 ${lsMB(R.vz * (1 - r1))}`, '지금과 같음', '볼 수 있음'),
-        row('2 · 사진첩 가리키기', f2 == null ? `최대 ${lsMB(R.vz)}` : `약 ${lsMB(R.vz * f2)}`, R.s2 ? (R.s2.play == null ? '재생 못 함' : lsSec(R.s2.play)) : '2번을 해 보면 재요', '볼 수 있음'),
+        row('2 · 사진첩 가리키기', f2 == null ? '2번을 해 보면 셈해요' : `약 ${lsMB(R.vz * f2)}`, R.s2 ? (R.s2.play == null ? '재생 못 함' : lsSec(R.s2.play)) : '2번을 해 보면 재요', '볼 수 있음'),
         row('3 · 클라우드', `지금 ${lsMB(R.upz)} (올라간 만큼)`, R.s3 ? (R.s3.play == null ? '재생 못 함' : lsSec(R.s3.play)) : '3번을 해 보면 재요', '못 봄'),
-        note('결과는 오류 기록에도 한 줄 남겨 개발 쪽에서 볼 수 있어요(동영상·사진 자체는 안 보내요).')); };
-    paint(); box.append(sum); log();
+        note('비울 수 있는 공간은 시험한 몇 개로 짐작한 값이에요. 결과는 오류 기록에 한 줄 남아 개발 쪽에서 볼 수 있어요(동영상·사진 자체는 안 보내요).')); };
+    paint(); box.insertBefore(sum, box.children[4] || null); log();
   }, 50);
 }
 function viewLabCheck() {
