@@ -324,6 +324,17 @@ await test('사진으로 지난 여행 만들기', async page => {
   ok(q.d[0].ph === 4 && q.d[1].ph === 2 && /시험 여행 1일차/.test(q.d[0].nm), '1일차 사진 4장·2일차 2장: ' + JSON.stringify(q.d));
   ok(q.t0 === Date.UTC(2018, 9, 5, 6, 0, 0), '사진 속 시차(+02:00)로 진짜 시각을 셈해야 해요: ' + new Date(q.t0).toISOString());
   ok(await page.evaluate(() => __T.ptWallTs([2018, 10, 5, 8, 0, 0], 'Europe/Madrid') === Date.UTC(2018, 9, 5, 6, 0, 0)), '마드리드 벽시계 8:00 = UTC 6:00');
+  // 판 -672 (충주 국수 사진이 가는 길 한가운데에): 위치 없는 사진(a3 11:00)은 길 위 그 시각 자리가 아니라 가장 가까운 시각 사진(a2 10:00) 자리에, 짐작 표시와 함께
+  const nl = await page.evaluate(async id => { const p = (await __T.photoList(id)).find(x => x.ts === Date.UTC(2018, 9, 5, 9, 0, 0)); return p && { lat: p.lat, lng: p.lng, gs: p.gs }; }, q.d[0].id);
+  ok(nl && Math.abs(nl.lat - 42.58) < 1e-4 && Math.abs(nl.lng + 5.62) < 1e-4 && nl.gs === 1, '위치 없는 사진은 가장 가까운 시각 사진 자리에 짐작 표시로: ' + JSON.stringify(nl));
+  // 예전 판이 길 한가운데 짐작 표시 없이 놓은 사진도 photoReplace가 바로잡아요(진짜 위치 사진은 그대로)
+  const fx = await page.evaluate(async id => { const L = await __T.photoList(id), p = L.find(x => x.ts === Date.UTC(2018, 9, 5, 9, 0, 0)), tr = __T.trackLoad(id);
+    let a = tr[0]; for (const q of tr) if (q[2] <= p.ts) a = q; let b = tr.find(q => q[2] > p.ts) || a; const r = (p.ts - a[2]) / ((b[2] - a[2]) || 1);
+    const mid = [+(a[0] + (b[0] - a[0]) * r).toFixed(6), +(a[1] + (b[1] - a[1]) * r).toFixed(6)];
+    const c = { ...p, lat: mid[0], lng: mid[1] }; delete c.gs; await __T.photoPut(c);
+    await __T.photoReplace(id); const L2 = await __T.photoList(id), n = L2.find(x => x.id === p.id), real = L2.filter(x => x.id !== p.id).every(x => !x.gs && L.find(o => o.id === x.id).lat === x.lat);
+    return { lat: n.lat, lng: n.lng, gs: n.gs, real }; }, q.d[0].id);
+  ok(Math.abs(fx.lat - 42.58) < 1e-4 && fx.gs === 1 && fx.real, '예전에 길 한가운데 놓인 위치 없는 사진도 가까운 시각 사진 자리로: ' + JSON.stringify(fx));
   // 다시 해도 겹치지 않아요
   const r2 = await mk();
   ok(r2.al === r.al && r2.days === 0 && r2.old === 2, '두 번째는 새 기록 없이 있던 날로: ' + JSON.stringify(r2));
