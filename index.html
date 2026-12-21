@@ -2957,23 +2957,45 @@ function photoPlace(t, ts, now) {
   if (now && Math.abs(now.ts - ts) < 3 * 60000) return [now.lat, now.lng];
   const tr = trackLoad(t); if (!tr.length) return null;
   if (ts < tr[0][2] - 30 * 60000 || ts > tr[tr.length - 1][2] + 30 * 60000) return null;
+  const an = PH_ANCH.get(t); if (an && an.length && ptDayIs(t)) return ptNearPh(an, ts);   // 판 -672 사진으로 만든 날은 길 한가운데 대신 가장 가까운 시각 사진 자리
   const at = ptPlace(tr, ts); return [at[0], at[1]];
+}
+// 판 -672 (사용자 충주 '국수타령이란 집에 들어가서 국수 먹었는데 그 사진이 분리가 돼 있네' · '만두집 사진은 두 개가 붙어 있어서 좋은데'):
+//   사진으로 만든 날의 길은 사진 사이를 고르게 걸은 것처럼 그은 짐작이라, 위치 없는 사진(가게 안)을 그 길의 같은 시각 자리에 두면
+//   가는 길 한가운데(가게에서 4km)에 떨어졌음 → 위치 있는 사진 중 시각이 가장 가까운 사진 자리에(짐작 gs:1)
+var PH_ANCH = new Map();
+function ptDayIs(t) { return /거꾸로 만든 기록/.test(ls.get('walkNote:' + t, '') || ''); }
+function ptNearPh(an, ts) { let q = null; for (const a of an) if (!q || Math.abs(a[0] - ts) < Math.abs(q[0] - ts)) q = a; return q ? [q[1], q[2]] : null; }
+async function phAnchLoad(t, L) {   // 진짜 위치 있는 사진(짐작 gs·손으로 옮긴 사진 빼고)의 [시각, 위도, 경도]
+  try { L = L || await photoList(t); } catch { L = []; }
+  const tr = ptDayIs(t) ? trackLoad(t) : [], g = new Set(tr.length ? L.filter(p => ptGuessOld(p, tr)).map(p => p.id) : []);
+  const an = L.filter(p => Number.isFinite(p.lat) && Number.isFinite(p.lng) && !p.gs && !p.mv && !g.has(p.id)).map(p => [+p.ts, +p.lat, +p.lng]).sort((a, b) => a[0] - b[0]);
+  PH_ANCH.set(t, an); return { an, g };
+}
+// 예전 판(-670까지) 사진으로 만든 날은 위치 없는 사진에 짐작 표시(gs)를 안 남겼음 → 길 점 시각과 안 맞고(진짜 위치 사진은 길 점) 길 위 그 시각 자리에 딱 놓인 사진만 짐작으로 봄
+function ptGuessOld(p, tr) {
+  if (p.gs || p.mv || !Number.isFinite(p.lat) || !Number.isFinite(p.lng) || tr.length < 2) return false;
+  if (tr.some(q => Math.abs(q[2] - p.ts) < 1500)) return false;
+  let pv = null; for (const q of tr) { if (q[2] > p.ts) break; pv = q; } if (pv && dist(p.lat, p.lng, pv[0], pv[1]) < 12) return false;   // 점검자 1: 앞 길 점 10m 안 진짜 사진(같은 가게에서 여러 장)은 길 점이 안 돼요
+  const at = ptPlace(tr, p.ts); return dist(p.lat, p.lng, at[0], at[1]) < 3;
 }
 // 판 -407: 길을 만들 때(gapFill·photoPtsFill)는 짐작한 자리(gs)를 안 써요(짐작이 길이 되면 안 되니까). 앱이 짐작해서 놓은 사진(gs:1)과 위치 없는 사진을 지금 길 위 그 시각 자리로 다시 놓아요. 진짜 위치(사진 속·사진첩)·손으로 옮긴 사진(mv)은 그대로
 async function photoReplace(t) {
-  let n = 0;
-  for (const p of await photoList(t)) {
-    if (p.mv || !(p.gs || !Number.isFinite(p.lat))) continue;
+  let n = 0; const L = await photoList(t), { g } = await phAnchLoad(t, L);
+  for (const p of L) {
+    if (p.mv || !(p.gs || !Number.isFinite(p.lat) || g.has(p.id))) continue;
     const at = photoPlace(t, p.ts, null); if (!at) continue;
     if (Number.isFinite(p.lat) && dist(p.lat, p.lng, at[0], at[1]) < 30) continue;
-    try { await photoPut({ ...p, lat: +(+at[0]).toFixed(6), lng: +(+at[1]).toFixed(6), gs: 1 }); n++; } catch {}
+    try { await photoPut({ ...p, lat: +(+at[0]).toFixed(6), lng: +(+at[1]).toFixed(6), gs: 1, ...(g.has(p.id) && !p.ll0 ? { ll0: [p.lat, p.lng] } : {}) }); n++; } catch {}
   }
+  PH_ANCH.delete(t);   // 점검자 3: 다른 곳(받은 사진·일행 사진)이 오래된 닻을 쓰지 않게
   if (n) dispatchEvent(new Event('photo-changed'));
   return n;
 }
 // 넣은 사진 기록 목록을 돌려줘요. later=true(내 MPD에서 나중에 더할 때)면 사진 파일의 날짜를 그대로 써서 그때 있던 곳을 찾아요
 async function addPhotos(t, files, now, later) {
   const out = [];
+  if (ptDayIs(t)) await phAnchLoad(t);   // 판 -672
   for (const f of files) {
     try {
       // 나중에 넣는 사진은 사진 속 찍은 시각·위치(EXIF)를 먼저 써요 (2026-11-14: 아이폰은 파일 날짜가 고른 때라 길 위 자리가 틀렸어요)
@@ -2994,6 +3016,7 @@ async function addPhotos(t, files, now, later) {
       await photoPut(rec); out.push(rec);
     } catch (e) { out.fail = out.fail || []; out.fail.push(e && e.message === 'heic' ? 'heic' : e && /quota|space/i.test(String(e.name) + e.message) ? 'full' : 'decode'); }
   }
+  PH_ANCH.delete(t);
   return out;
 }
 // ---------- 사진 위치 고르기: 지도에 다닌 길을 깔고, 누른 곳으로 옮겨요 ----------
@@ -5236,9 +5259,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.12.21-671';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.12.21-672';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "나 → 저장 공간 · 시험에서 MPD가 쓰는 공간을 잴 수 있어요 · 동영상을 작게 줄이기와 사진첩에서 바로 재생과 클라우드 재생을 이 휴대폰에서 시험해 견줘 봐요 · 시험은 사본으로만 해서 기록과 사진은 그대로예요";
+const UI_NOTES = "여행의 수정하기 창이 종류가 안 적힌 여행을 등산으로 바꾸던 것을 고쳤어요 · 사진으로 만든 여행에서 위치 없는 사진(가게 안 사진 등)이 가는 길 한가운데에 따로 떨어지던 것을 고쳐, 시각이 가장 가까운 사진 옆에 붙어요 · 여행 사진을 꾹 누르면 다른 곳으로 옮기기가 나와요 · 나 → 저장 공간 · 시험에서 MPD가 쓰는 공간을 잴 수 있어요 · 동영상을 작게 줄이기와 사진첩에서 바로 재생과 클라우드 재생을 이 휴대폰에서 시험해 견줘 봐요 · 시험은 사본으로만 해서 기록과 사진은 그대로예요";
 // 판 -531: 쓰는 사람에게 띄울 큰 변화 한 줄(새 기능·화면이 크게 바뀜일 때만). 비우면 새 판 창을 안 띄움 — 작은 고침·개발 이야기는 여기 쓰지 말 것
 const UI_BIG = '';
 window.MPD_VER = UI_VER;
@@ -6609,7 +6632,7 @@ function route() {
   if (qs.get('game')) return viewGames();
   if (qs.get('talk')) { location.replace('./'); return; }   // 판 -336: 대화 기록을 없앰 · 예전 알림·링크는 첫 화면으로
   if (qs.get('applogin')) { addEventListener('hashchange', () => viewAppLogin()); return setTimeout(viewAppLogin); }   // 예전 탭에 # 뒤만 바뀌어 와도 새로 그려요
-  if (qs.get('lab') === 'store') return setTimeout(viewLabStore);   // 💾 판 -671 저장 공간 시험 (재기·사본으로만)
+  if (qs.get('lab') === 'store') return setTimeout(viewLabStore);   // 💾 판 -672 저장 공간 시험 (재기·사본으로만)
   if (LAB_QUIET) return setTimeout(viewLabCheck);   // 🔎 발견 점검 (읽기만, 2026-11-08)
   if (qs.get('lab')) return setTimeout(viewLab);   // 🧪 실험실 · AI 추억 발견 (아래쪽 const가 준비된 뒤에)
   if (qs.get('film')) return setTimeout(viewFilm);   // 🎬 이동 기록 영상 만들기 (실험, 2026-11-12) · 계획 영상(?film=1&plan=)도 여기
@@ -6911,7 +6934,7 @@ function appSettings() {
       row('☁️', '기록 모으기', (() => { const on = ls.get('cloudRt', null) || (!IN_NATIVE && ls.get('cloudOn', false)); if (!on) return '안 함';
         const L = ls.get('cloudLast', null); return !L ? '아직' : !L.ok || L.bad ? '⚠ 다시' : `✅ ${L.n}개`; })(), () => { location.href = './?my=1'; })),
       IN_NATIVE && !IN_PLAY && PLAY_LIVE ? grp(row('📲', '플레이 스토어 판으로 옮기기', '', () => { cb.remove(); playMoveSheet(); })) : null,
-      head('도움'), grp(row('💾', '저장 공간 · 시험', '', () => { location.href = './?lab=store'; }),   // 판 -671
+      head('도움'), grp(row('💾', '저장 공간 · 시험', '', () => { location.href = './?lab=store'; }),   // 판 -672
         row('🐞', '오류 기록', (() => { const n = errList().length; return n ? `${n}개` : '없음'; })(), errSheet),
         row('🔒', '개인정보 처리방침', '', () => { window.open(APP_BASE + 'privacy.html', '_blank'); }),   // 판 -540: 앱 안에서 처리방침을 볼 수 있게
         cloudUser ? row('🗑', '계정과 클라우드 자료 지우기', '', () => { cb.remove(); acctDelSheet(); }) : null),
@@ -20171,7 +20194,7 @@ async function phDedupe(days) {
   let n = 0;
   const hr = (a, b) => { const d = Math.abs(a - b); if (d < 3000) return true; if (d > 14 * 36e5 + 3000) return false; const r = d % 36e5; return r < 3000 || r > 36e5 - 3000; };   // 같은 시각이거나 시간대만큼 어긋난 것만(똑같이 생긴 다른 사진은 그대로)
   for (const g of G.values()) { if (g.length < 2) continue; g.sort((a, b) => pri(b) - pri(a) || b.ts - a.ts); const keep = [];
-    const same = (k, p) => Math.abs(k.ts - p.ts) < 3000 || (hr(k.ts, p.ts) && k.lat != null && p.lat != null && L.latLng(k.lat, k.lng).distanceTo([p.lat, p.lng]) < 100);   // 시간대 어긋남은 같은 자리일 때만
+    const same = (k, p) => Math.abs(k.ts - p.ts) < 3000 || (hr(k.ts, p.ts) && !k.gs && !p.gs && k.lat != null && p.lat != null && L.latLng(k.lat, k.lng).distanceTo([p.lat, p.lng]) < 100);   // 시간대 어긋남은 같은 자리일 때만(판 -672 짐작 자리 gs는 다른 사진 자리를 빌려 와 '같은 자리'가 아님)
     for (const p of g) { if (keep.some(k => same(k, p))) { try { await photoDel(p.id); n++; } catch {} } else keep.push(p); } }
   if (n) { dispatchEvent(new Event('photo-changed')); toast(`같은 사진이 겹쳐 들어간 ${n}장을 정리했어요 · 사진첩 원본은 그대로예요`, true, 5000); }
   return n;
@@ -21913,7 +21936,7 @@ async function ptMake(items, name, rng, prog = () => {}, fb = null, opt = null) 
     // 판 -346: 사진으로 만든 그날 기록이 이미 있으면(나눠 넣기) 있던 사진 자리까지 합쳐 길을 다시 그려요(사용자가 손댄 기록은 안 건드림)
     const had = Array.isArray(ls.get('track:' + id, null)), ours = had && ls.get('walkAlbum:' + id, null) === AL && /거꾸로 만든 기록/.test(ls.get('walkNote:' + id, '') || '');
     let all = day;
-    if (ours) { const seenT = new Set(day.map(x => Math.round(x.ts / 1000))); all = [...day, ...(await photoList(id)).filter(p => p.lat != null && !p.gs && !seenT.has(Math.round(p.ts / 1000))).map(p => ({ ts: p.ts, lat: p.lat, lng: p.lng, old: 1 }))].sort((a, b) => a.ts - b.ts); }
+    if (ours) { const seenT = new Set(day.map(x => Math.round(x.ts / 1000))); const trO = trackLoad(id); all = [...day, ...(await photoList(id)).filter(p => p.lat != null && !p.gs && !ptGuessOld(p, trO) && !seenT.has(Math.round(p.ts / 1000))).map(p => ({ ts: p.ts, lat: p.lat, lng: p.lng, old: 1 }))].sort((a, b) => a.ts - b.ts); }
     const st = {}; let tr = await ptTrack(all, st, prog);
     if (tr.length < 2) {   // 판 -439: 위치 있는 사진이 하나도 없는 날도 빼지 않고, 가장 가까운 시각의 위치 있는 사진 자리에(여행 날이 빠지지 않게)
       const t0 = day[0].ts, t1 = day[day.length - 1].ts; let q = null;
@@ -21930,6 +21953,7 @@ async function ptMake(items, name, rng, prog = () => {}, fb = null, opt = null) 
     } else out.old++;
     dayIds.push(id);
     const tr1 = ls.get('track:' + id, tr);
+    const anc = all.filter(x => x.lat != null).map(x => [+x.ts, +x.lat, +x.lng]), ptAt = ts => anc.length ? ptNearPh(anc, ts) : ptPlace(tr1, ts);   // 판 -672 위치 없는 사진은 가장 가까운 시각 사진 자리(짐작 gs)
     let haveIds = new Set(); try { haveIds = new Set((await photoList(id)).map(p => String(p.id))); } catch {}   // 판 -647 점검자: 이어 만들 때 이미 넣은 사진은 다시 받아 덮지 않아요(별표·메모·옮긴 자리 그대로, 일도 짧게)
     for (const x of day) {
       n++; prog(`사진 넣는 중 ${n}/${total}`);
@@ -21941,14 +21965,14 @@ async function ptMake(items, name, rng, prog = () => {}, fb = null, opt = null) 
       const lim = (pr, ms, st) => Promise.race([pr, new Promise((_, no) => setTimeout(() => no(new Error('멈춤:' + st)), ms))]);
       if (x.v) {   // 판 -487 동영상: 원본 그대로 + 첫 장면(받기는 크기에 맞춰 넉넉히)
         try { const f = x.f || await lim(galFile(x), 60000 + Math.round((+x.size || 0) / 1048576) * 1500, '동영상 받기'); if (f.size > VID_MAX) throw new Error('big');
-          const po = await lim(videoPoster(f, 320), 15000, '첫 장면'), at = x.lat != null ? [x.lat, x.lng] : ptPlace(tr1, x.ts);
+          const po = await lim(videoPoster(f, 320), 15000, '첫 장면'), at = x.lat != null ? [x.lat, x.lng] : ptAt(x.ts);
           if (await lim(photoPut({ id: pid, t: id, ts: Math.round(x.ts), lat: at[0], lng: at[1], ...(x.lat == null ? { gs: 1 } : {}), blob: f, thumb: po.url, v: 1, dur: Number.isFinite(po.dur) && po.dur > 0 ? Math.round(po.dur) : Math.round((+x.dur || 0) / 1000) }), 30000, '저장') !== false) { out.ph++; out.vid = (out.vid || 0) + 1; }
         } catch (e) { out.bad++; if (!out.slowLog) { out.slowLog = 1; try { window.mpdErr && window.mpdErr('지난 날 동영상 ' + String(e && e.message || e).slice(0, 40) + ' ' + String(x.name || '').slice(-12)); } catch {} } }
         continue; }
       try { const f = x.f || await lim(galSmall(x.uri), 25000, '받기'), bmp = await lim(imgDecode(f, f.size > 1500000 ? 1600 : 0), 20000, '풀기'), big = imgCanvas(bmp, 1280); try { bmp.close && bmp.close(); } catch {}
         const blob = await lim(new Promise(r => big.toBlob(r, 'image/jpeg', 0.82)), 15000, '줄이기'); if (!blob) throw new Error('decode');
-        const at = x.lat != null ? [x.lat, x.lng] : ptPlace(tr1, x.ts);
-        if (await lim(photoPut({ id: pid, t: id, ts: Math.round(x.ts), ...(x.ots && Math.abs(x.ots - x.ts) > 2000 ? { ots: Math.round(x.ots) } : {}), ...(x.tq ? { tq: String(x.tq) } : {}), ...(x.nt ? { nt: 1 } : {}), lat: at[0], lng: at[1], blob, thumb: imgCanvas(big, 160).toDataURL('image/jpeg', 0.7) }), 15000, '저장') !== false) out.ph++;
+        const at = x.lat != null ? [x.lat, x.lng] : ptAt(x.ts);
+        if (await lim(photoPut({ id: pid, t: id, ts: Math.round(x.ts), ...(x.ots && Math.abs(x.ots - x.ts) > 2000 ? { ots: Math.round(x.ots) } : {}), ...(x.tq ? { tq: String(x.tq) } : {}), ...(x.nt ? { nt: 1 } : {}), lat: at[0], lng: at[1], ...(x.lat == null ? { gs: 1 } : {}), blob, thumb: imgCanvas(big, 160).toDataURL('image/jpeg', 0.7) }), 15000, '저장') !== false) out.ph++;
       } catch (e) { if (e && e.message === 'heic') out.heic++; else { out.bad++; if (/^멈춤:/.test(e && e.message || '') && !out.slowLog) { out.slowLog = 1; try { window.mpdErr && window.mpdErr('지난 날 사진 ' + e.message + ' ' + String(x.name || '').slice(-12)); } catch {} } } }
     }
   }
@@ -23559,7 +23583,7 @@ function phAddOpen(days) {
 function editMD(x) {
   const t = x.t, days = x.album ? (albumGet(t)?.days || []) : [t];
   const wp = ls.get('walkPlaces:' + t, {});
-  let mode = ls.get('walkMode:' + t, null) || modeOfT(t).k;
+  let mode = ls.get('walkMode:' + t, null) || (x.album ? (albumGet(t)?.mode || (days[0] && ls.get('walkMode:' + days[0], null)) || 'travel') : modeOfT(t).k); const mode0 = mode;   // 판 -672 (사용자 충주 캠핑이 산행 탭에도 — 여행에 종류가 안 적혀 있으면 이 창이 '등산'을 골라 둔 채 열려, 이름만 고치고 저장해도 모든 날이 등산이 됐음)
   const nm0 = x.album ? (albumGet(t)?.name || '') : ls.get('trackName:' + t, '') || x.name || '';
   const iT = el('input', { type: 'text', id: 'em-t', maxlength: 40, value: nm0, placeholder: '예: 인왕산 산책' });   // 판 -241 제목도 여기서 (사용자 '제목바꾸기·수정하기 따로 있네')
   const iS = el('input', { type: 'text', id: 'em-s', maxlength: 30, value: wp.start || '', placeholder: '예: 동네 공원' });
@@ -23590,7 +23614,7 @@ function editMD(x) {
       el('button', { class: 'btn primary small grow', text: '저장', onclick: () => {
         const nt = iT.value.trim().slice(0, 40); if (nt && nt !== nm0) { if (x.album) { const a = albumGet(t); if (a) { a.name = nt; albumSave(a); } } else ls.set('trackName:' + t, nt); }
         ls.set('walkPlaces:' + t, { start: iS.value.trim(), end: iE.value.trim() });
-        ls.set('walkMode:' + t, mode); if (x.album) days.forEach(d => ls.set('walkMode:' + d, mode));
+        if (mode !== mode0 || !ls.get('walkMode:' + t, null)) ls.set('walkMode:' + t, mode); if (x.album && mode !== mode0) days.forEach(d => ls.set('walkMode:' + d, mode));   // 판 -672 점검자: 종류를 안 바꾸면 날마다 종류(묶은 러닝 날 등)를 덮지 않아요
         sb.remove(); toast('고쳤어요'); setTimeout(() => location.reload(), 400);
       } }))));
   document.body.append(sb);
@@ -24643,7 +24667,8 @@ if (!GV) holdMenu(document, t => {
   if (ph) { const id = ph.dataset.hp || ph.dataset.pid, hx = ph.closest('[data-hold]'), ex = [];   // 판 -639 칸마다 그 칸에서 하고 싶은 일을 맨 위에(요약 박스 = 이 자리 사진 바꾸기, 요약 표지 = 이름·날짜 고치기)
     if (ph.closest('.sy-cd') && typeof window.__sySwap === 'function') ex.push(['이 자리 사진 바꾸기', () => window.__sySwap(id), false, '요약 지도에 붙은 이 사진만 다른 사진으로']);
     if (hx && typeof hx._hx === 'function') ex.push(...(hx._hx(id) || []));
-    const tl = hx && typeof hx._ht === 'function' ? (hx._ht(id) || []) : [];   // 판 -659 곳 카드 '이 곳 사진 따로 빼기'
+    const tl = hx && typeof hx._ht === 'function' ? (hx._ht(id) || []) : [];
+    if (!ph.closest('.sy-cd') && typeof window.__tsMove === 'function') tl.unshift(['다른 곳으로 옮기기', () => window.__tsMove(id), false, '이 사진이 들어갈 곳을 골라요']);   // 판 -672 (사용자 '꾹 눌러서 여기로 가져가면 되나? … 안 되네'): 크게 본 뒤 ⋯ 안에만 있었음   // 판 -659 곳 카드 '이 곳 사진 따로 빼기'
     return { k: 'ph', id, rows: [ph], ex, tl }; }
   { const hx = t.closest('[data-hold]'); if (hx && typeof hx._hold === 'function') return { k: 'fn', fn: hx._hold, rows: [hx] }; }   // 판 -639 이름·제목 같은 글 칸
   const msg = t.closest('[data-msg]'), del = msg && msg.querySelector('.tg-del'); if (del) return t.closest('button,img') ? null : { k: 'msg', msg, del, rows: [msg] };
@@ -24700,6 +24725,7 @@ async function viewTripStory(x) {
   // 판 -626 하루짜리는 'n일차'·'여행 시작/끝' 줄 없이 날짜 한 번만, 데이트·일상은 '여행' 대신 '기록'이라고 부름
   const solo = () => one && new Set(D.map(d => d.dn)).size <= 1, dnT = d => solo() ? '' : `${d.dn}일차 · `, W = one && ['date', 'daily', 'trek', 'hike'].includes(ls.get('walkMode:' + aid, null)) ? '기록' : '여행';
   if (!GV && ids.length) setTimeout(() => phDedupe(a.days || ids), 700);   // 판 -430 겹친 같은 사진 정리
+  if (!GV && ids.length) setTimeout(async () => { for (const t of (a.days || ids)) { if (!ptDayIs(t)) continue; const k = 'ptGs:' + t; if (sessionStorage.getItem(k)) continue; try { sessionStorage.setItem(k, 1); } catch {} try { await photoReplace(t); } catch {} } }, 600);   // 판 -672 사진으로 만든 날: 위치 없는 사진을 가장 가까운 시각 사진 자리로(예전에 길 한가운데 놓인 것도)
   if (!GV && W === '여행' && ids.length && !LAB_QUIET && navigator.onLine && window.mdNativePhotos) setTimeout(async () => { if (gapAutoBusy) return; gapAutoBusy = true; let n = 0; for (const t of (a.days || ids)) { const k = 'rfSeen:' + t; if (sessionStorage.getItem(k)) continue; try { sessionStorage.setItem(k, 1); } catch {} try { n += await fillRefit(t); } catch {} } gapAutoBusy = false; if (n) toast(`사진과 안 맞던 길 ${n}곳을 사진대로 다시 그렸어요 · 다시 열면 보여요`); }, 2500);   // 판 -607 지난 여행도(gapAuto는 10일 안만), 보고 있는 화면은 안 바꿈
   const live = ls.get('walkNow', null), isLive = ids.includes(live);
   const DOW = '일월화수목금토', hm = (ts, tz) => { const d = tzAt(ts, tz), h = d.getHours(); return `${h < 12 ? '오전' : '오후'} ${h % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}`; };
@@ -24743,6 +24769,7 @@ async function viewTripStory(x) {
     try { const h = sb.querySelector('.n-row[disabled]') || sb.querySelector('.n-row[data-near]'); if (h) setTimeout(() => h.scrollIntoView({ block: 'center' }), 0); } catch {}   // 3차 점검자 1: 곳이 많은 날도 지금 곳이 보이게
     sb.style.zIndex = 4100; };
   const mvOpt = GV ? undefined : { move: tsMoveUI, day: solo() };
+  if (!GV) window.__tsMove = async id => { const r = await phGet(id); if (r) tsMoveUI(r); };
   const mvUndoBar = (m0, msg) => undoBar(msg, () => { if (ls.set('tsMv:' + aid, m0)) dispatchEvent(new Event('photo-changed')); });
   function undoBar(msg, fn) { const bar = el('div', { class: 'mv-undo', style: 'position:fixed;left:12px;right:12px;bottom:calc(92px + env(safe-area-inset-bottom,0px));z-index:5200;display:flex;align-items:center;gap:10px;background:#222;color:#fff;border-radius:14px;padding:12px 14px;font-size:14px;box-shadow:0 6px 20px rgba(0,0,0,.3)' },
       el('span', { style: 'flex:1', text: msg }), el('button', { style: 'border:none;background:none;color:#7fd3ea;font:inherit;font-weight:600;cursor:pointer', text: '되돌리기', onclick: () => { bar.remove(); fn(); } }));
