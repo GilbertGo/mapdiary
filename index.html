@@ -1883,7 +1883,8 @@ var BOOT = window.__mdBoot || { t0: Date.now() }; BOOT.m0 = Date.now(); BOOT.st 
 // 예전엔 큰 저장소가 4초 안에 안 열리면 길 없이 열었어요 → 그 사이 새로 적힌 길이 다음에 켤 때 버려지고 화면엔 길이 없었음. 이제 기다리고(12초 넘으면 '오래 걸려요' 안내),
 //   두 번 연달아 멈춘 뒤 다시 열 때만(BOOT.skip) 예전처럼 4초만 기다려요
 const BIG_WAIT = !window.__mdBoot || BOOT.skip;
-var BIG_RX = /^(track|trackOrig):/, BIG = new Map(); var LS_O = null;
+var BIG_RX = /^(track|trackOrig):/, BIG = new Map(); var LS_O = null, bigLast = Promise.resolve();   // bigLast: 마지막 쓰기가 끝나면(화면을 옮기기 전에 기다려요)
+function bigDone() { return Promise.race([bigLast, new Promise(z => setTimeout(z, 4000))]); }
 await (async () => {
   if (typeof indexedDB === 'undefined' || typeof Storage === 'undefined') return;
   let db; try { db = await new Promise((res, rej) => { const r = indexedDB.open('mpdBig', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); if (BIG_WAIT) setTimeout(() => rej(new Error('idb timeout')), 4000); }); } catch { return; }
@@ -1895,8 +1896,11 @@ await (async () => {
   if (mv.length) { const vals = mv.map(k => o.get.call(localStorage, k));
     const ok = await new Promise(res => { try { const t = db.transaction('kv', 'readwrite'), st = t.objectStore('kv'); mv.forEach((k, i) => { if (vals[i] != null && !BIG.has(k)) st.put(vals[i], k); }); t.oncomplete = () => res(true); t.onerror = t.onabort = () => res(false); } catch { res(false); } });
     if (ok) mv.forEach((k, i) => { if (!BIG.has(k) && vals[i] != null) BIG.set(k, vals[i]); try { o.del.call(localStorage, k); } catch {} }); }
+  // 판 -676: 지우자마자 화면을 옮기면(되돌리기 뒤 등) 지우기가 다 써지기 전에 끊겨 다음에 열 때 길이 되살아났음 → 지울 이름을 작은 칸에 먼저 적고, 켤 때 다시 지워요
+  const DEL = new Set((() => { try { return JSON.parse(o.get.call(localStorage, 'bigDel') || '[]'); } catch { return []; } })()), delSave = () => { try { DEL.size ? o.set.call(localStorage, 'bigDel', JSON.stringify([...DEL])) : o.del.call(localStorage, 'bigDel'); } catch {} };
   let extra = null; const ex = () => extra || (extra = [...BIG.keys()]);
-  const put = (k, v) => { try { const t = db.transaction('kv', 'readwrite'); v == null ? t.objectStore('kv').delete(k) : t.objectStore('kv').put(v, k); t.onerror = t.onabort = () => { if (v != null && BIG.get(k) === v) { try { o.set.call(localStorage, k, v); BIG.delete(k); extra = null; } catch {} } }; } catch {} };
+  const put = (k, v) => { if (v == null) { DEL.add(k); delSave(); } else if (DEL.delete(k)) delSave(); try { const t = db.transaction('kv', 'readwrite'); v == null ? t.objectStore('kv').delete(k) : t.objectStore('kv').put(v, k); bigLast = new Promise(z => { t.addEventListener('complete', () => { if (v == null && !BIG.has(k) && DEL.delete(k)) delSave(); z(); }); t.addEventListener('abort', () => z()); }); t.onerror = t.onabort = () => { if (v != null && BIG.get(k) === v) { try { o.set.call(localStorage, k, v); BIG.delete(k); extra = null; } catch {} } }; } catch {} };
+  for (const k of [...DEL]) { BIG.delete(k); put(k, null); }
   P.getItem = function (k) { if (this === localStorage && BIG_RX.test(k = String(k)) && BIG.has(k)) return BIG.get(k); return o.get.call(this, k); };
   P.setItem = function (k, v) { if (this === localStorage && BIG_RX.test(k = String(k))) { v = String(v); if (!BIG.has(k)) extra = null; BIG.set(k, v); put(k, v); try { o.del.call(this, k); } catch {} return; } return o.set.call(this, k, v); };
   P.removeItem = function (k) { if (this === localStorage && BIG_RX.test(k = String(k)) && BIG.has(k)) { BIG.delete(k); extra = null; put(k, null); } return o.del.call(this, k); };
@@ -5282,11 +5286,11 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.12.21-675';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.12.21-676';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "내 MPD 탭이 전체와 여행과 산행과 러닝과 일상으로 바뀌었어요 · 전체 탭에서 모든 기록을 달마다 모아 보고 달력으로도 바꿔 봐요 · 러닝은 달마다 한 장으로 묶여요 · 여행 가서 오른 산과 달린 길은 산행과 러닝 탭에 어느 여행 중이었는지와 함께 나와요 · 백패킹으로 오른 산도 산행 탭에 나와요 · 사진으로 만든 여행 날이 산행 탭에 잘못 섞이던 것을 고쳤어요 · 기록을 꾹 누르면 종류를 바로 바꿀 수 있어요 · 사진으로 만든 여행에서 같은 가게에서 찍은 사진이 두 카드로 나뉘던 것을 한 카드로 묶어요 · 사진으로 만든 여행에서 길 한가운데에 놓였던 예전 위치 없는 사진도 여행을 열면 가까운 시각 사진 옆으로 옮겨요 · 여행의 수정하기 창이 종류가 안 적힌 여행을 등산으로 바꾸던 것을 고쳤어요 · 사진으로 만든 여행에서 위치 없는 사진(가게 안 사진 등)이 가는 길 한가운데에 따로 떨어지던 것을 고쳐, 시각이 가장 가까운 사진 옆에 붙어요 · 여행 사진을 꾹 누르면 다른 곳으로 옮기기가 나와요 · 나 → 저장 공간 · 시험에서 MPD가 쓰는 공간을 잴 수 있어요 · 동영상을 작게 줄이기와 사진첩에서 바로 재생과 클라우드 재생을 이 휴대폰에서 시험해 견줘 봐요 · 시험은 사본으로만 해서 기록과 사진은 그대로예요";
+const UI_NOTES = "사진을 옮길 때 여러 장을 골라 한꺼번에 옮길 수 있어요 · 가족에게 받은 먼 곳 사진이 그날 기록에 섞이지 않게 따로 만들어요 · 사진을 옮긴 자리에 이상한 영어 글자가 나오던 것을 고쳤어요 · 하루짜리 기록에서도 다른 일로 찍은 사진을 따로 빼거나 다른 기록으로 옮길 수 있어요 · 같은 때 갈 수 없는 먼 곳 사진이 섞이면 하루 기록에서도 알려 드려요 · 내 MPD 탭이 전체와 여행과 산행과 러닝과 일상으로 바뀌었어요 · 전체 탭에서 모든 기록을 달마다 모아 보고 달력으로도 바꿔 봐요 · 러닝은 달마다 한 장으로 묶여요 · 여행 가서 오른 산과 달린 길은 산행과 러닝 탭에 어느 여행 중이었는지와 함께 나와요 · 백패킹으로 오른 산도 산행 탭에 나와요 · 사진으로 만든 여행 날이 산행 탭에 잘못 섞이던 것을 고쳤어요 · 기록을 꾹 누르면 종류를 바로 바꿀 수 있어요 · 사진으로 만든 여행에서 같은 가게에서 찍은 사진이 두 카드로 나뉘던 것을 한 카드로 묶어요 · 사진으로 만든 여행에서 길 한가운데에 놓였던 예전 위치 없는 사진도 여행을 열면 가까운 시각 사진 옆으로 옮겨요 · 여행의 수정하기 창이 종류가 안 적힌 여행을 등산으로 바꾸던 것을 고쳤어요 · 사진으로 만든 여행에서 위치 없는 사진(가게 안 사진 등)이 가는 길 한가운데에 따로 떨어지던 것을 고쳐, 시각이 가장 가까운 사진 옆에 붙어요 · 여행 사진을 꾹 누르면 다른 곳으로 옮기기가 나와요 · 나 → 저장 공간 · 시험에서 MPD가 쓰는 공간을 잴 수 있어요 · 동영상을 작게 줄이기와 사진첩에서 바로 재생과 클라우드 재생을 이 휴대폰에서 시험해 견줘 봐요 · 시험은 사본으로만 해서 기록과 사진은 그대로예요";
 // 판 -531: 쓰는 사람에게 띄울 큰 변화 한 줄(새 기능·화면이 크게 바뀜일 때만). 비우면 새 판 창을 안 띄움 — 작은 고침·개발 이야기는 여기 쓰지 말 것
-const UI_BIG = '내 MPD가 전체 · 여행 · 산행 · 러닝 · 일상 탭으로 새로워졌어요';
+const UI_BIG = '';
 window.MPD_VER = UI_VER;
 // 판 -296 (사용자 'MPD는 좀 불안해, 가끔씩 딴 화면으로 바뀌고 사진도 바뀌고'): 화면을 한 번이라도 만졌으면 앱이 저절로 다시 불러오지 않아요
 var MD_TOUCHED = false;
@@ -20519,8 +20523,24 @@ function mixGs(P, ids) {   // 위치를 짐작한 사진(gs)은 그날 앞뒤 �
     if ((a || b) && (!a || S.has(a.id)) && (!b || S.has(b.id))) S.add(x.id); }
   return [...S];
 }
+// 판 -676 (사용자 '9월 6일 서울' 하루 기록 캡처 '이거 따로 해야하는데...방법이 없네. 왜 없지?'): 옮기기·나누기가 여행으로 묶인 기록에만 있었음
+//   → 여행에 안 든 하루 기록도 '날이 하나인 여행'처럼 다뤄요(solo). 새로 빼낸 것도 여행이 아니라 하루 기록, 여행 목록(albums)엔 아무것도 안 만듦
+function mixOf(aid) {
+  const A = albumGet(aid); if (A) return A; if (GV || !aid || isGone(aid) || isOld(aid)) return null;
+  const w = ls.get('walkAlbum:' + aid, null); if (w && albumGet(w)) return null;   // 여행에 든 하루는 그 여행에서
+  if (!trackLoad(aid).length) return null;
+  return { id: aid, solo: 1, name: ls.get('trackName:' + aid, '') || '기록', mode: ls.get('walkMode:' + aid, null) || 'daily', days: [aid] };
+}
+// 한 번 건너뛰고 안 돌아온 것: 우리나라 안(시차 착각이 없음)에서 바로 앞뒤 사진이 그 시간에 갈 수 없는 거리고, 앞쪽·뒤쪽 사진이 서로 50km 넘게 떨어져 있으면 적은 쪽
+function mixJump(P) {
+  const L = P.filter(x => !x.gs && mixLL(x)).sort((a, b) => a.ts - b.ts), J = []; if (L.length < 4) return [];
+  for (let i = 1; i < L.length; i++) { const a = L[i - 1], b = L[i], d = dist(a.lat, a.lng, b.lat, b.lng); if (d > 50000 && !mixReach(d, b.ts - a.ts) && famKr(a.lat, a.lng) && famKr(b.lat, b.lng)) J.push(i); }
+  if (J.length !== 1) return []; const F = L.slice(0, J[0]), B = L.slice(J[0]);
+  if (F.some(a => B.some(b => dist(a.lat, a.lng, b.lat, b.lng) < 50000))) return [];
+  return (B.length <= F.length ? B : F).map(x => x.id);
+}
 async function mixPhotos(aid) {
-  const A = albumGet(aid); if (!A) return [];
+  const A = mixOf(aid); if (!A) return [];
   const P = []; for (const d of A.days || []) { const tz = recTz(d); for (const p of await photoList(d).catch(() => [])) if (p && +p.ts > 0) P.push({ id: p.id, d, ts: +p.ts, lat: mixLL(p) ? +p.lat : NaN, lng: mixLL(p) ? +p.lng : NaN, gs: !!p.gs, v: !!p.v, own: ((+p.ots || +p.ts) % 1000) !== 0, k: ptDay(+p.ts, tz), th: p.thumb }); }
   return P;
 }
@@ -20543,6 +20563,7 @@ async function mixAway(aid, P) {   // → [{ to, name, ids }] 같은 때 다른 
     if (!near.size) continue;
     const own = L.filter(x => !near.has(x.id) && !used.has(x.id)).map(x => [+x.lat, +x.lng, +x.ts]); if (!own.length) continue;   // 이 여행이 통째로 그곳이면 안 건드림
     const hit = L.filter(x => near.has(x.id) && mixAwayHit(x, own, T)).map(x => x.id); if (!hit.length) continue;
+    { const J = new Set(mixJump(P)); if (hit.some(id => J.has(id))) for (const id of near) if (J.has(id) && !hit.includes(id)) hit.push(id); }   // 판 -676 건너뛴 뒤 그곳에서 이어 찍은 것도 같이(비행기로 갈 만한 시간이 지난 사진만 남지 않게)
     const ids = mixGs(P, hit); ids.forEach(id => used.add(id)); out.push({ to: q.t, name: q.name, ids }); }
   return out;
 }
@@ -20553,6 +20574,8 @@ async function mixFind(aid) {   // → [{ kind: 'to'|'who'|'end'|'start'|'vid', 
   if (P.length < 4) return out;
   let H = null; try { H = await homeGuess(); } catch {}
   for (const g of mixWho(P.filter(x => !x.gs && !W.has(x.id)), H)) { const ids = mixGs(P, g).filter(id => !W.has(id)); if (ids.length < 3) continue; ids.forEach(id => W.add(id)); out.push({ kind: 'who', ids }); }
+  if (!out.length) { const j = mixJump(P); if (j.length) { const ids = mixGs(P, j); if (ids.length >= 3 && ids.length < P.length) { ids.forEach(id => W.add(id)); out.push({ kind: 'who', ids }); } } }   // 판 -676
+  if ((mixOf(aid) || {}).solo) return out;   // 하루 기록은 저녁에 집에서 찍은 것도 그날 이야기라 '여행 앞뒤'는 안 물어요
   const R = P.filter(x => !W.has(x.id)), E = mixEdge(R, H);
   if (E.end.length) out.push({ kind: 'end', ids: mixGs(R, E.end) });
   if (E.start.length) out.push({ kind: 'start', ids: mixGs(R, E.start) });
@@ -20567,7 +20590,7 @@ async function mixFind(aid) {   // → [{ kind: 'to'|'who'|'end'|'start'|'vid', 
 }
 var MIX_TXT = { to: (n, g) => `‘${g.name}’ 사진 ${n}장이 섞여 있어요`, vid: n => `다른 때 찍은 동영상 ${n}개가 섞여 있어요`, who: n => `같은 때 멀리 떨어진 곳 사진 ${n}장이 섞여 있어요`, end: n => `여행이 끝난 뒤 찍은 사진 ${n}장이 섞여 있어요`, start: n => `여행을 떠나기 전 찍은 사진 ${n}장이 섞여 있어요` };
 async function mixLine(aid, mount) {
-  if (GV || !mount || !aid || !albumGet(aid) || !(albumGet(aid).days || []).length) return;
+  if (GV || !mount || !aid || !((mixOf(aid) || {}).days || []).length) return;
   // 판 -664 방금 한 번에 옮겼으면 맨 위에 되돌리기 줄(하루 동안, 다른 일로 되돌리기 자료가 바뀌면 안 보임)
   { const D = ls.get('mixDone', null), M = ls.get('mixUndo', null);
     if (D && D.a === aid && Date.now() - D.at < 864e5 && M && M.b === D.b) { const row = el('div', { class: 'js-line' }, el('span', { text: `사진 ${D.n}장을 ‘${D.name}’(으)로 옮겼어요` }),
@@ -20579,9 +20602,13 @@ async function mixLine(aid, mount) {
   const key = 'mx|' + aid + '|' + g.kind + '|' + g.ids.length;
   const one = g.kind === 'to' ? async b => { b.disabled = true; b.textContent = '옮기는 중…';   // 판 -664 옮길 곳이 뚜렷하면 한 번에(창 없이), 되돌리기는 맨 위 줄
       const r = await mixDoTo(aid, g.ids, g.to, () => {}); if (r.fail) { b.disabled = false; b.textContent = '옮기기'; return failSheet('사진을 옮기지 못했어요', r.fail, ['아무것도 바뀌지 않았어요', '잠시 뒤 다시 눌러 주세요', '그래도 안 되면 알려 주세요(오류 기록은 저절로 보내요)']); }
-      const M = ls.get('mixUndo', null); ls.set('mixDone', { a: aid, b: M && M.b, n: r.n, name: r.name || g.name, at: Date.now(), k: key }); location.reload(); } : null;
+      const M = ls.get('mixUndo', null); ls.set('mixDone', { a: aid, b: M && M.b, n: r.n, name: r.name || g.name, at: Date.now(), k: key }); location.reload(); }
+    : g.kind === 'who' && (mixOf(aid) || {}).solo ? async b => { b.disabled = true; b.textContent = '빼는 중…';   // 판 -676 하루 기록은 새 기록으로 한 번에(창 없이), 되돌리기는 맨 위 줄
+      const P = (await mixPhotos(aid)).filter(x => g.ids.includes(x.id)).sort((x, y) => x.ts - y.ts), nm = await mixName(P, 'end').catch(() => '') || '따로 뺀 사진', r = await mixDo(aid, g.ids, nm, mixOf(aid).name);
+      if (r.fail) { b.disabled = false; b.textContent = '따로 빼기'; return failSheet('사진을 따로 빼지 못했어요', r.fail, ['아무것도 바뀌지 않았어요', '잠시 뒤 다시 눌러 주세요', '그래도 안 되면 알려 주세요(오류 기록은 저절로 보내요)']); }
+      ls.set('mixDone', { a: aid, b: r.al, n: r.n, name: r.name, at: Date.now(), k: key }); location.reload(); } : null;
   const row = el('div', { class: 'js-line' }, el('span', { text: MIX_TXT[g.kind](g.ids.length, g), style: one ? 'cursor:pointer' : '', onclick: one ? () => mixSheet(aid, g) : null }),
-    el('button', { type: 'button', class: 'a', text: one ? '옮기기' : '나누기', onclick: e => one ? one(e.currentTarget) : mixSheet(aid, g) }),
+    el('button', { type: 'button', class: 'a', text: one ? (g.kind === 'to' ? '옮기기' : '따로 빼기') : '나누기', onclick: e => one ? one(e.currentTarget) : mixSheet(aid, g) }),
     el('button', { type: 'button', class: 'x', 'aria-label': '이 안내 숨기기', text: '✕', onclick: () => { ls.set('jsLineNo', [...(ls.get('jsLineNo', []) || []), key].slice(-300)); row.remove(); } }));
   mount.after(row);   // 사진이 섞인 건 맞아야 하는 일이라 다른 안내 줄보다 먼저(한 번에 한 줄만 보여요)
 }
@@ -20602,25 +20629,26 @@ async function mixDests(aid, P) {
   return out.sort((p, q) => q.ov - p.ov || p.gap - q.gap).slice(0, 8);
 }
 async function mixSheet(aid, g) {   // g: { kind, ids } 앱이 고른 사진(없으면 직접 고르기)
-  const A = albumGet(aid); if (!A) return;
+  const A = mixOf(aid); if (!A) return; const so = !!A.solo, WD = so ? '기록' : '여행';
   if ((A.days || []).includes(ls.get('walkNow', null))) return toast('기록 중이에요. 기록을 끝낸 뒤에 옮겨 주세요');   // 점검자 7
   toast('사진을 모으는 중이에요…');
+  if (g && g.kind === 'pick' && g.ids.length === 1) { try { const h = (await mixFind(aid)).find(x => x.ids.includes(g.ids[0])); if (h) g = { ...h }; } catch {} }   // 판 -676 섞인 묶음의 한 장이면 그 묶음을 모두 고른 채(한 장씩 안 옮기게)
   const P = (await mixPhotos(aid)).sort((a, b) => a.ts - b.ts); if (P.length < 2) return toast('옮길 사진이 없어요');
   const kind = g ? g.kind : 'pick', sel = new Set(g ? g.ids : []), pre = P.filter(x => sel.has(x.id)), rest = P.filter(x => !sel.has(x.id));
   // 판 -662: 창은 바로 열고 이름은 찾는 대로 채워요(예전엔 곳 이름을 인터넷에 묻느라 몇 초 동안 아무것도 안 보였음). 손으로 고친 이름은 안 덮어요
-  const nmNew = el('input', { class: 'inp', maxlength: 30, 'aria-label': '새 여행 이름', value: '', placeholder: pre.length ? '이름을 찾는 중…' : kind === 'pick' ? '예: 생일 파티' : '예: 뉴질랜드 여행', oninput: () => { nmNew._own = 1; } });
-  const nmKeep = el('input', { class: 'inp', maxlength: 30, 'aria-label': '남는 여행 이름', value: A.name, oninput: () => { nmKeep._own = 1; } });
-  const nmJob = !pre.length ? Promise.resolve() : (async () => { const v = await mixName(pre, kind).catch(() => ''); if (!nmNew._own && v) nmNew.value = v; nmNew.placeholder = kind === 'pick' ? '예: 생일 파티' : '예: 뉴질랜드 여행';
+  const nmNew = el('input', { class: 'inp', maxlength: 30, 'aria-label': `새 ${WD} 이름`, value: '', placeholder: pre.length ? '이름을 찾는 중…' : kind === 'pick' ? '예: 생일 파티' : '예: 뉴질랜드 여행', oninput: () => { nmNew._own = 1; } });
+  const nmKeep = el('input', { class: 'inp', maxlength: 30, 'aria-label': `남는 ${WD} 이름`, value: A.name, oninput: () => { nmKeep._own = 1; } });
+  const nmJob = !pre.length ? Promise.resolve() : (async () => { const v = await mixName(pre, so ? 'end' : kind).catch(() => ''); if (!nmNew._own && v) nmNew.value = v; nmNew.placeholder = kind === 'pick' ? '예: 생일 파티' : '예: 뉴질랜드 여행';
     // 남는 여행 이름: 앱이 지은 이름이 빠져나가는 곳 이름이면(예: '뉴질랜드 여행') 남는 사진으로 다시 지어 보여요(고칠 수 있음)
-    if (kind === 'who' && v) { const nw = v.replace(/ 여행$/, '').split(/[ ·]/)[0]; if (nw && A.name.includes(nw)) { const k = await mixName(rest, 'who').catch(() => ''); if (k && k !== '같은 때 다른 곳' && !nmKeep._own) nmKeep.value = k; } } })();
+    if (kind === 'who' && v && !so) { const nw = v.replace(/ 여행$/, '').split(/[ ·]/)[0]; if (nw && A.name.includes(nw)) { const k = await mixName(rest, 'who').catch(() => ''); if (k && k !== '같은 때 다른 곳' && !nmKeep._own) nmKeep.value = k; } } })();
   const md = (ts, x) => { const d = x ? tzAt(ts, recTz(x.d)) : new Date(ts); return `${d.getMonth() + 1}월 ${d.getDate()}일 ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
   const dd = ts => { const d = new Date(ts); return `${d.getMonth() + 1}월 ${d.getDate()}일`; };
   const Q = await mixDests(aid, P);   // 판 -663 옮길 곳: 앞뒤 7일 안 다른 여행·하루 기록
   let to = g && g.to && Q.some(q => q.t === g.to) ? g.to : kind === 'pick' && Q.length ? null : 'new';   // 판 -664 앱이 옮길 여행을 알아봤으면 골라 둔 채   // 직접 고를 땐 옮길 곳도 직접(다른 여행이 없으면 새 여행)
-  const toName = () => to === 'new' ? '새 여행으로' : `'${(Q.find(q => q.t === to) || {}).name}'(으)로`;
+  const toName = () => to === 'new' ? `새 ${WD}으로` : `'${(Q.find(q => q.t === to) || {}).name}'(으)로`;
   const names = el('div', { class: 'stack', style: 'gap:8px' },
-    el('label', { class: 'stack', style: 'gap:4px' }, el('small', { class: 'sub', text: '새 여행 이름' }), nmNew),
-    el('label', { class: 'stack', style: 'gap:4px' }, el('small', { class: 'sub', text: '남는 여행 이름' }), nmKeep));
+    el('label', { class: 'stack', style: 'gap:4px' }, el('small', { class: 'sub', text: `새 ${WD} 이름` }), nmNew),
+    el('label', { class: 'stack', style: 'gap:4px' }, el('small', { class: 'sub', text: `남는 ${WD} 이름` }), nmKeep));
   const go = el('button', { class: 'btn primary full big' }), msg = el('p', { class: 'sub', style: 'margin:0', role: 'status' });
   const paint = () => { names.hidden = to !== 'new'; go.disabled = !sel.size || !to || (to === 'new' && sel.size >= P.length);
     go.textContent = !sel.size ? '옮길 사진을 골라 주세요' : !to ? '옮길 곳을 골라 주세요' : to === 'new' && sel.size >= P.length ? '사진을 모두 고르셨어요 · 한 장은 남겨 주세요' : `사진 ${sel.size}장을 ${toName()} 옮기기`;
@@ -20637,14 +20665,14 @@ async function mixSheet(aid, g) {   // g: { kind, ids } 앱이 고른 사진(없
     heads.push(() => { h.textContent = `${k} · 사진 ${L.length}장 · ${L.every(x => sel.has(x.id)) ? '누르면 이날 모두 빼기' : '누르면 이날 모두 고르기'}`; });
     return el('div', {}, h, g); }));
   let open = !pre.length; gridB.hidden = !open;
-  const more = pre.length ? el('button', { type: 'button', class: 'pp-more', text: `이 여행 다른 사진 ${rest.length}장에서 더 고르기`, onclick: () => { open = !open; gridB.hidden = !open; } }) : null;
+  const more = pre.length ? el('button', { type: 'button', class: 'pp-more', text: `이 ${WD} 다른 사진 ${rest.length}장에서 더 고르기`, onclick: () => { open = !open; gridB.hidden = !open; } }) : null;
   const row = (t, nm, sub, img) => el('button', { type: 'button', class: 'n-row', 'data-to': t, style: 'width:100%;border:none;border-radius:12px;font:inherit;text-align:left;cursor:pointer;display:flex;align-items:center;gap:12px;outline-offset:-3px', onclick: () => { to = t; paint(); } },
     img, el('div', { style: 'flex:1;min-width:0' }, el('div', { style: 'font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap', text: nm }), el('div', { style: 'font-size:12.5px;color:var(--muted,#888);margin-top:2px', text: sub })),
     el('b', { class: 'mx-ck', style: 'color:#1D9EC0;font-size:18px;flex:none' }));
   const box = (u, txt) => el('div', { style: `width:52px;height:52px;border-radius:8px;flex:none;background:#E9EEF2 ${u ? `url("${u}") center/cover` : ''};display:flex;align-items:center;justify-content:center;font-size:24px;color:#8B95A1`, text: txt || '' });
   const rows = [...Q.map(q => { const im = box(''); (async () => { try { const L = await photoList(q.t), c = cvShow(q.t, L); if (c && c.thumb) im.style.backgroundImage = `url("${c.thumb}")`; } catch {} })();
       return row(q.t, q.name, dd(q.s) + (dd(q.e) !== dd(q.s) ? ' ~ ' + dd(q.e) : ''), im); }),
-    row('new', '새 여행으로', '고른 사진으로 여행을 하나 새로 만들어요', box('', '+'))];
+    row('new', `새 ${WD}으로`, so ? '고른 사진만 따로 새 기록으로' : '고른 사진으로 여행을 하나 새로 만들어요', box('', '+'))];
   const sub = { to: g && g.name ? `같은 때 ‘${g.name}’에서 찍은 사진 같아요.` : '', vid: '집에서나 이 기록과 다른 때 찍은 동영상 같아요.', who: '다른 분이 다른 곳에서 찍어 보낸 사진 같아요.', end: '여행이 끝난 뒤 다른 일로 찍은 사진 같아요.', start: '여행을 떠나기 전에 찍은 사진 같아요.', pick: '옮길 사진을 고르고, 옮길 곳을 눌러 주세요.' }[kind];
   const sb = labSheet(kind === 'pick' || kind === 'to' ? '사진 옮기기' : '사진 나누기',
     el('div', { class: 'sub', style: 'margin-top:-6px', text: sub + ' 사진은 지우지 않아요 · 되돌리기: ⋯ → 사진 옮기기 되돌리기' }),
@@ -20654,7 +20682,7 @@ async function mixSheet(aid, g) {   // g: { kind, ids } 앱이 고른 사진(없
   paint();
   go.onclick = async () => { if (go.disabled) return; go.disabled = true; msg.textContent = '옮기는 중이에요…';
     if (to === 'new') await Promise.race([nmJob, new Promise(z => setTimeout(z, 8000))]);   // 이름 찾기가 덜 끝났으면 조금 기다려요(남는 여행이 옮겨 간 곳 이름으로 남지 않게)
-    const r = to === 'new' ? await mixDo(aid, [...sel], nmNew.value.trim() || (await mixName(P.filter(x => sel.has(x.id)), kind === 'pick' ? 'who' : kind)), nmKeep.value.trim() || A.name, t => { msg.textContent = t; })
+    const r = to === 'new' ? await mixDo(aid, [...sel], nmNew.value.trim() || (await mixName(P.filter(x => sel.has(x.id)), so ? 'end' : kind === 'pick' ? 'who' : kind)), nmKeep.value.trim() || A.name, t => { msg.textContent = t; })
       : await mixDoTo(aid, [...sel], to, t => { msg.textContent = t; });
     if (r.fail) { sb.remove(); return failSheet('사진을 옮기지 못했어요', r.fail, ['아무것도 바뀌지 않았어요', '잠시 뒤 다시 눌러 주세요', '그래도 안 되면 알려 주세요(오류 기록은 저절로 보내요)']); }
     sb.remove(); toastLater(`사진 ${r.n}장을 '${r.name}'(으)로 옮겼어요 · 되돌리기: ⋯ → 사진 옮기기 되돌리기`);
@@ -20679,7 +20707,7 @@ async function phPatch(id, patch) {   // 사진 기록 칸 몇 개만 바꾸고 
   for (const [k, v] of Object.entries(patch)) { if (v == null) delete r[k]; else r[k] = v; } await photoPut(r); return old;
 }
 async function mixDo(aid, ids, name, keepName, prog = () => {}) {
-  const A = albumGet(aid); if (!A) return { fail: '여행을 못 찾았어요' };
+  const A = mixOf(aid); if (!A) return { fail: '여행을 못 찾았어요' };
   const S = new Set(ids.map(String)), days = (A.days || []).slice(), all = new Map();
   for (const d of days) all.set(d, await photoList(d).catch(() => []));
   const touched = days.filter(d => all.get(d).some(p => S.has(String(p.id)))); if (!touched.length) return { fail: '옮길 사진을 못 찾았어요' };
@@ -20703,8 +20731,8 @@ async function mixDo(aid, ids, name, keepName, prog = () => {}) {
     plan.push({ d, mv, st, tN, tO, tz, nid: 'walk_' + rid(8), t0: tN[0][2] });
   }
   const keepDays = days.filter(d => !plan.some(o => o.whole && o.d === d));
-  if (!keepDays.length) return { fail: '이 여행 사진을 모두 고르셨어요. 여행 이름만 바꾸려면 이름을 꾹 눌러 주세요' };
-  const BID = 'album_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), bDays = plan.slice().sort((p, q) => p.t0 - q.t0).map(o => o.whole ? o.d : o.nid);
+  if (!keepDays.length) return { fail: A.solo ? '사진을 모두 고르셨어요. 한 장은 남겨 주세요' : '이 여행 사진을 모두 고르셨어요. 여행 이름만 바꾸려면 이름을 꾹 눌러 주세요' };
+  const BID = A.solo ? plan[0].nid : 'album_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), bDays = plan.slice().sort((p, q) => p.t0 - q.t0).map(o => o.whole ? o.d : o.nid);
   // 되돌리기 자료(바뀌는 칸만): 날 이름·여행 표시는 모든 날, 길·글은 손댈 날만. 사진은 옮기기 전에 원래 자리를 먼저 적어 둬요(도중에 끊겨도 되돌릴 수 있게)
   const snap = {}, keep = (k, id) => { const v = localStorage.getItem(k + id); snap[k + id] = v; };
   days.forEach(id => { keep('trackName:', id); keep('walkAlbum:', id); }); plan.filter(o => o.tO).forEach(o => { keep('track:', o.d); keep('walkNote:', o.d); });
@@ -20713,13 +20741,14 @@ async function mixDo(aid, ids, name, keepName, prog = () => {}) {
   const U = { at: Date.now(), a: JSON.parse(JSON.stringify(A)), b: BID, snap, nd: plan.filter(o => !o.whole).map(o => [o.nid, o.d]), mvAt, cv: cv0, cvk: ls.get('cvKeep:' + aid, null) };
   if (!(await trSetOk('mixUndo', U)) || !ls.set('mixUndo', { at: U.at, a: { id: aid }, b: BID })) return { fail: '되돌리기에 쓸 자료를 휴대폰에 저장하지 못했어요(저장 칸이 가득 찼을 수 있어요)' };
   const B = { id: BID, name, mode: A.mode || 'travel', days: bDays, at: Date.now(), last: Date.now(), ...(A.src ? { src: A.src, ptv: 2 } : {}) };
-  if (!ls.set('albums', [B, { ...A, name: keepName, days: keepDays }, ...albumsLoad().filter(x => x.id !== A.id)].slice(0, ALB_MAX))) { ls.set('mixUndo', null); trSet('mixUndo', null); return { fail: '휴대폰 저장 칸이 가득 차서 새 여행을 만들지 못했어요' }; }
+  if (A.solo) { if (!ls.set('track:' + BID, plan[0].tN)) { ls.set('mixUndo', null); trSet('mixUndo', null); return { fail: '휴대폰 저장 칸이 가득 차서 새 기록을 만들지 못했어요' }; } ls.set('trackName:' + BID, name); if (keepName !== A.name) ls.set('trackName:' + aid, keepName); }   // 판 -676 여행 묶음 없이
+  else if (!ls.set('albums', [B, { ...A, name: keepName, days: keepDays }, ...albumsLoad().filter(x => x.id !== A.id)].slice(0, ALB_MAX))) { ls.set('mixUndo', null); trSet('mixUndo', null); return { fail: '휴대폰 저장 칸이 가득 차서 새 여행을 만들지 못했어요' }; }
   const note = (n, k) => `📷 사진 ${n}장으로 거꾸로 만든 기록이에요(위치 있는 사진 ${k}장). ${PT_NOTE2}`, NOTE_RE = /^📷 사진 \d+장으로 거꾸로 만든 기록이에요\(위치 있는 사진 \d+장\)\./;
   const out = ls.get('mixOut', []) || [];   // 옮긴 사진·동영상 시각: 사진첩 저절로 넣기(vidAuto)가 원래 여행에 다시 넣지 않게
   for (const o of plan) {
     for (const p of o.mv) out.push([+p.ts, +p.ots || 0, BID]);
     if (o.whole) { ls.set('walkAlbum:' + o.d, BID); continue; }
-    ls.set('track:' + o.nid, o.tN); ls.set('walkMode:' + o.nid, ls.get('walkMode:' + o.d, 'travel') || 'travel'); ls.set('walkAlbum:' + o.nid, BID); ls.set('walkTz:' + o.nid, o.tz);
+    ls.set('track:' + o.nid, o.tN); ls.set('walkMode:' + o.nid, ls.get('walkMode:' + o.d, 'travel') || 'travel'); if (!A.solo) ls.set('walkAlbum:' + o.nid, BID); ls.set('walkTz:' + o.nid, o.tz);
     ls.set('walkNote:' + o.nid, note(o.mv.length, locd(o.mv).length));
     if (o.tO) { ls.set('track:' + o.d, o.tO); const w = ls.get('walkNote:' + o.d, '') || ''; if (NOTE_RE.test(w)) ls.set('walkNote:' + o.d, w.replace(NOTE_RE, `📷 사진 ${o.st.length}장으로 거꾸로 만든 기록이에요(위치 있는 사진 ${locd(o.st).length}장).`)); }   // 사용자가 덧붙인 메모는 그대로
     prog('사진을 옮기는 중…');
@@ -20731,17 +20760,17 @@ async function mixDo(aid, ids, name, keepName, prog = () => {}) {
   const relabel = (ids, old, nm) => { const re = new RegExp('^' + old.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' \\d+일차$');
     ids.map(id => ({ id, t: (ls.get('track:' + id, [])[0] || [])[2] || 0 })).sort((p, q) => p.t - q.t).forEach((o, i) => { const cur = ls.get('trackName:' + o.id, '') || ''; if (re.test(cur) || (!cur && fresh.has(o.id))) ls.set('trackName:' + o.id, `${nm} ${i + 1}일차`); }); };
   const fresh = new Set(plan.filter(o => !o.whole).map(o => o.nid));
-  relabel(bDays, A.name, name); relabel(keepDays, A.name, keepName);
+  if (!A.solo) { relabel(bDays, A.name, name); relabel(keepDays, A.name, keepName); }
   if (cv0 && S.has(String(cv0))) { localStorage.removeItem('walkCover:' + aid); localStorage.removeItem('cvKeep:' + aid); ls.set('walkCover:' + BID, cv0); }   // 대표 사진이 옮겨 갔으면 그 사진은 새 여행의 대표로
   dispatchEvent(new Event('photo-changed'));
   try { window.mpdErr && window.mpdErr(`사진 나누기: 사진 ${S.size} · 날 ${plan.length}(통째로 ${plan.filter(o => o.whole).length}) · 남는 날 ${keepDays.length}`); } catch {}
   try { syncPush(); } catch {}
-  return { al: BID, name, n: S.size };
+  await bigDone(); return { al: BID, name, n: S.size };
 }
 // 판 -663 있던 여행(또는 하루 기록)으로 옮기기: 같은 날 기록이 있으면 그 기록에, 없으면 그 여행에 그날 기록을 새로. 날 사진이 통째로 가면 그 날 기록째로
 //   (있던 여행이 하루 기록이면 둘을 한 여행으로 묶어요). 되돌리기 자료를 먼저 남기고, 못 남기면 아무것도 안 바꿔요
 async function mixDoTo(aid, ids, dst, prog = () => {}) {
-  const A = albumGet(aid); if (!A) return { fail: '여행을 못 찾았어요' };
+  const A = mixOf(aid); if (!A) return { fail: '여행을 못 찾았어요' };
   const D0 = albumGet(dst); if (!D0 && trackLoad(dst).length < 2) return { fail: '옮겨 갈 여행을 못 찾았어요' };
   const dName = D0 ? D0.name : (ls.get('trackName:' + dst, '') || '기록');
   const S = new Set(ids.map(String)), days = (A.days || []).slice(), all = new Map();
@@ -20763,7 +20792,7 @@ async function mixDoTo(aid, ids, dst, prog = () => {}) {
       else { if (!fresh.has(k)) fresh.set(k, { nid: 'walk_' + rid(8), tz, src: d, mv: [] }); fresh.get(k).mv.push(p); } }
   }
   const keepDays = days.filter(d => !whole.includes(d));
-  if (!keepDays.length) return { fail: '이 여행 사진을 모두 고르셨어요. 여행을 통째로 옮기려면 ⋯ → 여행으로 합치기를 눌러 주세요' };
+  if (!keepDays.length) return { fail: A.solo ? '사진을 모두 고르셨어요. 기록을 통째로 합치려면 ⋯ → 여행으로 합치기를 눌러 주세요' : '이 여행 사진을 모두 고르셨어요. 여행을 통째로 옮기려면 ⋯ → 여행으로 합치기를 눌러 주세요' };
   prog('길을 다시 그리는 중…');
   const redraw = new Map();   // 사진으로 만든 기록만 길을 다시(실제 GPS 기록은 길 그대로)
   for (const [id, add] of into) if (made(id)) { const L0 = await photoList(id).catch(() => []), L = L0.concat(add); let t = await ptTrack(locd(L)); if (t.length < 2) t = two(L); if (t) redraw.set(id, t); }
@@ -20785,7 +20814,7 @@ async function mixDoTo(aid, ids, dst, prog = () => {}) {
   if (tgt) { const nd = [...new Set([...(D0 ? D0.days || [] : [dst]), ...whole, ...[...fresh.values()].map(f => f.nid)])];
     const tF = new Map([...fresh.values()].map(f => [f.nid, f.tr[0][2]])), tStart2 = id => tF.has(id) ? tF.get(id) : tStart(id);
     const B = D0 ? { ...D0, days: nd.sort((p, q) => tStart2(p) - tStart2(q)), last: Date.now() } : { id: W, name: dName, mode, days: nd.sort((p, q) => tStart2(p) - tStart2(q)), at: Date.now(), last: Date.now() };
-    if (!ls.set('albums', [B, { ...A, days: keepDays }, ...albumsLoad().filter(x => x.id !== A.id && x.id !== B.id)].slice(0, ALB_MAX))) { ls.set('mixUndo', null); trSet('mixUndo', null); return { fail: '휴대폰 저장 칸이 가득 차서 옮기지 못했어요' }; }
+    if (!ls.set('albums', [B, ...(A.solo ? [] : [{ ...A, days: keepDays }]), ...albumsLoad().filter(x => x.id !== A.id && x.id !== B.id)].slice(0, ALB_MAX))) { ls.set('mixUndo', null); trSet('mixUndo', null); return { fail: '휴대폰 저장 칸이 가득 차서 옮기지 못했어요' }; }
     for (const f of fresh.values()) { ls.set('track:' + f.nid, f.tr); ls.set('walkMode:' + f.nid, mode); ls.set('walkTz:' + f.nid, f.tz);   // 점검자 4: 여행 목록이 저장된 뒤에만 새 기록을 씀
       ls.set('walkNote:' + f.nid, `📷 사진 ${f.mv.length}장으로 거꾸로 만든 기록이에요(위치 있는 사진 ${locd(f.mv).length}장). ${PT_NOTE2}`); }
     B.days.forEach(id => ls.set('walkAlbum:' + id, B.id));
@@ -20793,7 +20822,7 @@ async function mixDoTo(aid, ids, dst, prog = () => {}) {
     const oA = new RegExp('^' + A.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' \\d+일차$');   // 점검자 1: 날째로 온 'OO 여행 n일차'도 받는 여행 이름으로
     if (D0) B.days.forEach((id, i) => { const c = ls.get('trackName:' + id, '') || ''; if (re.test(c) || nw.has(id) || (whole.includes(id) && oA.test(c))) ls.set('trackName:' + id, `${dName} ${i + 1}일차`); });
     else B.days.forEach((id, i) => { if (nw.has(id)) ls.set('trackName:' + id, `${dName} ${i + 1}일차`); });   // 하루 기록과 묶을 때 새 날 이름
-  } else if (!ls.set('albums', [{ ...A, days: keepDays }, ...albumsLoad().filter(x => x.id !== A.id)].slice(0, ALB_MAX))) { ls.set('mixUndo', null); trSet('mixUndo', null); return { fail: '휴대폰 저장 칸이 가득 차서 옮기지 못했어요' }; }
+  } else if (!A.solo && !ls.set('albums', [{ ...A, days: keepDays }, ...albumsLoad().filter(x => x.id !== A.id)].slice(0, ALB_MAX))) { ls.set('mixUndo', null); trSet('mixUndo', null); return { fail: '휴대폰 저장 칸이 가득 차서 옮기지 못했어요' }; }
   { const oA = new RegExp('^' + A.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' \\d+일차$');   // 점검자 6: 남는 날 이름도 새 차례로(앱이 지은 이름만)
     keepDays.slice().sort((p, q) => tStart(p) - tStart(q)).forEach((id, i) => { const c = ls.get('trackName:' + id, '') || ''; if (oA.test(c)) ls.set('trackName:' + id, `${A.name} ${i + 1}일차`); }); }
   prog('사진을 옮기는 중…');
@@ -20808,7 +20837,7 @@ async function mixDoTo(aid, ids, dst, prog = () => {}) {
   dispatchEvent(new Event('photo-changed'));
   try { window.mpdErr && window.mpdErr(`사진 옮기기: 사진 ${S.size} → ${D0 ? '여행' : '하루 기록'} · 같은 날 기록에 ${into.size} · 새 날 ${fresh.size} · 날째로 ${whole.length}`); } catch {}
   try { syncPush(); } catch {}
-  return { al: tgt || dst, name: dName, n: S.size };
+  await bigDone(); return { al: tgt || dst, name: dName, n: S.size };
 }
 async function mixUndoDo() {
   const M = ls.get('mixUndo', null); if (!M) return null;
@@ -20827,11 +20856,11 @@ async function mixUndoDo() {
   if (U.w) nb.push(U.w);
   ls.set('albums', albumsLoad().filter(x => !nb.includes(x.id))); if (nb.length) ls.set('albumGone', [...(ls.get('albumGone', []) || []), ...nb].slice(-100));
   if (U.d && (albumGet(U.d.id) || !albumGoneHas(U.d.id))) { const days = (U.d.days || []).filter(alive); albumSave({ ...(albumGet(U.d.id) || U.d), days }); days.forEach(d => ls.set('walkAlbum:' + d, U.d.id)); }
-  if (A || !albumGoneHas(aid)) { const days = (A0.days || []).filter(alive); albumSave({ ...(A || A0), name: A0.name, days }); days.forEach(d => ls.set('walkAlbum:' + d, aid)); }   // 지운 여행은 되살리지 않아요
+  if (!A0.solo && (A || !albumGoneHas(aid))) { const days = (A0.days || []).filter(alive); albumSave({ ...(A || A0), name: A0.name, days }); days.forEach(d => ls.set('walkAlbum:' + d, aid)); }   // 지운 여행은 되살리지 않아요
   if (U.cv) { ls.set('walkCover:' + aid, U.cv); if (U.cvk) ls.set('cvKeep:' + aid, U.cvk); localStorage.removeItem('walkCover:' + U.b); }
   ls.set('mixOut', (ls.get('mixOut', []) || []).filter(x => x[2] !== U.b));
   ls.set('mixUndo', null); trSet('mixUndo', null); dispatchEvent(new Event('photo-changed')); try { syncPush(); } catch {}
-  return aid;
+  await bigDone(); return aid;
 }
 function mixOutHit(x) { const T = [+x.ts, +x.ots || 0].filter(t => t > 0); return (ls.get('mixOut', []) || []).some(o => [o[0], o[1]].some(h => h > 0 && T.some(t => Math.abs(h - t) < 3000))); }
 async function tripPhotoPick(days, done) {
@@ -21941,6 +21970,9 @@ async function ptMake(items, name, rng, prog = () => {}, fb = null, opt = null) 
   for (const x of items) { if (!(x.ts > 0)) continue; const k = (x.name || '') + '|' + Math.round(x.ts / 1000); if (seen.has(k)) continue; seen.add(k); list.push(x); }
   if (rng) list = list.filter(x => { const k = ptDay(x.ts, tz); return k >= rng[0] && k <= rng[1] && (!(opt && opt.keys) || opt.keys.has(k)); });
   list.sort((a, b) => a.ts - b.ts);
+  // 판 -676 (사용자 '이게 왜 묶인가지부터 봐봐 · 카톡으로 받은 우리 아이들 사진이야'): 그날 이야기는 날짜만 보고 모아서, 같은 때 갈 수 없는 먼 곳에서 찍은 사진(받은 원본엔 시각·위치가 그대로 있음)도 한 기록에 들어갔음
+  //   → 그런 사진은 이 기록에 안 넣고 같은 날 다른 기록으로 따로
+  let away = []; if (opt && opt.daily && !opt.part) { const X = new Set(mixJump(list.map((x, i) => ({ id: i, ts: x.ts, lat: x.lat == null ? NaN : +x.lat, lng: x.lng == null ? NaN : +x.lng })))); if (X.size >= 3) { away = list.filter((x, i) => X.has(i)); list = list.filter((x, i) => !X.has(i)); out.away = away.length; } }
   const byDay = new Map(); for (const x of list) { const k = ptDay(x.ts, tz); if (!byDay.has(k)) byDay.set(k, []); byDay.get(k).push(x); }
   const keys = [...byDay.keys()]; if (!keys.length) return { ...out, err: 'none' };
   let nm = String(name || '').trim().slice(0, 30);
@@ -21951,7 +21983,7 @@ async function ptMake(items, name, rng, prog = () => {}, fb = null, opt = null) 
   // 판 -346 (사용자 '100개만 선택가능?' — 안드로이드 사진 고르기는 100장까지라 나눠 넣으면 여행이 따로 생겼음): 사진으로 만든 같은 이름 여행이 10일 안쪽에 있으면 거기에 이어 붙여요
   const span = a => { const t = (a.days || []).map(id => ls.get('track:' + id, [])).filter(t => t.length).map(t => [t[0][2], t[t.length - 1][2]]); return t.length ? [Math.min(...t.map(x => x[0])), Math.max(...t.map(x => x[1]))] : null; };
   const mine = opt && opt.solo ? null : ls.get('albums', []).find(a => a.src === 'photos' && a.name === nm && (sp => sp && list[0].ts < sp[1] + 10 * 864e5 && list[list.length - 1].ts > sp[0] - 10 * 864e5)(span(a)));
-  const AL = opt && opt.al ? opt.al : mine ? mine.id : 'album_' + hash32(nm + keys[0] + keys[keys.length - 1]), dayIds = [], total = list.length; let n = 0, dn = 0; out.newIds = [];
+  const AL = opt && opt.part ? opt.part : opt && opt.al ? opt.al : mine ? mine.id : 'album_' + hash32(nm + keys[0] + keys[keys.length - 1]), dayIds = [], total = list.length; let n = 0, dn = 0; out.newIds = [];
   for (const k of keys) {
     dn++; let id = 'walk_' + hash32(AL + k); const day = byDay.get(k);
     if (opt && opt.dayNo) for (let z = 1; isGone(id) && z < 9; z++) id = 'walk_' + hash32(AL + k + 'r' + z);   // 판 -470: 되돌린 뒤 다시 만들 때도 새로
@@ -22000,6 +22032,7 @@ async function ptMake(items, name, rng, prog = () => {}, fb = null, opt = null) 
     }
   }
   if (!dayIds.length) return { ...out, err: 'none' };
+  if (away.length) { const L = dayLabel(keys[0]); let a = ''; try { a = await areaOf(away.filter(x => x.lat != null).map(x => [x.lat, x.lng, x.ts]), 5); } catch {} try { await ptMake(away, a ? `${L} ${a}` : `${L} 받은 사진`, rng, prog, null, { solo: 1, daily: 1, part: AL + '|far' }); } catch {} }
   if (opt && opt.daily && keys.length === 1) return { ...out, al: dayIds[0], name: nm, tz, n: 1, daily: 1 };   // 판 -655 그날 이야기는 여행 묶음 없음
   const old = albumGet(AL);
   if (opt && opt.al && old) {   // 판 -470: 있던 여행은 이름·출처를 그대로 두고 날만 시각 차례로 더해요
@@ -24308,7 +24341,8 @@ function tsMoveApply(L, mv) {
   const find = id => { for (const d of L) { if (!d || !d.sp) continue; for (let i = 0; i < d.sp.length; i++) { const k = (d.sp[i].ph || []).findIndex(p => p.id === id); if (k >= 0) return { d, c: 'sp', i, k }; }
       for (let i = 0; i < (d.legs || []).length; i++) { const l = d.legs[i]; const k = l && l.ph ? l.ph.findIndex(p => p.id === id) : -1; if (k >= 0) return { d, c: 'leg', i, k }; }
       for (const c of ['restB', 'rest']) { const k = (d[c] || []).findIndex(p => p.id === id); if (k >= 0) return { d, c, i: -1, k }; } } return null; };
-  const take = w => w.c === 'sp' ? w.d.sp[w.i].ph.splice(w.k, 1)[0] : w.c === 'leg' ? w.d.legs[w.i].ph.splice(w.k, 1)[0] : w.d[w.c].splice(w.k, 1)[0];
+  const took = S => { if (!S.ph.length && !S.un && !S.m && S.k === 'stay') S.ph0 = 1; };   // 판 -676 사진을 다 옮겨 빈 이름 없는 곳은 없애요(시각만 덩그러니 남았음)
+  const take = w => w.c === 'sp' ? (p => (took(w.d.sp[w.i]), p))(w.d.sp[w.i].ph.splice(w.k, 1)[0]) : w.c === 'leg' ? w.d.legs[w.i].ph.splice(w.k, 1)[0] : w.d[w.c].splice(w.k, 1)[0];
   const byTs = a => a.sort((x, y) => x.ts - y.ts);
   const anyLL = () => { for (const d of L) { if (!d) continue; for (const S of d.sp || []) if (Number.isFinite(S.lat)) return S; if (d.tr && d.tr[0]) return { lat: d.tr[0][0], lng: d.tr[0][1] }; for (const p of [...(d.rest || []), ...(d.restB || [])]) if (Number.isFinite(p.lat)) return p; } return null; };   // 다른 날이라도(카드 자리 NaN이면 지도가 안 그려짐)
   const legAt = (d, i) => { if (i < 0 || i >= d.sp.length - 1) return null; if (!d.legs[i]) { const A = d.sp[i], B = d.sp[i + 1], dd = Number.isFinite(A.lat) && Number.isFinite(B.lat) ? dist(A.lat, A.lng, B.lat, B.lng) : 0;
@@ -24738,7 +24772,7 @@ async function holdPhoto(id, ex, tail) {   // 판 -659 tail: 그 칸이 덧붙�
     ...(ex || []),
     [r.m ? '한 줄 메모 고치기' : '한 줄 메모 쓰기', async () => { const m = await askText(v ? '동영상 한 줄' : '사진 한 줄', '한 줄 메모', r.m || '', '예: 정상에서 다 같이', '비우면 지워요.', 80, true); if (m == null) return; const c = await phGet(id); if (!c) return; if (m) c.m = m; else delete c.m; try { await photoPut(c); tell(); } catch { toast('메모를 저장하지 못했어요'); } }],
     ['위치 바꾸기', () => pickPhotoPlace(r)],
-    A && !GV ? ['다른 여행으로 옮기기', () => mixSheet(pg, { kind: 'pick', ids: [r.id] }), false, '이 여행 사진이 아니면 맞는 여행으로'] : null,   // 판 -663
+    !GV && pg && mixOf(pg) && !(mixOf(pg).solo && typeof window.__tsMove === 'function') ? [mixOf(pg).solo ? '다른 기록으로 옮기기' : '다른 여행으로 옮기기', () => mixSheet(pg, { kind: 'pick', ids: [r.id] }), false, mixOf(pg).solo ? '이 날 일이 아니면 따로 빼거나 맞는 기록으로' : '이 여행 사진이 아니면 맞는 여행으로'] : null,   // 판 -663
     v || on ? null : [A ? '여행 대표 사진으로 설정' : '대표 사진으로 설정', () => coverSet(cv, r.id)],
     ...(tail || []),
     [v ? '동영상 지우기' : '사진 지우기', async () => { if (!confirm(`이 ${v ? '동영상을' : '사진을'} 지울까요? 되돌릴 수 없어요.`)) return; await photoDel(r.id); tell(); toast(`${v ? '동영상을' : '사진을'} 지웠어요`); }, true, '사진첩 원본은 그대로예요']]);
@@ -24760,7 +24794,7 @@ if (!GV) holdMenu(document, t => {
     if (ph.closest('.sy-cd') && typeof window.__sySwap === 'function') ex.push(['이 자리 사진 바꾸기', () => window.__sySwap(id), false, '요약 지도에 붙은 이 사진만 다른 사진으로']);
     if (hx && typeof hx._hx === 'function') ex.push(...(hx._hx(id) || []));
     const tl = hx && typeof hx._ht === 'function' ? (hx._ht(id) || []) : [];
-    if (!ph.closest('.sy-cd') && typeof window.__tsMove === 'function') tl.unshift(['다른 곳으로 옮기기', () => window.__tsMove(id), false, '이 사진이 들어갈 곳을 골라요']);   // 판 -672 (사용자 '꾹 눌러서 여기로 가져가면 되나? … 안 되네'): 크게 본 뒤 ⋯ 안에만 있었음   // 판 -659 곳 카드 '이 곳 사진 따로 빼기'
+    if (!ph.closest('.sy-cd') && typeof window.__tsMove === 'function') tl.unshift(['다른 곳으로 옮기기', () => window.__tsMove(id), false, '여러 장을 골라 한꺼번에도 돼요']);   // 판 -672 (사용자 '꾹 눌러서 여기로 가져가면 되나? … 안 되네'): 크게 본 뒤 ⋯ 안에만 있었음   // 판 -659 곳 카드 '이 곳 사진 따로 빼기'
     return { k: 'ph', id, rows: [ph], ex, tl }; }
   { const hx = t.closest('[data-hold]'); if (hx && typeof hx._hold === 'function') return { k: 'fn', fn: hx._hold, rows: [hx] }; }   // 판 -639 이름·제목 같은 글 칸
   const msg = t.closest('[data-msg]'), del = msg && msg.querySelector('.tg-del'); if (del) return t.closest('button,img') ? null : { k: 'msg', msg, del, rows: [msg] };
@@ -24826,16 +24860,24 @@ async function viewTripStory(x) {
     D.forEach((d, di) => { d.sp.forEach((S, i) => { if ((S.ph || []).some(p => p.id === r.id)) at = { di, i, c: 'sp' }; }); (d.legs || []).forEach((l, i) => { if (l && (l.ph || []).some(p => p.id === r.id)) at = { di, i, c: 'leg' }; }); ['restB', 'rest'].forEach(c => { if ((d[c] || []).some(p => p.id === r.id)) at = { di, i: -1, c }; }); });   // 점검자 3: '길에서 찍은 사진' 줄 사진도
     if (!at) return failSheet('이 사진은 옮길 수 없어요', '이 사진이 여행 화면의 어느 곳에도 없어요', ['여행 화면을 닫았다가 다시 열어 주세요']);
     const d = D[at.di], lab = (dd, S) => `${solo() ? '' : dd.dn + '일차 '}${hm(S.ts, tsTz(dd.id, dd.tz, S.lat, S.lng))}${tsOwnName(S) ? ' ' + tsOwnName(S) : ''}`;
-    const anchor = S => { const m = MV(), q = (S.ph || []).find(p => p.id !== r.id && !m[p.id]) || (S.ph || []).find(p => p.id !== r.id); return q ? 'with:' + q.id : 'sp:' + Math.round(S.ts); };
+    // 판 -676 (사용자 '한장씩 옮기기도 어렵고' · '여러장 한꺼번에 옴겨야지'): 창 맨 위에서 같이 옮길 사진을 더 고르고, 곳을 한 번 누르면 모두 그리로
+    const pick = new Set([r.id]), dayPh = (d.ps || []).slice().sort((x, y) => x.ts - y.ts);
+    const anchor = S => { const m = MV(), q = (S.ph || []).find(p => !pick.has(p.id) && !m[p.id]) || (S.ph || []).find(p => !pick.has(p.id)); return q ? 'with:' + q.id : 'sp:' + Math.round(S.ts); };
     const flat = []; D.forEach(dd => dd.sp.forEach(S => flat.push({ dd, S })));
     const fi = S => flat.findIndex(f => f.S === S), cur = at.c === 'sp' ? d.sp[at.i] : null;
     const nxD = (n => n < 0 ? flat.length : n)(flat.findIndex(f => D.indexOf(f.dd) > at.di));   // 곳 없는 날이면 다음 날 첫 곳 앞
     const k0 = at.c === 'restB' ? (d.sp.length ? fi(d.sp[0]) - 0.5 : nxD - 0.5) : at.c === 'rest' ? (d.sp.length ? fi(d.sp[d.sp.length - 1]) + 0.5 : nxD - 0.5) : at.c === 'leg' ? fi(d.sp[at.i]) + 0.5 : fi(cur);
     const prev = flat[Math.ceil(k0) - 1], next = flat[Math.floor(k0) + 1];   // 이동 줄·길에서 찍은 사진이면 앞 곳 = 바로 앞 카드(날을 넘어도)
-    const set = (v, msg) => { const m0 = MV(), m = { ...m0 }; if (v == null) delete m[r.id]; else m[r.id] = v;
+    const set = (v, msg) => { const m0 = MV(), m = { ...m0 }, many = pick.size > 1;
+      if (v == null) for (const id of pick) delete m[id]; else if (many && v === 'new') {   // 고른 사진끼리 한 곳으로: 남는 사진은 있던 곳에 그대로
+        const L = dayPh.filter(p => pick.has(p.id)), f = L[0], G = grp.some(p => p.id === f.id) ? grp : (d.sp.find(S => (S.ph || []).some(p => p.id === f.id)) || {}).ph || [f], stay = G.filter(p => !pick.has(p.id));
+        L.slice(1).forEach(p => { m[p.id] = 'with:' + f.id; });
+        if (G[0] && G[0].id === f.id && stay.length) { delete m[f.id]; m[stay[0].id] = 'new'; }   // 그 곳 첫 사진부터 골랐으면 남는 쪽을 뗌
+        else { m[f.id] = 'new'; stay.filter(p => p.ts >= f.ts && !m[p.id]).forEach(p => { const q = stay.find(z => z.id !== p.id); m[p.id] = q ? 'with:' + q.id : 'sp:' + Math.round(cur ? cur.ts : p.ts); }); } }
+      else for (const id of pick) m[id] = v;
       if (!ls.set('tsMv:' + aid, m)) return;   // 저장 못 하면 ls.set이 '안 됐어요' 창을 띄워요
       sb.remove(); dispatchEvent(new Event('photo-changed'));
-      mvUndoBar(m0, msg); };
+      mvUndoBar(m0, pick.size > 1 ? `사진 ${pick.size}장을 ${msg}` : msg); };
     // 판 -591 (사용자 이 창 캡처 '이거 복잡한데?'): 고를 게 넷·앱 안 말('곳 카드'·'이동 줄')·시각만 있어 어디인지 몰랐음 →
     //   앞·뒤는 그 묶음 사진 한 장으로 보이고, '여기부터 새 곳'·'이동 중 찍은 사진으로'는 '따로 떼기' 하나(어느 쪽일지는 앱이 정함), 설명 줄 뺌
     const go = (txt, sub, fn) => el('button', { class: 'n-row', style: 'width:100%;border:none;font:inherit;text-align:left;cursor:pointer;display:flex;align-items:center;gap:12px', onclick: fn },
@@ -24845,19 +24887,28 @@ async function viewTripStory(x) {
     const grp = cur ? cur.ph : at.c === 'leg' ? [] : d[at.c] || [], later = sepV === 'new' && grp.some(p => p.id !== r.id && p.ts >= r.ts && !MV()[p.id]);   // 길에서 찍은 사진 줄도·같은 시각도 tsMoveApply와 같게(2차 점검자 2·6)
     // 판 -591 (사용자 '일반인이 쓰기 쉽게 좀 해!!! · 개발자인 나도 힘들다'): '앞 사진들·뒤 사진들' 같은 말 대신 그날 곳을 사진 그대로 늘어놓고 들어갈 곳을 누르게
     // 판 -593 (사용자 '3일차만 나오는 게 문제'): 앞·뒤 날 곳 하나씩만 보여서 다른 날로 못 옮겼음 → 여행 모든 날의 곳을 날마다 머리글과 함께(지금 곳이 가운데 보이게)
-    const show = S => S === cur || (S.ph || []).some(p => p.id !== r.id) || !!tsOwnName(S), cards = flat.filter(f => show(f.S));
-    const thumbs = S => { const L = (S.ph || []).filter(p => p.id !== r.id && (!isVid(p) || p.thumb)).slice(0, 3);
+    const show = S => S === cur || (S.ph || []).some(p => !pick.has(p.id)) || !!tsOwnName(S), cards = () => flat.filter(f => show(f.S));
+    const thumbs = S => { const L = (S.ph || []).filter(p => !pick.has(p.id) && (!isVid(p) || p.thumb)).slice(0, 3);
       return el('div', { style: 'display:flex;gap:4px;flex:none' }, ...L.map(p => el('img', { src: p.thumb || phSrc(p), alt: '', loading: 'lazy', decoding: 'async', style: 'width:52px;height:52px;border-radius:8px;object-fit:cover;background:#eee' }))); };
-    const row = c => { const here = c.S === cur, nm = tsOwnName(c.S), when = hm(c.S.ts, tsTz(c.dd.id, c.dd.tz, c.S.lat, c.S.lng));
+    const row = c => { const here = c.S === cur && [...pick].every(id => (cur.ph || []).some(p => p.id === id)), nm = tsOwnName(c.S), when = hm(c.S.ts, tsTz(c.dd.id, c.dd.tz, c.S.lat, c.S.lng));
       return el('button', { class: 'n-row', disabled: here || undefined, 'data-near': !here && (c === prev || c === next) ? '1' : undefined, style: `width:100%;border:none;font:inherit;text-align:left;display:flex;align-items:center;gap:12px;cursor:${here ? 'default' : 'pointer'};${here ? 'background:#EEF7FA;' : ''}`, onclick: here ? null : () => set(anchor(c.S), '옮겼어요') },
         thumbs(c.S), el('div', { style: 'flex:1;min-width:0' }, el('div', { text: nm || when }), el('div', { style: 'font-size:12.5px;color:' + (here ? '#1D9EC0' : 'var(--muted,#888)') + ';margin-top:2px', text: here ? '지금 여기에 있어요' : nm ? when : '' }))); };
-    const sb = labSheet('어디에 넣을까요?',
-      ...cards.flatMap((c, i) => { const p = cards[i - 1], o = [];
-        if (!p || p.dd.dn !== c.dd.dn) { const dd = c.dd.d0; o.push(el('div', { class: 'mv-dh', style: 'font-size:13px;font-weight:700;color:#4E5968;margin:10px 4px 2px', text: `${solo() ? '' : c.dd.dn + '일차'}${dd ? `${solo() ? '' : ' · '}${dd.getMonth() + 1}월 ${dd.getDate()}일 ${DOW[dd.getDay()]}` : ''}` })); }
-        o.push(row(c)); return o; }),
-      MV()[r.id] ? null : go('어디에도 안 맞아요', later ? '이 사진과 뒤에 찍은 사진을 따로 둘게요' : '따로 둘게요', () => set(sepV, '따로 뒀어요')),   // 이미 옮긴 사진은 처음대로 먼저(2차 점검자 1)
-      MV()[r.id] ? go('처음대로', '앱이 놓은 자리로', () => set(null, '처음 자리로 되돌렸어요')) : null,
-      !one && albumGet(aid) ? go('다른 여행으로 옮기기', '이 여행 사진이 아니면 맞는 여행으로', () => { sb.remove(); mixSheet(aid, { kind: 'pick', ids: [r.id] }); }) : null);   // 판 -663
+    const list = el('div', { class: 'stack', style: 'gap:8px' }), head = el('div', { style: 'font-size:15px;font-weight:700' });
+    const paint = () => { const C = cards(), n = pick.size, moved = [...pick].some(id => MV()[id]), allIn = cur && (cur.ph || []).every(p => pick.has(p.id)) && n >= (cur.ph || []).length;
+      head.textContent = n > 1 ? `사진 ${n}장을 같이 옮겨요` : '같이 옮길 사진이 있으면 더 눌러 주세요';
+      list.replaceChildren(...[mixOf(aid) ? go(one ? '다른 기록으로 옮기기' : '다른 여행으로 옮기기', one ? '따로 빼거나 맞는 기록으로' : '이 여행 사진이 아니면 맞는 여행으로', () => { sb.remove(); mixSheet(aid, { kind: 'pick', ids: [...pick] }); }) : null,   // 판 -663
+        ...C.flatMap((c, i) => { const p = C[i - 1], o = [];
+          if (!p || p.dd.dn !== c.dd.dn) { const dd = c.dd.d0; o.push(el('div', { class: 'mv-dh', style: 'font-size:13px;font-weight:700;color:#4E5968;margin:10px 4px 2px', text: `${solo() ? '' : c.dd.dn + '일차'}${dd ? `${solo() ? '' : ' · '}${dd.getMonth() + 1}월 ${dd.getDate()}일 ${DOW[dd.getDay()]}` : ''}` })); }
+          o.push(row(c)); return o; }),
+        n > 1 ? (allIn && n === (cur.ph || []).length ? null : go('이 사진들만 따로', '고른 사진끼리 한 곳으로 둘게요', () => set('new', '따로 뒀어요')))
+          : moved ? null : go('어디에도 안 맞아요', later ? '이 사진과 뒤에 찍은 사진을 따로 둘게요' : '따로 둘게요', () => set(sepV, '따로 뒀어요')),   // 이미 옮긴 사진은 처음대로 먼저(2차 점검자 1)
+        moved ? go('처음대로', '앱이 놓은 자리로', () => set(null, '처음 자리로 되돌렸어요')) : null].filter(Boolean)); };
+    // 같은 곳 사진을 먼저, 그날 나머지는 눌러야
+    const tile = p => { const b = el('button', { type: 'button', class: 'pp-t' + (pick.has(p.id) ? '' : ' off'), 'data-mv': p.id, 'aria-pressed': String(pick.has(p.id)), 'aria-label': hm(p.ts, tsTz(d.id, d.tz, p.lat, p.lng)), onclick: () => { if (pick.has(p.id) && pick.size === 1) return; pick.has(p.id) ? pick.delete(p.id) : pick.add(p.id); b.classList.toggle('off', !pick.has(p.id)); b.setAttribute('aria-pressed', String(pick.has(p.id))); paint(); } },
+      el('img', { src: p.thumb || phSrc(p), alt: '', loading: 'lazy' }), el('i'), el('em', { text: hm(p.ts, tsTz(d.id, d.tz, p.lat, p.lng)) + (isVid(p) ? ' ▶' : '') })); return b; };
+    const near = (grp.length ? grp : at.c === 'leg' ? (d.legs[at.i].ph || []) : []).slice().sort((x, y) => x.ts - y.ts), far = dayPh.filter(p => !near.some(q => q.id === p.id)), g1 = el('div', { class: 'pp-grid', style: 'max-height:40vh;overflow-y:auto' }, ...near.map(tile));
+    const moreB = far.length ? el('button', { type: 'button', class: 'pp-more', text: `이날 다른 사진 ${far.length}장에서 더 고르기`, onclick: () => { moreB.replaceWith(el('div', { class: 'pp-grid', style: 'max-height:40vh;overflow-y:auto' }, ...far.map(tile))); } }) : null;
+    const sb = labSheet('어디에 넣을까요?', head, g1, moreB, list); paint();
     try { const h = sb.querySelector('.n-row[disabled]') || sb.querySelector('.n-row[data-near]'); if (h) setTimeout(() => h.scrollIntoView({ block: 'center' }), 0); } catch {}   // 3차 점검자 1: 곳이 많은 날도 지금 곳이 보이게
     sb.style.zIndex = 4100; };
   const mvOpt = GV ? undefined : { move: tsMoveUI, day: solo() };
@@ -24915,7 +24966,7 @@ async function viewTripStory(x) {
         !one && new Set(D.map(d => d.dn)).size > 1 ? go('하루만 지우기', () => dayPick(), false, '날짜 칸을 꾹 눌러도 돼요') : null,   // 판 -620
         dayGoneList(t).length ? go('지운 날 되돌리기', () => dayBackOpen(), false, dayGoneList(t).map(o => o.nm).join(', ').slice(0, 60)) : null,   // 판 -620
         !one && !live && (ids.length >= 2 || albumGet(t)) ? go('여행 나누기', () => albumSplitOpen(t), false, ids.length >= 2 ? '두 여행이 하나로 묶였을 때 날짜에서 둘로' : '같은 날 다른 일 사진을 골라 따로 · 곳 카드를 꾹 눌러도 돼요') : null,   // 판 -659 하루뿐인 여행도
-        !GV && !live && albumGet(t) && ids.length >= 2 ? go('사진 골라 옮기기', () => mixSheet(t, null), false, '다른 여행이나 새 여행으로') : null,   // 판 -651
+        !GV && !live && hasPh && mixOf(t) && (one || ids.length >= 2) ? go('사진 골라 옮기기', () => mixSheet(t, null), false, one ? '다른 일 사진을 새 기록으로 따로 빼거나 다른 기록으로' : '다른 여행이나 새 여행으로') : null,   // 판 -651
         !GV && (V => V && (V.a.id === t || V.b === t || V.d === t))(U('mixUndo')) ? go('사진 옮기기 되돌리기', async () => { const b = await mixUndoDo(); toastLater('사진을 옮기기 전으로 되돌렸어요'); goT(b); }) : null,
         !live && joinCands(t).length >= 2 ? go('여행으로 합치기', () => albumJoinOpen(t), false, '따로 된 날들을 여행 하나로') : null,
         (V => V && (V.id === t || Object.keys(V.wa || {}).includes(t)))(U('albumJoinUndo')) ? go('합치기 되돌리기', () => { const b = albumJoinUndo(); toastLater('합치기 전으로 되돌렸어요'); goT(b); }) : null,
@@ -25126,15 +25177,15 @@ async function viewTripStory(x) {
           if (nm && nameIt) { nm.dataset.hold = ''; nm._hold = () => holdRows(nm0 || '', [[nm0 ? '이름 바꾸기' : '이곳 이름 남기기', nameIt]]); }   // 판 -639 이름도 꾹 누르면   /* 판 -631 사진 위가 아니라 사진 밑 시각 줄 오른쪽 */
           const pic = (p, cls, n, fit) => { const bx = el('div', { class: cls, 'data-hp': p.id }), ig = el('img', { src: tsSrc(p), ...(isVid(p) ? {} : { 'data-pid': p.id }), alt: isVid(p) ? '동영상' : '사진', loading: 'lazy', decoding: 'async', onclick: stepTap(p, di, i) }); bx.append(fit ? scFit(ig, bx, p) : isVid(p) ? ig : facePos(ig, p)); if (isVid(p) && !n) { bx.classList.add('vbox'); vidLive(bx, p); bx.append(el('i', { class: 'sc-play', text: '▶ ' + fmtVidDur(p.dur) })); } if (n) bx.append(el('span', { class: 'sc-n', text: `+${n}` })); return bx; };
           const card = el('div', { class: 'ts-sc', 'data-k': `${di}-${i}` });
-          if (!GV && !one && albumGet(aid) && !(a.days || []).includes(live) && D.reduce((n, z) => n + ((z.ps || []).length), 0) > s.ph.length) {   /* 점검자: 사진이 이 곳뿐이면 안 보임 */ card.dataset.hold = ''; card._ht = () => [['이 곳 사진 따로 빼기', () => mixSheet(aid, { kind: 'pick', ids: s.ph.map(p => p.id) }), false, '다른 일 사진이면 새 여행으로 · 되돌리기 있어요']]; }   // 판 -659 (사용자 '이 여행 분리 방법이 없네')
+          if (!GV && mixOf(aid) && !(a.days || []).includes(live) && D.reduce((n, z) => n + ((z.ps || []).length), 0) > s.ph.length) {   /* 점검자: 사진이 이 곳뿐이면 안 보임 */ card.dataset.hold = ''; card._ht = () => [['이 곳 사진 따로 빼기', () => mixSheet(aid, { kind: 'pick', ids: s.ph.map(p => p.id) }), false, one ? '다른 일 사진이면 새 기록으로 · 되돌리기 있어요' : '다른 일 사진이면 새 여행으로 · 되돌리기 있어요']]; }   // 판 -659 (사용자 '이 여행 분리 방법이 없네')
           card.append(...[el('div', { class: 'sc-big' + (nm0 ? '' : ' nn') }, pic(p0, 'sc-im', 0, true), nm0 ? nm : null),
             rest.length === 1 ? el('div', { class: 'sc-big one nn' }, pic(rest[0], 'sc-im', 0, true)) : rest.length ? el('div', { class: 'sc-two', style: `grid-template-columns:repeat(${rest.length === 2 || rest.length === 4 ? 2 : 3},1fr)` }, ...rest.map(p => pic(p, 'sc-im', 0))) : null,   /* 판 -508 (사용자 '+1로 숨기지 말고. 다보여주자'): 그곳 사진을 다 셋씩 줄로 */
             el('div', { class: 'sc-cap' }, el('small', { class: 'sc-when', text: nm0 || !nm ? (pm ? `${when} · ${pm}` : when) : when }), nm0 ? null : nm), pm && !nm0 && nm ? el('small', { class: 'sc-when sc-memo', text: pm }) : null, s.m ? el('p', { class: 'sc-m', text: s.m }) : null].filter(Boolean)); rows.push(card); }
         else { const nm = el('b', { text: nm0 });
-          rows.push(el('div', { class: 'ts-st ts-nd sm', 'data-k': `${di}-${i}` }, el('i', { class: 'o dot' }), el('div', { class: 'tx' }, nm, el('span', { text: (nm0 ? ' · ' : '') + when.split(' · ')[1] })), s.m ? el('p', { text: s.m }) : null)); }
+          rows.push(el('div', { class: 'ts-st ts-nd sm', 'data-k': `${di}-${i}` }, el('i', { class: 'o dot' }), el('div', { class: 'tx' }, nm, el('span', { text: (nm0 ? ' · ' : '') + hm(s.ts, tsTz(d.id, d.tz, s.lat, s.lng)) })), s.m ? el('p', { text: s.m }) : null)); }
         const l = d.legs[i];
         if (l && l.same) rows.push(el('div', { class: 'ts-rest' }, strip(l.ph, d.ps, true)));   // 판 -577 한 곳에서 나뉜 카드 사이 사진은 이동 줄 글 없이
-        else if (l) rows.push(el('div', { class: 'ts-lg k-' + l.k }, el('i', {}, legIco(l.k)), el('span', { text: `${l.k === 'f' ? '비행' : l.k === 'c' ? '차로' : '걸어서'} ${fmtDur(l.ms)}` }), strip(l.ph, d.ps, true)));
+        else if (l) rows.push(el('div', { class: 'ts-lg k-' + l.k }, el('i', {}, legIco(l.k)), el('span', { text: `${l.k === 'f' && l.d > 100000 && l.d / Math.max(1, l.ms) * 3600 > 1200 ? '먼 곳에서 찍은 사진' : `${l.k === 'f' ? '비행' : l.k === 'c' ? '차로' : '걸어서'} ${fmtDur(l.ms)}`}` }), strip(l.ph, d.ps, true)));
       });
       if (d.rest.length) rows.push(el('div', { class: 'ts-rest' }, el('small', { text: d.sp.length ? '길에서 찍은 사진' : '이날 찍은 사진' }), strip(d.rest, d.ps, !!d.sp.length)));
       if (!d.sp.length && !d.rest.length && !d.recLn) rows.push(el('div', { class: 'ts-empty', text: '이날은 들른 곳·사진이 없어요' }));
@@ -25549,7 +25600,7 @@ async function viewMyOne(t) {
         gapDays.length ? go('끊긴 길 채우기', gapGo, false, `기록이 끊겨 곧은 줄로 이어진 ${gapDays.reduce((s, d) => s + d[1], 0)}곳을 그때 찍은 사진 위치와 걷는 길로`) : null,   // 판 -389
         undoDays.length ? go('길 채우기 되돌리기', () => { undoDays.forEach(gapUndo); toastLater('채우기 전 길로 되돌렸어요'); location.reload(); }) : null,
         x.album && !GV && !live && (dayIds.length >= 2 || albumGet(t)) ? go('여행 나누기', () => albumSplitOpen(t), false, dayIds.length >= 2 ? '두 여행이 하나로 묶였을 때 날짜에서 둘로' : '같은 날 다른 일 사진을 골라 따로') : null,   // 판 -454 · 판 -659 하루뿐인 여행도
-        x.album && !GV && !live && albumGet(t) && dayIds.length >= 2 ? go('사진 골라 옮기기', () => mixSheet(t, null), false, '다른 여행이나 새 여행으로') : null,   // 판 -651
+        !GV && !live && hasPh && mixOf(t) && (!x.album || dayIds.length >= 2) ? go('사진 골라 옮기기', () => mixSheet(t, null), false, x.album ? '다른 여행이나 새 여행으로' : '다른 일 사진을 새 기록으로 따로 빼거나 다른 기록으로') : null,   // 판 -651
         !GV && (U => U && (U.a.id === t || U.b === t || U.d === t))(ls.get('mixUndo', null)) ? go('사진 옮기기 되돌리기', async () => { const b = await mixUndoDo(); toastLater('사진을 옮기기 전으로 되돌렸어요'); location.href = './?my=1' + (b ? '&t=' + encodeURIComponent(b) : ''); }) : null,
         !GV && !live && joinCands(t).length >= 2 ? go('여행으로 합치기', () => albumJoinOpen(t), false, '따로 된 날들을 여행 하나로') : null,   // 판 -458
         !GV && (U => U && (U.id === t || Object.keys(U.wa || {}).includes(t)))(ls.get('albumJoinUndo', null)) ? go('합치기 되돌리기', () => { const b = albumJoinUndo(); toastLater('합치기 전으로 되돌렸어요'); location.href = './?my=1' + (b ? '&t=' + encodeURIComponent(b) : ''); }) : null,
@@ -25632,7 +25683,7 @@ async function viewMyOne(t) {
       return el('details', { class: 'card vw-det' }, el('summary', { text: '시계 분석 · 달리기 자세' }), wa, fc); })(),
     live ? el('a', { class: 'btn primary full big', href: './?walk=1', text: '기록 화면으로 가기' }) : null,
     GV ? meTooCard('rec') : null)));
-  { const vb = app.querySelector('.vw-bar'), jl = !GV && jsLine(t); if (vb && jl) vb.after(jl); else if (vb && !GV) sdLine(t, vb); if (vb && !live && !jl) { edgeLine(t, vb); tsFixLine(t, vb); carLine(t, vb); } if (vb && !GV) { const al = ls.get('walkAlbum:' + t, null), A = al && albumGet(al); if (A && !live) mixLine(al, vb); vidLine(A && A.days && A.days.length ? A.days : [t], A ? al : t, vb); galSyncLine(A && A.days && A.days.length ? A.days : [t], A ? al : t, vb); if (A || ['travel', 'camp', 'backpack'].includes(ls.get('walkMode:' + t, ''))) recvLine(A && A.days && A.days.length ? A.days : [t], A ? al : t, vb); oldLine(A && A.days && A.days.length ? A.days : [t], A ? al : t, vb); rcvGlow(); } }   // 판 -465 · 판 -473 앞뒤 날 · 판 -476 받은 사진 차례
+  { const vb = app.querySelector('.vw-bar'), jl = !GV && jsLine(t); if (vb && jl) vb.after(jl); else if (vb && !GV) sdLine(t, vb); if (vb && !live && !jl) { edgeLine(t, vb); tsFixLine(t, vb); carLine(t, vb); } if (vb && !GV) { const al = ls.get('walkAlbum:' + t, null), A = al && albumGet(al); if (!live) mixLine(A ? al : t, vb); vidLine(A && A.days && A.days.length ? A.days : [t], A ? al : t, vb); galSyncLine(A && A.days && A.days.length ? A.days : [t], A ? al : t, vb); if (A || ['travel', 'camp', 'backpack'].includes(ls.get('walkMode:' + t, ''))) recvLine(A && A.days && A.days.length ? A.days : [t], A ? al : t, vb); oldLine(A && A.days && A.days.length ? A.days : [t], A ? al : t, vb); rcvGlow(); } }   // 판 -465 · 판 -473 앞뒤 날 · 판 -476 받은 사진 차례
   if (!GV && new URLSearchParams(location.search).get('bind') === '1') { try { history.replaceState(history.state, '', location.href.replace(/&bind=1/, '')); } catch {} setTimeout(() => bindOpen(t), 400); }   // 판 -483 찾은 여행 카드에서 왔을 때
   setTimeout(async () => {
     const m = routeMap(mapEl, tr.map(q => [q[0], q[1]]), null, trackModes(tr, M.car), spots); addFullBtn(m, mapEl); mapMini(mapEl.parentNode, mapEl, () => m);
