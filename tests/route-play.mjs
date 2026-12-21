@@ -44,4 +44,12 @@ const nums = p => p.$$eval('.vw-3 b', e => e.map(x => x.textContent)), st = p =>
   ok('차로 간 길이 섞여도 끝까지 그려짐', !errs.length, errs);
   await p.click('.vw-bar button[aria-label="공유"]'); await p.waitForTimeout(5000); await p.screenshot({ path: path.join(HERE, 'shots/rt-6-share.png') }); ok('공유 그림을 만들 때 오류 없음', !errs.length, errs); await c.close(); }
 { const { c, p, errs } = await open(loop()); await p.waitForSelector('.mapbox[data-rt=done]', { timeout: 40000 }); await p.click('.vw-bar button[aria-label="공유"]'); await p.waitForTimeout(5000); await p.screenshot({ path: path.join(HERE, 'shots/rt-7-share.png') }); ok('한 바퀴 돈 길 공유 그림', !errs.length, errs); await c.close(); }
+{ // 점검자: 비행이 낀 길 화살표 · 왕복 길 · 껐다 켠 뒤 빛
+  const w = loop().slice(0, 60), l = w[59], w2 = Array.from({ length: 60 }, (_, i) => [+(33.5 + .0002 * i).toFixed(6), +(126.5 + .0002 * i).toFixed(6), l[2] + 4200000 + i * 12000, 20, 1]);
+  const { c, p, errs } = await open([...w, ...w2], { still: true }); await p.waitForSelector('.vw-mapw .leaflet-rtFull-pane path', { timeout: 30000, state: 'attached' }); await p.waitForTimeout(900); await p.screenshot({ path: path.join(HERE, 'shots/rt-8-fly.png') });
+  const far = await p.evaluate(() => { const box = document.querySelector('.vw-mapw .mapbox').getBoundingClientRect(); return [...document.querySelectorAll('.rt-arrow')].map(e => { const r = e.getBoundingClientRect(); return (r.top + r.height / 2 - box.top) / box.height; }).filter(y => y > .3 && y < .7).length; });
+  ok('비행 길 가운데 허공엔 화살표 없음', far === 0 && !errs.length, { far, errs }); await c.close(); }
+{ const go = loop().slice(0, 50), back = go.slice().reverse().map((q, i) => [q[0], q[1], go[49][2] + (i + 1) * 9000, 20, 1]); const { c, p, errs } = await open([...go, ...back]); await p.waitForSelector('.mapbox[data-rt=done]', { timeout: 40000 }); await p.waitForTimeout(1500);
+  await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await p.waitForTimeout(300); const on = await p.$$eval('.leaflet-rtFlow-pane path', e => e.length); ok('화면을 껐다 켜도 흐르던 빛이 안 사라짐', on >= 12 && !errs.length, { on, errs });
+  await p.click('.vw-bar button[aria-label="공유"]'); await p.waitForTimeout(5000); await p.screenshot({ path: path.join(HERE, 'shots/rt-9-back.png') }); ok('왕복 길 공유 그림', !errs.length, errs); ok('창에 덮이면 빛이 쉼', !(await p.$('.leaflet-rtFlow-pane path')) ); await c.close(); }
 await b.close(); srv.close(); console.log(bad ? `❌ ${bad}개 실패` : '✅ 길 그려지기 시험 모두 됨'); process.exit(bad ? 1 : 0);
