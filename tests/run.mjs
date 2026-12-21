@@ -63,7 +63,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 let pass = 0, fail = 0;
 const fails = [];
 async function test(name, fn) {
-  if (process.env.ONLY && !name.includes(process.env.ONLY)) return;   // 하나만 돌리기: ONLY='이름 일부' npm test
+  if (process.env.ONLY && !(process.env.ONLY_RX ? new RegExp(process.env.ONLY).test(name) : name.includes(process.env.ONLY))) return;   // 하나만 돌리기: ONLY='이름 일부' npm test
   const page = await newPage();
   try { await fn(page); pass++; console.log('✅ ' + name); }
   catch (e) { fail++; fails.push(name); console.log('❌ ' + name + '\n   ' + String(e && e.message || e).split('\n').slice(0, 4).join('\n   ')); }
@@ -4946,6 +4946,14 @@ await test('여행 결과 화면 · 시간·자리가 떨어진 사진은 다른
   ok(r5.other && r5.other[0] === 'gapA' && r5.other[1] === '강릉 나들이', '다른 여행 사진은 그 여행으로: ' + JSON.stringify(r5));
   ok(r5.nm.includes('gapB_8') && r5.in9 === 30 && r5.vid === 200 && r5.ok11, '닮은 사진 없음은 따로 · 기록 날 안 시각 모름·동영상도 같은 장면 옆: ' + JSON.stringify(r5));
   ok(r5.nt.length === 1 && r5.nt[0] === 1, '파일로 넣은 사진에 찍은 시각이 없으면 시각 모름: ' + JSON.stringify(r5));
+  // 판 -680 (사용자 '애초에 자리 배치하는 로직도 문제없게해. 옮길 일 없게'): 넣는 바로 그때 같은 장면 옆으로(여행을 열지 않아도)
+  const r9 = await page.evaluate(async () => { const M = 6e4, t1 = new Date('2026-09-20T10:00:00+09:00').getTime(), cv = document.createElement('canvas'); cv.width = 64; cv.height = 48; const x = cv.getContext('2d');
+    for (let i = 0; i < 8; i++) for (let j = 0; j < 6; j++) { const sc = 22; x.fillStyle = `hsl(${(sc * 97 + i * 31 + j * 53) % 360},${40 + (i * 7 + sc * 13) % 50}%,${25 + (j * 11 + i * 5 + sc * 17) % 55}%)`; x.fillRect(i * 8, j * 8, 8, 8); }
+    const before = new Set((await __T.photoList('gapB')).map(p => p.id));
+    const f = new File([await new Promise(z => cv.toBlob(z, 'image/jpeg', 0.95))], 'KakaoTalk_2.jpg', { type: 'image/jpeg', lastModified: t1 + 47 * 864e5 });
+    await __T.photoAddFiles(['gapB'], [f]); await new Promise(z => setTimeout(z, 4500));
+    const p = (await __T.photoList('gapB')).find(q => !before.has(q.id)); return p ? { at: Math.round((p.ts - t1) / M), tq: p.tq || '' } : null; });
+  ok(r9 && r9.at === 200 && r9.tq === 'rcv-scene', '시각 모름 사진은 넣자마자 같은 장면 옆으로: ' + JSON.stringify(r9));
   // 판 -679 (사용자 '그대로인데?' · '옮길 일 없게하는것도 너의 목표야' · '옮기기 기능은 있어야해'): 열면 묻지 않고 같은 장면 옆으로 옮기고 맨 위 '되돌리기', 되돌리면 다시 안 옮김
   await page.goto(BASE + '?my=1&t=far676&all=1'); await page.waitForFunction(() => window.__T, null, { timeout: 30000 }).catch(() => {}); await sleep(7000);
   const late6 = new Date('2026-10-01').getTime();
