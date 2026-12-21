@@ -5,6 +5,8 @@ export async function albumTest(page, { BASE, ok, noErr, sleep, newPage }) {
   const until = async (p, fn, msg, ms = 12000) => { const t = Date.now(); for (;;) { if (await fn()) return; if (Date.now() - t > ms) ok(false, msg + ' · ' + (await txt(p)).slice(0, 200)); await sleep(150); } };
   const pk = f => S.keys('albums/').filter(k => f.test(k));
   const open = async (p, u, uid, nick) => { await p.goto(BASE + 'privacy.html'); await p.goto(BASE + u); await p.evaluate(([i, n]) => { __T.ls.set('nick', n); __T.setCloud({ uid: i, displayName: n, providerData: [], getIdToken: async () => i }); }, [uid, nick]); };
+  const login = (p, uid, nick) => p.evaluate(([i, n]) => __T.setCloud({ uid: i, displayName: n, providerData: [], getIdToken: async () => i }), [uid, nick]);
+  const tripIn = async (p, uid, nick) => { await until(p, async () => /[?&]v=al\./.test(p.url()) && await p.evaluate(() => !!window.__T).catch(() => false), '여행 화면으로'); await login(p, uid, nick); await until(p, async () => await p.locator('.ts-page').count() > 0, '여행 화면이 열림', 20000); };
   await page.ctx.route(re, S.route); page.on('dialog', d => d.accept());
   await page.goto(BASE + '?my=1');
   await page.evaluate(async () => {
@@ -24,9 +26,14 @@ export async function albumTest(page, { BASE, ok, noErr, sleep, newPage }) {
   S.ST.slow = 120; await page.locator('.fm-sheet .fm-btn').last().click(); await until(page, () => pk(/\/p\//).length >= 1, '올리기 시작'); S.ST.down = true;
   await until(page, () => page.evaluate(() => document.body.innerText.includes('남은 사진만 저절로')), '끊기면 안 됐어요 창'); S.ST.down = false; S.ST.slow = 0;
   await page.evaluate(() => { document.querySelectorAll('.save-fail').forEach(x => x.remove()); __T.famJobRun(); });
-  await until(page, () => (S.get(`albums/${aid}/b/s_album_fa`) || { q: {} }).q.c === 5, '이어서 5장'); ok(pk(/\/p\//).length === 5 && pk(/\/i\//).length === 5, '겹쳐 올리지 않음: ' + pk(/\/p\//).length);
+  await until(page, () => (S.get(`albums/${aid}/b/s_album_fa`) || { q: {} }).q.c === 5, '이어서 5장'); ok(pk(/\/p\//).length === 5 && pk(/\/i\/p/).length === 5, '겹쳐 올리지 않음: ' + pk(/\/p\//).length);
   await until(page, async () => /바다 여행[\s\S]*사진 5장 · 내가 올림/.test(await txt(page)), '이야기 카드');
   await open(page, '?my=1', 'uidA', '민석'); await until(page, async () => await page.locator('[aria-label="가족 앨범에 올림"]').count() > 0, '카드에 가족 표시'); ok(await page.locator('.fm-ask').count() === 0, '올린 여행은 다시 안 물음');
+  // 사진만이 아니라 여행 통째로: 길·메모·이름이 본문에, 뺀 사진과 심박수는 없음
+  await until(page, () => !!((S.get(`albums/${aid}/b/s_album_fa`) || { q: {} }).q.tr), '여행 본문'); { const q = S.get(`albums/${aid}/b/s_album_fa`).q, man = await page.evaluate(async ([a, tr]) => __T.famTripRead(a, tr), [aid, q.tr]);
+    ok(q.rt.includes(' ') && Object.keys(man.kv).filter(k => k.startsWith('track:')).length === 3, '사흘 길'); ok(man.ph.length === 5 && !JSON.stringify(man).includes('fap1'), '뺀 사진은 본문에도 없음'); ok(!Object.keys(man.kv).some(k => k.startsWith('walkHr')), '심박수 없음'); }
+  // 내 기록에서 이름·메모를 고치면 앨범에도, 바뀐 게 없으면 다시 안 올림
+  { const v0 = S.get(`albums/${aid}/b/s_album_fa`).q.tr.v; await page.evaluate(() => __T.famTripSync('album_fa')); ok(S.get(`albums/${aid}/b/s_album_fa`).q.tr.v === v0, '그대로면 안 올림'); await page.evaluate(() => { __T.ls.set('walkNote:walk_fa0', '파도가 높던 날'); return __T.famTripSync('album_fa'); }); const q = S.get(`albums/${aid}/b/s_album_fa`).q; ok(q.tr.v !== v0 && q.c === 5, '고친 메모 반영'); ok(pk(/\/i\/t/).length === q.tr.n, '예전 본문은 지움'); }
   // 다시 열면: 뺐던 사진은 뺀 채, 올린 사진은 ✓, 새로 올릴 것 없음 · 앨범에서 지운 사진도 되돌아 올라가지 않음
   await page.evaluate(() => __T.famFromMD('album_fa', '바다 여행')); await until(page, async () => await page.locator('.fm-pk button').count() === 6, '다시 열기');
   ok(await page.locator('.fm-pk button.in').count() === 5 && await page.locator('.fm-pk button.off').count() === 1, '뺐던 사진은 뺀 채'); ok(await page.locator('.fm-sheet .fm-btn').last().isDisabled(), '새로 올릴 것 없음'); await page.locator('.fm-sheet .fm-ib').click();
@@ -53,9 +60,12 @@ export async function albumTest(page, { BASE, ok, noErr, sleep, newPage }) {
   // 초대받은 사람: 멤버가 되고, 이야기 → 사진 → 댓글 → 원본 부탁
   const B = await newPage(); await B.ctx.route(re, S.route); await open(B, `?album=1#j=${aid}.${S.get('albums/' + aid).code}`, 'uidB', '민준');
   await until(B, async () => /2명이 같이 봐요[\s\S]*민석 님이 올림/.test(await txt(B)), '초대로 들어옴'); await B.locator('.fm-big').first().click();
-  await until(B, async () => await B.locator('.fm-ph').count() === 5, '사진 다섯 장'); await B.locator('.fm-ph').first().click();
+  await tripIn(B, 'uidB', '민준');
+  ok(await B.evaluate(async () => (await __T.photoList('album_fa')).length === 5 && document.body.innerText.includes('바다 여행')), '받은 사람도 여행 화면'); ok(await B.evaluate(() => JSON.parse(localStorage.getItem('albums') || '[]').length) === 0, '받은 사람 기록에는 안 섞임');
+  await B.goto(B.url() + '&all=1'); await tripIn(B, 'uidB', '민준'); await until(B, async () => (await txt(B)).includes('파도가 높던 날') || await B.evaluate(() => __T.ls.get('walkNote:walk_fa0', '') === '파도가 높던 날'), '메모도 같이'); await until(B, async () => await B.locator('.ts-tl img[data-pid]').count() > 0, '사진 화면'); await B.locator('.ts-tl img[data-pid]').first().click();
   await B.locator('.fa-in').fill('여기 좋았지'); await B.getByText('보내기', { exact: true }).click(); await until(B, () => pk(/\/c\//).length === 1, '댓글');
   await B.getByText('원본 보기').click(); await until(B, () => pk(/\/b\/r_/).length === 1, '원본 부탁');
+  await B.locator('.fa-x').click(); await until(B, async () => /댓글 1개[\s\S]*여기 좋았지/.test(await txt(B)), '여행 화면 아래 댓글 모음'); await B.getByLabel('앨범으로').first().evaluate(x => x.click()); await until(B, async () => /album=1/.test(B.url()), '앨범으로 돌아감');
   await open(page, `?album=1#a=${aid}`, 'uidA', '민석'); { const f = S.D.get(pk(/\/b\/r_/)[0]); await page.evaluate(() => __T.famOrigServe()); ok(!pk(/_o0$/).length && !S.get(pk(/\/b\/r_/)[0]).q.no, '컴퓨터·웹은 하루 동안 휴대폰 앱을 기다림'); f.q.mapValue.fields.t = { integerValue: String(Date.now() - 2 * 864e5) }; }
   await page.evaluate(() => __T.famOrigServe()); await until(page, () => pk(/_o0$/).length === 1 && S.get(pk(/\/b\/r_/)[0]).q.done === 1, '올린 사람이 원본을 보냄');
   // 멤버가 아니면 못 봄
@@ -64,12 +74,23 @@ export async function albumTest(page, { BASE, ok, noErr, sleep, newPage }) {
   const f = JSON.parse(JSON.stringify(S.D.get(pk(/\/p\//)[0]))); f.mdId = { stringValue: 'walk_old' }; f.mdName = { stringValue: '지난 나들이' }; S.D.set(`albums/${aid}/p/poldone`, f);
   await open(page, `?album=1#a=${aid}`, 'uidA', '민석'); await until(page, async () => /지난 나들이/.test(await txt(page)), '예전 사진도 이야기로');
   // 내리기: 서버에서도 사라지고 표시도 빠짐, 내 사진은 그대로
-  await page.locator('.fm-big', { hasText: '바다 여행' }).click(); await until(page, async () => await page.locator('.fm-ph').count() === 5, '이야기 열림');
-  await page.getByLabel('이 이야기 메뉴').click(); await page.getByText('앨범에서 내리기').click();
-  await until(page, () => pk(/\/p\//).length === 1, '서버에서 지움'); await until(page, () => page.evaluate(() => !(localStorage.getItem('famOn') || '').includes('album_fa')), '표시 빠짐'); await until(page, () => !pk(/\/c\//).length && !pk(/_o0$/).length, '댓글·보내 둔 원본도 지움');
+  await page.locator('.fm-big', { hasText: '바다 여행' }).click(); await tripIn(page, 'uidA', '민석');
+  await page.locator('[aria-label="이 여행 메뉴"]').first().evaluate(x => x.click()); await page.getByText('앨범에서 내리기').click();
+  await until(page, () => pk(/\/p\//).length === 1, '서버에서 지움'); await until(page, () => !pk(/\/i\/t/).length, '여행 본문도 지움'); await open(page, `?album=1#a=${aid}`, 'uidA', '민석'); await until(page, () => page.evaluate(() => !(localStorage.getItem('famOn') || '').includes('album_fa')), '표시 빠짐'); await until(page, () => !pk(/\/c\//).length && !pk(/_o0$/).length, '댓글·보내 둔 원본도 지움');
   ok(await page.evaluate(async () => (await __T.photoList('album_fa')).length) === 6, '내 사진은 그대로');
   // 뒤로: 링크로 바로 연 앨범 → 이야기 → 휴대폰 뒤로 → ‹ 한 번이면 목록
   await open(page, `?album=1#a=${aid}`, 'uidA', '민석'); await page.locator('.fm-big').first().click(); await until(page, async () => await page.locator('.fm-ph').count() > 0, '이야기'); await page.goBack(); await until(page, async () => /지난 나들이/.test(await txt(page)) && !page.url().includes('&s='), '휴대폰 뒤로');
   await page.getByLabel('뒤로').click(); await until(page, async () => !page.url().includes('#a=') && await page.evaluate(() => !!window.__T).catch(() => false), '‹ 한 번에 목록 주소'); await page.evaluate(() => __T.setCloud({ uid: 'uidA', providerData: [], getIdToken: async () => 'uidA' })); await until(page, async () => (await txt(page)).includes('새 모임 앨범 만들기'), '‹ 한 번에 목록');
+  // 사진 없는 기록도 길만으로 올라가고, 동영상은 고른 것만 창고로 · 내리면 저절로 다시 올라가지 않음
+  const V = []; await page.ctx.route(/firebasestorage/, r => { V.push(r.request().method()); return r.fulfill({ status: 200, body: '{}' }); }); await page.ctx.route(/identitytoolkit/, r => r.fulfill({ status: 200, contentType: 'application/json', body: '{"idToken":"x","refreshToken":"y","expiresIn":"3600","localId":"anon1234"}' }));
+  await open(page, '?my=1', 'uidA', '민석'); await page.evaluate(async () => { const N = Date.now() - 16 * 864e5, v = document.createElement('canvas'); v.width = v.height = 40; __T.ls.set('track:walk_fd', Array.from({ length: 30 }, (_, i) => [37 + i * .002, 127, N + i * 6e4])); __T.ls.set('trackName:walk_fd', '언덕길'); __T.ls.set('walkMode:walk_fd', 'daily'); });
+  await page.evaluate(() => __T.famFromMD('walk_fd', '언덕길')); ok((await page.locator('.fm-sheet .fm-btn').last().innerText()) === '이 기록 올리기', '사진 없는 기록'); await page.locator('.fm-sheet .fm-btn').last().click(); await until(page, () => !!((S.get(`albums/${aid}/b/s_walk_fd`) || { q: {} }).q.tr), '길만 올라감');
+  await page.evaluate(async () => { const v = document.createElement('canvas'); v.width = v.height = 40; for (const i of [1, 2]) await __T.photoPut({ id: 'vd' + i, t: 'walk_fd', ts: Date.now() - 16 * 864e5 + i * 3e5, v: 1, dur: 4, blob: new Blob(['동영상' + i], { type: 'video/mp4' }), thumb: v.toDataURL() }); await __T.famFromMD('walk_fd', '언덕길'); });
+  await page.locator('.fm-pk button').nth(1).click(); ok((await page.locator('.fm-sheet .fm-btn').last().innerText()) === '동영상 1개 올리기', '동영상 하나만'); await page.locator('.fm-sheet .fm-btn').last().click(); await until(page, () => S.get(`albums/${aid}/b/s_walk_fd`).q.nv === 1, '동영상 하나'); ok(V.filter(x => x === 'POST').length === 1, '고른 것만 올림');
+  await page.evaluate(() => __T.famFromMD('walk_fd', '언덕길')); await page.locator('.fm-pk button').first().click(); ok((await page.locator('.fm-sheet .fm-btn').last().innerText()) === '동영상 1개 내리기', '동영상 내리기'); await page.locator('.fm-sheet .fm-btn').last().click(); await until(page, () => S.get(`albums/${aid}/b/s_walk_fd`).q.nv === 0 && V.includes('DELETE'), '창고에서도 지움');
+  // 사진과 길을 새로 올린 것을 되돌리면 길·본문까지 없어짐
+  await page.evaluate(async () => { const N = Date.now() - 12 * 864e5; __T.ls.set('track:walk_fe', Array.from({ length: 30 }, (_, i) => [37 + i * .002, 127, N + i * 6e4])); __T.ls.set('trackName:walk_fe', '되돌릴 길'); __T.ls.set('walkMode:walk_fe', 'daily'); const v = document.createElement('canvas'); v.width = v.height = 40; v.getContext('2d').fillRect(0, 0, 9, 9); await __T.photoPut({ id: 'fe1', t: 'walk_fe', ts: N + 6e5, blob: await new Promise(z => v.toBlob(z, 'image/jpeg')), thumb: v.toDataURL('image/jpeg') }); await __T.famFromMD('walk_fe', '되돌릴 길'); });
+  await page.locator('.fm-sheet .fm-btn').last().click(); await until(page, async () => await page.locator('.fm-chip button', { hasText: '되돌리기' }).count() > 0, '올림', 20000); const feV = S.get(`albums/${aid}/b/s_walk_fe`).q.tr.v; await page.locator('.fm-chip button', { hasText: '되돌리기' }).click(); await until(page, () => { const q = S.get(`albums/${aid}/b/s_walk_fe`).q; return !q.tr && !q.c && !pk(/\/i\/t/).some(k => k.includes(feV)); }, '되돌리면 길도 없어짐'); ok(!(await page.evaluate(() => __T.ls.get('famOn', {}).walk_fe)), '올림 표시도 없음');
+  { const k = `albums/${aid}/b/s_walk_fd`, d = S.D.get(k); d.q.mapValue.fields.c = { integerValue: '0' }; delete d.q.mapValue.fields.tr; await page.evaluate(() => { __T.ls.set('walkNote:walk_fd', '고침'); return __T.famTripSync('walk_fd'); }); ok(!S.get(k).q.tr, '내린 여행은 저절로 다시 안 올라감'); }
   noErr(page, '앨범(올린 사람)'); noErr(B, '앨범(받은 사람)'); await B.ctx.close(); await C.ctx.close();
 }
