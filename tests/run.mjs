@@ -7890,8 +7890,10 @@ await test('옛날 사진 · 다시 찍은 사진은 짐작만 하고 누를 때
     const draw = (seed, same) => { const R = n => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280 * n; };
       x.fillStyle = same ? '#7a8a6a' : `hsl(${R(360)},${30 + R(50)}%,${25 + R(50)}%)`; x.fillRect(0, 0, 96, 72);
       for (let k = 0; k < 7; k++) { x.fillStyle = same ? `hsl(${100 + k * 3},40%,${40 + k}%)` : `hsl(${R(360)},${R(80)}%,${R(90)}%)`; same ? x.fillRect(10 + k * 10 + R(2), 10, 8, 50) : x.fillRect(R(80), R(60), 10 + R(50), 10 + R(40)); } };
-    const put = async (id, t, ts, seed, same) => { draw(seed, same); const bl = await new Promise(z => cv.toBlob(z, 'image/jpeg', 0.9)); await __T.photoPut({ id, t, ts, lat: home[0], lng: home[1], thumb: cv.toDataURL('image/jpeg', 0.8), blob: bl }); };
-    for (let i = 0; i < 8; i++) await put('op' + i, P, t0 + i * 25000, 17 + i * 131, false);          // 앨범을 넘기며 다시 찍은 서로 다른 사진
+    const put = async (id, t, ts, seed, same, h) => { draw(seed, same); const c2 = document.createElement('canvas'); c2.width = 640; c2.height = h || 480; c2.getContext('2d').drawImage(cv, 0, 0, 640, c2.height); const bl = await new Promise(z => c2.toBlob(z, 'image/jpeg', 0.9)); await __T.photoPut({ id, t, ts, lat: home[0], lng: home[1], thumb: cv.toDataURL('image/jpeg', 0.8), blob: bl }); };
+    const N = 'nw680'; tr(N, t0 + 2 * 864e5); for (let i = 0; i < 8; i++) await put('on' + i, N, t0 + 2 * 864e5 + i * 25000, 17 + i * 131, false);   // 판 -680 같은 사진이라도 자르지 않은(카메라 비율) 요즘 사진 = 밥상 사진
+    const fn = (await __T.oldFind([N])).length;
+    for (let i = 0; i < 8; i++) await put('op' + i, P, t0 + i * 25000, 17 + i * 131, false, [410, 556, 395, 590, 457, 510, 410, 556][i]);          // 앨범을 넘기며 다시 찍고 손으로 잘라 낸 서로 다른 사진
     for (let i = 0; i < 8; i++) await put('ob' + i, B, t0 + 864e5 + i * 25000, 5, true);             // 같은 장면 연속 사진(짐작하면 안 됨)
     const fp = (await __T.oldFind([P])).map(p => p.id).sort(), fb = (await __T.oldFind([B])).map(p => p.id);
     const ps = await __T.photoList(P), id = await __T.oldMake(ps, { y: 1985, m: 5, p: 'm' }, '큰집 잔치');
@@ -7900,10 +7902,11 @@ await test('옛날 사진 · 다시 찍은 사진은 짐작만 하고 누를 때
     const inList = __T.pastTrips().some(y => y.t === id), inMine = __T.pastTrips({ old: 1 }).some(y => y.t === id);
     const yr = moved.map(p => new Date(p.ts).getFullYear()), gone = __T.phGoneTsOf(P), blocks = ps.every(p => gone.some(h => Math.abs(h - p.ts) < 3000));
     const isOld = __T.isOld(id), when = __T.oldInfo(id), back = await __T.oldBack(id), again = await __T.photoList(P);
-    return { fp, fb, id, isOld, when, elsewhere, gone2: __T.isOld(id), moved: moved.length, left: left.length, inList, inMine, yr, noLL: moved.every(p => p.lat == null), ots: moved.every(p => p.ots > 1.7e12),
+    return { fn, fp, fb, id, isOld, when, elsewhere, gone2: __T.isOld(id), moved: moved.length, left: left.length, inList, inMine, yr, noLL: moved.every(p => p.lat == null), ots: moved.every(p => p.ots > 1.7e12),
       blocks, back, again: again.length, againTs: again.every(p => p.ts >= t0 && p.ts < t0 + 864e5 && p.lat != null && !p.old), freed: !__T.phGoneTsOf(P).some(h => ps.some(p => Math.abs(h - p.ts) < 3000)) };
   });
   ok(r.fp.length === 8, '앨범을 넘기며 다시 찍은 서로 다른 사진 8장은 옛날 사진 같다고 짐작해야 해요: ' + r.fp.length);
+  ok(r.fn === 0, '자르지 않은 요즘 사진은 서로 달라도 옛날 사진으로 짐작하면 안 돼요(판 -680): ' + r.fn);
   ok(r.fb.length === 0, '같은 장면 연속 사진은 옛날 사진으로 짐작하면 안 돼요: ' + r.fb.length);
   ok(r.isOld && r.when.y === 1985 && r.moved === 8 && r.left === 0, '옛날 기록으로 옮겨야 해요: ' + JSON.stringify([r.isOld, r.when, r.moved, r.left]));
   ok(!r.inList && r.inMine, '옛날 기록은 지도·통계(pastTrips())엔 안 나오고 내 MPD 목록(pastTrips({old:1}))에만: ' + JSON.stringify([r.inList, r.inMine]));
