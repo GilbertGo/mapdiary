@@ -1,4 +1,4 @@
-// 판 -681 '옛날 사진 같아요'가 요즘 사진에 뜨지 않음(사용자 고깃집 사진) — 화면으로 끝까지. 사진은 지어낸 색 그림
+// 판 -682 '옛날 사진 같아요'가 요즘 사진에 뜨지 않음(사용자 고깃집 사진) — 화면으로 끝까지. 사진은 지어낸 색 그림
 import { chromium } from 'playwright';
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.join(HERE, '..'), LF = path.join(HERE, 'node_modules/leaflet/dist');
