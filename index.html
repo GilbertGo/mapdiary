@@ -8319,11 +8319,12 @@ async function aQuery(parent, col, field, op, value) {   // 조건 하나로 찾
 // 내 앨범 목록 (users/{uid}/x/fam)
 // 앨범 목록. 못 받으면 이 기기가 기억하는 목록(FAM_OFF = 이번엔 못 받음 → '없음'으로 보지 말 것)
 var FAM_OFF = false;
-function famAcct() { const u = famMeId(); if (!u || GV) return; const p = ls.get('famUid', ''); if (p === u) return; if (p) ['famOn', 'famList', 'famKinds'].forEach(k => ls.set(k, null)); ls.set('famUid', u); }   // 다른 계정으로 로그인하면 앞 계정의 표시·목록은 비움
-async function famMine() { famAcct(); try { const s = await cGet('x/fam'), a = JSON.parse(s || '[]'), L = Array.isArray(a) ? a.filter(x => x && x.aid) : []; FAM_OFF = false; ls.set('famList', L); return L; } catch { FAM_OFF = true; return ls.get('famList', []) || []; } }
+function famAcct() { const u = famMeId(); if (!u || GV) return; const p = ls.get('famUid', ''); if (p === u) return; if (p) ['famOn', 'famList', 'famKinds', 'famPend'].forEach(k => ls.set(k, null)); ls.set('famUid', u); }   // 다른 계정으로 로그인하면 앞 계정의 표시·목록은 비움
+async function famMine() { famAcct(); try { const s = await cGet('x/fam'), a = JSON.parse(s || '[]'), L = Array.isArray(a) ? a.filter(x => x && x.aid) : []; FAM_OFF = false; const P = ls.get('famPend', null); if (P) { const add = P.filter(x => !L.some(y => y.aid === x.aid)); if (add.length) { L.unshift(...add); await cPut('x/fam', JSON.stringify(L)); } ls.set('famPend', null); } ls.set('famList', L); return L; } catch { FAM_OFF = true; return ls.get('famList', []) || []; } }
 async function famKindOf(aid) { const k = ls.get('famKinds', {}) || {}; if (k[aid]) return k[aid]; try { const d = await afetch(`albums/${aid}/b/_info`), v = d && (fsDoc(d).q || {}).k === 'grp' ? 'grp' : 'fam'; ls.set('famKinds', { ...(ls.get('famKinds', {}) || {}), [aid]: v }); return v; } catch { return null; } }
 function famDrop(aid) { const on = ls.get('famOn', {}) || {}; for (const t of Object.keys(on)) { delete on[t][aid]; if (!Object.keys(on[t]).length) delete on[t]; } ls.set('famOn', on); FAM_ALL.delete(aid); }
-async function famMineSet(list) { ls.set('famList', list); try { await cPut('x/fam', JSON.stringify(list)); } catch {} }
+async function famMineSet(list) { ls.set('famList', list); if (FAM_OFF) { ls.set('famPend', list); return; } try {   // 목록을 못 받았을 땐 클라우드 목록을 덮지 않고, 다음에 받으면 더함
+  await cPut('x/fam', JSON.stringify(list)); } catch {} }
 const famLink = (aid, code) => `${APP_BASE}?album=1#j=${aid}.${code}`;
 function famFont() { if (document.getElementById('fa-font')) return; document.head.append(el('link', { id: 'fa-font', rel: 'stylesheet', href: 'https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&display=swap' })); }
 // 로그인 상태가 정해질 때까지 기다려요 (구글·카카오 SDK가 늦게 와요)
@@ -8681,17 +8682,19 @@ async function famFromMD(t, mdName, only) {
   const ks = await Promise.all(mineL.map(a => famKindOf(a.aid))), md = String(t).slice(0, 60), list = mineL.map((a, i) => ({ ...a, k: ks[i] || 'grp' })).sort((a, b) => (a.k === 'grp') - (b.k === 'grp'));
   if (!list.some(a => a.k === 'fam') && !ks.includes(null)) list.unshift({ aid: '', name: '가족 앨범', k: 'fam' });
   // 앨범마다: 이미 올라간 사진(have) · 지난번에 뺀 사진과 앨범에서 지운 사진은 뺀 채로 시작(off). 이 기기가 모르는 앨범 이야기면 안 올라간 것은 모두 뺀 채로
-  const mem = (await trGet('famSeen:' + t)) || {}, have = {}, off = {};
-  await Promise.all(list.filter(a => a.aid).map(async a => { const M = mem[a.aid], u = new Set((M || {}).u || []), o = new Set((M || {}).o || []); let C = new Map(), net = true;
-    try { (await famFind(a.aid, 'p', 'mdId', md, ['ts'])).forEach(p => C.set(p.ts, (C.get(p.ts) || 0) + 1)); } catch { net = false; C = new Map([...u].map(x => [x, 1])); }
+  const mem = (await trGet('famSeen:' + t)) || {}, have = {}, off = {}; let blind = false;
+  await Promise.all(list.filter(a => a.aid).map(async a => { const M = mem[a.aid], u = new Set((M || {}).u || []), o = new Set((M || {}).o || []); const C = new Map();
+    try { (await famFind(a.aid, 'p', 'mdId', md, ['ts'])).forEach(p => C.set(p.ts, (C.get(p.ts) || 0) + 1)); } catch (e) { if (e.status === 403) a.gone = 1; else blind = true; return; }
     const any = C.size > 0; have[a.aid] = new Set(recs.filter(r => { const n = C.get(r.ts || null) || 0; if (n) C.set(r.ts || null, n - 1); return n; }).map(r => r.id));
-    off[a.aid] = recs.filter(r => !have[a.aid].has(r.id) && (o.has(r.ts || null) || (any && net && (!M || u.has(r.ts || null))))).map(r => r.id); }));
+    off[a.aid] = recs.filter(r => !have[a.aid].has(r.id) && (o.has(r.ts || null) || (any && (!M || u.has(r.ts || null))))).map(r => r.id); }));
+  if (blind) return failSheet('앨범에 올리기', '앨범에 이미 올린 사진과 뺀 사진을 확인하지 못했어요. 인터넷이 끊겼거나 서버가 답하지 않아요', ['인터넷을 확인하고 다시 눌러 주세요. 아직 아무것도 올리지 않았어요']);
+  for (let i = list.length; i--;) if (list[i].gone) list.splice(i, 1);
   const ups = list.filter(a => a.aid && have[a.aid].size).map(a => a.aid), pj = (ls.get('famJobs', []) || []).find(j => j.t === t && j.uid === famMeId()), known = x => list.some(a => a.aid === x);
   const first = only && known(only) ? [only] : pj ? pj.aids.filter(known) : ups, dst = new Set(first.length ? first : list.length ? [list[0].aid] : []), out = new Set(), hit = new Set(), sb = el('div', { class: 'sheet-bg fm-sh', onclick: e => { if (e.target === sb) sb.remove(); } });
   if (pj) recs.forEach(r => { if (!pj.ids.includes(r.id)) out.add(r.id); }); else dst.forEach(a => (off[a] || []).forEach(id => out.add(id)));
   const isIn = id => dst.size > 0 && [...dst].every(a => a && have[a].has(id)), hint = el('p', { class: 'fm-s' }), cells = new Map();
   const go = el('button', { class: 'fm-btn', type: 'button', onclick: send }), paint = () => { let ins = 0; const n = recs.filter(r => { const i = isIn(r.id), c = cells.get(r.id), x = !i && out.has(r.id); if (i) ins++; c.b.className = i ? 'in' : x ? 'off' : ''; c.b.setAttribute('aria-label', `사진 ${c.i + 1} ${i ? '이미 올림' : x ? '다시 넣기' : '빼기'}`); return !i && !x; }).length;
-    const dim = recs.some(r => out.has(r.id) && !isIn(r.id)); hint.textContent = ins ? '✓는 이미 올린 사진이에요' + (dim ? '. 흐린 사진은 안 올라가요. 누르면 넣거나 뺄 수 있어요' : n ? '. 뺄 사진만 누르세요' : '') : out.size ? '흐린 사진은 안 올라가요. 누르면 넣거나 뺄 수 있어요' : '뺄 사진만 누르세요'; go.textContent = !dst.size ? '올릴 앨범을 골라 주세요' : !n ? (ins ? '새로 올릴 사진이 없어요' : '올릴 사진이 없어요') : `사진 ${n.toLocaleString()}장 올리기`; go.disabled = !dst.size || !n; };
+    const dim = recs.some(r => out.has(r.id) && !isIn(r.id)); hint.textContent = ins ? '✓는 이미 올린 사진이에요' + (dim ? '. 흐린 사진은 안 올라가요. 누르면 넣거나 뺄 수 있어요' : n ? '. 뺄 사진만 누르세요' : '') : out.size ? '흐린 사진은 안 올라가요. 누르면 넣거나 뺄 수 있어요' : '뺄 사진만 누르세요'; go.textContent = !dst.size ? '올릴 앨범을 골라 주세요' : !n ? pj ? '남은 사진 올리지 않기' : (ins ? '새로 올릴 사진이 없어요' : '올릴 사진이 없어요') : `사진 ${n.toLocaleString()}장 올리기`; go.disabled = !dst.size || !(n || pj); };
   const rows = list.map(a => { const b = el('button', { class: 'fm-ds' + (a.k === 'grp' ? ' g' : ''), type: 'button', role: 'checkbox', 'aria-checked': String(dst.has(a.aid)), onclick: () => { if (dst.has(a.aid)) dst.delete(a.aid); else { dst.add(a.aid); (off[a.aid] || []).forEach(id => { if (!hit.has(id)) out.add(id); }); } b.setAttribute('aria-checked', String(dst.has(a.aid))); paint(); } }, el('i', { 'aria-hidden': 'true' }), el('b', { text: a.name }), el('small', { text: !a.aid ? '새로 만들어요' : have[a.aid].size ? `사진 ${have[a.aid].size}장 올렸어요` : '' })); return b; });
   const grid = el('div', { class: 'fm-pk' }, ...recs.map((r, i) => { const b = el('button', { type: 'button', style: `background-image:url("${r.thumb}")`, onclick: () => { if (isIn(r.id)) return; hit.add(r.id); out.has(r.id) ? out.delete(r.id) : out.add(r.id); paint(); } }); cells.set(r.id, { b, i }); return b; }));
   sb.append(el('div', { class: 'sheet fm-sheet', role: 'dialog', 'aria-label': '앨범에 올리기' }, el('div', { class: 'fm-sht' }, el('div', {}, el('h2', { text: `${mdName} 올리기` }), hint), el('button', { class: 'fm-ib', type: 'button', 'aria-label': '닫기', onclick: () => sb.remove() }, famIcon(FAM_P.x, 22))),
@@ -8701,7 +8704,9 @@ async function famFromMD(t, mdName, only) {
     // 뺀 사진은 먼저 적어 둠(다음에 열 때도 뺀 채로). 못 적으면 올리지 않음
     const m = (await trGet('famSeen:' + t)) || {}, o = recs.filter(r => out.has(r.id)).map(r => r.ts || null); aids.forEach(a => { m[a] = { u: (m[a] || {}).u || [], o: recs.filter(r => out.has(r.id) && !(have[a] && have[a].has(r.id))).map(r => r.ts || null) }; });
     if (o.length && !(await trSetOk('famSeen:' + t, m))) { go.disabled = false; return failSheet('앨범에 올리기', '뺀 사진을 휴대폰에 적어 두지 못했어요', ['휴대폰 저장 공간을 확인하고 다시 눌러 주세요. 아직 아무것도 올리지 않았어요']); }
-    const J = (ls.get('famJobs', []) || []).filter(j => j.t !== t); J.push({ t, nm: mdName, aids, ids: recs.filter(r => !out.has(r.id)).map(r => r.id), at: Date.now(), n: 0, uid: famMeId(), mine: [] }); ls.set('famJobs', J); sb.remove(); { const q = document.querySelector('.fm-ask'); if (q) q.remove(); } famJobRun();
+    const ids = recs.filter(r => !out.has(r.id) && !isIn(r.id)).map(r => r.id), was = (ls.get('famJobs', []) || []).find(j => j.t === t && j.uid === famMeId()), up = (was || {}).mine || [], J = (ls.get('famJobs', []) || []).filter(j => j.t !== t || j.uid !== famMeId());
+    const cut = up.filter(x => out.has(x[2])), fix = [...new Set([...cut.map(x => x[0]), ...(ids.length ? [] : up.map(x => x[0]))])]; if (ids.length) J.push({ t, nm: mdName, aids, ids, has: Object.fromEntries(aids.map(a => [a, [...(have[a] || [])]])), at: Date.now(), n: 0, uid: famMeId(), mine: up.filter(x => !out.has(x[2])) }); ls.set('famJobs', J); sb.remove();
+    for (const a of fix) try { await famErase(a, cut.filter(x => x[0] === a).map(x => x[1])); const r = await famStoryFix(a, { md }, mdName), S = FAM_ALL.get(a); if (S) { S.bd.set(r.id, r); S.got.delete(r.id); } } catch { failSheet('방금 뺀 사진 내리기', '인터넷이 끊겼어요', ['앨범에서 그 사진을 열어 지워 주세요']); } { const q = document.querySelector('.fm-ask'); if (q) q.remove(); } famJobRun();
   }
 }
 // ----- 올리기 ③ 뒤에서 올림: 다른 화면으로 가거나 앱을 껐다 켜도 남은 사진만 이어서 -----
@@ -8714,20 +8719,22 @@ async function famJobRun() {
     if (!(await famAuthReady())) return; famAcct();
     for (let j; (j = (ls.get('famJobs', []) || []).find(x => x.uid === famMeId()));) {
       cur = j; const keep = keepOf(j); if (j.n >= 20 || Date.now() - j.at > 30 * 864e5) { keep(() => []); old = j; continue; }
-      const ids = new Set(j.ids), L = (await photoImgs(j.t)).filter(r => ids.has(r.id)), cv = (await Promise.race([Promise.resolve(coverPrep(j.t, L)).catch(() => {}), new Promise(z => setTimeout(z, 6000))]), cvShow(j.t, L)), md = String(j.t).slice(0, 60), plan = [], no = []; let tot = 0, at = 0;
+      const ids = new Set(j.ids), all = await photoImgs(j.t), L = all.filter(r => ids.has(r.id)), cv = (await Promise.race([Promise.resolve(coverPrep(j.t, L)).catch(() => {}), new Promise(z => setTimeout(z, 6000))]), cvShow(j.t, L)), md = String(j.t).slice(0, 60), plan = [], no = []; let tot = 0, at = 0, again = false; const want = id => (ls.get('famJobs', []) || []).some(x => x.at === j.at && x.t === j.t && x.ids.includes(id));   // 올리는 중에 창을 다시 열어 바꾸면 바로 따름
       const mine = (j.mine || []).slice(), lose = aid => { no.push(aid); famDrop(aid); keep(x => [{ ...x, aids: x.aids.filter(a => a !== aid) }]); };
-      for (const aid of j.aids) try { const have = new Map(); (await famFind(aid, 'p', 'mdId', md, ['ts', 'by'])).forEach(p => have.set(p.ts, (have.get(p.ts) || 0) + 1)); const todo = L.filter(r => { const n = have.get(r.ts || null) || 0; if (n) have.set(r.ts || null, n - 1); return !n; }); plan.push([aid, todo]); tot += todo.length; } catch (e) { if (e.status !== 403) throw e; lose(aid); }
-      for (const [aid, todo] of plan) { let cvId = '', stop = null; const Q = todo.slice(), miss = new Set(), one = async () => { for (let r; !stop && (r = Q.shift());) { famChip(`앨범에 올리는 중 ${Math.min(tot, ++at)}/${tot}`); let img, th, now;
+      for (const aid of j.aids) try { const have = new Map(); (await famFind(aid, 'p', 'mdId', md, ['ts', 'by'])).forEach(p => have.set(p.ts, (have.get(p.ts) || 0) + 1)); const inn = new Set((j.has || {})[aid] || []); all.forEach(r => { if (inn.has(r.id) && have.get(r.ts || null)) have.set(r.ts || null, have.get(r.ts || null) - 1); }); const todo = L.filter(r => !inn.has(r.id)).filter(r => { const n = have.get(r.ts || null) || 0; if (n) have.set(r.ts || null, n - 1); return !n; }); plan.push([aid, todo]); tot += todo.length; } catch (e) { if (e.status !== 403) throw e; lose(aid); }
+      for (const [aid, todo] of plan) { let cvId = '', stop = null; const Q = todo.slice(), miss = new Set(), one = async () => { for (let r; !stop && (r = Q.shift());) { if (!want(r.id)) { stop = { again: 1 }; break; } famChip(`앨범에 올리는 중 ${Math.min(tot, ++at)}/${tot}`); let img, th, now;
             try { now = await phGet(r.id); if (!now || !now.blob) throw 0; img = await famSmall(now.blob); th = await shrinkImage(now.blob, 360, 'url', 0.7); } catch { bad++; miss.add(r.id); continue; }   // 못 여는 사진은 그것만 빼고
-            try { const hid = famHidden(r.t, r.lat, r.lng), od = isOld(j.t), p = await famPut(aid, { ts: r.ts, lat: hid || od ? null : r.lat, lng: hid || od ? null : r.lng, cap: r.m || '', img, th, mdId: j.t, mdName: j.nm }); mine.push([aid, p.id]); keep(x => [{ ...x, mine }]); if (cv && cv.id === r.id) cvId = p.id; }
+            if (!want(r.id)) { stop = { again: 1 }; break; }
+            try { const hid = famHidden(r.t, r.lat, r.lng), od = isOld(j.t), p = await famPut(aid, { ts: r.ts, lat: hid || od ? null : r.lat, lng: hid || od ? null : r.lng, cap: r.m || '', img, th, mdId: j.t, mdName: j.nm }); if (!want(r.id)) { stop = { again: 1 }; const L2 = ls.get('famJobs', []) || [], k = L2.find(x => x.t === j.t && x.uid === j.uid); if (k && k.ids.includes(r.id)) { k.mine.push([aid, p.id, r.id]); ls.set('famJobs', L2); } else { await famErase(aid, [p.id]); await famStoryFix(aid, { md }, j.nm); } break; }   // 올라가는 사이에 뺀 사진은 도로 내림
+              mine.push([aid, p.id, r.id]); keep(x => [{ ...x, mine }]); if (cv && cv.id === r.id) cvId = p.id; }
             catch (e) { if (net(e) || e.status === 403) stop = e; else { bad++; miss.add(r.id); } } } };
         await Promise.all([one(), one(), one()]);
-        if (stop && stop.status === 403) { lose(aid); continue; }
+        if (stop && stop.again) { again = true; break; } if (stop && stop.status === 403) { lose(aid); continue; }
         const o = isOld(j.t) ? oldInfo(j.t) : null; await famStoryFix(aid, { md }, j.nm, cvId).then(async r => { const S = FAM_ALL.get(aid); if (o) { r.q.w = oldWhenTxt(o); if (o.u || !o.y) r.q.un = 1; else delete r.q.un; await afetchRaw([wPatch(`albums/${aid}/b/${r.id}`, { q: r.q, u: r.u }, ['q', 'u'])]); } if (S) { S.bd.set(r.id, r); S.got.delete(r.id); }
           if (r.q.c > 0) { const on = ls.get('famOn', {}) || {}; (on[j.t] = on[j.t] || {})[aid] = (ls.get('famKinds', {}) || {})[aid] || 'fam'; ls.set('famOn', on); } }).catch(e => { stop = stop || e; });
         if (stop) throw stop;
-        const m = (await trGet('famSeen:' + j.t)) || {}, M = m[aid] || { o: [] }; m[aid] = { o: M.o || [], u: [...new Set([...(M.u || []), ...L.filter(r => !miss.has(r.id)).map(r => r.ts || null)])] }; await trSet('famSeen:' + j.t, m); }
-      keep(() => []); dead.push(...no); const aids = j.aids.filter(a => !no.includes(a)); if (aids.length) done = { j: { ...j, aids }, mine: mine.filter(x => aids.includes(x[0])), tot };
+        const m = (await trGet('famSeen:' + j.t)) || {}, M = m[aid] || { o: [] }; m[aid] = { o: M.o || [], u: [...new Set([...(M.u || []), ...L.filter(r => !miss.has(r.id)).map(r => r.ts || null), ...all.filter(r => ((j.has || {})[aid] || []).includes(r.id)).map(r => r.ts || null)])] }; await trSet('famSeen:' + j.t, m); }
+      if (again) continue; keep(() => []); dead.push(...no); const aids = j.aids.filter(a => !no.includes(a)); if (aids.length) done = { j: { ...j, aids }, mine: mine.filter(x => aids.includes(x[0])), tot };
     }
   } catch (e) { err = e || {}; }
   finally { FAM_RUN = 0; }
@@ -8766,7 +8773,8 @@ async function famOrigServe() {   // 올린 사람 쪽
   if (GV || famOrigServe.b || document.hidden || !navigator.onLine) return; const mine = ls.get('famList', []) || []; if (!mine.length || !cloudUser) return; famOrigServe.b = 1;
   try { for (const a of mine) { const me = famMeId(), R = (await famFind(a.aid, 'b', 'q.want', me)).filter(b => /^r_/.test(b.id)); for (const b of R) { const pid = b.id.slice(2), q = b.q, set = (o, n) => afetchRaw([wPatch(`albums/${a.aid}/b/${b.id}`, { q: o, u: Date.now() }, ['q', 'u'])]);
       if (q.done || q.no) { if (Date.now() - (q.at || q.t) > 7 * 864e5) { if (q.done) await afetchRaw(Array.from({ length: q.done }, (_, i) => wDel(`albums/${a.aid}/i/${pid}_o${i}`))); await set({ old: 1 }); } continue; }
-      if (!gvVidNet()) continue; const d = await afetch(`albums/${a.aid}/p/${pid}`); if (!d) { await set({ old: 1 }); continue; } const p = fsDoc(d), r = p.mdId ? (await photoImgs(p.mdId)).find(x => x.ts === p.ts) : null; const nat = !!window.mdNativePhotos; if (!nat && Date.now() - q.t < 864e5) continue;   // 원본은 휴대폰 앱에 있으니 하루는 앱을 기다리고, 그래도 없으면 여기 있는 사진이라도
+      if (!gvVidNet()) continue; const d = await afetch(`albums/${a.aid}/p/${pid}`); if (!d) { await set({ old: 1 }); continue; } const p = fsDoc(d), rs = p.mdId ? (await photoImgs(p.mdId)).filter(x => x.ts === p.ts) : [], r = rs.length === 1 ? rs[0] : null;   // 찍은 시각이 같은 사진이 둘이면 어느 것인지 몰라 안 보냄(안 올린 사진이 갈 수 있음)
+       const nat = !!window.mdNativePhotos; if (!nat && Date.now() - q.t < 864e5) continue;   // 원본은 휴대폰 앱에 있으니 하루는 앱을 기다리고, 그래도 없으면 여기 있는 사진이라도
       if (!r) { if (nat) await set({ ...q, no: 1, at: Date.now() }); continue; }
       const g = await famOrigExact(r).catch(() => null); let o = g || r.blob; if (o && p.lat == null) o = await shrinkImage(o, 4096, 'image/jpeg', 0.92);   // 자리를 안 보여 주기로 한 사진은 파일 속 위치도 지워서
       if (!o || o.size > 14e6) { await set({ ...q, no: 1, at: Date.now() }); continue; }

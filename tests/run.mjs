@@ -8499,7 +8499,7 @@ await test('꾹 누르기는 어디서나 · 내 MPD 칸·사진·여행 계획�
   await menu620(page, /사진 지우기/); await sleep(900); ok((await page.evaluate(async () => (await __T.photoList('album_h')).length)) === 8, '사진 한 장만 지워져요');
   // 기록 하루 화면으로 가는 링크는 여행 안에선 그날 메뉴
   // 내 MPD 목록
-  await page.goto(BASE + '?my=1'); await sleep(1500); const li = await hold620(page, 'a[href*="my=1&t=album_h"]'); ok(/^수정하기/.test(li[0]) && /^이 여행 지우기/.test(li[1]) && /4일치/.test(li[1]) && /my=1$/.test(page.url()), '목록 여행 칸을 꾹 누르면 메뉴(열리지 않음): ' + JSON.stringify(li) + page.url());
+  await page.goto(BASE + '?my=1'); await sleep(1500); const li = await hold620(page, 'a[href*="my=1&t=album_h"]'); ok(li.length === 3 && /^수정하기/.test(li[0]) && /^앨범에 올리기/.test(li[1]) && /^이 여행 지우기/.test(li[2]) && /4일치/.test(li[2]) && /my=1$/.test(page.url()), '목록 여행 칸을 꾹 누르면 메뉴(열리지 않음): ' + JSON.stringify(li) + page.url());
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '-list.png' });
   // 첫 화면 이야기 카드
   await page.goto(BASE); await sleep(2500); const st = await hold620(page, 'a.c-st'); ok(/^수정하기/.test(st[0]), '첫 화면 이야기 카드도: ' + JSON.stringify(st));

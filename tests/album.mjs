@@ -39,6 +39,14 @@ export async function albumTest(page, { BASE, ok, noErr, sleep, newPage }) {
   S.D.set('albums/adeadalbum1', { owner: { stringValue: 'uidZ' }, name: { stringValue: '예전 모임' } });
   await page.evaluate(a => { __T.ls.set('famJobs', [{ t: 'walk_fb', nm: '들길', aids: ['adeadalbum1', a], ids: ['fbx', 'fby'], at: 5e12, n: 0, uid: 'uidA', mine: [] }]); return __T.famJobRun(); }, aid);
   ok((S.get(`albums/${aid}/b/s_walk_fb`) || { q: {} }).q.c === 1, '성한 사진은 올라감'); ok(await page.evaluate(() => __T.ls.get('famJobs', []).length === 0 && document.body.innerText.includes('나갔거나 없어진 앨범')), '일이 남지 않고, 안 된 앨범은 알림'); await page.evaluate(() => document.querySelectorAll('.save-fail').forEach(x => x.remove()));
+  // 올리는 중에 다시 열어 남은 사진을 빼면 그 사진은 안 올라감
+  await page.evaluate(async () => { const v = document.createElement('canvas'); v.width = v.height = 60; const N = Date.now() - 12 * 864e5; __T.ls.set('track:walk_fc', [[33.3, 126.4, N], [33.31, 126.4, N + 6e5], [33.32, 126.4, N + 12e5]]); __T.ls.set('trackName:walk_fc', '숲길'); __T.ls.set('walkMode:walk_fc', 'daily'); const b = await new Promise(z => v.toBlob(z, 'image/jpeg')); for (let i = 0; i < 12; i++) await __T.photoPut({ id: 'fc' + String(i).padStart(2, '0'), t: 'walk_fc', ts: N + 1777 + i * 5000, blob: b, thumb: v.toDataURL() }); });
+  const fcN = () => pk(/\/p\//).filter(k => S.get(k).mdId === 'walk_fc').length; S.ST.slow = 250;
+  await page.evaluate(() => __T.famFromMD('walk_fc', '숲길')); await page.locator('.fm-sheet .fm-btn').last().click(); await until(page, () => fcN() >= 1, '숲길 올리기 시작'); await page.evaluate(() => __T.famFromMD('walk_fc', '숲길')); await page.locator('.fm-pk button').nth(11).click(); await page.locator('.fm-sheet .fm-btn').last().click();
+  await until(page, async () => fcN() === 11 && await page.evaluate(() => !__T.ls.get('famJobs', []).length), '하나 빼고 다 올라감', 30000); S.ST.slow = 0; await sleep(400); ok(fcN() === 11, '뺀 사진은 안 올라감'); ok(S.get(`albums/${aid}/b/s_walk_fc`).q.c === 11, '장수도 맞음');
+  // 인터넷이 끊긴 채 열면: 확인 못 했다고 알리고 올리지 않음
+  S.ST.down = true; await page.evaluate(() => __T.famFromMD('walk_fc', '숲길')); ok(await page.locator('.fm-sheet').count() === 0 && await page.evaluate(() => document.body.innerText.includes('확인하지 못했어요')), '확인 못 하면 안 올림'); S.ST.down = false; await page.evaluate(() => document.querySelectorAll('.save-fail').forEach(x => x.remove()));
+  for (const k of S.keys(`albums/${aid}/`)) if ((S.get(k).mdId || S.get(k).q && S.get(k).q.md) === 'walk_fc') S.D.delete(k);
   // 다른 계정의 올리기는 건드리지 않음
   ok(await page.evaluate(async a => { __T.ls.set('famJobs', [{ t: 'walk_fb', nm: '들길', aids: [a], ids: ['fby'], at: Date.now(), n: 0, uid: 'uidQ', mine: [] }]); await __T.famJobRun(); const n = __T.ls.get('famJobs', []).length; __T.ls.set('famJobs', []); return n; }, aid) === 1, '다른 계정 것은 기다림');
   for (const k of S.keys(`albums/${aid}/`)) if ((S.get(k).mdId || S.get(k).q && S.get(k).q.md) === 'walk_fb') S.D.delete(k);
