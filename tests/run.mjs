@@ -8310,7 +8310,7 @@ await test('꾹 누르기는 어디서나 · 내 MPD 칸·사진·여행 계획�
   await page.evaluate(() => { const p = { id: 'pl_h', name: '오사카 1안', start: '2027-03-01', nd: 2, it: [{ id: 'i1', d: 0, n: '시장', k: 'spot', t: '', lat: 34.66, lng: 135.5 }, { id: 'i2', d: 0, n: '성', k: 'spot', t: '', lat: 34.68, lng: 135.52 }, { id: 'i3', d: 1, n: '공원', k: 'spot', t: '', lat: 34.65, lng: 135.51 }] }; __T.planSave(JSON.parse(JSON.stringify(p))); __T.planSave({ ...JSON.parse(JSON.stringify(p)), id: 'pl_h2', name: '오사카 2안' }); });
   // 사진
   await page.goto(BASE + '?my=1&t=album_h&all=1'); await sleep(1800);
-  const ph = await hold620(page, '.ts-tl [data-pid], .ts-tl [data-hp]'); ok(/한 줄 메모/.test(ph[0]) && ph.some(x => /^사진 지우기/.test(x)) && !(await page.evaluate(() => document.querySelector('.ph-mm'))), '사진을 꾹 누르면 사진 메뉴(크게 열리지 않음): ' + JSON.stringify(ph));
+  const ph = await hold620(page, '.ts-tl [data-pid], .ts-tl [data-hp]'); ok(/한 줄 메모/.test(ph[0]) && ph.some(x => /^다른 곳으로 옮기기/.test(x)) && ph.some(x => /^사진 지우기/.test(x)) && !(await page.evaluate(() => document.querySelector('.ph-mm'))), '사진을 꾹 누르면 사진 메뉴(크게 열리지 않음): ' + JSON.stringify(ph));
   await menu620(page, /사진 지우기/); await sleep(900); ok((await page.evaluate(async () => (await __T.photoList('album_h')).length)) === 8, '사진 한 장만 지워져요');
   // 기록 하루 화면으로 가는 링크는 여행 안에선 그날 메뉴
   // 내 MPD 목록
