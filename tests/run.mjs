@@ -4849,9 +4849,9 @@ await test('여행 결과 화면 · 한자리에서 10분 넘게 찍은 사진�
   noErr(page, '사진으로 머문 곳');
 });
 
-// ─── 판 -660: 카드에서 뺀 사진이 그날 맨 끝 '길에서 찍은 사진'으로 가지 않게 (사용자 제주 3일차 '이 사진은 왜 여기 있는지 · 시간.장소 정리 연계성이 안 맞아') ───
+// ─── 판 -687: 카드에서 뺀 사진이 그날 맨 끝 '길에서 찍은 사진'으로 가지 않게 (사용자 제주 3일차 '이 사진은 왜 여기 있는지 · 시간.장소 정리 연계성이 안 맞아') ───
 //   실제 여행 하루의 오후 40분(사진 22장·길 35점)을 바다 위 가짜 자리·가짜 날짜로 옮긴 것: 예전엔 카드에서 뺀 사진(10·11)이 카드 시각과 같아 그날 맨 끝으로 갔음
-await test('여행 결과 화면 · 카드에서 뺀 사진은 찍은 시각 자리 이동 줄에, 그날 맨 끝으로 안 감 (판 -660)', async page => {
+await test('여행 결과 화면 · 카드에서 뺀 사진은 찍은 시각 자리 이동 줄에, 그날 맨 끝으로 안 감 (판 -687)', async page => {
   await page.goto(BASE + '?my=1'); await sleep(400);
   const r = await page.evaluate(async D => { const t0 = new Date('2025-03-01T16:15:00+09:00').getTime(), id = 'jj657', S = 1000;
     localStorage.setItem('track:' + id, JSON.stringify(D.tr.map(q => q[3] == null ? [q[0], q[1], t0 + q[2] * S] : [q[0], q[1], t0 + q[2] * S, null, q[3]])));
@@ -5810,7 +5810,7 @@ await test('하루짜리 여행·데이트·일상도 요약 한 장 · 운동�
   ok(await at('walk_d2'), '밤 12시를 넘긴 데이트도 요약으로'); await page.click('.sy-nav .t'); await sleep(600); const N = await page.evaluate(() => document.querySelector('.ts-tl').innerText); ok(/둘째 줄이에요/.test(N) && !/2일차|1일차/.test(N), '메모 전체·하루로 한 번만: ' + N.slice(0, 200));
   await page.goto(BASE + '?my=1&t=walk_d2&full=1'); await page.waitForFunction(() => document.querySelector('.vw-ttl'), null, { timeout: 9000 }); ok((await page.getAttribute('.vw-bar a.vb-ib', 'href')).includes('t=walk_d2'), '자세히에서 ‹는 요약으로');
 });
-await test('하루 기록이 그새 여행에 묶였으면 뒤로 와도 여행 화면으로 (판 -670)', async page => {
+await test('하루 기록이 그새 여행에 묶였으면 뒤로 와도 여행 화면으로 (판 -687)', async page => {
   await page.goto(BASE + '?my=1'); await sleep(400);
   await page.evaluate(async () => { const s = (k, v) => localStorage.setItem(k, JSON.stringify(v)), T0 = new Date('2026-05-10T10:00:00+09:00').getTime(), c = document.createElement('canvas'); c.width = 80; c.height = 60; const g = c.getContext('2d'); g.fillStyle = '#6fa8ea'; g.fillRect(0, 0, 80, 60); const th = c.toDataURL('image/jpeg'), b = await (await fetch(th)).blob();
     for (const [t, d] of [['walk_e1', 0], ['walk_e0', -1]]) { s('track:' + t, [...Array(90)].map((_, i) => [37.3 + i * .0004, 126.6 + i * .0003, T0 + d * 864e5 + i * 6e4, 20, 1])); s('walkMode:' + t, d ? 'travel' : 'daily'); s('trackName:' + t, '시험 하루'); s('walkTz:' + t, 'Asia/Seoul');
@@ -5949,7 +5949,7 @@ await test('여행 요약 한 장 · 대표 사진 + 간 나라 지도 + 돋보�
   ok(rl.a === 'ph' && rl.b === 'sum' && /album_s3/.test(rl.here), '새로 고쳐도 사진 보기, ‹ 두 번 눌러도 요약에: ' + JSON.stringify(rl));
   await page.evaluate(() => sessionStorage.setItem('rcvNew', '["s1_0_2"]')); const o3 = await see('s3'), o1 = await see('s1'); ok(!o3.tl && o1.tl === 1, '받은 사진은 그 사진이 든 여행만 사진 보기로: ' + o3.tl + ',' + o1.tl);
   for (const [w, h] of [[320, 568], [360, 640], [430, 932], [900, 700], [740, 360], [780, 290], [640, 190]]) { await page.setViewportSize({ width: w, height: h }); const q = await see('s3'); ok((h < 250 || q.ov === 0) && q.wide && !q.scroll, `${w}×${h} 화면에서도 안 겹치고 한 장: ` + JSON.stringify(q)); }
-  // 판 -666 (사용자 '여기서 뒤로가기 누르면 어디 가야되? 지금 너무 불편'): ‹ = 휴대폰 뒤로처럼 방금 있던 곳, 그 뒤 휴대폰 뒤로가 여행으로 안 되돌아옴 · 내 MPD는 방금 본 카드에 테두리
+  // 판 -687 (사용자 '여기서 뒤로가기 누르면 어디 가야되? 지금 너무 불편'): ‹ = 휴대폰 뒤로처럼 방금 있던 곳, 그 뒤 휴대폰 뒤로가 여행으로 안 되돌아옴 · 내 MPD는 방금 본 카드에 테두리
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(BASE + '?my=1'); await sleep(1500); const hl0 = await page.evaluate(() => history.length);
   await page.evaluate(() => { location.href = './?my=1&t=album_s3'; }); await page.waitForFunction(() => document.querySelector('.sy-top .ts-home'), null, { timeout: 9000 }).catch(() => {}); await sleep(800);
@@ -6992,7 +6992,7 @@ await test('받은 사진 제자리 찾기: 여행 뒤 받은 사진 한 줄 · 
   ok(r.after === 0 && r.back === 0, '되돌리기로 빼면 다시 묻지 않아요: ' + JSON.stringify([r.after, r.back]));
 });
 
-await test('일행에게 받은 사진 찾기: 몇 년 전 산행도 · 사진 넣기 창 한 줄 · 90일은 손으로만 (판 -667)', async page => {
+await test('일행에게 받은 사진 찾기: 몇 년 전 산행도 · 사진 넣기 창 한 줄 · 90일은 손으로만 (판 -687)', async page => {
   await page.goto(BASE + '?my=1'); await sleep(600);
   const r = await page.evaluate(async () => {
     const set = (k, v) => localStorage.setItem(k, JSON.stringify(v)), id = 'walk_rc667', t0 = Math.floor((Date.now() - 900 * 864e5) / 6e4) * 6e4, tr = [];
