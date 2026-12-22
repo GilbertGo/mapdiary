@@ -28616,7 +28616,7 @@ function viewAtlas(memSlot) {
   const map = el('div', { class: 'mh-map', role: 'region', 'aria-label': '다녀온 곳 지도' }); map.setPeek = v => { peek = v; H.style.setProperty('--at-pk', Math.round(v) + 'px'); };
   const more = el('button', { class: 'at-more', type: 'button', hidden: true, onclick: () => { moved = true; fitAll(null, false, true); } });
   const cur = () => L0.find(i => i.t === st.t) || null;
-  const pad = () => { const t = Math.round((bar.firstElementChild.getBoundingClientRect().bottom || 116) + 78); return { paddingTopLeft: [44, t], paddingBottomRight: [44, Math.max(0, Math.min(peek + 72, innerHeight - t - 40))] }; };   // 위: 머리 줄 + 해 고르기 + 핀 높이 · 아래: 판 + 떠 있는 단추(작은 휴대폰은 남는 만큼)
+  const pad = () => { const t = Math.round((bar.firstElementChild.getBoundingClientRect().bottom || 116) + 62); return { paddingTopLeft: [44, t], paddingBottomRight: [44, Math.max(0, Math.min(peek + 16, innerHeight - t - 40))] }; };   // 위: 머리 줄 + 해 고르기 + 핀 높이 · 아래: 판 + 떠 있는 단추(작은 휴대폰은 남는 만큼)
   const go = (bb, z, slow) => { if (!m || !bb || !bb.isValid()) return; const o = Object.assign(pad(), { maxZoom: z, animate: !reduce && slow !== false, duration: .6 }); o.animate ? m.flyToBounds(bb, o) : m.fitBounds(bb, o); };
   // ── 위: 해 고르기 ──
   const cnt = L => { const T = tripOnce(L.filter(i => i.g.has('trip')).map(i => i.x)).length; return st.g === 'all' ? [T ? `여행 ${T}번` : '', L.length > T || !T ? `기록 ${L.length}번` : ''].filter(Boolean).join(' · ') : `${tabNm(st.g)} ${st.g === 'trip' ? T : L.length}번`; };
@@ -28649,9 +28649,10 @@ function viewAtlas(memSlot) {
   async function focus(fly) { const i = cur(), n = run; if (!m || !i) return draw(); await atLoad(i); if (n !== run || i !== cur() || !m) return;
     road.clearLayers(); const S = atSegs(i); S.forEach(s => { L.polyline(s, { color: '#fff', weight: 8, opacity: .95, interactive: false }).addTo(road); }); S.forEach(s => { L.polyline(s, { color: '#0B7FA0', weight: 4.5, interactive: false }).addTo(road); }); draw();
     if (!i.at || !fly) return; moved = true; more.hidden = true; const bb = L.latLngBounds([i.at, i.at]); S.forEach(s => s.forEach(q => { if (dist(i.at[0], i.at[1], q[0], q[1]) < 3e5) bb.extend(q); })); go(bb, 14); }
-  function draw() { if (!m) return; const its = L0.filter(i => i.ok && i.at).sort((a, b) => (b.t === st.t) - (a.t === st.t)); pins.clearLayers(); map._pins = its.length;
-    cCluster(m, its.map(i => ({ i, at: i.at })), 56).forEach(g => { const T = g.list.map(q => q.i), i = T[0], on = T.some(q => q.t === st.t), nm = T.length > 1 ? `${i.x.info.name} 등 ${T.length}곳` : i.x.info.name;
-      const k = L.marker(i.at, { icon: cPinIcon(i.cv ? i.cv.thumb : null, { k: 'pin', sm: !on, n: T.length, on }), title: nm, alt: nm, zIndexOffset: on ? 1000 : i.cv ? 100 : 0 }).on('click', e => { L.DomEvent.stopPropagation(e); tap(T); }).addTo(pins), e = k.getElement();
+  function draw() { if (!m) return; const its = L0.filter(i => i.ok && i.at).sort((a, b) => (b.t === st.t) - (a.t === st.t) || !!b.cv - !!a.cv);   // 고른 것 → 사진 있는 것 먼저
+    pins.clearLayers(); map._pins = its.length;
+    cCluster(m, its.map(i => ({ i, at: i.at })), 50).forEach(g => { const T = g.list.map(q => q.i), i = T[0], on = T.some(q => q.t === st.t), nm = T.length > 1 ? `${i.x.info.name} 등 ${T.length}곳` : i.x.info.name;
+      const ph = (T.find(q => q.cv) || i).cv, k = L.marker(i.at, { icon: cPinIcon(ph ? ph.thumb : null, { k: T.length > 1 ? 'trek' : 'pin', sm: true, n: T.length, on }), title: nm, alt: nm, zIndexOffset: on ? 1000 : i.cv ? 100 : 0 }).on('click', e => { L.DomEvent.stopPropagation(e); tap(T); }).addTo(pins), e = k.getElement();
       if (e) { e.classList.add('at-pin'); e.setAttribute('role', 'button'); e.setAttribute('aria-label', nm); e.dataset.t = i.t; } }); }
   // 핀을 누르면 그 카드로. 겹친 핀은 벌려 보고, 더 벌릴 수 없는 같은 자리면 누를 때마다 다음 여행으로
   function tap(T) { moved = true; const bb = L.latLngBounds(T.map(i => i.at));
@@ -28664,7 +28665,7 @@ function viewAtlas(memSlot) {
   function fitAll(me, first, every) { const P = L0.filter(i => i.at).map(i => i.at), tr = live(), near = (o, r) => P.filter(q => dist(o[0], o[1], q[0], q[1]) < r); let pts = P;
     if (!every) { const o = first && me ? [me.lat, me.lng] : null; pts = o ? near(o, 5e5) : []; if (!pts.length) for (const q of P.length > 400 ? P.filter((_, k) => k % 4 === 0) : P) { const N = near(q, 5e5); if (N.length > pts.length) pts = N; } }
     const rest = P.length - pts.length; if (first && me && (!pts.length || dist(me.lat, me.lng, pts[0][0], pts[0][1]) < 8e5)) pts = pts.concat([[me.lat, me.lng]]); if (first && tr.length > 1) pts = [tr[0], tr[tr.length - 1]].concat(pts.filter(q => dist(q[0], q[1], tr[0][0], tr[0][1]) < 5e5));
-    more.hidden = !rest; more.textContent = `다른 지역 ${rest}곳 보기`; if (pts.length) go(L.latLngBounds(pts).pad(.06), 12, !first); }
+    more.hidden = !rest; more.textContent = `다른 지역 ${rest}곳 보기`; if (pts.length) go(L.latLngBounds(pts).pad(.01), 12, !first); }
   // 고르기가 바뀌면 여기 하나로: 숫자 · 탭 · 달 · 카드 · 핀
   function set(ch, o = {}) { Object.assign(st, ch); if (st.y == null) st.m = null; const n = ++run; clearTimeout(flyT); more.hidden = true; L0 = atPick(all, st); if (!cur()) st.t = L0.length ? L0[0].t : null;
     yB.replaceChildren(st.y == null ? '전체 기간' : `${st.y}년`, el('i', { 'aria-hidden': 'true', text: '⌄' })); yS.textContent = (st.m ? `${st.m}월 ` : '') + cnt(L0); prev.disabled = nearY(-1) == null; next.disabled = nearY(1) == null;

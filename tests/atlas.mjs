@@ -60,8 +60,10 @@ await test('기간', async () => { const { c, p, errs } = await open(many(), { i
   ok('기간: 숫자 = 카드 수', s.yr === '2026년⌄ 여행 2번 · 기록 9번', s.yr);
   ok('기간: 핀 = 위치 있는 카드(짐작 위치뿐인 기록은 핀 없음)', s.pins === 8 && s.pinN === 8, s);
   ok('기간: 짐작 위치뿐인 카드엔 위치 없음', /위치 없음/.test(await p.$eval('.at-cd[data-t=gsonly]', async a => { a.parentElement.scrollLeft = a.offsetLeft - a.parentElement.offsetLeft - 20; await new Promise(z => setTimeout(z, 700)); return a.innerText; })));
+  ok('기간: 우리나라 여행이면 지도가 너무 멀지 않음', s.z >= 5.25, s.z);
   await mon(p, '5월'); await settle(p); s = await S(p); await shot(p, '02-may');
   ok('기간: 5월 = 카드·핀·숫자가 같이', s.cards.join() === 'run1,sorak,album_jeju' && s.pins === 3 && /5월 여행 1번 · 기록 3번/.test(s.yr), s);
+  ok('기간: 사진 없는 기록과 묶여도 핀 숫자를 다 더하면 기록 수', s.pinN === 3, s.pinN);
   ok('기간: 고른 달이 표시됨', await p.$$eval('.at-mo .on', e => e.map(x => x.textContent + x.getAttribute('aria-pressed')).join()) === '5월true');
   await tab(p, '산행'); await settle(p); s = await S(p);
   ok('기간: 산행 탭은 여행 중 산행도(어느 여행인지와 함께)', s.cards.join() === 'sorak,jeju2' && /제주 가족 여행 중/.test(await p.innerText('.at-cd[data-t=jeju2]')) && /5월 산행 2번/.test(s.yr), s);
