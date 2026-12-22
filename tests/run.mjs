@@ -5933,6 +5933,21 @@ await test('여행 요약 한 장 · 대표 사진 + 간 나라 지도 + 돋보�
   ok(rl.a === 'ph' && rl.b === 'sum' && /album_s3/.test(rl.here), '새로 고쳐도 사진 보기, ‹ 두 번 눌러도 요약에: ' + JSON.stringify(rl));
   await page.evaluate(() => sessionStorage.setItem('rcvNew', '["s1_0_2"]')); const o3 = await see('s3'), o1 = await see('s1'); ok(!o3.tl && o1.tl === 1, '받은 사진은 그 사진이 든 여행만 사진 보기로: ' + o3.tl + ',' + o1.tl);
   for (const [w, h] of [[320, 568], [360, 640], [430, 932], [900, 700], [740, 360], [780, 290], [640, 190]]) { await page.setViewportSize({ width: w, height: h }); const q = await see('s3'); ok((h < 250 || q.ov === 0) && q.wide && !q.scroll, `${w}×${h} 화면에서도 안 겹치고 한 장: ` + JSON.stringify(q)); }
+  // 판 -666 (사용자 '여기서 뒤로가기 누르면 어디 가야되? 지금 너무 불편'): ‹ = 휴대폰 뒤로처럼 방금 있던 곳, 그 뒤 휴대폰 뒤로가 여행으로 안 되돌아옴 · 내 MPD는 방금 본 카드에 테두리
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(BASE + '?my=1'); await sleep(1500); const hl0 = await page.evaluate(() => history.length);
+  await page.evaluate(() => { location.href = './?my=1&t=album_s3'; }); await page.waitForFunction(() => document.querySelector('.sy-top .ts-home'), null, { timeout: 9000 }).catch(() => {}); await sleep(800);
+  await page.evaluate(() => document.querySelector('.sy-top .ts-home').click()).catch(() => {}); await page.waitForFunction(() => !/t=/.test(location.search), null, { timeout: 6000 }).catch(() => {}); await sleep(1400);
+  const bk = await page.evaluate(() => ({ q: location.search, nav: (performance.getEntriesByType('navigation')[0] || {}).type, card: !!document.querySelector('#app a[href$="t=album_s3"]'), hi: !!document.querySelector('#app a.bk-hi'), fwd: history.length }));
+  ok(bk.q === '?my=1' && bk.nav === 'back_forward' && (!bk.card || bk.hi), '여행 요약 ‹ 는 방금 있던 내 MPD로 되돌아가고(새로 쌓지 않음) 방금 본 카드에 테두리: ' + JSON.stringify(bk) + ' 처음 ' + hl0);
+  { const fp = await page.ctx.newPage(); await fp.goto(BASE + '?my=1&t=album_s3'); await fp.waitForFunction(() => document.querySelector('.sy-top .ts-home'), null, { timeout: 9000 }).catch(() => {}); await sleep(600);
+    const n0 = await fp.evaluate(() => history.length); await fp.evaluate(() => document.querySelector('.sy-top .ts-home').click()).catch(() => {}); await fp.waitForFunction(() => !/t=/.test(location.search), null, { timeout: 6000 }).catch(() => {}); await sleep(600);
+    const r = await fp.evaluate(() => ({ q: location.search, n: history.length })); ok(r.q === '?my=1' && r.n === n0, '앞 화면 없이 연 여행의 ‹ 는 내 MPD로 바꿔 가요(휴대폰 뒤로가 여행으로 안 되돌아옴): ' + JSON.stringify(r) + ' ' + n0); await fp.close(); }
+  { const fp = await page.ctx.newPage(); await fp.addInitScript(() => { window.MD_NATIVE = true; }); await fp.goto(BASE + '?my=1&t=album_s3'); await sleep(800);
+    const cdp = await page.ctx.newCDPSession(fp); await cdp.send('Page.resetNavigationHistory'); await fp.reload(); await sleep(2000);   // 앱을 새로 켠 것처럼 앞 칸이 없게
+    const a = await fp.evaluate(() => ({ n: history.length, q: location.search, up: !!sessionStorage.getItem('mdUp') })); await fp.evaluate(() => history.back()).catch(() => {}); await fp.waitForFunction(() => !/t=/.test(location.search), null, { timeout: 6000 }).catch(() => {}); await sleep(1500);
+    const b = await fp.evaluate(() => ({ q: location.search, app: !!document.querySelector('#app'), st: history.state }));
+    ok(a.n === 2 && /t=album_s3/.test(a.q) && b.q === '?my=1' && b.app && !(b.st && b.st.mdUp), '앱을 새로 켜 여행부터 열려도 휴대폰 뒤로 = 내 MPD(앱이 안 닫힘): ' + JSON.stringify([a, b])); await fp.close(); }
   noErr(page, '여행 요약');
 });
 

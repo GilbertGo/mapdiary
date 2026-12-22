@@ -1078,6 +1078,7 @@ details.n-fold>.n-fb .card{box-shadow:none;background:#F7F8FA}
 .gl-big,.gl-tile{aspect-ratio:4/3;max-height:62vh;width:100%;border-radius:24px}   /* 판 -657 한 줄 카드(사용자 '두줄로하니 사진이 잘려보여서' → 한 줄 4:3 '그렇게 해'): 가로 사진이 거의 다 보임. 두 줄 바둑판(판 -640)으로 되돌리지 말 것 */
 .gl-yr{font-size:15px;font-weight:800;letter-spacing:-.3px;color:#6B7684;margin:8px 2px -2px}html.gl-dk #app .gl-yr{color:#8F9AB2}
 .gl-big .im,.gl-tile .im{position:absolute;inset:0;display:grid;place-items:center;background:#1a2030 center/cover no-repeat}.gl-big .im svg,.gl-tile .im svg{stroke:#8E99B0}.gl-big .im.on svg,.gl-tile .im.on svg{display:none}
+.bk-hi{outline:3px solid #1D9EC0;outline-offset:2px;animation:bkHi 1.8s ease-out forwards}@keyframes bkHi{0%,55%{outline-color:#1D9EC0}100%{outline-color:transparent}}   /* 판 -666 뒤로 와서 방금 본 카드(고른 표시와 같은 색·두께, 판 -428) */
 .gl-big::after,.gl-tile::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,0) 45%,rgba(0,0,0,.66) 100%);pointer-events:none}
 .gl-big .tx,.gl-tile .tx{position:absolute;left:18px;right:14px;bottom:16px;z-index:1;display:flex;flex-direction:column;gap:3px;text-shadow:0 1px 4px rgba(0,0,0,.35)}.gl-big .tx{left:14px;bottom:14px}.gl-big .tx b{font-size:22px;font-weight:800;letter-spacing:-.6px;line-height:1.2;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.gl-big .tx small{font-size:11.5px;display:flex;flex-direction:column}.gl-big .tx small span{word-break:keep-all;overflow-wrap:anywhere}.gl-tile .tx{left:14px;bottom:12px}.gl-tile .tx b{font-size:19px;font-weight:800;letter-spacing:-.4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .gl-big .tx small,.gl-tile .tx small{font-size:13.5px;font-weight:500;color:#E4E8F0;word-break:keep-all;overflow-wrap:anywhere}.gl-big .lv,.gl-tile .lv{position:absolute;right:12px;top:12px;z-index:1;background:#E5383B;color:#fff;border-radius:20px;padding:4px 10px;font-size:12px;font-weight:800}
@@ -2098,6 +2099,7 @@ new MutationObserver(() => { for (const bg of document.querySelectorAll('.sheet-
 let ovHash = location.hash;
 var TS_POP = null;   // 판 -614 여행 요약 ↔ 사진 보기: 휴대폰 뒤로가 화면을 나가지 않고 요약으로
 addEventListener('popstate', () => {
+  if (MD_UP_DOC && history.state && history.state.mdUp) { location.replace(location.href.split('#')[0]); return; }   // 판 -666 밑에 깔아 둔 윗 화면 칸이면 그 화면을 열어요
   if (location.hash !== ovHash) { ovHash = location.hash; return; }   // 주소의 # 뒤만 바뀐 것(모임방 이동 등)은 뒤로가기가 아니에요
   if (history.state && history.state.ov) return;
   if (ovOpen()) { ovCloseTop(); setTimeout(ovGuard, 0); }   // 아직 떠 있는 창이 있으면 칸을 다시 쌓아요
@@ -19067,8 +19069,34 @@ function planThumb(x, p) {
 // 뒤로 단추 이름(2026-11-15 사용자 '화살표만 있으면 어쩌라는 거야'): ‹ 만 두지 말고 어디로 가는지 글자로
 function backLbl(h) { h = String(h || ''); return h === './' ? '처음 화면' : /[?&]plan=1&p=/.test(h) ? '일정' : /[?&]plan=1/.test(h) ? '여행 계획' : /[?&]my=1&t=/.test(h) ? '기록' : /[?&]my=1/.test(h) ? '내 MPD' : '뒤로'; }
 // 판 -522: 바로 앞 화면이 그 주소면 새로 열지 않고 휴대폰 뒤로 가기처럼(보던 자리 그대로, 뒤로 가기가 쌓이지 않게)
+//   판 -666: 앞 화면이 다른 주소면 새 칸을 쌓지 않고 이 칸을 바꿔 가요(예전엔 ‹ 뒤에 휴대폰 뒤로를 누르면 방금 본 화면으로 되돌아왔음)
 function backNav(href) { return e => { try { const u = new URL(href, location.href), r = document.referrer && new URL(document.referrer);
-  if (r && r.href.split('#')[0] === u.href.split('#')[0] && history.length > 1) { e.preventDefault(); history.back(); } } catch {} }; }
+  if (r && r.href.split('#')[0] === u.href.split('#')[0] && history.length > 1) { e.preventDefault(); history.back(); }
+  else if (mdUpHere() && upHref() && new URL(upHref(), location.href).href === u.href) { e.preventDefault(); history.back(); }   // 점검자: 밑에 깔아 둔 윗 화면이 그곳이면 그 칸으로(두 번 쌓이지 않게)
+  else if (!GV && u.origin === location.origin) { e.preventDefault(); location.replace(u.href); } } catch {} }; }
+// 판 -666 (사용자 여행 요약 캡처 '여기서 뒤로가기 누르면 어디 가야되? 지금 너무 불편' → '고쳐'): 뒤로 = 이 화면을 열기 직전에 있던 곳, 그 모습 그대로.
+//   ① 화면 위 ‹ 도 휴대폰 뒤로처럼(예전 여행 요약 ‹ 는 늘 새 '내 MPD'를 열어 맨 위부터·휴대폰 뒤로를 누르면 방금 본 여행으로 되돌아왔음)
+//   ② 앞 화면이 없을 때(앱을 새로 켜거나 새 판으로 바뀌어 이 화면부터 열림 — 예전엔 휴대폰 뒤로가 앱을 닫았음): 앱이면 밑에 윗 화면 칸(mdUp)을 깔아 뒤로가 그곳으로
+//   ③ 돌아간 내 MPD는 방금 본 카드를 화면에 보이고 잠깐 테두리(mdBackHi)
+//   ④ 점검자: 새 판으로 바꾼 직후(updSwitch → mdSwap)는 방문 기록에 바꾸기 전 같은 화면이 남아 있어 '앞 화면 없음'으로 봐요 · ‹ 빨리 두 번은 한 번만
+var MD_UP_DOC = false, MD_LOC0 = location.href.split('#')[0], MD_SWAP = false, goUpAt = 0;
+function upHref() { const q = new URLSearchParams(location.search); if (q.get('v') || q.get('walk')) return ''; if (q.get('my')) return q.get('t') ? './?my=1' : './';
+  if (q.get('plan')) return q.get('p') ? (q.get('room') ? './?plan=1&p=' + encodeURIComponent(q.get('p')) : './?plan=1') : './'; return ''; }
+function mdUpHere() { try { return sessionStorage.getItem('mdUp') === MD_LOC0; } catch { return false; } }
+function inAppBack() { try { if (history.length < 2) return false; if (mdUpHere()) return true; if (MD_SWAP) return false; const r = document.referrer && new URL(document.referrer); return !!(r && r.origin === location.origin); } catch { return false; } }
+function goUp(e, ids) { if (e) e.preventDefault(); if (Date.now() - goUpAt < 1500) return; goUpAt = Date.now(); try { if (ids && ids.length) sessionStorage.setItem('mdBackHi', JSON.stringify({ ids, at: Date.now() })); } catch {}
+  if (inAppBack()) history.back(); else location.replace(upHref() || './?my=1'); }
+(() => { try { if (history.state && history.state.mdUp) history.replaceState(null, '');   // 점검자: 예전 문서가 깔아 둔 칸이 새로 열린 문서면 보통 칸으로(창 닫기 뒤로가 화면을 다시 열지 않게)
+  const up = upHref(); if (!up) return;
+  try { const w = +sessionStorage.getItem('mdSwap') || 0; if (w) { sessionStorage.removeItem('mdSwap'); MD_SWAP = Date.now() - w < 120e3; } } catch {}
+  if (!IN_NATIVE || history.state || !(history.length === 1 || MD_SWAP)) return; const here = location.href;
+  history.replaceState({ mdUp: 1 }, '', up); history.pushState(null, '', here); MD_UP_DOC = true; sessionStorage.setItem('mdUp', MD_LOC0); } catch {} })();
+function backHi() { let o = null; try { o = JSON.parse(sessionStorage.getItem('mdBackHi') || 'null'); } catch {} if (!o || !Array.isArray(o.ids) || !(Date.now() - o.at < 60e3)) return;
+  let k = 0; const go = () => { const a = o.ids.map(id => document.querySelector(`#app a[href$="?my=1&t=${encodeURIComponent(id)}"]`)).find(Boolean);
+    if (!a) { if (++k < 40) setTimeout(go, 100); else try { sessionStorage.removeItem('mdBackHi'); } catch {} return; } try { sessionStorage.removeItem('mdBackHi'); } catch {}
+    const b = a.getBoundingClientRect(); if (b.top < 70 || b.bottom > innerHeight - 80) a.scrollIntoView({ block: 'center' }); a.classList.remove('bk-hi'); void a.offsetWidth; a.classList.add('bk-hi'); setTimeout(() => a.classList.remove('bk-hi'), 1800); };
+  setTimeout(go, 900); }   // 보던 자리 되살리기(pgPos, 0.15~0.6초)가 끝난 뒤
+if (qs.get('my') && !qs.get('t')) { backHi(); addEventListener('pageshow', e => { if (e.persisted) backHi(); }); }
 function tvTop(back, ...acts) {   // 사진 위 동그란 단추 줄 (뒤로 · 오른쪽 단추들)
   // 넷째 값(글자)이 있으면 그림 + 글자 알약 (판 -134: 공유 단추가 초대인 줄 몰라서 '초대')
   const ib = (svg, label, on, txt) => { const cls = 'n-ib' + (txt ? ' pill' : ''), kids = [cSvg(svg, 20), txt ? el('span', { text: txt }) : null].filter(Boolean);
@@ -20269,7 +20297,7 @@ async function viewOld(t) {
     : el('button', { type: 'button', class: 'od-t', 'aria-label': '사진 크게', onclick: () => showPhoto(p, ps) }, el('img', { src: p.thumb || phSrc(p), alt: '', 'data-pid': p.id, loading: 'lazy' }))));
   addEventListener('photo-changed', () => { if (qs.get('t') === t) viewOld(t); }, { once: true });
   app.replaceChildren(el('div', { class: 'stack od-v' },
-    el('div', { class: 'od-hd' }, el('a', { class: 'vb-ib', href: './?my=1', 'aria-label': '내 MPD로' }, cSvg('back', 22)), el('button', { class: 'vb-ib', type: 'button', 'aria-label': '더 보기', text: '⋯', onclick: more })),
+    el('div', { class: 'od-hd' }, el('a', { class: 'vb-ib', href: './?my=1', 'aria-label': '뒤로', onclick: e => goUp(e, [t]) }, cSvg('back', 22)), el('button', { class: 'vb-ib', type: 'button', 'aria-label': '더 보기', text: '⋯', onclick: more })),
     cover && !o.u ? el('button', { type: 'button', class: 'od-cv', 'aria-label': '대표 사진 크게', onclick: () => showPhoto(cover, ps) }, el('img', { src: phSrc(cover), alt: '', 'data-pid': cover.id })) : null,
     el('div', {}, el('h1', { class: 'od-h', text: nm }), el('p', { class: 'sub', style: 'margin:4px 0 0', text: [oldWhenTxt(o), `사진 ${ps.length}장`].join(' · ') })),
     o.u ? el('p', { class: 'sub', style: 'margin:0', text: '사진을 골라 시기를 넣으면 그 해로 옮겨 가요.' }) : null,
@@ -20573,7 +20601,7 @@ async function updNewer(FS, dir, nx) { if (nx && nx === localStorage.getItem('md
 // 주의: updRun 안에서 recUpdate()·updResume()를 await 하면 줄이 막혀요 — 부르기만 할 것
 var UPD_Q = Promise.resolve(), UPD_GONE = false;
 function updRun(f) { const p = UPD_Q.then(() => UPD_GONE ? null : Promise.race([f(), new Promise(r => setTimeout(r, 120000))])); UPD_Q = p.catch(() => {}); return p; }
-async function updSwitch(MA, path) { UPD_GONE = true; await MA.setWeb({ path }); }
+async function updSwitch(MA, path) { UPD_GONE = true; try { sessionStorage.setItem('mdSwap', String(Date.now())); } catch {} await MA.setWeb({ path }); }   // 판 -666 바뀐 뒤 화면은 '앞 화면 없음'으로(뒤로가 바꾸기 전 같은 화면으로 안 가게)
 async function updPath(FS, dir) { const { uri } = await FS.getUri({ path: dir, directory: 'DATA' }); return decodeURIComponent(uri.replace(/^file:\/\//, '')); }
 async function updClean(FS, keep) { try { const { files } = await FS.readdir({ path: 'webn', directory: 'DATA' }); for (const f of files || []) { const n = f.name || f; if (!keep.some(h => h && h.startsWith(n))) await FS.rmdir({ path: 'webn/' + n, directory: 'DATA', recursive: true }).catch(() => {}); } } catch {} }
 function recUpdate(force) { return updRun(() => recUpdate0(force)); }
@@ -25635,7 +25663,7 @@ async function viewTripStory(x) {
   const ib = (svg, label, on) => el('button', { class: 'vb-ib', type: 'button', 'aria-label': label, title: label, onclick: on }, cSvg(svg, 22));
 
   const bar = el('div', { class: 'vw-bar' },
-    GV ? (GV.al ? famTripBack('vb-ib ts-home', 22) : el('span', { class: 'vb-ib ts-home' })) : el('a', { class: 'vb-ib ts-home', href: './?my=1', 'aria-label': '내 MPD로', title: '내 MPD로' }, cSvg('back', 22)),
+    GV ? (GV.al ? famTripBack('vb-ib ts-home', 22) : el('span', { class: 'vb-ib ts-home' })) : el('a', { class: 'vb-ib ts-home', href: './?my=1', 'aria-label': '뒤로', title: '뒤로', onclick: e => goUp(e, [aid, ...(a.days || [])]) }, cSvg('back', 22)),
     el('button', { class: 'vb-ib ts-bk', type: 'button', 'aria-label': '요약으로', title: '요약으로', onclick: () => phBack() }, cSvg('back', 22)),   /* 판 -614 */
     el('span', { class: 'ts-segsp' }),   /* 판 -605 가운데는 '사진 | 경로' 단추(아래 seg, 경로 보기 화면 위에도 같은 자리) */
     GV ? el('span', { class: 'vb-r' }, famTripMore('vb-ib')) : el('span', { class: 'vb-r' }, ib('share', '공유', () => openBrag(Object.assign({}, info), aid, 0, false)), ib('more', '더보기', () => tripMore())));   /* 판 -528 ⋯ = 메뉴만(예전 화면은 안 보임) */
@@ -25648,7 +25676,7 @@ async function viewTripStory(x) {
   // 판 -618 여행 요약 한 장(위 sumMap 앞 글). 일차별 정리·숫자·가게 이름 줄·단추 넷(판 -614)은 뺌 — 날마다는 '사진'에 있어 두 번 나왔음. 들어가는 곳은 사진 · 경로 · ▶ 영상 셋, 포토북은 ⋯
   const syUp = el('div', { class: 'sy-up', 'data-hold': '' }), syTx = el('div', { class: 'sy-tx' }), syBox = el('div', { class: 'sy-map' }), syNo = el('div', { class: 'sy-no' }), syNav = el('nav', { class: 'sy-nav', 'aria-label': '보기 고르기' });
   const story = el('div', { class: 'ts-sy' }, el('div', { class: 'sy-in' }, syUp, syBox, el('div', { class: 'sy-sh' }), syTx, syNo, el('div', { class: 'sy-top' },
-    GV ? (GV.al ? famTripBack('sy-ib ts-home', 24) : el('span')) : el('a', { class: 'sy-ib ts-home', href: './?my=1', 'aria-label': '내 MPD로', title: '내 MPD로' }, cSvg('back', 24)), GV ? (GV.al ? el('span', { class: 'sy-r' }, famTripMore('sy-ib')) : null) : el('span', { class: 'sy-r' }, el('button', { type: 'button', class: 'sy-ib', 'aria-label': '공유', title: '공유', onclick: () => openBrag(Object.assign({}, info), aid, 0, false) }, cSvg('share', 22)), el('button', { type: 'button', class: 'sy-ib sy-more', 'aria-label': '더보기', title: '더보기', onclick: () => tripMore() }, cSvg('more', 22)))), syNav));
+    GV ? (GV.al ? famTripBack('sy-ib ts-home', 24) : el('span')) : el('a', { class: 'sy-ib ts-home', href: './?my=1', 'aria-label': '뒤로', title: '뒤로', onclick: e => goUp(e, [aid, ...(a.days || [])]) }, cSvg('back', 24)), GV ? (GV.al ? el('span', { class: 'sy-r' }, famTripMore('sy-ib')) : null) : el('span', { class: 'sy-r' }, el('button', { type: 'button', class: 'sy-ib', 'aria-label': '공유', title: '공유', onclick: () => openBrag(Object.assign({}, info), aid, 0, false) }, cSvg('share', 22)), el('button', { type: 'button', class: 'sy-ib sy-more', 'aria-label': '더보기', title: '더보기', onclick: () => tripMore() }, cSvg('more', 22)))), syNav));
   const syDate = () => { const a = D[0] && D[0].d0, b = D.length && D[D.length - 1].d0; if (!a || !b) return info.dateText || ''; const y = a.getFullYear(), p = `${y}. ${a.getMonth() + 1}. ${a.getDate()}`; if (a.toDateString() === b.toDateString()) return p; return p + ' – ' + (b.getFullYear() !== y ? `${b.getFullYear()}. ${b.getMonth() + 1}. ${b.getDate()}` : b.getMonth() !== a.getMonth() ? `${b.getMonth() + 1}. ${b.getDate()}` : b.getDate()); };
   const acts = GV ? meTooCard('trip') : null;   // 판 -644 나도 남기기 카드(앱 받기 쪽으로) · ts-me = 사진 보기에서 맨 끝(order 10)
   if (acts) acts.classList.add('ts-me');
@@ -26293,7 +26321,7 @@ async function viewMyOne(t) {
       const ib = (svg, label, on) => el('button', { class: 'vb-ib', type: 'button', 'aria-label': label, title: label, onclick: on }, cSvg(svg, 22));
       const lg = cLogoSvg(); const sv = lg.querySelector('svg'); if (sv) { sv.setAttribute('width', '18'); sv.setAttribute('height', '21'); }
       return el('div', { class: 'vw-bar' },
-        GV ? (qs.get('d') || qs.get('full') ? el('a', { class: 'vb-ib', href: `./?v=${GV.r}${location.hash}`, 'aria-label': '여행 전체로', title: '여행 전체로' }, cSvg('back', 22)) : GV.al ? famTripBack('vb-ib', 22) : el('span', { class: 'vb-ib' })) : el('a', { class: 'vb-ib', href: x.album || qs.get('full') ? `./?my=1&t=${encodeURIComponent(t)}` : './?my=1', 'aria-label': x.album ? '여행으로' : qs.get('full') ? '요약으로' : '내 MPD로', title: x.album ? '여행으로' : qs.get('full') ? '요약으로' : '내 MPD로' }, cSvg('back', 22)),
+        GV ? (qs.get('d') || qs.get('full') ? el('a', { class: 'vb-ib', href: `./?v=${GV.r}${location.hash}`, 'aria-label': '여행 전체로', title: '여행 전체로' }, cSvg('back', 22)) : GV.al ? famTripBack('vb-ib', 22) : el('span', { class: 'vb-ib' })) : el('a', { class: 'vb-ib', href: x.album || qs.get('full') ? `./?my=1&t=${encodeURIComponent(t)}` : './?my=1', onclick: x.album || qs.get('full') ? backNav(`./?my=1&t=${encodeURIComponent(t)}`) : e => goUp(e, [t]), 'aria-label': x.album ? '여행으로' : qs.get('full') ? '요약으로' : '내 MPD로', title: x.album ? '여행으로' : qs.get('full') ? '요약으로' : '내 MPD로' }, cSvg('back', 22)),
         el('a', { class: 'vb-logo', href: './', 'aria-label': 'MPD 처음 화면' }, lg, el('b', { text: 'MPD' })),
         GV ? el('span', { class: 'vb-r' }, famTripMore('vb-ib')) : el('span', { class: 'vb-r' }, ib('share', '공유', () => openBrag(Object.assign({}, info), t, 0, false)), ib('more', '더보기', moreSheet))); })(),
     el('div', { class: 'tv-sheet vw-top1' },   // 판 -242 사용자 '제목과 요약을 맨 위에': 제목·요약 → 지도 → 사진 → 그래프
