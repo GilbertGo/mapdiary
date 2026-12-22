@@ -25493,6 +25493,13 @@ async function viewTripStory(x) {
   // 판 -453 (사용자 서귀포 2박 3일 캡처 '이렇게 보이는 건 재미 없는데'): 여러 날을 한 기록에 담은 여행(사진으로 만든 여행·끄지 않고 이어 간 기록)도
   //   예전 숫자 화면 대신 이 결과 화면으로 — 기록 하나를 그 자리 현지 날짜마다 나눠 날마다 보여요(화면에서만, 기록은 안 바꿈)
   const aid = x.t, one = !x.album, a = one ? { id: aid, days: [aid] } : albumGet(aid), info = x.info;
+  // 판 -670 (사용자 '이 그날 사진' 캡처 '이미 있는 사진이라는데, 안 보여'): 하루 기록 화면에서 '+' → 앞뒤 날 더하기로 그 기록이 여행에 묶인 뒤,
+  //   뒤로 와서(휴대폰이 예전 화면을 그대로 보여 줌) 보던 하루 화면엔 더한 날이 없는데 '+' 창은 여행 모든 날 사진을 '이미 들어 있는 사진'으로 셌음
+  //   → 보던 기록이 그새 여행에 묶였으면 그 여행 화면으로 바꿔 열어요(다시 보일 때·사진이 바뀔 때·'+'를 누를 때)
+  const alb0 = one && !GV ? ls.get('walkAlbum:' + aid, null) : null;
+  const toAlb = () => { if (!one || GV) return false; const al = ls.get('walkAlbum:' + aid, null); if (!al || al === alb0 || !albumGet(al)) return false; location.replace('./?my=1&t=' + encodeURIComponent(al)); return true; };
+  if (one && !GV) { const chk = e => { if (!document.querySelector('.ts-page')) { document.removeEventListener('visibilitychange', chk); return removeEventListener('pageshow', chk); } if (e.type === 'pageshow' || document.visibilityState === 'visible') toAlb(); };
+    addEventListener('pageshow', chk); document.addEventListener('visibilitychange', chk); }
   document.documentElement.classList.add('n-page', 'vw-lt', 'ts-on');
   const z0 = recTz((a.days || [])[0]);
   VIEW_TZ = z0;
@@ -25643,7 +25650,7 @@ async function viewTripStory(x) {
     const bg = labSheet(name,
       grp(W,
         one ? go('기록 자세히', () => { location.href = './?my=1&t=' + encodeURIComponent(t) + '&full=1'; }, false, '거리 · 시간 · 걸음 · 들른 곳 · 다시 가기') : null,   // 점검자: 하루 기록의 숫자·들른 곳 고치기는 예전 화면에만 있음
-        live ? null : go('사진 넣기', () => phAddOpen(ids), false, `이 ${W} 날짜의 사진첩 사진을 보고 고르기`),
+        live ? null : go('사진 넣기', () => toAlb() || phAddOpen(ids), false, `이 ${W} 날짜의 사진첩 사진을 보고 고르기`),
         live ? null : go('옛날 사진으로 옮기기', () => oldPick(ids, []), false, '인화 사진을 다시 찍은 사진을 그때로'),   /* 판 -633 */
         live || !fullVis() ? null : go('여행 완성판', () => { bg.remove(); fullSheet(t); }, false, fullOwn(t) ? '열려 있어요 · AI가 포토북 글을 써요' : 'AI가 포토북 글을 써 주는 여행 하나 상품'),   /* 판 -646 숨김(FULL_ON) */
         live ? go('제목 바꾸기', async () => { const v = await askText('제목 바꾸기', '제목', info.name, ''); if (!v) return; const nm = v.slice(0, 40);
@@ -25764,7 +25771,7 @@ async function viewTripStory(x) {
     if (!GV) coverDoubt(aid, phOnly()).then(d => { const o = story.querySelector('.sy-dq'); if (o) o.remove(); if (!d || tok !== syTok || !page.isConnected) return; story.querySelector('.sy-in').append(el('div', { class: 'sy-dq' }, el('button', { type: 'button', text: '대표 사진 바꾸기', onclick: () => { localStorage.removeItem('walkCover:' + aid); ls.set(CV_K + aid, { id: d.p.id, n: phOnly().length, v: 2 }); paintSum(); undoBar('대표 사진을 바꿨어요', () => { if (ls.get('walkCover:' + aid, null)) return; ls.set('walkCover:' + aid, d.old); ls.set('cvKeep:' + aid, d.old); paintSum(); }); } }), el('button', { type: 'button', 'aria-label': '이 사진 그대로 두기', text: '✕', onclick: e => { ls.set('cvKeep:' + aid, d.old); e.currentTarget.parentNode.remove(); } }))); }).catch(() => {});
     if (cv) phFeat(cv).then(f => { const i = syUp.querySelector('img'); if (!f || !i || i.dataset.pid !== cv.id || !syUp.clientHeight) return; const c = sumCrop(f, syUp.clientWidth / syUp.clientHeight); i.style.objectPosition = `${c.pos}% ${f.ar < 1.1 ? Math.min(c.pos, 45) : c.pos}%`; const v = syUp.querySelector('video'); if (v) v.style.objectPosition = i.style.objectPosition; }).catch(() => {});
     syNav.replaceChildren(...[el('button', { type: 'button', class: 't', onclick: () => phEnter() }, smIco('ph'), el('span', { text: phs.length ? '사진 보기' : '날마다 보기' })), D.length ? el('button', { type: 'button', class: 't', onclick: () => rtGo(null) }, smIco('rt'), el('span', { text: '경로 보기' })) : null].filter(Boolean));   // 판 -635 사용자 '영상을 빼고 · 사진보기 경로보기 두 버튼을 이쁘게': 같은 크기 두 알약(그림 + 글), 영상은 ⋯ 만들기 '이동 영상'
-    syNo.replaceChildren(...(phs.length ? [] : [el('div', { text: D.length ? `아직 이 ${W}에 사진이 없어요` : `이 ${W}에는 길 기록과 사진이 없어요` }), GV ? null : el('button', { type: 'button', text: '사진 넣기', onclick: () => phAddOpen((a.days || []).length ? a.days : [aid]) })].filter(Boolean)));
+    syNo.replaceChildren(...(phs.length ? [] : [el('div', { text: D.length ? `아직 이 ${W}에 사진이 없어요` : `이 ${W}에는 길 기록과 사진이 없어요` }), GV ? null : el('button', { type: 'button', text: '사진 넣기', onclick: () => toAlb() || phAddOpen((a.days || []).length ? a.days : [aid]) })].filter(Boolean)));
     const tr = (one ? ids.slice(0, 1) : ids).flatMap(id => TR[id] || []), path = sumPath(tr), loc = phs.filter(p => Number.isFinite(p.lat) && Number.isFinite(p.lng) && !p.gs).map(p => { const r = path.P.length ? Math.round((path.P[0][0] - p.lng) / 360) * 360 : 0; return [p.lng + (Math.abs(p.lng + r - path.P[0]?.[0]) < 180 ? r : 0), p.lat]; }), HB = sumHome(path.P, loc);
     if (!HB) { if (syM) { syM.stop(); syM = null; } syBox.replaceChildren(); return; }
     const toS = L => L.map(q => { const f = PHR.get(q.p.id), ar = f && f.ar ? f.ar : 1; return { id: q.id, n: q.n, x: q.x, y: q.y, t: q.t, ar, pos: f ? Math.round(ar < .82 ? (sumCrop(f, .82).pos + 100) / 3 : sumCrop(f, Math.min(1.6, ar)).pos) : null, src: sySrc(q.p), vid: isVid(q.p), p: q.p, on: () => showPhoto(phs.find(p => p.id === q.id) || q.p, phs, GV ? undefined : aid, mvOpt) }; });
@@ -26161,7 +26168,7 @@ async function viewTripStory(x) {
     { let d0 = null; mapEl.addEventListener('pointerdown', e => { d0 = rv ? null : { x: e.clientX, y: e.clientY, t: Date.now() }; }, { passive: true });
       mapEl.addEventListener('pointerup', e => { const d = d0; d0 = null; if (!d || rv || Date.now() - d.t > 600 || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 12) return;
         if (e.target.closest && e.target.closest('.fs-btn, .leaflet-control-attribution a')) return; setTimeout(() => { if (!rv) rvOpen(); }, 0); }, { passive: true }); } setTimeout(() => { if (mapEl.isConnected) { m.invalidateSize(); drawMap(); follow && follow.pick(); } }, 300); }, 0);
-  const re = async () => { if (!page.isConnected) return removeEventListener('photo-changed', re); phs = farFix(rcvFix(await photoList(aid))); if (Object.keys(joinTo).length) phs = phs.map(p => joinTo[p.t] ? Object.assign({}, p, { t: joinTo[p.t] }) : p); D = dayNums(mvAp(one ? mkD() : ids.map(id => tsTidy(tsDayData(id, z0, phs, trackLoad(id).length < 2 ? dayTr(id) : trOf(id)))))); await phPrep(D.flatMap(d => d.sp.map(s => s.ph))); drawAll(); paintSum(); drawMap(); rvRedo(); if (!rv && rcvShow()) rcvGlow(); };
+  const re = async () => { if (!page.isConnected) return removeEventListener('photo-changed', re); if (toAlb()) return; phs = farFix(rcvFix(await photoList(aid))); if (Object.keys(joinTo).length) phs = phs.map(p => joinTo[p.t] ? Object.assign({}, p, { t: joinTo[p.t] }) : p); D = dayNums(mvAp(one ? mkD() : ids.map(id => tsTidy(tsDayData(id, z0, phs, trackLoad(id).length < 2 ? dayTr(id) : trOf(id)))))); await phPrep(D.flatMap(d => d.sp.map(s => s.ph))); drawAll(); paintSum(); drawMap(); rvRedo(); if (!rv && rcvShow()) rcvGlow(); };
   addEventListener('photo-changed', re);
   if (!GV) { holdMenu(body, t => { const r = t.closest && t.closest('[data-day]'); if (!r || t.closest('img,video,button,.ts-v,.sc-im,.sc-m,.ts-st p')) return null; const n = +r.dataset.day; return { n, rows: [...body.querySelectorAll(`[data-day="${n}"]`)] }; }, h => dayMenu(h.n));
     try { const B = JSON.parse(sessionStorage.getItem('dayDelBar') || 'null'); if (B && B.aid === aid) { sessionStorage.removeItem('dayDelBar'); undoBar(`${B.nm} 지웠어요`, () => dayBack(B.k));
@@ -26180,6 +26187,7 @@ async function viewMyOne(t) {
   if (!GV && isOld(t)) return viewOld(t);   // 판 -633 옛날 사진 기록은 사진과 그때만
   if (GV) GV.swap = 1;   // 판 -535 받은 사진은 그 자리에서 바꿔 끼워요
   const x = pastTrips().find(y => y.t === t);
+  if (x && !GV) x._al0 = ls.get('walkAlbum:' + t, null);   // 판 -670 점검자 (a): 예전 화면 '+'도 그새 여행에 묶였으면 여행 화면으로
   if (!x) { if (GV) return guestFail('보낸 사람이 이 기록을 지웠거나 링크가 바뀌었어요.'); location.replace('./?my=1'); return; }
   if (x.album && !qs.get('full')) { if (!GV) guestAuto(t); return viewTripStory(x); }   // 판 -420 여행은 결과 화면 먼저
   // 판 -453 여러 날을 한 기록에 담은 여행(여행·캠핑·백패킹, 현지 날짜 2일 넘게)도 결과 화면 먼저. 기록 중인 건 예전대로
@@ -26423,7 +26431,7 @@ async function viewMyOne(t) {
       phBox.style.display = ps.length || !GV ? '' : 'none'; phHd.textContent = ps.length ? `${ps.some(isVid) ? '사진·동영상' : '사진'} ${ps.length}` : '사진'; phN.textContent = '눌러서 크게'; vNote.style.display = ps.some(isVid) ? '' : 'none'; phSave.style.display = ps.length ? '' : 'none'; phN.style.display = ps.length ? '' : 'none'; phSave.textContent = ps.some(isVid) ? `⬇ 사진·동영상 ${ps.length}개 모두 휴대폰에 저장` : `⬇ 사진 ${ps.length}장 모두 휴대폰에 저장`;
       gal.replaceChildren(...ps.map(r => isVid(r) ? el('span', { class: 'gv', 'data-pid': r.id, onclick: function () { phTap(r, ps, this); } }, el('img', { src: r.thumb, alt: '동영상' }), el('i', { text: '▶ ' + fmtVidDur(r.dur) }))
         : el('img', { src: phSrc(r), alt: '사진', 'data-pid': r.id, loading: 'lazy', decoding: 'async', onclick: function () { phTap(r, ps, this); } })),
-        GV ? '' : el('button', { class: 'ph-add', type: 'button', 'aria-label': '사진 넣기', text: '+', onclick: () => phAddOpen(x.album ? ((albumGet(t) || {}).days || []) : [t]) }));   // 판 -415 C
+        GV ? '' : el('button', { class: 'ph-add', type: 'button', 'aria-label': '사진 넣기', text: '+', onclick: () => { const al = !x.album && ls.get('walkAlbum:' + t, null); if (al && al !== x._al0 && albumGet(al)) return location.replace('./?my=1&t=' + encodeURIComponent(al)); phAddOpen(x.album ? ((albumGet(t) || {}).days || []) : [t]); } }));   // 판 -415 C
       phLyr.clearLayers(); if (phOn) photoMarkers(m, phLyr, ps); phSelR = phSelR && ps.find(q => q.id === phSelR.id) || null; phSel(phSelR);
       if (!phSelR && ps.length) requestAnimationFrame(() => { const e = stripMid(gal), r = e && ps.find(q => String(q.id) === e.dataset.pid); if (r && !phSelR) phSel(r, true); });   // 처음엔 가운데(보이는) 사진
       await coverPrep(t, ps, 1500, true); if (phAll !== ps) return; coverAutoGet(t, ps.filter(r => !isVid(r)), true);   // 판 -622 처음 여는 기록도 사진을 보고 고른 뒤에(가운데 사진이 먼저 보였다 바뀌지 않게)

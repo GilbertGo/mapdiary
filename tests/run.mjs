@@ -5810,6 +5810,22 @@ await test('하루짜리 여행·데이트·일상도 요약 한 장 · 운동�
   ok(await at('walk_d2'), '밤 12시를 넘긴 데이트도 요약으로'); await page.click('.sy-nav .t'); await sleep(600); const N = await page.evaluate(() => document.querySelector('.ts-tl').innerText); ok(/둘째 줄이에요/.test(N) && !/2일차|1일차/.test(N), '메모 전체·하루로 한 번만: ' + N.slice(0, 200));
   await page.goto(BASE + '?my=1&t=walk_d2&full=1'); await page.waitForFunction(() => document.querySelector('.vw-ttl'), null, { timeout: 9000 }); ok((await page.getAttribute('.vw-bar a.vb-ib', 'href')).includes('t=walk_d2'), '자세히에서 ‹는 요약으로');
 });
+await test('하루 기록이 그새 여행에 묶였으면 뒤로 와도 여행 화면으로 (판 -670)', async page => {
+  await page.goto(BASE + '?my=1'); await sleep(400);
+  await page.evaluate(async () => { const s = (k, v) => localStorage.setItem(k, JSON.stringify(v)), T0 = new Date('2026-05-10T10:00:00+09:00').getTime(), c = document.createElement('canvas'); c.width = 80; c.height = 60; const g = c.getContext('2d'); g.fillStyle = '#6fa8ea'; g.fillRect(0, 0, 80, 60); const th = c.toDataURL('image/jpeg'), b = await (await fetch(th)).blob();
+    for (const [t, d] of [['walk_e1', 0], ['walk_e0', -1]]) { s('track:' + t, [...Array(90)].map((_, i) => [37.3 + i * .0004, 126.6 + i * .0003, T0 + d * 864e5 + i * 6e4, 20, 1])); s('walkMode:' + t, d ? 'travel' : 'daily'); s('trackName:' + t, '시험 하루'); s('walkTz:' + t, 'Asia/Seoul');
+      for (const k of [10, 40, 70]) await __T.photoPut({ id: t + k, t, ts: T0 + d * 864e5 + k * 6e4, lat: 37.3 + k * .0004, lng: 126.6 + k * .0003, blob: b, thumb: th }); } });
+  await page.goto(BASE + '?my=1&t=walk_e1'); await page.waitForFunction(() => document.querySelector('.ts-page'), null, { timeout: 15000 }); await sleep(500);
+  ok(/t=walk_e1/.test(page.url()), '처음엔 하루 기록 화면');
+  // 다른 곳(사진 넣기 창의 앞뒤 날 더하기)에서 이 기록이 여행에 묶임 → 뒤로 와서 다시 보임
+  await page.evaluate(() => { const s = (k, v) => localStorage.setItem(k, JSON.stringify(v)); s('walkAlbum:walk_e1', 'album_e'); s('walkAlbum:walk_e0', 'album_e'); s('albums', [...JSON.parse(localStorage.getItem('albums') || '[]'), { id: 'album_e', name: '시험 하루', mode: 'travel', days: ['walk_e0', 'walk_e1'], at: Date.now(), last: Date.now() }]);
+    dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })); });
+  await page.waitForFunction(() => /t=album_e/.test(location.search), null, { timeout: 8000 });
+  await page.waitForFunction(() => document.querySelector('.ts-page'), null, { timeout: 15000 }); await sleep(600);
+  const tl = await page.evaluate(async () => { const b = document.querySelectorAll('.sy-nav .t')[0]; if (b) b.click(); await new Promise(z => setTimeout(z, 600)); return (document.querySelector('.ts-tl') || {}).innerText || ''; });
+  ok(/1일차/.test(tl) && /2일차/.test(tl) && /5월 9일/.test(tl), '여행 화면엔 더한 날(5월 9일)도 보여요: ' + tl.slice(0, 200));
+  noErr(page, '여행으로 바꿔 열기');
+});
 await test('여행 요약 · 영수증 사진은 안 붙고, 이미 붙어 있으면 다시 고름 · 별표는 그대로 (판 -627)', async page => {
   await page.goto(BASE + '?my=1'); await sleep(400);
   const run = async star => { await page.goto(BASE + '?my=1'); await page.evaluate(async star => { const s = (k, v) => localStorage.setItem(k, JSON.stringify(v)), T0 = new Date('2026-10-04T10:00:00+09:00').getTime(), t = 'walk_p' + star; const pic = async (a, b) => { const c = document.createElement('canvas'); c.width = 80; c.height = 80; const g = c.getContext('2d'); g.fillStyle = a; g.fillRect(0, 0, 80, 80); g.fillStyle = b; g.fillRect(14, 14, 52, 52); const th = c.toDataURL('image/jpeg', .95); return [th, await (await fetch(th)).blob()]; };
