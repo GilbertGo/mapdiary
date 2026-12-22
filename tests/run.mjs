@@ -5956,6 +5956,13 @@ await test('여행 요약 한 장 · 대표 사진 + 간 나라 지도 + 돋보�
   await page.evaluate(() => document.querySelector('.sy-top .ts-home').click()).catch(() => {}); await page.waitForFunction(() => !/t=/.test(location.search), null, { timeout: 6000 }).catch(() => {}); await sleep(1400);
   const bk = await page.evaluate(() => ({ q: location.search, nav: (performance.getEntriesByType('navigation')[0] || {}).type, card: !!document.querySelector('#app a[href$="t=album_s3"]'), hi: !!document.querySelector('#app a.bk-hi'), fwd: history.length }));
   ok(bk.q === '?my=1' && bk.nav === 'back_forward' && (!bk.card || bk.hi), '여행 요약 ‹ 는 방금 있던 내 MPD로 되돌아가고(새로 쌓지 않음) 방금 본 카드에 테두리: ' + JSON.stringify(bk) + ' 처음 ' + hl0);
+  // 판 -687 점검자: 첫 화면(./)이 내 MPD(판 -670)일 때도 ‹ 로 돌아오면 방금 본 카드에 테두리
+  await page.goto(BASE); await sleep(1500);
+  { const homeCard = await page.evaluate(() => !!document.querySelector('#app a[href$="t=album_s3"]'));
+    await page.evaluate(() => { location.href = './?my=1&t=album_s3'; }); await page.waitForFunction(() => document.querySelector('.sy-top .ts-home'), null, { timeout: 9000 }).catch(() => {}); await sleep(800);
+    await page.evaluate(() => document.querySelector('.sy-top .ts-home').click()).catch(() => {}); await page.waitForFunction(() => !/t=/.test(location.search), null, { timeout: 6000 }).catch(() => {}); await sleep(1400);
+    const h = await page.evaluate(() => ({ q: location.search, nav: (performance.getEntriesByType('navigation')[0] || {}).type, hi: !!document.querySelector('#app a.bk-hi'), left: sessionStorage.getItem('mdBackHi') }));
+    ok(h.q === '' && h.nav === 'back_forward' && (!homeCard || h.hi), '첫 화면에서 연 여행의 ‹ 는 첫 화면으로, 내 MPD 첫 화면이면 카드에 테두리: ' + JSON.stringify([homeCard, h])); }
   { const fp = await page.ctx.newPage(); await fp.goto(BASE + '?my=1&t=album_s3'); await fp.waitForFunction(() => document.querySelector('.sy-top .ts-home'), null, { timeout: 9000 }).catch(() => {}); await sleep(600);
     const n0 = await fp.evaluate(() => history.length); await fp.evaluate(() => document.querySelector('.sy-top .ts-home').click()).catch(() => {}); await fp.waitForFunction(() => !/t=/.test(location.search), null, { timeout: 6000 }).catch(() => {}); await sleep(600);
     const r = await fp.evaluate(() => ({ q: location.search, n: history.length })); ok(r.q === '?my=1' && r.n === n0, '앞 화면 없이 연 여행의 ‹ 는 내 MPD로 바꿔 가요(휴대폰 뒤로가 여행으로 안 되돌아옴): ' + JSON.stringify(r) + ' ' + n0); await fp.close(); }
