@@ -1605,6 +1605,7 @@ html.at-on .mh-peek .mh-trip{height:76px}html.at-on .mh-peek .mh-trip .in{bottom
 .at-row::after{content:'';flex:none;width:calc(100vw - 52px - min(62vw,250px))}.at-row.one::after{display:none}
 .at-cd{flex:none;width:min(62vw,250px);scroll-snap-align:start;scroll-margin-left:20px;color:#191F28;text-decoration:none;display:flex;flex-direction:column}
 .at-cd .im{position:relative;display:flex;align-items:center;justify-content:center;height:clamp(108px,21svh,196px);border-radius:18px;background:#EAF7FB center 35%/cover no-repeat;color:#0B7FA0;overflow:hidden}
+@media (max-height:740px){.at-low .at-cd .im{height:clamp(76px,14svh,130px)}}   /* 작은 휴대폰에서 여행 중·기록 중 줄이 있을 때 */
 .at-cd .im .rtw{height:100%;aspect-ratio:132/160;display:block}.at-cd .im .rti{display:none}
 .at-cd .fr{border-radius:23px;padding:5px;margin:-5px;background:transparent}
 .at-cd.on .fr{background:#0B7FA0}.at-cd.on .im{box-shadow:0 0 0 2px #fff}
@@ -28661,7 +28662,7 @@ function atLoad(i) {
     const c = i.cv = ps.length ? cvShow(i.t, ps) : null, real = p => Number.isFinite(p.lat) && Number.isFinite(p.lng) && !p.gs;
     let q = c && real(c) ? c : null; if (!q && c) for (const p of ps) if (real(p) && (!q || Math.abs(p.ts - c.ts) < Math.abs(q.ts - c.ts))) q = p;
     i.ds = i.ds.filter(t => trackLoad(t).length > 1);
-    const made = i.ds.length && i.ds.every(t => /거꾸로 만든 기록/.test(String(ls.get('walkNote:' + t, '') || ''))), tr = q || made ? null : trackLoad(i.t).filter(v => Number.isFinite(v[0]) && Number.isFinite(v[1]));
+    const gps = i.ds.filter(t => !/거꾸로 만든 기록/.test(String(ls.get('walkNote:' + t, '') || ''))), tr = q ? null : gps.flatMap(t => trackLoad(t)).filter(v => Number.isFinite(v[0]) && Number.isFinite(v[1]));
     i.at = q ? [q.lat, q.lng] : tr && tr.length ? (v => [v[0], v[1]])(farPoint(tr)) : null; i.ok = true; return i;
   })());
 }
@@ -28677,7 +28678,7 @@ function viewAtlas(memSlot) {
   let st = null; try { st = JSON.parse(sessionStorage.getItem('atlasSt') || 'null'); } catch {}
   const back = !!(st && G.byG[st.g] && (st.y == null || years.includes(st.y))); if (!back) st = { y: years.length ? years[years.length - 1] : null, m: null, g: 'all', t: null, v: null };
   const keep = () => { try { if (m) { const c = m.getCenter(); st.v = [c.lat, c.lng, m.getZoom()]; } sessionStorage.setItem('atlasSt', JSON.stringify(st)); } catch {} };
-  let m = null, L0 = [], pins = null, road = null, peek = 380, moved = back && !!st.v, run = 0, busy = 0, flyT = 0;
+  let m = null, L0 = [], pins = null, road = null, peek = 380, moved = back && !!st.v, picked = false, run = 0, busy = 0, flyT = 0;
   const map = el('div', { class: 'mh-map', role: 'region', 'aria-label': '다녀온 곳 지도' }); map.setPeek = v => { peek = v; H.style.setProperty('--at-pk', Math.round(v) + 'px'); };
   const more = el('button', { class: 'at-more', type: 'button', hidden: true, onclick: () => { moved = true; fitAll(null, false, true); } });
   const cur = () => L0.find(i => i.t === st.t) || null;
@@ -28693,7 +28694,7 @@ function viewAtlas(memSlot) {
     const op = (y, nm, L) => el('button', { class: 'mh-span-op' + (st.y === y ? ' on' : ''), type: 'button', 'aria-pressed': st.y === y ? 'true' : 'false', onclick: () => { bg.remove(); set({ y, m: null }); } }, el('b', { text: nm }), el('small', { text: `${tripOnce(L.filter(i => i.g.has('trip')).map(i => i.x)).length}번의 여행 · 기록 ${L.length}번` }));
     const A = all.filter(i => i.g.has('all')), bg = labSheet('어느 해를 볼까요?', ...years.slice().reverse().map(y => op(y, `${y}년`, A.filter(i => i.y === y))), op(null, '전체 기간', A)); } }, yB, yS), next));
   // ── 아래: 탭 · 달 · 카드 ──
-  const tabs = el('div', { class: 'at-tabs', role: 'group', 'aria-label': '종류 고르기' }), mo = el('div', { class: 'at-mo', role: 'group', 'aria-label': '달 고르기' }), row = el('div', { class: 'at-row', role: 'list', 'aria-label': '여행과 기록' }), slot = el('div');
+  const tabs = el('div', { class: 'at-tabs', role: 'group', 'aria-label': '종류 고르기' }), mo = el('div', { class: 'at-mo', role: 'group', 'aria-label': '달 고르기' }), row = el('div', { class: 'at-row', role: 'group', 'aria-label': '여행과 기록' }), slot = el('div');
   const subOf = i => { const { x, d, e } = i, same = d.toDateString() === e.toDateString(), yy = q => q.getFullYear() === st.y ? '' : `${q.getFullYear()}년 `, md = q => `${q.getMonth() + 1}월 ${q.getDate()}일`;
     return [i.of ? `${i.of.name} 중` : '', yy(d) + md(d) + (same || !x.info.durText ? '' : ` ~ ${e.getFullYear() !== d.getFullYear() ? yy(e) + md(e) : e.getMonth() === d.getMonth() ? e.getDate() + '일' : md(e)}`), x.info.durText || ''].filter(Boolean).join(' · '); };
   const io = 'IntersectionObserver' in window ? new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { io.unobserve(e.target); show(e.target._i, e.target); } }), { rootMargin: '0px 600px' }) : null;
@@ -28701,7 +28702,7 @@ function viewAtlas(memSlot) {
     if (p) { im.style.backgroundImage = p.thumb ? `url("${phSrc(p)}"),url("${p.thumb}")` : `url("${phSrc(p)}")`; phFeat(p).then(f => { if (f && f.ar) { const B = im.clientWidth / Math.max(1, im.clientHeight), c = sumCrop(f, B); im.style.backgroundPosition = f.ar < B ? `50% ${c.pos}%` : `${c.pos}% 50%`; } }).catch(() => {}); }   // 판 -631 얼굴이 안 잘리는 자리
     else if (!im.querySelector('.rtw') && i.ds.length) { const tr = trackLoad(i.ds.length === 1 ? i.ds[0] : i.t); if (tr.length > 1) im.prepend(cRouteThumb({ tr, M: modeOfT(i.t) })); }
     if (!i.at) s.textContent = subOf(i) + ' · 위치 없음'; };
-  const card = i => { const a = el('a', { class: 'at-cd', role: 'listitem', href: `./?my=1&t=${encodeURIComponent(i.t)}`, 'data-t': i.t, onclick: keep }, el('div', { class: 'fr' }, el('div', { class: 'im' }, i.t === wNow || i.ds.includes(wNow) ? el('span', { class: 'lv', text: '기록 중' }) : null)), el('b', { text: i.x.info.name }), el('small', { text: subOf(i) })); a._i = i; return a; };
+  const card = i => { const a = el('a', { class: 'at-cd', href: `./?my=1&t=${encodeURIComponent(i.t)}`, 'data-t': i.t, onclick: keep }, el('div', { class: 'fr' }, el('div', { class: 'im' }, i.t === wNow || i.ds.includes(wNow) ? el('span', { class: 'lv', text: '기록 중' }) : null)), el('b', { text: i.x.info.name }), el('small', { text: subOf(i) })); a._i = i; return a; };
   const mark = () => { [...row.children].forEach(a => { const on = a.dataset.t === st.t; a.classList.toggle('on', on); on ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current'); }); };
   const toCard = (t, smooth) => { const a = [...row.children].find(q => q.dataset.t === t); if (!a) return; row._to = Date.now() + (smooth ? 900 : 200); row.scrollTo({ left: Math.max(0, a.offsetLeft - row.offsetLeft - 20), behavior: smooth && !reduce ? 'smooth' : 'auto' }); };
   // 카드를 손으로 넘기면: 고른 표시는 바로, 지도는 멈춘 뒤 한 번만(넘기는 동안 지도가 어지럽게 안 움직이게)
@@ -28732,7 +28733,7 @@ function viewAtlas(memSlot) {
     const rest = P.length - pts.length; if (first && me && (!pts.length || dist(me.lat, me.lng, pts[0][0], pts[0][1]) < 8e5)) pts = pts.concat([[me.lat, me.lng]]); if (first && tr.length > 1) pts = [tr[0], tr[tr.length - 1]].concat(pts.filter(q => dist(q[0], q[1], tr[0][0], tr[0][1]) < 5e5));
     more.hidden = !rest; more.textContent = `다른 지역 ${rest}곳 보기`; if (pts.length) go(L.latLngBounds(pts).pad(.01), 12, !first); }
   // 고르기가 바뀌면 여기 하나로: 숫자 · 탭 · 달 · 카드 · 핀
-  function set(ch, o = {}) { Object.assign(st, ch); if (st.y == null) st.m = null; const n = ++run; clearTimeout(flyT); more.hidden = true; L0 = atPick(all, st); if (!cur()) st.t = L0.length ? L0[0].t : null;
+  function set(ch, o = {}) { if (m && !o.stay) picked = true; Object.assign(st, ch); if (st.y == null) st.m = null; const n = ++run; clearTimeout(flyT); more.hidden = true; L0 = atPick(all, st); if (!cur()) st.t = L0.length ? L0[0].t : null;
     yB.replaceChildren(st.y == null ? '전체 기간' : `${st.y}년`, el('i', { 'aria-hidden': 'true', text: '⌄' })); yS.textContent = (st.m ? `${st.m}월 ` : '') + cnt(L0); prev.disabled = nearY(-1) == null; next.disabled = nearY(1) == null;
     tabs.replaceChildren(...G.GRP.map(([g]) => el('button', { type: 'button', class: st.g === g ? 'on' : null, 'aria-pressed': st.g === g ? 'true' : 'false', text: tabNm(g), onclick: () => set({ g }) })));
     const Y = all.filter(i => i.y === st.y && i.g.has('all')), has = new Set(all.filter(i => i.y === st.y && i.g.has(st.g)).map(i => i.m)), ms = [...new Set([...Y.map(i => i.m), ...has])].sort((a, b) => a - b);
@@ -28752,7 +28753,7 @@ function viewAtlas(memSlot) {
     road = L.layerGroup().addTo(m); pins = L.layerGroup().addTo(m);
     { const tr = live(); if (tr.length > 1) { const ln = L.polyline(tr, { color: '#E5383B', weight: 5, opacity: .95, interactive: false }).addTo(m), iv = setInterval(() => { if (!map.isConnected) return clearInterval(iv); if (!document.hidden) ln.setLatLngs(live()); }, 15000); } }
     const by = () => { moved = true; hand = run; more.hidden = true; }; m.on('dragstart', by); map.addEventListener('wheel', by, { passive: true }); map.addEventListener('touchstart', e => { if (e.touches.length > 1) by(); }, { passive: true });
-    ME = mhMe(m, map, (c, far) => { if (far && !moved && !busy) fitAll(c, true); });
+    ME = mhMe(m, map, (c, far) => { if (far && !moved && !picked && !busy) fitAll(c, true); });   // 해·달·탭을 고른 뒤엔 늦게 온 위치가 지도를 안 옮겨요(파란 점만)
     m.on('zoomend', draw); const net = () => { const o = map.querySelector('.at-off'); if (navigator.onLine) { if (o) o.remove(); } else if (!o) map.append(el('div', { class: 'at-off', role: 'status', text: '인터넷이 없어 지도 그림이 비어 보일 수 있어요' })); }; net(); addEventListener('online', net); addEventListener('offline', net);
     draw(); load(run, { first: true });
   }, 0);
@@ -28766,8 +28767,8 @@ function viewAtlas(memSlot) {
   const q = (icon, label, href) => { const a = el('a', { class: 'mh-q', href }, el('i'), el('span', { text: label })); a.firstChild.append(cSvg(icon, 22)); return a; };
   let others = null; try { others = planHomeSection(plan && plan.id, plan && !onTrip ? mhTrip(plan) : null); } catch {}
   const line = (tx, p) => el(p.href ? 'a' : 'button', Object.assign({ class: 'at-au' }, p.href ? {} : { type: 'button', style: 'width:100%;border:0;background:none;padding:0;cursor:pointer;text-align:left' }, p), el('span', { text: tx }), el('i', { 'aria-hidden': 'true', text: '›' }));
-  const sheet = el('div', { class: 'mh-sheet c-ui' }, peekEl, el('div', { class: 'mh-quick' }, q('book', '내 MPD', './?my=1'), q('img', '앨범', './?album=1'), q('pin', '전체 지도', './?map=1'), q('spark', '발견', './?find=1')),
-    others, memSlot, el('div', {}, autoN ? line(`저절로 남은 기록 ${autoN}개는 내 MPD에 있어요`, { href: './?my=1' }) : null, line('미리보기 화면이에요 · 첫 화면 모양 바꾸기', { onclick: () => homeStyleSheet() })), installSlot,
+  const oldN = pastTrips({ old: 1 }).filter(x => isOld(x.t)).length, sheet = el('div', { class: 'mh-sheet c-ui' + (sr || onTrip || wNow ? ' at-low' : '') }, peekEl, el('div', { class: 'mh-quick' }, q('book', '내 MPD', './?my=1'), q('img', '앨범', './?album=1'), q('pin', '전체 지도', './?map=1'), q('spark', '발견', './?find=1')),
+    others, memSlot, el('div', {}, autoN ? line(`저절로 남은 기록 ${autoN}개는 내 MPD에 있어요`, { href: './?my=1' }) : null, oldN ? line(`옛날 사진 ${oldN}묶음은 내 MPD에 있어요`, { href: './?my=1' }) : null, line('미리보기 화면이에요 · 첫 화면 모양 바꾸기', { onclick: () => homeStyleSheet() })), installSlot,
     el('div', { class: 'c-foot', style: 'text-align:center', text: `화면 ${UI_VER}${IN_NATIVE ? ' · 앱' : IS_APP ? ' · 바탕화면' : ''}${updNote()}` }));
   const fab = wNow ? null : el('button', { class: 'mh-fab', type: 'button', 'aria-label': '기록하기', onclick: cRecordSheet }, el('span', { class: 'pl', text: '+' }), '기록하기');
   const sp = el('div', { class: 'mh-sp' }), top = cHomeTop(true); top.classList.add('mh-top');
