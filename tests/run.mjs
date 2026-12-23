@@ -5794,7 +5794,7 @@ await test('대표 사진 · 고른 사진이 지워졌으면 다시 골라요 �
     return [await go(10, 'gone1'), await go(60, 'gone2'), await go(10, 'has'), await go(10, 'none'), localStorage.getItem('walkCover:album_g10gone1')]; });
   ok(JSON.stringify(r) === JSON.stringify(['view', 'view', 'hand', null, '"gone1"']), '지워진 대표는 다시 고르고, 있는 대표·일부러 뺀 것은 그대로: ' + JSON.stringify(r));
   const u = await page.evaluate(() => { const V = window.MPD_VER, f = o => { localStorage.setItem('mdUpErr', typeof o === 'string' ? o : JSON.stringify(o)); return __T.updErrNote(); }, a = [f('받기 · Failed to fetch'), f({ v: V, at: Date.now() - 2 * 864e5, l: Date.now() - 2 * 864e5 + 1e5, n: 5 }), f({ v: V, at: Date.now(), l: Date.now(), n: 9 }), f({ v: 'x', at: 1, l: 1e12, n: 9 }), f({ v: V, at: Date.now() - 2 * 864e5, l: Date.now(), n: 4 })]; localStorage.removeItem('mdUpErr'); __T.updFail(); __T.updFail(); a.push(JSON.parse(localStorage.getItem('mdUpErr')).n); localStorage.removeItem('mdUpErr'); return a; });
-  ok(u.slice(0, 4).every(x => x === '') && /하루 넘게/.test(u[4]) && u[5] === 2, '한두 번 끊긴 것으로는 글이 안 남아요: ' + JSON.stringify(u));
+  ok([0, 1, 3].every(i => u[i] === '') && /다시 받기/.test(u[2]) && /다시 받기/.test(u[4]) && u[5] === 2, '방금 못 받았으면 바로 다시 받기, 지난 일·다른 판 것은 안 남아요(판 -691): ' + JSON.stringify(u));
 });
 await test('하루짜리 여행·데이트·일상도 요약 한 장 · 운동과 사진 없는 하루·여행에 묶인 하루는 예전 화면 (판 -626)', async page => {
   await page.goto(BASE + '?my=1'); await sleep(400);
@@ -6159,6 +6159,29 @@ await test('앱 새 판 받기 · 받아 둔 판 폴더가 없으면 표시를 �
   ok(r.next.length === 1 && /\/webn\//.test(r.next[0]) && r.web === 0, '다음에 켤 판은 webn/ 폴더, 만진 뒤라 지금 화면은 그대로: ' + JSON.stringify(r));
   ok(!r.old && /514|-\d+/.test(r.v || ''), '안 쓰는 webn/ 폴더는 지우고 판 글을 남김: ' + JSON.stringify(r));
   noErr(page, '새 판 받기');
+});
+
+// ─── 판 -691: 느린 인터넷에서 받는 중 화면을 옮기면 처음부터 다시 받아 끝까지 못 받던 것 ───
+await test('앱 새 판 받기 · 받는 중 화면을 옮겨도 이어서 받고, 못 받으면 판 번호 옆 다시 받기 (판 -691)', async page => {
+  const files = {}, calls = []; let dl = 0, html = '', bad = false;   // 휴대폰: 파일은 화면과 따로 살아 있어요
+  const F = { stat: a => { const f = files[a.path]; if (!f) throw new Error('없음'); return { size: Buffer.byteLength(f.d), mtime: f.m }; }, readFile: a => { const f = files[a.path]; if (!f) throw new Error('없음'); return { data: a.encoding ? String(f.d) : Buffer.from(f.d).toString('base64') }; },
+    writeFile: a => { files[a.path] = { d: a.data, m: Date.now() }; }, deleteFile: a => { delete files[a.path]; }, getUri: a => ({ uri: 'file:///data/' + a.path }), readdir: () => ({ files: [] }), rmdir: () => {},
+    downloadFile: a => { dl++; if (bad) throw new Error('timeout'); files[a.path] = { d: html.slice(0, 200000), m: Date.now() }; return new Promise(() => {}); } };   // 앞부분만 받고 있는 중
+  await page.exposeFunction('__phFS', async (m, a) => { try { return { v: await F[m](a) }; } catch (e) { return { e: e.message }; } }); await page.exposeFunction('__phMA', (m, a) => { calls.push([m, a.path]); });
+  const set = () => page.evaluate(() => { const FS = {}, MA = {}; for (const m of ['stat', 'readFile', 'writeFile', 'deleteFile', 'getUri', 'readdir', 'rmdir', 'downloadFile']) FS[m] = async a => { const r = await window.__phFS(m, a); if (r.e) throw new Error(r.e); return r.v; }; for (const m of ['setWeb', 'setWebNext']) MA[m] = a => window.__phMA(m, a);
+    window.Capacitor = { Plugins: { Filesystem: FS, MdApp: MA } }; window.MD_APP = { h: '0'.repeat(64) }; window.MD_WEB_BASE = location.origin + location.pathname.replace(/[^/]*$/, ''); dispatchEvent(new Event('pointerdown'));
+    const of = window.fetch; window.__idx = 0; window.fetch = (u, o) => /^\/(native\.js|icon|apple)/.test(String(u)) ? Promise.resolve(new Response('// n')) : /index\.html\?u=/.test(String(u)) ? (window.__idx++, Promise.reject(new Error('Failed to fetch'))) : of(u, o); });
+  await page.goto(BASE + '?my=1'); await sleep(300); html = await page.evaluate(async () => (await fetch(location.pathname.replace(/[^/]*$/, '') + 'index.html', { cache: 'no-store' })).text());
+  await set(); await page.evaluate(() => { localStorage.removeItem('mdUpAt'); localStorage.removeItem('mdWebNext'); __T.recUpdate(true); }); await sleep(1500);
+  await page.goto(BASE + '?my=1'); await sleep(300); await set();   // 받는 중에 화면을 옮김
+  const P = page.evaluate(async () => { await __T.recUpdate(true); return { nx: localStorage.getItem('mdWebNext'), job: localStorage.getItem('mdUpDl'), idx: window.__idx }; });
+  await sleep(1500); const k = Object.keys(files).find(x => /\.tmp$/.test(x)); if (k) files[k] = { d: html, m: Date.now() };   // 휴대폰이 마저 받음
+  const r = await P, dir = 'webn/' + (r.nx || '').slice(0, 16);
+  ok(dl === 1 && r.idx === 0 && r.nx && !!files[dir + '/index.html'] && calls.some(c => c[0] === 'setWebNext' && c[1].endsWith(dir)), '화면을 옮겨도 하나로 이어서 받아요: ' + JSON.stringify([dl, r, calls]));
+  ok(r.job === null && !files[k], '다 받으면 임시 파일을 치워요: ' + JSON.stringify([r.job, k]));
+  bad = true; const b = await page.evaluate(async () => { localStorage.removeItem('mdWebNext'); localStorage.removeItem('mdWebNextV'); localStorage.removeItem('mdUpAt'); await __T.recUpdate(true); return __T.updNote(); });
+  ok(/다시 받기/.test(b), '못 받으면 바로 알려요: ' + b);
+  noErr(page, '이어 받기');
 });
 
 // ─── 판 -610: 다음에 켤 판이 지워진 폴더를 가리켜 APK 속 예전 판으로 돌아가지 않게 ───
