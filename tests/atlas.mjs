@@ -1,4 +1,4 @@
-// 판 -688 추억 지도 첫 화면(viewAtlas, 이슈 973) 시험 — 기간 거르기 · 지도↔카드 · 끝 경우. 바깥 요청은 막고(MAP_NET=1이면 지도만 받음), 여행과 사진은 모두 지어낸 것
+// 판 -689 추억 지도 첫 화면(viewAtlas, 이슈 973) 시험 — 기간 거르기 · 지도↔카드 · 끝 경우. 바깥 요청은 막고(MAP_NET=1이면 지도만 받음), 여행과 사진은 모두 지어낸 것
 //   하나만: ONLY='이름 일부' node atlas.mjs · 그림은 tests/shots/at-*.png
 import { chromium } from 'playwright';
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
@@ -99,7 +99,7 @@ await test('연동', async () => { const { c, p, errs } = await open(many()); le
   const top0 = await p.evaluate(() => [scrollY, document.querySelector('.mh-sheet').scrollTop, Math.round(document.querySelector('.at-cd.on').getBoundingClientRect().left)]);
   await p.click('.at-cd.on'); await p.waitForURL(/my=1&t=forest/); await p.waitForTimeout(1200); await p.click('.sy-ib.ts-home'); await p.waitForURL(u => !u.search.includes('t=')); await settle(p); await p.waitForTimeout(1500); const s4 = await S(p);
   const top1 = await p.evaluate(() => [scrollY, document.querySelector('.mh-sheet').scrollTop, Math.round(document.querySelector('.at-cd.on').getBoundingClientRect().left), location.search]);
-  ok('복귀: 화면 위 뒤로 단추로 와도 추억 지도 · 화면이 안 튐 (판 -688)', s4.st.m === 4 && s4.on[0] === s.on[0] && top1[3] === '' && top0.every((v, k) => Math.abs(v - top1[k]) <= 2), { top0, top1, on: s4.on });
+  ok('복귀: 화면 위 뒤로 단추로 와도 추억 지도 · 화면이 안 튐 (판 -689)', s4.st.m === 4 && s4.on[0] === s.on[0] && top1[3] === '' && top0.every((v, k) => Math.abs(v - top1[k]) <= 2), { top0, top1, on: s4.on });
   ok('연동: 화면 오류 없음', !errs.length, errs); await c.close(); });
 
 await test('비행', async () => { const { c, p, errs } = await open(many()); await p.click('[aria-label="앞 해"]'); await settle(p); await mon(p, '7월'); await settle(p); let s = await S(p);
