@@ -6179,8 +6179,13 @@ await test('앱 새 판 받기 · 받는 중 화면을 옮겨도 이어서 받�
   const r = await P, dir = 'webn/' + (r.nx || '').slice(0, 16);
   ok(dl === 1 && r.idx === 0 && r.nx && !!files[dir + '/index.html'] && calls.some(c => c[0] === 'setWebNext' && c[1].endsWith(dir)), '화면을 옮겨도 하나로 이어서 받아요: ' + JSON.stringify([dl, r, calls]));
   ok(r.job === null && !files[k], '다 받으면 임시 파일을 치워요: ' + JSON.stringify([r.job, k]));
-  bad = true; const b = await page.evaluate(async () => { localStorage.removeItem('mdWebNext'); localStorage.removeItem('mdWebNextV'); localStorage.removeItem('mdUpAt'); await __T.recUpdate(true); return __T.updNote(); });
+  bad = true; const b = await page.evaluate(async () => { localStorage.removeItem('mdWebNext'); localStorage.removeItem('mdWebNextV'); localStorage.removeItem('mdUpAt'); await __T.recUpdate(true); return __T.updErrNote(); });
   ok(/다시 받기/.test(b), '못 받으면 바로 알려요: ' + b);
+  bad = false; F.downloadFile = a => { dl++; files[a.path] = { d: html, m: Date.now() }; return {}; }; dl = 0;
+  files['mpdup-old.tmp'] = { d: html.replace(/const UI_VER = '[^']+'/, "const UI_VER = '2026.01.01-100'"), m: Date.now() - 540000 };   // 점검자: 앞 화면이 남긴 예전 판 파일 · 시계가 앞섰다 돌아온 휴대폰
+  const c = await page.evaluate(async () => { localStorage.setItem('mdUpDl', JSON.stringify({ f: 'mpdup-old.tmp', t: Date.now() - 540000 })); localStorage.setItem('mdUpLatest', window.MD_APP.h); localStorage.setItem('mdUpAt', String(Date.now() + 30 * 864e5)); await __T.recUpdate(); await __T.recUpdate(true); return { nx: localStorage.getItem('mdWebNext'), v: localStorage.getItem('mdWebNextV') }; });
+  ok(c.nx === r.nx && !/-100$/.test(c.v || '') && dl === 1, '남은 예전 판 파일은 버리고 새로 받아요: ' + JSON.stringify([c, dl]));
+  ok(/<\/html>\s*$/.test(html), 'index.html은 </html>로 끝나야 해요(앱이 온전히 받았는지 보는 표시)');
   noErr(page, '이어 받기');
 });
 

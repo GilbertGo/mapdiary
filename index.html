@@ -20649,7 +20649,7 @@ var UPD_Q = Promise.resolve(), UPD_GONE = false;
 function updRun(f) { const p = UPD_Q.then(() => UPD_GONE ? null : Promise.race([f(), new Promise(r => setTimeout(r, 120000))])); UPD_Q = p.catch(() => {}); return p; }
 async function updSwitch(MA, path) { UPD_GONE = true; try { sessionStorage.setItem('mdSwap', String(Date.now())); } catch {} await MA.setWeb({ path }); }   // 판 -687 바뀐 뒤 화면은 '앞 화면 없음'으로(뒤로가 바꾸기 전 같은 화면으로 안 가게)
 async function updPath(FS, dir) { const { uri } = await FS.getUri({ path: dir, directory: 'DATA' }); return decodeURIComponent(uri.replace(/^file:\/\//, '')); }
-async function updClean(FS, keep) { try { const { files } = await FS.readdir({ path: 'webn', directory: 'DATA' }); for (const f of files || []) { const n = f.name || f; if (!keep.some(h => h && h.startsWith(n))) await FS.rmdir({ path: 'webn/' + n, directory: 'DATA', recursive: true }).catch(() => {}); } } catch {} }
+async function updClean(FS, keep) { if (UPD_GONE) return;   /* 바꾸기 시작한 뒤 늦게 끝난 일이 그 폴더를 못 지우게 */ try { const { files } = await FS.readdir({ path: 'webn', directory: 'DATA' }); for (const f of files || []) { const n = f.name || f; if (!keep.some(h => h && h.startsWith(n))) await FS.rmdir({ path: 'webn/' + n, directory: 'DATA', recursive: true }).catch(() => {}); } } catch {} }
 // 판 -691 (사용자 '690으로 왜 업데이트안되지?' · '안되는데? 와이파이만 받나?' → 고칠 것 둘 '네' · '첫화면에 1분 기다려야되?'): 새 판(약 1.3MB)을 화면(fetch)이 받아서, 느린 인터넷에선
 //   다 받기 전에 다른 화면으로 가면 끊기고 처음부터 다시 받아 끝까지 못 받았음 → 휴대폰(Filesystem.downloadFile, 앱에 이미 있음)이 임시 파일로 받게 하고, 화면을 옮겨도 다음 화면이 그 파일을 이어서 봄(ls mdUpDl = {f, t})
 //   받는 중인지는 표시가 아니라 파일이 자라는지로 봄: 45초 동안 안 자라면(휴대폰 쪽 읽기 제한 30초) 끊긴 것 → 새 이름으로 처음부터. 온전한지는 맨 끝 </html>로
@@ -20657,30 +20657,35 @@ function updJob() { try { return JSON.parse(localStorage.getItem('mdUpDl')); } c
 function updJobEnd(FS, J) { try { const n = updJob(); if (n && n.f === J.f) localStorage.removeItem('mdUpDl'); FS.deleteFile({ path: J.f, directory: 'CACHE' }).catch(() => {}); } catch {} }
 async function updJobRead(FS, J) { const { data } = await FS.readFile({ path: J.f, directory: 'CACHE' }), b = atob(String(data).replace(/\s/g, '')), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i);   // 글자가 아니라 바이트로(지문이 native.js와 똑같게)
   const t = new TextDecoder().decode(u); return /<\/html>\s*$/.test(t) ? t : ''; }
-async function updFetch(WEB) { const r = await fetch(WEB + 'index.html?u=' + Date.now(), { cache: 'no-store' }); if (!r.ok) throw new Error('답 ' + r.status); return r.text(); }
-async function updGet(FS, WEB) {   // 다 받은 글 · 아직 받는 중이면 null · 못 받으면 오류
+var UPD_F = null;   // 앱에선 아래 updQuiet로 감싸기 전의 진짜 fetch
+async function updFetch(WEB, ms) { const c = new AbortController(), k = setTimeout(() => c.abort(), ms || 100000); try { const r = await (UPD_F || window.fetch).call(window, WEB + 'index.html?u=' + Date.now(), { cache: 'no-store', signal: c.signal }); if (!r.ok) throw new Error('답 ' + r.status); return await r.text(); } finally { clearTimeout(k); } }
+async function updGet(FS, WEB, T0 = Date.now()) {   // 다 받은 글 · 아직 받는 중이면 null · 못 받으면 오류
   if (typeof FS.downloadFile !== 'function' || !FS.readFile || updGet.off) return updFetch(WEB);
-  let J = updJob(), mine = null; const T0 = Date.now(), st = async j => { try { return await FS.stat({ path: j.f, directory: 'CACHE' }); } catch { return null; } };
-  const dead = (j, s) => Date.now() - Math.max(j.t, s && +s.mtime || 0) > (s ? 45000 : 60000);   // 파일이 아직 없으면 서버에 잇는 중(20초 제한)
-  if (J && J.f) { const s = await st(J); if (Date.now() - J.t > 30 * 60000 || J.t > Date.now() + 60000 || dead(J, s)) { const t = s && s.size && Date.now() - s.mtime < 10 * 60000 && Date.now() - J.t < 30 * 60000 ? await updJobRead(FS, J).catch(() => '') : ''; updJobEnd(FS, J); if (t) return t; J = null; } }   // 다른 화면에서 다 받아 둔 것(10분 안)이면 그대로 씀
+  const st = async j => { try { return await FS.stat({ path: j.f, directory: 'CACHE' }); } catch { return null; } }, read = j => updJobRead(FS, j).catch(() => '');
+  const dead = (j, s) => { const m = Math.max(j.t, s && +s.mtime || 0); return m > Date.now() + 60000 || Date.now() - m > (s ? 45000 : 60000); };   // 파일이 아직 없으면 서버에 잇는 중(20초 제한)
+  const old = t => updNum((/const UI_VER = '([^']+)'/.exec(t) || [])[1]) < updNum(UI_VER);   // 앞 화면이 남긴 파일이 지금보다 예전 판이면 안 씀(점검자: 그새 새 앱을 깔았을 때 예전 판으로 내려감)
+  const web = why => updFetch(WEB, Math.max(20000, 110000 - (Date.now() - T0))).catch(e => { throw new Error((e && e.message || e) + ' / ' + why); });   // 휴대폰이 못 받으면 예전 방식으로 한 번
+  let J = updJob(), mine = null;
+  if (J && J.f) { const s = await st(J), age = Date.now() - J.t; if (age > 30 * 60000 || dead(J, s)) { const t = s && age < 30 * 60000 && Math.abs(Date.now() - s.mtime) < 10 * 60000 ? await read(J) : ''; updJobEnd(FS, J); if (t && !old(t)) return t; J = null; } }   // 다른 화면에서 다 받아 둔 것(10분 안)이면 그대로 씀
   else J = null;
   if (!J) { J = { f: 'mpdup-' + Date.now() + '.tmp', t: Date.now() }; try { localStorage.setItem('mdUpDl', JSON.stringify(J)); } catch {} mine = {};
     FS.downloadFile({ url: WEB + 'index.html?u=' + J.t, path: J.f, directory: 'CACHE', connectTimeout: 20000, readTimeout: 30000 }).then(() => { mine.ok = 1; }, e => { mine.er = String(e && e.message || e || '못 받음'); }); }
   UPD_BUSY = true; let last = -1, tried = -1;
-    for (;;) {
-      await new Promise(r => setTimeout(r, mine && Date.now() - T0 < 3000 ? 200 : 1000));
-      if (Date.now() - T0 > 4000) updShow();
-      if (mine && mine.er) { updJobEnd(FS, J); if (/not implemented|unimplemented/i.test(mine.er)) updGet.off = true; return await updFetch(WEB).catch(e => { throw new Error((e && e.message || e) + ' / ' + mine.er.slice(0, 80)); }); }   // 휴대폰이 못 받으면 예전 방식으로 한 번
-      const s = await st(J), n = s ? +s.size || 0 : 0;
-      if (mine && mine.ok || !mine && n > 100000 && n === last && n !== tried) { tried = n; const t = await updJobRead(FS, J); if (t || mine) { updJobEnd(FS, J); if (!t) throw new Error('덜 받음 ' + n); return t; } }
-      last = n;
-      if (dead(J, s)) { updJobEnd(FS, J); if (!mine) return updGet(FS, WEB);   /* 다른 화면에서 시작한 받기가 멈췄으면 바로 새로 */ throw new Error('받다가 끊김 ' + n); }
-      if (Date.now() - T0 > 90000) return null;
-    }
+  for (;;) {
+    await new Promise(r => setTimeout(r, mine && Date.now() - T0 < 3000 ? 200 : 1000));
+    if (Date.now() - T0 > 4000) updShow();
+    if (mine && mine.er) { updJobEnd(FS, J); if (/not implemented|unimplemented/i.test(mine.er)) updGet.off = true; return web(mine.er.slice(0, 80)); }
+    const s = await st(J), n = s ? +s.size || 0 : 0;
+    if (mine && mine.ok) { const t = await read(J); updJobEnd(FS, J); return t || web('덜 받음 ' + n); }
+    if (!mine && n > 100000 && n === last && n !== tried) { tried = n; const t = await read(J); if (t) { updJobEnd(FS, J); return old(t) ? updGet(FS, WEB, T0) : t; } }
+    last = n;
+    if (dead(J, s)) { const t = mine && n ? await read(J) : ''; updJobEnd(FS, J); if (t) return t; if (!mine) return updGet(FS, WEB, T0);   /* 다른 화면에서 시작한 받기가 멈췄으면 바로 새로 */ throw new Error('받다가 끊김 ' + n); }
+    if (Date.now() - T0 > 90000) return null;
+  }
 }
 // 앱 속 native.js도 화면을 열 때마다 같은 파일을 따로 받아 느린 인터넷을 나눠 씀 → 휴대폰이 받는 중이거나 방금(3분) 확인했으면 그 받기만 건너뜀(이 화면 쪽 받기가 멈추면 예전처럼 native가 받음)
-function updQuiet() { if (!GV && Date.now() - REC_UP_T0 < 20000) return true;   /* 켜고 3초 뒤 recUpdate가 어차피 받음 */ const J = updJob(); return !!(J && Date.now() - J.t < 5 * 60000 && Date.now() >= J.t) || Date.now() - (+localStorage.getItem('mdUpAt') || 0) < 3 * 60000; }
-if (IN_NATIVE && !LAB_QUIET && window.MD_WEB_BASE) { const of = window.fetch; updFetch = async WEB => { const r = await of.call(window, WEB + 'index.html?u=' + Date.now(), { cache: 'no-store' }); if (!r.ok) throw new Error('답 ' + r.status); return r.text(); };
+function updQuiet() { if (!GV && Date.now() - REC_UP_T0 < 20000) return true;   /* 켜고 3초 뒤 recUpdate가 어차피 받음 */ const J = updJob(); return !!(J && Date.now() - J.t < 5 * 60000 && Date.now() >= J.t) || (at => at <= Date.now() && Date.now() - at < 3 * 60000)(+localStorage.getItem('mdUpAt') || 0); }   // 시계가 앞섰다 돌아온 휴대폰은 '방금 확인함'으로 안 봄(점검자)
+if (IN_NATIVE && !LAB_QUIET && window.MD_WEB_BASE) { const of = UPD_F = window.fetch;
   window.fetch = function (u, o) { return typeof u === 'string' && u.startsWith(window.MD_WEB_BASE + 'index.html?u=') && updQuiet() ? Promise.reject(new Error('새 판은 화면 쪽에서 받는 중')) : of.call(window, u, o); }; }
 function recUpdate(force) { return updRun(() => recUpdate0(force)); }
 async function recUpdate0(force) {
@@ -20696,8 +20701,9 @@ async function recUpdate0(force) {
     else if (nxDir) await MA.setWebNext({ path: await updPath(FS, nxDir) });   // native.js가 web/ 폴더로 바꿔 적어 두었어도 다시 webn/로
     if (!nxDir) { const cur = await updCur(FS, APP.h); if (cur) await MA.setWebNext({ path: await updPath(FS, cur) }); }   // 판 -610 (사용자 '뭐지? 과거로 돌아갔어'): 받아 둔 새 판이 없으면 '다음에 켤 때'도 지금 판 폴더로 다시 적어 둠 — 지워진 폴더를 가리키면 APK 속 예전 판으로 돌아감
     const at = +localStorage.getItem('mdUpAt') || 0;
-    if (!force && (nxDir && Date.now() - at < 10 * 60000 || localStorage.getItem('mdUpLatest') === APP.h && Date.now() - at < 3 * 60000)) return 'skip';   // (판 -691: 방금 최신인 걸 확인했으면 3분은 화면을 옮겨도 안 받음)   // 받아 둔 판이 있고 10분 안에 확인했으면 또 받지 않음(화면을 옮길 때마다 1.8MB를 받지 않게)
-    step = '받기'; const txt = await updGet(FS, WEB); if (txt === null) { waiting = true; setTimeout(() => recUpdate(force), 3000); return 'wait'; }   // 아직 받는 중: 다른 일(바꾸기)이 막히지 않게 줄을 비우고 이어서 봄
+    if (!force && at <= Date.now() && (nxDir && Date.now() - at < 10 * 60000 || localStorage.getItem('mdUpLatest') === APP.h && Date.now() - at < 3 * 60000)) return 'skip';   // (판 -691: 방금 최신인 걸 확인했으면 3분은 화면을 옮겨도 안 받음)   // 받아 둔 판이 있고 10분 안에 확인했으면 또 받지 않음(화면을 옮길 때마다 1.8MB를 받지 않게)
+    step = '받기'; const txt = await updGet(FS, WEB); if (txt === null) { waiting = true; updLater(force); return 'wait'; }   // 아직 받는 중: 다른 일(바꾸기)이 막히지 않게 줄을 비우고 이어서 봄
+    if (UPD_GONE) return 'switch';
     const ai = txt.indexOf('<script'); if (txt.length < 100000 || ai < 0 || !/Map (Photo )?Diary/.test(txt)) throw new Error('엉뚱한 답 ' + txt.length);
     const h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(txt)))].map(b => b.toString(16).padStart(2, '0')).join('');
     try { localStorage.setItem('mdUpAt', String(Date.now())); localStorage.setItem('mdUpLatest', h); } catch {}
@@ -20727,14 +20733,19 @@ function updErrNote() { let o = null; try { o = JSON.parse(localStorage.getItem(
 var UPD_BUSY = false;
 // 판 번호 옆 글(첫 화면 넷·나): 못 받았으면 눌러서 바로 다시 받기, 받는 중·다 됨도 그 자리에서 바뀜
 function updFoot() { const b = el('span', { class: 'upd-n', onclick: ev => { if (b.dataset.k !== 'er') return; ev.preventDefault(); ev.stopPropagation(); updTry(); } }); updPaint(b); return b; }
-function updPaint(b) { const t = updNote(), er = / · 다시 받기$/.test(t); b.dataset.k = er ? 'er' : ''; b.textContent = ''; if (er) { b.append(t.replace(/다시 받기$/, ''), el('b', { role: 'button', tabindex: '0', style: 'display:inline-block;padding:10px 6px;margin:-10px -6px;text-decoration:underline;cursor:pointer', text: '다시 받기' })); } else b.textContent = t; }
+function updPaint(b) { const t = updNote(), er = / · 다시 받기$/.test(t); b.dataset.k = er ? 'er' : ''; b.textContent = ''; if (er) { b.append(t.replace(/다시 받기$/, ''), el('b', { role: 'button', tabindex: '0', onkeydown: e => { if (e.key === 'Enter') e.target.click(); }, style: 'display:inline-block;padding:10px 6px;margin:-10px -6px;text-decoration:underline;cursor:pointer', text: '다시 받기' })); } else b.textContent = t; }
+addEventListener('online', () => updShow());
 function updShow() { try { document.querySelectorAll('.upd-n').forEach(updPaint); } catch {} }
-async function updTry() {
-  UPD_BUSY = true; updShow(); const r = await recUpdate(true); if (r !== 'wait') { UPD_BUSY = false; updShow(); }
+var UPD_HAND = false;   // 사람이 '다시 받기'를 눌러 기다리는 중 — 90초가 넘어 이어서 받아도 끝나면 됐나·안 됐나를 꼭 알림
+function updLater(force) { setTimeout(async () => updTell(await recUpdate(force)), 3000); }
+async function updTry() { UPD_HAND = UPD_BUSY = true; updShow(); updTell(await recUpdate(true)); }
+function updTell(r) {
+  if (!UPD_HAND || r === 'wait') return; if (r === undefined) return updLater(true);   // 줄이 2분에 끊긴 것: 이어서 봄
+  UPD_HAND = UPD_BUSY = false; updShow();
   if (r === 'latest') toast('지금 화면이 가장 새 판이에요');
   else if (r === 'fail') failSheet('새 판 받기', '인터넷이 느리거나 끊겨서 다 받지 못했어요.', ['와이파이나 신호가 잘 잡히는 곳에서 다시 눌러 주세요.', '그대로 두셔도 돼요. 인터넷이 되면 저절로 다시 받아요.'], { text: '다시 받기', fn: updTry });
 }
-function updNote() { try { if (UPD_BUSY) return ' · 새 판 확인하는 중…'; const v = localStorage.getItem('mdWebNextV') || '', er = updErrNote(), vn = x => +((/-(\d+)/.exec(x) || [])[1] || 0); if (v && vn(v) <= vn(UI_VER)) { localStorage.removeItem('mdWebNextV'); } else if (v && v !== UI_VER) return ` · 새 판 ${v.split('-')[1] || v} 받아 둠(앱을 껐다 켜면 바뀌어요)`; if (er && IN_NATIVE) return er; } catch {} return ''; }
+function updNote() { try { if (UPD_BUSY) return ' · 새 판 확인하는 중…'; const v = localStorage.getItem('mdWebNextV') || '', er = updErrNote(), vn = x => +((/-(\d+)/.exec(x) || [])[1] || 0); if (v && vn(v) <= vn(UI_VER)) { localStorage.removeItem('mdWebNextV'); } else if (v && v !== UI_VER) return ` · 새 판 ${v.split('-')[1] || v} 받아 둠(앱을 껐다 켜면 바뀌어요)`; if (er && IN_NATIVE && navigator.onLine !== false) return er;   /* 산처럼 인터넷이 아예 없을 땐 안 보임 */ } catch {} return ''; }
 // 판 -448 (사용자 첫 화면 캡처 '화면 441 · 새 판 402 받아 둠' — 판 -447이 올라간 지 하루가 지나도 예전 판): 받아 둔 새 판은 '앱을 새로 켤 때'만 들어가는데,
 //   휴대폰은 앱을 닫아도(홈·뒤로) 그대로 살려 두었다가 다시 보여 줘서 새로 켤 일이 거의 없었음 → 앱을 30분 넘게 안 보다가 다시 열면 그때 받아 둔 새 판으로 바꿔요
 //   (보고 있던 화면 주소는 그대로, 기록은 그대로 이어져요). 쓰는 도중에는 바꾸지 않아요. 판 번호 옆 '새 판 n 받아 둠'은 지금보다 새것일 때만
