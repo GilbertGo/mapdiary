@@ -14,7 +14,7 @@ export async function albumTest(page, { BASE, ok, noErr, sleep, newPage }) {
     const pic = c => { const v = document.createElement('canvas'); v.width = 320; v.height = 240; const g = v.getContext('2d'); g.fillStyle = c; g.fillRect(0, 0, 320, 240); return v; };
     days.forEach((t, d) => { __T.ls.set('track:' + t, Array.from({ length: 20 }, (_, i) => [33.3 + i * .001, 126.4, N + d * 864e5 + i * 6e5])); __T.ls.set('trackName:' + t, `바다 여행 ${d + 1}일차`); __T.ls.set('walkMode:' + t, 'travel'); __T.ls.set('walkAlbum:' + t, 'album_fa'); });
     __T.ls.set('albums', [{ id: 'album_fa', name: '바다 여행', mode: 'travel', days, at: 1 }]);
-    for (let i = 0; i < 6; i++) { const v = pic(['#357', '#573', '#735', '#753', '#375', '#537'][i]); await __T.photoPut({ id: 'fap' + i, t: days[i % 3], ts: N + (i % 3) * 864e5 + i * 1000 + 777, lat: 33.31, lng: 126.4, blob: await new Promise(z => v.toBlob(z, 'image/jpeg')), thumb: v.toDataURL('image/jpeg', .5) }); }
+    for (let i = 0; i < 6; i++) { const v = pic(['#357', '#573', '#735', '#753', '#375', '#537'][i]); await __T.photoPut({ id: 'fap' + i, t: days[i % 3], ts: N + (i % 3) * 864e5 + i * 1000 + 777 + (i === 5 ? 28 * 864e5 : 0), lat: 33.31, lng: 126.4, blob: await new Promise(z => v.toBlob(z, 'image/jpeg')), thumb: v.toDataURL('image/jpeg', .5) }); }
     await new Promise(z => setTimeout(z, 800));
   });
   await open(page, '?album=1', 'uidA', '민석');
@@ -57,9 +57,15 @@ export async function albumTest(page, { BASE, ok, noErr, sleep, newPage }) {
   // 다른 계정의 올리기는 건드리지 않음
   ok(await page.evaluate(async a => { __T.ls.set('famJobs', [{ t: 'walk_fb', nm: '들길', aids: [a], ids: ['fby'], at: Date.now(), n: 0, uid: 'uidQ', mine: [] }]); await __T.famJobRun(); const n = __T.ls.get('famJobs', []).length; __T.ls.set('famJobs', []); return n; }, aid) === 1, '다른 계정 것은 기다림');
   for (const k of S.keys(`albums/${aid}/`)) if ((S.get(k).mdId || S.get(k).q && S.get(k).q.md) === 'walk_fb') S.D.delete(k);
+  // 판 -693 카드 날짜 = 여행한 날짜(마지막 사진은 한 달 뒤 받은 때 시각)
+  const row = `albums/${aid}/b/s_album_fa`, span = await page.evaluate(() => { const x = __T.ls.get('track:walk_fa0'), y = __T.ls.get('track:walk_fa2'); return [x[0][2], y[y.length - 1][2]]; });
+  const right = () => { const q = S.get(row).q; return q.a === span[0] && q.e === span[1] && q.d === 1; }, wrong = () => { const f = S.D.get(row).q.mapValue.fields; f.e = { integerValue: String(span[1] + 28 * 864e5) }; delete f.d; };
+  ok(right(), '올리면 카드 날짜는 여행한 날짜: ' + JSON.stringify([S.get(row).q.a, S.get(row).q.e, span])); wrong();
+  await open(page, `?album=1#a=${aid}`, 'uidA', '민석'); await until(page, right, '예전에 잘못 적힌 날짜는 앨범을 열면 바로잡힘');
+  { const d = new Date(span[1]).getDate() + '일 · 사진 5장'; await until(page, async () => (await txt(page)).includes(d), '카드에도 여행 끝날'); } await page.goto(BASE + 'privacy.html'); wrong();
   // 초대받은 사람: 멤버가 되고, 이야기 → 사진 → 댓글 → 원본 부탁
   const B = await newPage(); await B.ctx.route(re, S.route); await open(B, `?album=1#j=${aid}.${S.get('albums/' + aid).code}`, 'uidB', '민준');
-  await until(B, async () => /2명이 같이 봐요[\s\S]*민석 님이 올림/.test(await txt(B)), '초대로 들어옴'); await B.locator('.fm-big').first().click();
+  await until(B, async () => /2명이 같이 봐요[\s\S]*민석 님이 올림/.test(await txt(B)), '초대로 들어옴'); await until(B, right, '기록이 없는 기기에서도 본문을 보고 바로잡힘'); await B.locator('.fm-big').first().click();
   await tripIn(B, 'uidB', '민준');
   ok(await B.evaluate(async () => (await __T.photoList('album_fa')).length === 5 && document.body.innerText.includes('바다 여행')), '받은 사람도 여행 화면'); ok(await B.evaluate(() => JSON.parse(localStorage.getItem('albums') || '[]').length) === 0, '받은 사람 기록에는 안 섞임');
   await B.goto(B.url() + '&all=1'); await tripIn(B, 'uidB', '민준'); await until(B, async () => (await txt(B)).includes('파도가 높던 날') || await B.evaluate(() => __T.ls.get('walkNote:walk_fa0', '') === '파도가 높던 날'), '메모도 같이'); await until(B, async () => await B.locator('.ts-tl img[data-pid]').count() > 0, '사진 화면'); await B.locator('.ts-tl img[data-pid]').first().click();
