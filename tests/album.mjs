@@ -62,7 +62,7 @@ export async function albumTest(page, { BASE, ok, noErr, sleep, newPage }) {
   const right = () => { const q = S.get(row).q; return q.a === span[0] && q.e === span[1] && q.d === 1; }, wrong = () => { const f = S.D.get(row).q.mapValue.fields; f.e = { integerValue: String(span[1] + 28 * 864e5) }; delete f.d; };
   ok(right(), '올리면 카드 날짜는 여행한 날짜: ' + JSON.stringify([S.get(row).q.a, S.get(row).q.e, span])); wrong();
   await open(page, `?album=1#a=${aid}`, 'uidA', '민석'); await until(page, right, '예전에 잘못 적힌 날짜는 앨범을 열면 바로잡힘');
-  { const d = new Date(span[1]).getDate() + '일 · 사진 5장'; await until(page, async () => (await txt(page)).includes(d), '카드에도 여행 끝날'); } await page.goto(BASE + 'privacy.html'); wrong();
+  { const d = (await page.evaluate(t => new Date(t).getDate(), span[1])) + '일 · 사진 5장';   // 날은 화면(서울 시간)으로 셈: 시험 컴퓨터(세계 표준시)로 세면 한국 밤 9시~새벽 6시에 하루 어긋나 실패했음 await until(page, async () => (await txt(page)).includes(d), '카드에도 여행 끝날'); } await page.goto(BASE + 'privacy.html'); wrong();
   // 초대받은 사람: 멤버가 되고, 이야기 → 사진 → 댓글 → 원본 부탁
   const B = await newPage(); await B.ctx.route(re, S.route); await open(B, `?album=1#j=${aid}.${S.get('albums/' + aid).code}`, 'uidB', '민준');
   await until(B, async () => /2명이 같이 봐요[\s\S]*민석 님이 올림/.test(await txt(B)), '초대로 들어옴'); await until(B, right, '기록이 없는 기기에서도 본문을 보고 바로잡힘'); await B.locator('.fm-big').first().click();
