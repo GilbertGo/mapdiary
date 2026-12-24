@@ -3,25 +3,31 @@ import { chromium } from 'playwright';
 import http from 'http'; import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.join(HERE, '..'), LF = path.join(HERE, 'node_modules/leaflet/dist');
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg' };
-const EX = ['photoPut', 'photoList', 'trRoom', 'trSet', 'trLoad', 'trMe', 'planSave', 'famSend', 'guestAuto', 'guestDrop', 'guestLink', 'trLocErr', 'todayRows', 'famHide'];
+const EX = ['trackLoad', 'photoPut', 'photoList', 'trRoom', 'trSet', 'trLoad', 'trMe', 'planSave', 'famSend', 'guestAuto', 'guestDrop', 'guestLink', 'trLocErr', 'todayRows', 'recDelAsk', 'tsLoad', 'tsSet'];
 const srv = http.createServer((q, r) => { const f = path.join(ROOT, decodeURIComponent(q.url.split('?')[0]).replace(/\/$/, '/index.html')); if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); return r.end(); }
   r.writeHead(200, { 'content-type': MIME[path.extname(f)] || 'application/octet-stream' });
   if (f.endsWith(path.sep + 'index.html')) { const h = fs.readFileSync(f, 'utf8'), i = h.lastIndexOf('</script>'); return r.end(h.slice(0, i) + `\n;window.__T={${EX.join(',')}};\n` + h.slice(i)); } fs.createReadStream(f).pipe(r); });
 await new Promise(r => srv.listen(0, '127.0.0.1', r)); const BASE = `http://127.0.0.1:${srv.address().port}/`;
 let bad = 0; const ok = (n, c, m) => { console.log(`${c ? '✅' : '❌'} ${n}${c ? '' : ' — ' + JSON.stringify(m)}`); if (!c) bad++; };
 const br = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
-async function open(native) {
+const DB = {}, AI = []; let SLOW = 0;
+async function open(native, V) {
   const cx = await br.newContext({ viewport: { width: 412, height: 860 }, deviceScaleFactor: 2, locale: 'ko-KR', timezoneId: 'Asia/Seoul', hasTouch: true, serviceWorkers: 'block' }), puts = [];
-  await cx.route(u => !u.href.startsWith(BASE), r => { const q = r.request(), u = q.url(), h = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
+  await cx.route(u => !u.href.startsWith(BASE), async r => { const q = r.request(), u = q.url(), h = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
     if (/leaflet\.min\.(js|css)/.test(u)) return r.fulfill({ path: path.join(LF, /\.js/.test(u) ? 'leaflet.js' : 'leaflet.css'), headers: h });
     if (/mqtt|kakao/.test(u) && /\.js/.test(u)) return r.fulfill({ body: /mqtt/.test(u) ? 'window.mqtt={connect:()=>({on(){},once(){},subscribe(){},unsubscribe(){},publish(){},end(){}})}' : '', contentType: 'text/javascript', headers: h });
     if (/identitytoolkit|securetoken/.test(u)) return r.fulfill({ json: { idToken: 'a.e30.b', refreshToken: 'r', localId: 'u1', expiresIn: '3600', id_token: 'a.e30.b', refresh_token: 'r', user_id: 'u1' }, headers: h });
+    if (/mpd-ai/.test(u)) { AI.push(1); return r.fulfill({ json: {}, headers: h }); }
+    if (/firestore/.test(u) && /rooms\/gv/.test(decodeURIComponent(u))) { const k = decodeURIComponent(new URL(u).pathname).split('/documents/')[1], m = q.method(); puts.push([m, u]);
+      if (m === 'OPTIONS') return r.fulfill({ body: '', headers: h }); if (m === 'PATCH') { DB[k] = JSON.parse(q.postData()).fields; return r.fulfill({ json: { fields: {} }, headers: h }); }
+      if (m === 'DELETE') { if (SLOW) await new Promise(z => setTimeout(z, SLOW)); delete DB[k]; return r.fulfill({ json: {}, headers: h }); }
+      if (m === 'GET') return DB[k] ? r.fulfill({ json: { fields: DB[k] }, headers: h }) : r.fulfill({ status: 404, json: {}, headers: h }); }
     if (/firestore/.test(u)) { puts.push([q.method(), u]); if (/rooms\/gv/.test(u) || /rooms%2Fgv/.test(u)) return r.fulfill({ json: { fields: {} }, headers: h }); }
     return r.abort(); });
   await cx.addInitScript(n => { window.__wk = 0; try { Object.defineProperty(navigator, 'wakeLock', { value: { request: async () => { window.__wk++; if (!n) throw 0; return { addEventListener() {}, release() {} }; } }, configurable: true }); } catch {}
     window.__gw = []; Object.defineProperty(navigator, 'geolocation', { value: { watchPosition(a, b) { window.__gw.push([a, b]); return window.__gw.length; }, clearWatch() {}, getCurrentPosition(a, b) { b && b({ code: 2 }); } }, configurable: true });
     if (n) { window.MD_NATIVE = true; window.MD_APP = { mode: '', name: 'MPD', noti: '다닌 길' }; } }, native);
-  const pg = await cx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message)); pg.puts = puts; pg.errs = errs;
+  const pg = await cx.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message)); pg.puts = puts; pg.errs = errs; if (V) { await pg.goto(BASE + V); return pg; }
   await pg.goto(BASE + 'privacy.html');
   await pg.evaluate(() => { const now = Date.now(), t0 = Math.max(now - 3 * 36e5, new Date().setHours(0, 1, 0, 0)), W = (now - t0) / 100, T = []; const go = (a, b, i0, i1) => { for (let i = i0; i <= i1; i++) { const r = (i - i0) / (i1 - i0); T.push([+(a[0] + (b[0] - a[0]) * r).toFixed(6), +(a[1] + (b[1] - a[1]) * r).toFixed(6), Math.round(t0 + i * W), 20, 1]); } };
     const A = [33.45, 126.56], B = [33.459, 126.57], C = [33.455, 126.58], E = [33.452, 126.584]; go(A, B, 0, 20); go(B, B, 21, 50); go(B, C, 51, 60); go(C, C, 61, 85); go(C, E, 86, 98);
@@ -64,11 +70,22 @@ try {
   await pg.evaluate(() => { const B = [...document.querySelectorAll('.td-ph.pick button')]; B.forEach((b, i) => { if (b.classList.contains('on') !== (i === 0)) b.click(); }); [...document.querySelectorAll('.sheet button')].find(b => /보내기$/.test(b.textContent)).click(); });
   await pg.waitForFunction(() => /다른 앱으로 보내기/.test(document.body.innerText) || document.querySelector('.save-fail'), null, { timeout: 20000 });
   const g = await pg.evaluate(() => { const G = JSON.parse(localStorage.getItem('guestLinks') || '{}'), a = G['w_now~fam'] || {}; return { ks: Object.keys(G), only: a.only, ph: Object.keys(a.ph || {}), hide: a.hide, r: a.r, k: a.k, fail: (document.querySelector('.save-fail') || {}).innerText }; });
-  ok('고른 사진 한 장만 올라감 · 집을 모르면 출발·도착 가림', JSON.stringify(g.ph) === '["p1"]' && g.only.length === 1 && g.hide === 1 && g.ks.length === 1, g);
+  ok('고른 사진 한 장만 올라감 · 출발·도착은 늘 가림', JSON.stringify(g.ph) === '["p1"]' && g.only.length === 1 && g.hide === 1 && g.ks.length === 1, g);
   await pg.evaluate(async () => { const o = (await __T.photoList('w_now'))[1]; await __T.photoPut({ ...o, id: 'p9', ts: o.ts + 5000 }); await __T.guestAuto('w_now'); }); await pg.waitForTimeout(6500);
   const g2 = await pg.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('guestLinks'))['w_now~fam'].ph));
   ok('나중에 찍은 사진은 저절로 안 올라감', JSON.stringify(g2) === '["p1"]', g2);
-  await pg.evaluate(() => __T.guestDrop('w_now')); ok('기록을 지우면 가족 링크도 지움', await pg.evaluate(() => !Object.keys(JSON.parse(localStorage.getItem('guestLinks') || '{}')).length), 0);
+  // 점검자: 집 자리 짐작이 몇 km 어긋나도 출발 자리가 안 나감 · 받은 가족은 길 따라 보기 · AI를 안 부름
+  ok('가족 링크는 AI 사진 판단을 안 부름', !AI.length, AI.length);
+  { const v = await open(false, `?v=${g.r}&rv=1#k=${g.k}`); await v.waitForTimeout(6000); await shot(v, 'today-got');
+    const q = await v.evaluate(() => ({ full: !!document.querySelector('.map-full'), old: !document.querySelector('.ts-on'), add: /내 사진도 보태기/.test(document.body.innerText), kc: /칼로리|kcal/.test(document.body.innerText) }));
+    ok('받은 가족: 길 따라 보기가 바로 열림(숫자 화면·사진 보태기 없음)', q.full && !q.old && !q.add && !q.kc, q); ok('받은 화면 오류 없음', !v.errs.length, v.errs); await v.context().close(); }
+  { const v = await open(false, `?v=${g.r}&all=1#k=${g.k}`); await v.waitForTimeout(3000);
+    const near = await v.evaluate(async () => { const ts = __T.trackLoad('w_now'); return ts.filter(q => Math.hypot((q[0] - 33.45) * 111000, (q[1] - 126.56) * 92600) < 480).length; }); ok('받은 길에 출발한 곳 둘레 점이 없음', near === 0, near); await v.context().close(); }
+  // 여행을 지우면: 서버가 느려도 바로 할 일로 적고, 날마다의 가족 링크까지 서버에서 지움
+  await pg.evaluate(() => { const G = JSON.parse(localStorage.getItem('guestLinks')); G.album_j = { r: 'gvalbumtest', k: 'x', ph: {}, mn: 1 }; localStorage.setItem('guestLinks', JSON.stringify(G)); }); SLOW = 400;
+  const dq = await pg.evaluate(() => { __T.guestDrop(['album_j', 'w_now']); return JSON.parse(localStorage.getItem('guestDropQ')).map(x => x.r); }); ok('지울 링크를 모두 먼저 적음', dq.length === 2 && dq.includes(g.r), dq);
+  await pg.waitForFunction(() => !(JSON.parse(localStorage.getItem('guestDropQ') || '[]')).length, null, { timeout: 20000 }); ok('서버에도 안 남음', !Object.keys(DB).some(k => k.includes(g.r)), Object.keys(DB)); SLOW = 0;
+  ok('기록을 지우면 가족 링크도 지움', await pg.evaluate(() => !Object.keys(JSON.parse(localStorage.getItem('guestLinks') || '{}')).length), 0);
   ok('앱 화면 오류 없음', !pg.errs.length, pg.errs);
   // 일행 채팅 위치: 보던 지도가 안 튐
   await pg.evaluate(() => localStorage.setItem('tripTab', '"loc"')); await pg.goto(BASE + '?plan=1&p=pj&room=1'); await pg.waitForSelector('.tl-row', { timeout: 15000 }); await pg.waitForTimeout(800); await shot(pg, 'today-room');

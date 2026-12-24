@@ -5637,7 +5637,7 @@ addEventListener('md-native-perm', () => {
   try { if (sessionStorage.getItem('permSaid')) return; sessionStorage.setItem('permSaid', '1'); } catch {}
   failSheet('위치를 받지 못했어요', '휴대폰 설정에서 MPD의 위치 권한이 꺼져 있어요',
     ['아래 “설정 열기”를 눌러 권한 → 위치 → “앱 사용 중에만 허용”을 골라 주세요', '돌아오면 저절로 다시 기록해요'],
-    window.mdNativeOpenSettings ? { text: '설정 열기', fn: () => window.mdNativeOpenSettings() } : null);
+    window.mdNativeOpenSettings ? { text: '설정 열기', fn: () => { TL_SET = 1; window.mdNativeOpenSettings(); } } : null);
 });
 // 카카오 JavaScript 키가 들어 있으면 카카오톡 공유를 써요
 function kakaoOK() {
@@ -5885,15 +5885,15 @@ function gvPack(t, A, ids, hide) {
 function guestLink(g, prog) { const run = gvBusy.then(() => guestPut(g, prog)); gvBusy = run.catch(() => {}); return run; }
 // 판 -695 가족에게 보낸 링크는 guestLinks['기록~fam']로 따로(예전에 남에게 보낸 링크의 사진을 바꾸지 않게). st.only = 고른 사진 번호 — 이 목록에 없는 사진·동영상은 절대 안 올림
 const gvT = k => String(k).replace(/~fam$/, ''), gvFam = k => /~fam$/.test(String(k)), gvOnly = (k, st, L) => gvFam(k) ? L.filter(p => ((st && st.only) || []).includes(String(p.id))) : L;
-// 집 둘레는 가림: 오늘 처음·끝이 집 1km 안이거나 집을 모르면 출발·도착 500m를 빼요(링크는 누구나 열 수 있어서)
-async function famHide(t) { let H = null; try { H = await homeGuess(); } catch {} const tr = trackLoad(t); if (!H || tr.length < 2) return 1; return [tr[0], tr[tr.length - 1]].some(q => dist(H[0], H[1], q[0], q[1]) < 1000) ? 1 : 0; }
+// 집 둘레 가리기는 늘(점검자: 집 자리 짐작 homeGuess는 10km 칸 평균이라 몇 km 어긋나 집이 그대로 나갔음 — 그 값으로 '안 가려도 된다'를 정하지 말 것)
 async function guestPut(g, prog) {
   const K = g.t, t = gvT(K), A = String(t).startsWith('album_') ? albumGet(t) : null, ids = A ? (A.days || []).slice() : [t];
   const all = ls.get('guestLinks', {}) || {}, st = all[K] || { r: 'gv' + rid(14), k: b64url(new Uint8Array(await crypto.subtle.exportKey('raw', await crypto.subtle.generateKey({ name: 'AES-GCM', length: 128 }, true, ['encrypt', 'decrypt'])))), ph: {}, mn: 0 };
   if (gvFam(K) && Array.isArray(g.only)) st.only = g.only.map(String);
-  st.hide = gvFam(K) ? await famHide(t) : g.hide ? 1 : 0; st.phOn = g.ph === 0 ? 0 : 1;
+  st.hide = gvFam(K) || g.hide ? 1 : 0; st.phOn = g.ph === 0 ? 0 : 1;
   const key = await crypto.subtle.importKey('raw', urlb64(st.k), 'AES-GCM', false, ['encrypt']);
   const { kv, inZone } = gvPack(t, A, ids, st.hide);
+  if (gvFam(K)) delete kv['walkAlbum:' + t];   // 하루만 보내니 받은 쪽은 하루 여행 화면(길 따라 보기)으로 — 묶음 표시가 있으면 예전 숫자 화면이 열렸음
   // 사진: 새 것만 1280px로 잠가 올려요 · 동영상은 빼요
   const phs = st.phOn ? gvOnly(K, st, await photoImgs(t)).filter(p => p.blob) : [], keep = new Set(phs.map(p => String(p.id)));
   const os = origSt(st.r);
@@ -5914,8 +5914,8 @@ async function guestPut(g, prog) {
     all[K] = st; ls.set('guestLinks', all);   // 중간에 끊겨도 올린 사진은 다시 안 올려요
   }
   // 판 -519 우리가 나온 장면: 사진마다 AI 판단(중계, 이 휴대폰에 기억) — 못 받으면 없이 보내요(받는 쪽은 예전 화면)
-  let ai = null; if (st.phOn && phs.length) { try { const r0 = await aiPickFor(t, phs.filter(p => st.ph[String(p.id)])); if (r0) ai = r0; } catch {} }
-  const man = { v: 1, t, kv, at: Date.now(), ...(ai ? { ai } : {}), ph: phs.filter(p => st.ph[String(p.id)]).map(p => { const z = inZone && inZone(p.lat, p.lng); const q = st.ph[String(p.id)];
+  let ai = null; if (st.phOn && phs.length && !gvFam(K)) { try { const r0 = await aiPickFor(t, phs.filter(p => st.ph[String(p.id)])); if (r0) ai = r0; } catch {} }
+  const man = { v: 1, t, kv, at: Date.now(), ...(gvFam(K) ? { fam: 1 } : {}), ...(ai ? { ai } : {}), ph: phs.filter(p => st.ph[String(p.id)]).map(p => { const z = inZone && inZone(p.lat, p.lng); const q = st.ph[String(p.id)];
     return Object.assign({ id: String(p.id), t: p.t, ts: p.ts, lat: z ? null : p.lat, lng: z ? null : p.lng, m: p.m || '', th: p.thumb || '', h: q.h, n: q.n }, p.ots ? { ots: p.ots } : {}, p.tq ? { tq: String(p.tq) } : {}, p.gs ? { gs: 1 } : {}, p.rcv ? { rcv: 1 } : {}, p.nt ? { nt: 1 } : {}, p.cam ? { cam: 1 } : {}, p.by ? { by: String(p.by).slice(0, 30) } : {}, ORIG_URL && !z && os.og && os.og[String(p.id)] === 1 ? { o: 1 } : {}); }).concat(vds.filter(p => st.vd && st.vd[String(p.id)] && st.vd[String(p.id)].vs).map(p => { const z = inZone && inZone(p.lat, p.lng), q = st.vd[String(p.id)];
       return Object.assign({ id: String(p.id), t: p.t, ts: p.ts, lat: z ? null : p.lat, lng: z ? null : p.lng, m: p.m || '', th: p.thumb || '', v: 1, dur: +p.dur || 0, vs: q.vs, vt: q.vt || 'video/mp4' }, p.gs ? { gs: 1 } : {}); })) };
   const parts = gvChunks(await sealBytes(new TextEncoder().encode(JSON.stringify(man)), key));
@@ -6056,7 +6056,7 @@ function moMap(man, list) {
 const MATE_LS = 'mpdCrew';
 const mateMine = () => { try { return JSON.parse(localStorage.getItem(MATE_LS) || '{}') || {}; } catch { return {}; } };
 const mateMineSet = o => { try { localStorage.setItem(MATE_LS, JSON.stringify(o)); } catch {} };
-function mateRoom(t) { if (GV && (GV.al || GV.inv)) return null; if (GV) { const km = /[#&]k=([A-Za-z0-9_-]+)/.exec(location.hash); return GV.r && km ? { r: GV.r, k: km[1], owner: false } : null; }
+function mateRoom(t) { if (GV && (GV.al || GV.inv || GV.fam)) return null; if (GV) { const km = /[#&]k=([A-Za-z0-9_-]+)/.exec(location.hash); return GV.r && km ? { r: GV.r, k: km[1], owner: false } : null; }
   const g = (ls.get('guestLinks', {}) || {})[t]; return g ? { r: g.r, k: g.k, owner: true } : null; }
 async function mateKey(k) { return crypto.subtle.importKey('raw', urlb64(k), 'AES-GCM', false, ['encrypt', 'decrypt']); }
 async function mateList(room) {
@@ -6175,22 +6175,23 @@ function mateSection(t) {
 }
 // 내가 그 기록을 열 때: 보낸 링크가 있고 바뀐 게 있으면 조용히 같은 링크에 다시 올려요
 async function guestAuto(t) {
-  if (!gvFam(t) && (ls.get('guestLinks', {}) || {})[t + '~fam']) guestAuto(t + '~fam');
+  if (!gvFam(t)) { const G = ls.get('guestLinks', {}) || {}; for (const d of [t, ...(((String(t).startsWith('album_') && albumGet(t)) || {}).days || [])]) if (G[d + '~fam']) guestAuto(d + '~fam'); }   // 여행을 열면 날마다 가족에게 보낸 링크도
   if ((ls.get('famOn', null) || {})[t]) setTimeout(() => famTripSync(t).catch(() => {}), 4000);   // 앨범에 올린 여행도 바뀐 것을 그대로
   const st = (ls.get('guestLinks', {}) || {})[t]; if (!st || !navigator.onLine) return;
   setTimeout(async () => { try { const phs = st.phOn ? gvOnly(t, st, await photoList(gvT(t))).filter(p => p.blob || (p.v && /^u\//.test(p._vs || ''))) : []; if (guestSig(gvT(t), phs) === st.sig) { if (phs.some(p => p.v && !(st.vd && st.vd[String(p.id)]))) gvVidUp(t).catch(() => {}); return; } await guestLink({ t, hide: st.hide, ph: st.phOn }); } catch {} }, 4000);
 }
 // 기록을 지우면 보낸 링크도 서버에서 지워요(본문·사진 모두)
-async function guestDrop(t) {
-  if (!gvFam(t) && (ls.get('guestLinks', {}) || {})[t + '~fam']) await guestDrop(t + '~fam');
-  const all = ls.get('guestLinks', {}) || {}, st = all[t]; if (!st) return;
-  // 판 -620: 지우는 중 화면이 바뀌거나 인터넷이 끊기면 서버에 사진이 남았음 → 할 일로 적어 두고 다 지울 때까지 다음에 켤 때 이어서
-  ls.set('guestDropQ', [...(ls.get('guestDropQ', []) || []), { r: st.r, mn: st.mn, ph: st.ph, vd: st.vd, at: Date.now() }]); delete all[t]; ls.set('guestLinks', all);
+async function guestDrop(ts) {   // 여러 개를 한 번에: 서버를 기다리기 전에 모두 할 일로 적음(적기 전에 화면이 넘어가면 서버에 남음)
+  const all = ls.get('guestLinks', {}) || {}, Q = ls.get('guestDropQ', []) || []; let n = 0;
+  for (const t of [].concat(ts)) for (const k of gvFam(t) ? [t] : [t, t + '~fam']) { const st = all[k]; if (!st) continue; Q.push({ r: st.r, mn: st.mn, ph: st.ph, vd: st.vd, at: Date.now() }); delete all[k]; n++; }
+  if (!n) return; ls.set('guestDropQ', Q); ls.set('guestLinks', all);
   await guestDropRun();
 }
 async function guestDropRun() {
   if (GV || guestDropRun.on || !navigator.onLine) return; guestDropRun.on = true;
-  try { for (const st of ls.get('guestDropQ', []) || []) { let ok = true; const go = async f => { try { await f(); } catch { ok = false; } };
+  const seen = new Set(); let st;
+  try { while ((st = (ls.get('guestDropQ', []) || []).find(x => !seen.has(x.r)))) { seen.add(st.r); let ok = true;   // 지우는 동안 새로 적힌 것도 이어서
+      const go = async f => { try { await f(); } catch { ok = false; } };
       await go(() => fsDel(`rooms/${st.r}/m/h`)); for (let i = 0; i < (st.mn || 1); i++) await go(() => fsDel(`rooms/${st.r}/m/${i}`));
       for (const q of Object.values(st.ph || {})) for (let i = 0; i < (q.n || 1); i++) await go(() => fsDel(`rooms/${st.r}/p/${q.h}_${i}`));
       for (const q of Object.values(st.vd || {})) if (q && q.vs) await go(() => vidStore('DELETE', q.vs));   // 판 -504 동영상도
@@ -6251,7 +6252,7 @@ async function viewGuest() {
     man = JSON.parse(new TextDecoder().decode(await openBytes(all, key)));
   } catch { return guestFail('받은 링크를 끝까지 그대로 열어 주세요. 링크 뒤쪽이 잘렸거나 바뀌었어요.'); }
   if (GV.inv) { GV.inv.n = String(((man.inv || {}).n) || '').slice(0, 30); if (await famInvIn(man.t)) return; }
-  GV.r = r; GV.loading = false; GV.kv.clear();
+  GV.r = r; GV.fam = man.fam === 1; GV.loading = false; GV.kv.clear();
   for (const [k, v] of Object.entries(man.kv || {})) if (typeof v === 'string') GV.kv.set(k, v);
   const toBlob = u => { try { const [h, b] = String(u).split(','); return new Blob([b64u8(b)], { type: (/data:([^;]+)/.exec(h) || [])[1] || 'image/jpeg' }); } catch { return null; } };
   GV.photos = (man.ph || []).filter(p => p && p.id && p.t).map(p => ({ id: 'gv_' + p.id, t: String(p.t), ts: +p.ts || 0, ...(p.ots ? { ots: +p.ots } : {}), ...(p.tq ? { tq: String(p.tq).slice(0, 20) } : {}), ...(p.gs ? { gs: 1 } : {}), ...(p.rcv === 1 ? { rcv: 1 } : {}), ...(p.nt === 1 ? { nt: 1 } : {}), ...(p.cam === 1 ? { cam: 1 } : {}), ...(typeof p.by === 'string' ? { by: p.by.slice(0, 30) } : {}), lat: num(p.lat), lng: num(p.lng), m: typeof p.m === 'string' ? p.m.slice(0, 200) : '', thumb: typeof p.th === 'string' && p.th.startsWith('data:image/') ? p.th : '', blob: null, _h: p.h, _n: +p.n || 1, _o: p.o === 1 ? 1 : 0, ...(p.v === 1 && typeof p.vs === 'string' && /^gv\/gv[a-z0-9]{6,24}\/[A-Za-z0-9_-]{6,40}\/[a-z0-9]{12,24}$/.test(p.vs) ? { v: 1, dur: +p.dur || 0, _vs: p.vs, _vt: /^video\/(mp4|webm|quicktime)/.test(p.vt || '') ? p.vt : 'video/mp4' } : {}) }));
@@ -16592,7 +16593,7 @@ function todayWire(o) {
   let sig = '', at = 0, busy = 0, R = null, S = null, plan = null, rAt = 0, pins = null, men = null, onMap = null, auto = true, near = [];
   // 처음엔 오늘 길과 일행이 한눈에. 손으로 옮기거나 키우면 그대로 둠
   function fit() { const m = o.map(); if (!auto || !m) return; const tr = trackLoad(o.id()), z = tr[tr.length - 1], P = tr.filter((q, i) => i % 5 === 0 || q === z).map(q => [q[0], q[1]]).concat(z ? near.filter(q => dist(z[0], z[1], q[0], q[1]) < 30000) : []); if (P.length) m.fitBounds(P, { padding: [44, 44], maxZoom: 16, animate: false }); }
-  const layers = () => { const m = o.map(); if (!m) return false; if (onMap !== m) { onMap = m; ['pointerdown', 'wheel'].forEach(k => m.getContainer().addEventListener(k, () => { auto = false; }, { passive: true })); pins = L.layerGroup().addTo(m); men = L.layerGroup().addTo(m); } return true; };
+  const layers = () => { const m = o.map(); if (!m) return false; if (onMap !== m) { onMap = m; ['pointerdown', 'wheel'].forEach(k => m.getContainer().addEventListener(k, () => { if (!o.on()) return; auto = false; o.hand && o.hand(); }, { passive: true })); pins = L.layerGroup().addTo(m); men = L.layerGroup().addTo(m); } return true; };
   const thumbs = L1 => L1.length ? el('div', { class: 'td-ph' }, ...L1.map(p => el('button', { type: 'button', 'aria-label': isVid(p) ? '동영상 크게 보기' : '사진 크게 보기', 'data-pid': p.id, onclick: () => showPhoto(p, L1) }, el('img', { alt: '', src: p.thumb || '', loading: 'lazy' })))) : null;
   async function route(force) {
     const id = o.id(), tr = trackLoad(id), phs = (await photoList(id)).slice().sort((a, b) => a.ts - b.ts), k = [id, tr.length >> 3, phs.length, JSON.stringify(ls.get('walkSpots:' + id, [])).length].join();
@@ -16611,9 +16612,13 @@ function todayWire(o) {
     const id = o.id(); plan = planOfRec(id);
     if (!plan || !plan.room || !plan.room.code) { R = null; o.men.replaceChildren(); if (layers()) men.clearLayers(); return; }
     if (!R || R._c !== plan.room.code) { const q = await trRoom(plan.room.code); R = q; R._c = plan.room.code; S = await trLoad(R); rAt = 0; }
-    if (Date.now() - rAt > 28000 && !document.hidden) { rAt = Date.now(); paint(); await trSync(R, S, ['tl']); }
+    if (Date.now() - rAt > 28000 && !document.hidden) { rAt = Date.now(); webSend(); paint(); await trSync(R, S, ['tl']); }
     paint();
   }
+  // 웹은 화면이 켜진 동안 여기서 1분마다 보냄(앱은 tripLocBg가 화면을 꺼도)
+  let webAt = 0;
+  function webSend() { const f = o.fix(); if (IN_NATIVE || !R || !f || Date.now() - f.ts > 120000 || !ls.get('tripLoc:' + R.rid, false) || Date.now() - webAt < 60000) return; webAt = Date.now(); const me = trMe();
+    trPut(R, 'tl', me, { by: me, nm: trName(), lat: +f.lat.toFixed(5), lng: +f.lng.toFixed(5), acc: Math.round(f.acc || 0), at: Date.now(), t: Date.now(), vw: trVw(R) }).then(() => trLocErr('')).catch(() => { webAt = Date.now() - 45000; trLocErr('net'); }); }
   function paint() {
     if (!R || !S || !plan) return; const me = trMe(), V = permIsV(plan), old = new Set((ls.get('tripMeOld', []) || []).map(x => x && x.id)), f = o.fix(), tr = trackLoad(o.id()), z = tr[tr.length - 1], from = f ? [f.lat, f.lng] : z && Date.now() - z[2] < 10 * 60000 ? [z[0], z[1]] : null;
     const L1 = trLocOne(S.tl.filter(x => Number.isFinite(x.lat) && !x.off && Date.now() - x.at < 12 * 36e5 && (!V || x.vw))).filter(x => x.by !== me && !old.has(x.by) && !(trName() && permNk(x.nm) === permNk(trName()))).sort((a, b) => b.at - a.at);
@@ -16637,7 +16642,7 @@ async function famSend(id, name) {
   const cnt = () => phs.filter(p => pick.has(String(p.id))).length, lab = () => cnt() ? `길과 사진 ${cnt()}장 보내기` : '길만 보내기';
   const go = el('button', { class: 'btn primary full', type: 'button', text: lab() }), note = el('div', { class: 'sub', role: 'status', style: 'text-align:center' }), out = el('div', { class: 'stack' });
   const grid = phs.length ? el('div', { class: 'td-ph pick' }, ...phs.map(p => { const b = el('button', { type: 'button', class: pick.has(String(p.id)) ? 'on' : '', 'aria-pressed': pick.has(String(p.id)) ? 'true' : 'false', 'aria-label': '사진 고르기', onclick: () => { const k = String(p.id); if (pick.has(k)) pick.delete(k); else pick.add(k); b.classList.toggle('on', pick.has(k)); b.setAttribute('aria-pressed', pick.has(k) ? 'true' : 'false'); go.textContent = lab(); out.replaceChildren(); go.hidden = false; } }, el('img', { alt: '', src: p.thumb || '', loading: 'lazy' })); return b; })) : null;
-  labSheet('가족에게 보내기', phs.length ? el('div', { class: 'sub', text: '보낼 사진을 골라 두었어요. 누르면 바뀌어요.' }) : null, grid, go, note, out, el('div', { class: 'sub', style: 'font-size:13px', text: '링크를 받은 사람은 로그인 없이 봐요. 집 근처 길은 가려요.' }));
+  labSheet('가족에게 보내기', phs.length ? el('div', { class: 'sub', text: '보낼 사진을 골라 두었어요. 누르면 바뀌어요.' }) : null, grid, go, note, out, el('div', { class: 'sub', style: 'font-size:13px', text: '링크를 받은 사람은 로그인 없이 봐요. 출발한 곳과 지금 있는 곳 둘레는 가려요.' }));
   go.onclick = async () => {
     go.disabled = true; note.textContent = '보낼 준비를 하는 중…'; const only = phs.filter(p => pick.has(String(p.id))).map(p => String(p.id)); let url = '';
     try { url = await guestLink({ t: id + '~fam', only, ph: 1 }, (i, n) => { note.textContent = `사진 올리는 중 ${i}/${n}`; }); } catch {}
@@ -21074,6 +21079,7 @@ function stayPlanTick() {
   const old = document.querySelector('.stay-ask');
   if (old && (old._w !== ls.get('walkNow', null) || Date.now() - old._at > 10 * 60000)) old.remove();   // 기록이 끝났거나 10분 지나면 치움
   if (LAB_QUIET || GV || document.querySelector('.stay-ask') || document.querySelector('.sheet-bg') || Date.now() - STAY_PLAN_TOUCH < 3000) return;
+  if (/[?&]walk=1/.test(location.search) && TODAY_K.includes(ls.get('walkMode:' + ls.get('walkNow', null), null))) return;   // 판 -695 오늘 화면에서는 묻지 않음(이름은 여행을 열어 남길 수 있음)
   let q = null; try { q = stayPlanNext(); } catch {} if (!q) return;
   const mark = () => { const L = ls.get('stayPlanAsk:' + q.p.id, []); L.push({ lat: q.s.lat, lng: q.s.lng, ts: q.s.ts }); ls.set('stayPlanAsk:' + q.p.id, L.slice(-300));
     const today = new Date().toDateString(), nd = ls.get('stayPlanN:' + q.p.id, {}); ls.set('stayPlanN:' + q.p.id, { d: today, n: nd.d === today ? (nd.n || 0) + 1 : 1 }); bar.remove(); };
@@ -22907,7 +22913,8 @@ async function photoLive(all) {
 if (!LAB_QUIET && !GV) { tripScanSlim(); lsRoom(); setTimeout(dayHeal, 6000); setTimeout(() => ptFixDays(), 25000); setTimeout(ptJobResume, 8000); setTimeout(tripAuto, 40000); }   // 판 -647: 새 판 받기(3초)보다 늦게 — 이어 하기가 화면을 다시 열어도 고친 판이 들어올 틈이 있게   // 판 -439 사진으로 만든 여행의 빠진 날 채우기
 if (!LAB_QUIET) { setTimeout(() => photoLive(true), 15000); setInterval(() => photoLive(false), 30 * 60000); document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(() => photoLive(false), 9000); }); }
 // 판 -395: 기록 중에 보낸 '들어와서 보기' 링크는 기록 중 10분마다(화면 켤 때도) 바뀐 것만 같은 링크에 다시 올려요(오늘 기록과 그 여행)
-function guestLive() { if (GV || LAB_QUIET) return; const w = ls.get('walkNow', null); if (!w) return; const aid = ls.get('walkAlbum:' + w, null); for (const t of [w, aid]) if (t) try { guestAuto(t); } catch {} }
+function guestLive() { if (GV || LAB_QUIET) return; for (const [k, v] of Object.entries(ls.get('guestLinks', {}) || {})) if (gvFam(k) && v && Date.now() - (v.at || 0) < 2 * 864e5 && gvT(k) !== ls.get('walkNow', null)) try { guestAuto(k); } catch {}   // 끝냈거나 자정이 지난 날의 마지막 길까지
+  const w = ls.get('walkNow', null); if (!w) return; const aid = ls.get('walkAlbum:' + w, null); for (const t of [w, aid]) if (t) try { guestAuto(t); } catch {} }
 if (!LAB_QUIET) { setInterval(guestLive, 10 * 60000); document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(guestLive, 6000); }); }
 if (!LAB_QUIET) setTimeout(() => { try { dayNameFix(); } catch {} }, 3000);
 if (!LAB_QUIET) { setTimeout(gapAuto, 8000); setInterval(gapAuto, 10 * 60000); document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(gapAuto, 3000); }); }
@@ -25767,7 +25774,7 @@ async function recDelAsk(t) {
   if (A && !stay.length) await dayGoneDrop(t);
   for (const d of stay) { const w = ls.get('walkAlbum:' + d, null), o = inOther(d); if (o && (!w || w === t)) ls.set('walkAlbum:' + d, o.id); }   // 남는 날의 주인은 남는 여행
   ['tsMv:', 'sumPick:', 'sumPh:', 'sumTop:'].forEach(k => { try { localStorage.removeItem(k + t); } catch {} });
-  guestDrop(t); cloudForget(ids); goneMark(ids); ids.forEach(id => { if (rxMiss(id)) rxSet(id, null); });   // 시계·다른 앱이 다시 보내도 되살아나지 않게 · 판 -360 보낸 링크도 서버에서
+  guestDrop([t, ...ids]).catch(() => {}); cloudForget(ids); goneMark(ids); ids.forEach(id => { if (rxMiss(id)) rxSet(id, null); });   // 시계·다른 앱이 다시 보내도 되살아나지 않게 · 판 -360 보낸 링크도 서버에서
   const own = A ? null : ls.get('walkAlbum:' + t, null);   // 칸을 지우기 전에 읽어요(예전엔 지운 뒤 읽어 여행 묶음에 지운 날 번호가 남았음)
   for (const id of ids) { for (const p of await photoList(id)) await photoDel(p.id); MD_KEYS.forEach(k => { try { localStorage.removeItem(k + id); } catch {} }); }
   if (A) { ls.set('albums', albumsLoad().filter(z => z.id !== t)); albumDelAdd({ [t]: Date.now() }); ['walkMode:', 'walkPlaces:'].forEach(k => { try { localStorage.removeItem(k + t); } catch {} }); }
@@ -30438,7 +30445,7 @@ function viewWalk() {
   app.replaceChildren(root);
   // 판 -695 '오늘' 화면(여행·캠핑·백패킹·데이트·일상 기록 중): 같이 간 사람의 지금 위치 + 오늘 다닌 길
   const tdSum = el('div', { class: 'sub', style: 'margin-top:-8px' }), tdMen = el('div'), tdList = el('div'); let tdOpen = false;
-  const TD = todayWire({ id: () => id, on: () => id && !done && TODAY_K.includes(M().k), map: () => map, fix: () => lastFix, look: ll => { follow = false; TD.auto(false); draw(); if (map) { map.setView(ll, Math.max(15, map.getZoom())); mapEl.scrollIntoView({ block: 'center', behavior: 'smooth' }); } }, sum: tdSum, men: tdMen, list: tdList });
+  const TD = todayWire({ id: () => id, on: () => id && !done && TODAY_K.includes(M().k), hand: () => { if (follow) { follow = false; draw(); } }, map: () => map, fix: () => lastFix && { ...lastFix, acc: lastAcc }, look: ll => { follow = false; TD.auto(false); draw(); if (map) { map.setView(ll, Math.max(15, map.getZoom())); mapEl.scrollIntoView({ block: 'center', behavior: 'smooth' }); } }, sum: tdSum, men: tdMen, list: tdList });
   const lockWake = async () => {
     // 판 -695 (사용자 '불필요기능. 문구 없애'): 앱은 화면을 꺼도 기록하니 화면을 켜 두지 않아요. 박자 소리(케이던스)만 화면이 꺼지면 끊겨서 켜 둠
     if (IN_NATIVE && !cgTimer) { try { wake && wake.release(); } catch {} wake = null; draw(); return; }
