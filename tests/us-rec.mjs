@@ -1,4 +1,4 @@
-// 판 -701 '여행 중'에서 지나온 곳·하트 → MPD 기록: 하루 하나, 이어지는 날은 한 여행, 지운 것·집·떠나기 전은 안 만듦, 빈 화면 까닭
+// 판 -702 '여행 중'에서 지나온 곳·하트 → MPD 기록: 하루 하나, 이어지는 날은 한 여행, 지운 것·집·떠나기 전은 안 만듦, 빈 화면 까닭
 import { chromium } from 'playwright';
 import http from 'http'; import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.join(HERE, '..'), LF = path.join(HERE, 'node_modules/leaflet/dist'), MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg' };
