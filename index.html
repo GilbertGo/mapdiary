@@ -16862,10 +16862,12 @@ async function usClear(R) { for (const x of await usList(R)) await fsDel(`rooms/
 function usOne(c, pos) { return usSeq(c, async () => { let o = usFind(c); if (!o) return; const R = await trRoom(c), h = await usGet(R), mine = `rooms/${R.rid}/ul/${o.me}`, bye = async () => { usForget(c); await usClear(R); };
   if (usOver(h)) return bye();
   if (h.till !== o.till) usSet(c, { till: h.till });
+  if (pos === false) return;   // 날짜만 맞춤(있던 위치를 덮지 않게)
   if (!o.off && !o.want) { const x = await fsGet(mine, 1), was = x ? await roomOpen(R.key, JSON.parse(x)) : null; if (was && was.off) { usSet(c, { off: 1 }); return; } }   // 같은 사람이 다른 브라우저에서 껐으면 여기서도 꺼짐
   o = usFind(c); if (!o) return;
   await fsPut(mine, JSON.stringify(await roomSeal(R.key, Object.assign({ nm: o.nm, at: Date.now() }, o.off ? { off: 1 } : pos ? { lat: +pos.latitude.toFixed(5), lng: +pos.longitude.toFixed(5), acc: Math.round(pos.accuracy || 0) } : { no: 1 }))));
-  const n = usFind(c); if (!n) return; usPut(Object.assign(n, n.off ? (o.off ? { pend: 0 } : {}) : { want: 0 }, pos && !n.off ? { sent: 1 } : {}));
+  const n = usFind(c); if (!n) return fsDel(mine);   // 그새 다른 탭에서 나감
+  usPut(Object.assign(n, n.off ? (o.off ? { pend: 0 } : {}) : { want: 0 }, pos && !n.off ? { sent: 1 } : {}));
   if (usOver(await usGet(R))) await bye(); }); }
 // 내 위치를 켜 둔 모든 링크에 보내요. 여러 번 불려도 한 번에 하나 · ask = 사람이 방금 누름(거절한 뒤엔 저절로 다시 묻지 않음)
 function usSend(ask) { if (US_BUSY) return US_BUSY; const p = usSend1(ask); US_BUSY = p; const z = () => { if (US_BUSY === p) US_BUSY = null; }; p.then(z, z); return p; }
@@ -16877,7 +16879,7 @@ async function usSend1(ask) { let bad = 0; const each = async (L, c) => { for (c
   await each(L, c); US_ERR = bad ? 'net' : ''; US_AT = Date.now(); return c; }
 // 다른 화면을 보고 있어도 MPD를 열어 둔 동안은 1분마다(위치를 이미 허락한 휴대폰만 — 엉뚱한 화면에서 묻지 않게)
 async function usKeep() { if (GV || LAB_QUIET || qs.get('us') || document.hidden) return; const L = usAll(); if (!L.length) return;
-  for (const o of L) if (!usLive(o) || (o.off && o.pend)) await usOne(o.c, null).catch(() => {});   // 끝난 날이 지난 링크: 날짜가 미뤄졌으면 이어 가고, 아니면 서버에서 지움
+  for (const o of L) if (!usLive(o) || (o.off && o.pend)) await usOne(o.c, o.off && o.pend ? null : false).catch(() => {});   // 끝난 날이 지난 링크: 날짜가 미뤄졌으면 이어 가고, 아니면 서버에서 지움
   if (Date.now() - US_AT < 55000) return; if (await usMay()) await usSend(); }
 if (!GV && !LAB_QUIET) { setTimeout(() => usKeep().catch(() => {}), 5000); setInterval(() => usKeep().catch(() => {}), 60000); document.addEventListener('visibilitychange', () => { if (!document.hidden) usKeep().catch(() => {}); }); }
 // 보내기: k 'inv' 처음 부르기 · 'ask' 지금 어디야?
