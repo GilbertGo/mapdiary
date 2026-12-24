@@ -16846,7 +16846,8 @@ var US_ERR = '', US_AT = 0, US_BUSY = null, US_OFF = null, US_DENY = (() => { tr
 function usAll() { return (ls.get('usRooms', []) || []).filter(x => x && x.c && (x.me || x.v)); }   // v = 가족 링크를 보기만 하는 사람
 function usFind(c) { return usAll().find(x => x.c === c) || null; }
 function usPut(o) { const L = usAll(), i = L.findIndex(x => x.c === o.c); if (i >= 0) L[i] = o; else L.unshift(o); return ls.set('usRooms', L.slice(0, 20)); }
-function usForget(c) { ls.set('usRooms', usAll().filter(x => x.c !== c)); if (ls.get('usTrail', null) && !usAll().some(o => o.mk && o.k === 'f')) ls.set('usTrail', null); }
+function usForget(c) { const o = usFind(c), F = ls.get('usFam', []) || []; if (o && F.some(y => y.c === c && !y.z)) ls.set('usFam', F.map(y => y.c === c && !y.z ? { ...y, z: Math.min(o.till || Infinity, Date.now()) } : y));   // 끝난 때를 한 번 적어 둠(그 뒤 길은 사진 링크에도 안 실림)
+  ls.set('usRooms', usAll().filter(x => x.c !== c)); if (ls.get('usTrail', null) && !usAll().some(o => o.mk && o.k === 'f')) ls.set('usTrail', null); }
 function usLive(o) { return !o.till || Date.now() < o.till; }
 function usUrl(c) { return `${APP_BASE.replace(/index\.html$/, '')}?us=1#k=${c}`; }
 function usDay(t) { const d = new Date(t); return `${d.getMonth() + 1}월 ${d.getDate()}일`; }
@@ -16897,12 +16898,12 @@ async function usFamPhoto(id, url, phs) { let n = 0; const tr = trackLoad(id); i
 async function usFamSweep() { const F = ls.get('usFam', []) || []; if (!F.length) return; const G = ls.get('guestLinks', {}) || {}, keep = [];   // 기록을 지우면 가족 링크에서도
   for (const y of F) { if (G[y.t + '~fam']) { keep.push(y); continue; } if (!usFind(y.c)) continue; try { const R = await trRoom(y.c); await fsDel(`rooms/${R.rid}/ug/${y.x}`); } catch { keep.push(y); } } if (keep.length !== F.length) ls.set('usFam', keep); }
 // 가족 링크에 올린 '사진과 길 보기'도 같은 규칙: 꺼 둔 동안의 길은 저절로 안 실림 · 링크가 끝났으면 마지막으로 보낸 때까지만. 사람이 직접 보낸 때(seen)까지는 그대로
-function usFamCut(t, st) { const F = (ls.get('usFam', []) || []).filter(y => y.t === t); if (!F.length) return null; const O = F.map(y => usFind(y.c)).filter(o => o && usLive(o)), end = Math.max(st.at || 0, st.seen || 0);
+function usFamCut(t, st) { const F = (ls.get('usFam', []) || []).filter(y => y.t === t); if (!F.length) return null; const A = F.map(y => usFind(y.c)).filter(Boolean), O = A.filter(usLive), end = Math.max(0, ...A.map(o => o.till || 0), ...F.map(y => y.z || 0));
   return ts => ts > (st.seen || 0) && (O.length ? O.some(o => usGap(o, ts)) : ts > end); }
-async function usFamEnd(c) { const F = ls.get('usFam', []) || [], on = new Set(F.filter(y => y.c !== c && usFind(y.c)).map(y => y.t)), T = [...new Set(F.filter(y => y.c === c && !on.has(y.t)).map(y => y.t + '~fam'))]; ls.set('usFam', F.filter(y => y.c !== c)); if (T.length) await guestDrop(T); }
+async function usFamEnd(c) { const F = ls.get('usFam', []) || [], on = new Set(F.filter(y => y.c !== c && usFind(y.c) && usLive(usFind(y.c))).map(y => y.t)), T = [...new Set(F.filter(y => y.c === c && !on.has(y.t)).map(y => y.t + '~fam'))]; ls.set('usFam', F.filter(y => y.c !== c)); if (T.length) await guestDrop(T); }
 // 내 칸 쓰기: 쓰기 앞뒤로 끝난 링크인지 봐요(끝났으면 내 것까지 지움). pos 없으면 '꺼짐' 또는 '아직 안 켬'
-function usOne(c, pos) { return usSeq(c, async () => { let o = usFind(c); if (!o) return; const R = await trRoom(c), h = await usGet(R), mine = `rooms/${R.rid}/ul/${o.me}`, bye = async () => { usForget(c); await usClear(R); };
-  if (usOver(h)) return bye();
+function usOne(c, pos) { return usSeq(c, async () => { let o = usFind(c); if (!o) return; const R = await trRoom(c), h = await usGet(R), mine = `rooms/${R.rid}/ul/${o.me}`, bye = async z => { usForget(c); if (z && z.end) await usFamEnd(c); await usClear(R); };
+  if (usOver(h)) return bye(h);
   if (h.till !== o.till) usSet(c, { till: h.till });
   if (o.v) return;
   if (h.k && h.k !== o.k) usSet(c, { k: h.k });
@@ -16914,7 +16915,7 @@ function usOne(c, pos) { return usSeq(c, async () => { let o = usFind(c); if (!o
   const n = usFind(c); if (!n) return fsDel(mine);   // 그새 다른 탭에서 나감
   usPut(Object.assign(n, n.off ? (o.off ? { pend: 0 } : {}) : { want: 0 }, pos && !n.off ? { sent: 1 } : {}));
   if (pos && !n.off && n.mk && h.k === 'f') await usTrailUp(R, n);
-  if (usOver(await usGet(R))) await bye(); }); }
+  { const z = await usGet(R); if (usOver(z)) await bye(z); } }); }
 function usDeny(v) { US_DENY = v; try { v ? sessionStorage.setItem('usNo', '1') : sessionStorage.removeItem('usNo'); } catch {} }
 // 내 위치를 켜 둔 모든 링크에 보내요. 여러 번 불려도 한 번에 하나 · ask = 사람이 방금 누름(거절한 뒤엔 저절로 다시 묻지 않음)
 function usSend(ask) { if (US_BUSY) return US_BUSY; const p = usSend1(ask); US_BUSY = p; const z = () => { if (US_BUSY === p) US_BUSY = null; }; p.then(z, z); return p; }
@@ -17101,7 +17102,7 @@ function usMap(c) {
       ...(L && (o.mk && o.k === 'f' ? !o.inv : !O.length && !o.v) ? usInvite(o) : []),
       L && o.mk && o.k === 'f' && o.inv ? el('button', { class: 'btn full line', type: 'button', text: '사진 골라 보내기', onclick: () => usPickSend(o) }) : null].filter(Boolean)); }
   async function poll() { clearTimeout(tm); if (!alive()) return; if (!document.hidden) { try { if (!R) R = await trRoom(c);
-        if (polls++ % 5 === 0) { h = await usGet(R); if (!alive()) return; if (usOver(h)) { usForget(c); usSeq(c, () => usClear(R)).catch(() => {}); US_OFF && US_OFF(); return usEnd('위치 보기가 끝났어요', '서로의 위치는 서버에서 지웠어요.'); }
+        if (polls++ % 5 === 0) { h = await usGet(R); if (!alive()) return; if (usOver(h)) { usForget(c); if (h && h.end) usFamEnd(c).catch(() => {}); usSeq(c, () => usClear(R)).catch(() => {}); US_OFF && US_OFF(); return usEnd('위치 보기가 끝났어요', '서로의 위치는 서버에서 지웠어요.'); }
           const o = me(); if (o && h.till !== o.till) usSet(c, { till: h.till }); }
         const N = await usList(R); if (!alive()) return; L = N; if (h && h.k === 'f' && (!days || polls % 5 === 1)) { const D = await usDays(R).catch(() => days); if (!alive()) return; const top = days && days[0] && days[0].d; days = D || []; if (!sel || sel === top || !cur()) sel = (days[0] || {}).d || ''; dayPaint(); } bad = 0; const o = me(), w = others().map(x => x.nm); if (o && JSON.stringify(o.who || []) !== JSON.stringify(w)) usSet(c, { who: w });
         const z = L.find(loc); if (z) base(cnMain(z.lat, z.lng)); pins(); paint(); frame(); }
