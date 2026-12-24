@@ -3,7 +3,7 @@ import { chromium } from 'playwright';
 import http from 'http'; import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.join(HERE, '..'), LF = path.join(HERE, 'node_modules/leaflet/dist');
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg' };
-const EX = ['trackLoad', 'photoPut', 'photoList', 'trRoom', 'trSet', 'trLoad', 'trMe', 'planSave', 'famSend', 'guestAuto', 'guestDrop', 'guestLink', 'trLocErr', 'todayRows', 'recDelAsk', 'tsLoad', 'tsSet', 'cnMain', 'tripAutoPlan', 'albumGet', 'planOfRec'];
+const EX = ['trackLoad', 'photoPut', 'photoList', 'trRoom', 'trSet', 'trLoad', 'trMe', 'planSave', 'famSend', 'famSendPic', 'guestAuto', 'guestDrop', 'guestLink', 'trLocErr', 'todayRows', 'recDelAsk', 'tsLoad', 'tsSet', 'cnMain', 'tripAutoPlan', 'albumGet', 'planOfRec'];
 // 선명한 지도(MapLibre)는 가짜로: 바탕을 바꿀 때 남아서 구글을 덮는지 봐요
 const FGL = "async function koMapLayer(hanja, o) { const Y = L.Layer.extend({ onAdd(m) { this._c = L.DomUtil.create('div', 'fakegl', m.getPane('tilePane')); }, onRemove() { this._c.remove(); }, getContainer() { return this._c; }, getMaplibreMap() { return this._mm || (this._mm = { on(e, f) { if (e === 'idle') setTimeout(f, 200); }, off() {}, isStyleLoaded: () => false, once() {}, getStyle: () => ({ layers: [] }), querySourceFeatures: () => [1], getContainer: () => this._c, getCanvas: () => this._c, resize() {} }); } }); return new Y();";
 let TILE = 1;
@@ -104,7 +104,7 @@ try {
   await pg.evaluate(() => { const B = [...document.querySelectorAll('.td-ph.pick button')]; B.forEach((b, i) => { if (b.classList.contains('on') !== (i === 0)) b.click(); }); [...document.querySelectorAll('.sheet button')].find(b => /보내기$/.test(b.textContent)).click(); });
   await pg.waitForFunction(() => /다른 앱으로 보내기/.test(document.body.innerText) || document.querySelector('.save-fail'), null, { timeout: 20000 });
   const g = await pg.evaluate(() => { const G = JSON.parse(localStorage.getItem('guestLinks') || '{}'), a = G['w_now~fam'] || {}; return { ks: Object.keys(G), only: a.only, ph: Object.keys(a.ph || {}), hide: a.hide, r: a.r, k: a.k, fail: (document.querySelector('.save-fail') || {}).innerText }; });
-  ok('고른 사진 한 장만 올라감 · 출발·도착은 늘 가림', JSON.stringify(g.ph) === '["p1"]' && g.only.length === 1 && g.hide === 1 && g.ks.length === 1, g);
+  ok('고른 사진 한 장만 올라감 · 가족에게는 안 가림', JSON.stringify(g.ph) === '["p1"]' && g.only.length === 1 && g.hide === 0 && g.ks.length === 1, g);
   await pg.evaluate(async () => { const o = (await __T.photoList('w_now'))[1]; await __T.photoPut({ ...o, id: 'p9', ts: o.ts + 5000 }); await __T.guestAuto('w_now'); }); await pg.waitForTimeout(6500);
   const g2 = await pg.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('guestLinks'))['w_now~fam'].ph));
   ok('나중에 찍은 사진은 저절로 안 올라감', JSON.stringify(g2) === '["p1"]', g2);
@@ -112,9 +112,10 @@ try {
   ok('가족 링크는 AI 사진 판단을 안 부름', !AI.length, AI.length);
   { const v = await open(false, `?v=${g.r}&rv=1#k=${g.k}`); await v.waitForTimeout(6000); await shot(v, 'today-got');
     const q = await v.evaluate(() => ({ full: !!document.querySelector('.map-full'), old: !document.querySelector('.ts-on'), add: /내 사진도 보태기/.test(document.body.innerText), kc: /칼로리|kcal/.test(document.body.innerText) }));
+    const gg = await v.evaluate(() => { const l = document.querySelector('.map-full .g-logo'), b = document.querySelector('.rv-bar'); return { t: [...document.querySelectorAll('.map-full .leaflet-tile')].filter(e => /tile\.googleapis/.test(e.src)).length, fake: document.querySelectorAll('.map-full .fakegl').length, l: l && l.getBoundingClientRect().bottom, b: b.getBoundingClientRect().top }; }); ok('받은 가족의 지도도 구글 지도, 표시가 사진 카드에 안 가림', gg.t > 0 && !gg.fake && gg.l && gg.l <= gg.b, gg);
     ok('받은 가족: 길 따라 보기가 바로 열림(숫자 화면·사진 보태기 없음)', q.full && !q.old && !q.add && !q.kc, q); ok('받은 화면 오류 없음', !v.errs.length, v.errs); await v.context().close(); }
   { const v = await open(false, `?v=${g.r}&all=1#k=${g.k}`); await v.waitForTimeout(3000);
-    const near = await v.evaluate(async () => { const ts = __T.trackLoad('w_now'); return ts.filter(q => Math.hypot((q[0] - 33.45) * 111000, (q[1] - 126.56) * 92600) < 480).length; }); ok('받은 길에 출발한 곳 둘레 점이 없음', near === 0, near); await v.context().close(); }
+    const near = await v.evaluate(async () => { const ts = __T.trackLoad('w_now'); return ts.filter(q => Math.hypot((q[0] - 33.45) * 111000, (q[1] - 126.56) * 92600) < 480).length; }); ok('받은 길에 출발한 곳부터 다 보임', near > 0, near); await v.context().close(); }
   // 여행을 지우면: 서버가 느려도 바로 할 일로 적고, 날마다의 가족 링크까지 서버에서 지움
   await pg.evaluate(() => { const G = JSON.parse(localStorage.getItem('guestLinks')); G.album_j = { r: 'gvalbumtest', k: 'x', ph: {}, mn: 1 }; localStorage.setItem('guestLinks', JSON.stringify(G)); }); SLOW = 400;
   const dq = await pg.evaluate(() => { __T.guestDrop(['album_j', 'w_now']); return JSON.parse(localStorage.getItem('guestDropQ')).map(x => x.r); }); ok('지울 링크를 모두 먼저 적음', dq.length === 2 && dq.includes(g.r), dq);
@@ -135,6 +136,18 @@ try {
   pg = await open(true); const e0 = await pg.evaluate(() => (__T.tripAutoPlan() || {}).id); await pg.evaluate(() => { document.querySelector('.tx-top button').click(); [...document.querySelectorAll('.sheet-bg button')].find(b => b.textContent === '여행 끝내기').click(); }); await pg.waitForTimeout(400);
   await pg.evaluate(() => [...document.querySelectorAll('.sheet-bg button')].find(b => b.textContent === '저장').click()); await pg.waitForTimeout(1200); await shot(pg, 'today-done'); const e1 = await pg.evaluate(() => ({ p: __T.tripAutoPlan(), on: document.documentElement.classList.contains('tx-on'), t: document.querySelector('#app').innerText.slice(0, 200), now: localStorage.getItem('walkNow') }));
   ok('여행 끝내기: 계획 날짜가 남아도 저절로 다시 시작 안 함, 화면도 정리', e0 === 'pj' && !e1.p && !e1.on && /남겼어요/.test(e1.t) && e1.now === 'null', [e0, e1]); ok('끝내기 오류 없음', !pg.errs.length, pg.errs); await pg.context().close();
+  // 판 -697 사용자 캡처: 건물 하나에서 몇 분 기록하고 사진 2장을 보내면 받은 화면이 비었음
+  pg = await open(true); await pg.evaluate(async () => { const n = Date.now(), T = Array.from({ length: 14 }, (_, i) => [33.45 + Math.sin(i) * .0004, 126.56 + i * .00006, n - (14 - i) * 40000, 20, 1]); localStorage.setItem('track:w_now', JSON.stringify(T)); localStorage.setItem('walkSpots:w_now', '[]'); localStorage.setItem('walkAt', String(T[0][2]));
+    for (const p of await __T.photoList('w_now')) { const i = +p.id[1]; await __T.photoPut({ ...p, ts: n - 300000 + i * 40000, lat: 33.4501 + i * .00002, lng: 126.5603 }); } __T.famSend('w_now', '유럽 1일차'); }); await pg.waitForSelector('.td-ph.pick');
+  await pg.evaluate(() => { [...document.querySelectorAll('.td-ph.pick button')].forEach((b, i) => { if (b.classList.contains('on') !== (i < 2)) b.click(); }); [...document.querySelectorAll('.sheet button')].find(b => /보내기$/.test(b.textContent)).click(); });
+  await pg.waitForFunction(() => /다른 앱으로 보내기/.test(document.body.innerText) || document.querySelector('.save-fail'), null, { timeout: 40000 }); await shot(pg, 'fam-sent');
+  { const c = await pg.evaluate(async () => { const L = (await __T.photoList('w_now')).slice(0, 2), k = await __T.famSendPic('w_now', L); return k.toDataURL('image/jpeg', .85); }); fs.writeFileSync(path.join(HERE, 'shots/fam-card.jpg'), Buffer.from(c.split(',')[1], 'base64')); }
+  { const a = await pg.evaluate(() => JSON.parse(localStorage.getItem('guestLinks'))['w_now~fam']), v = await open(false, `?v=${a.r}&rv=1#k=${a.k}`); await v.waitForTimeout(6500); await shot(v, 'fam-short');
+    const q = await v.evaluate(() => ({ c: document.querySelectorAll('.rv-c').length, none: /사진을 찍은 곳이 없어요/.test(document.body.innerText), pics: [...document.querySelectorAll('.rv-c small')].map(e => e.textContent), n: __T.trackLoad('w_now').length }));
+    ok('조금만 움직인 날도: 받은 가족에게 보낸 사진이 보이고 길도 다 옴', q.c >= 1 && !q.none && q.n === 14 && /사진 2/.test(q.pics.join()), q); ok('받은 화면 오류 없음(짧은 날)', !v.errs.length, v.errs); await v.context().close(); }
+  { const a = await pg.evaluate(async () => { const G = JSON.parse(localStorage.getItem('guestLinks')); G['w_now~fam'].hide = 1; localStorage.setItem('guestLinks', JSON.stringify(G)); await __T.guestLink({ t: 'w_now~fam', ph: 1 }); return JSON.parse(localStorage.getItem('guestLinks'))['w_now~fam']; }), v = await open(false, `?v=${a.r}&rv=1#k=${a.k}`); await v.waitForTimeout(4500); await shot(v, 'fam-hidden');
+    const q = await v.evaluate(() => ({ full: !!document.querySelector('.map-full'), n: new Set([...document.querySelectorAll('img[data-pid]')].filter(e => e.offsetParent).map(e => e.dataset.pid)).size })); ok('가려서 보낸 예전 링크: 빈 지도 대신 보낸 사진 2장', a.hide === 1 && !q.full && q.n === 2, [a.hide, q]); await v.context().close(); }
+  await pg.context().close();
   // 판 -697 점검자가 찾은 것: 산에서 자는 기록의 내 위치 알리기 · 첫 위치에 지도 · 자정 · 겹친 계획 · 누운 화면
   pg = await open(true); await pg.evaluate(() => localStorage.setItem('walkMode:w_now', '"backpack"')); await pg.reload(); await pg.waitForFunction(() => window.__T); await pg.waitForTimeout(1500);
   const fixAt = (la, ln) => pg.evaluate(([la, ln]) => window.__gw.forEach(w => w[0]({ coords: { latitude: la, longitude: ln, accuracy: 10, altitude: 20 }, timestamp: Date.now() })), [la, ln]);
