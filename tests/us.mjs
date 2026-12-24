@@ -2,10 +2,10 @@
 import { chromium } from 'playwright';
 import http from 'http'; import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.join(HERE, '..'), LF = path.join(HERE, 'node_modules/leaflet/dist');
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.webmanifest': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg' };
 const srv = http.createServer((q, r) => { const f = path.join(ROOT, decodeURIComponent(q.url.split('?')[0]).replace(/\/$/, '/index.html')); if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); return r.end(); }
   r.writeHead(200, { 'content-type': MIME[path.extname(f)] || 'application/octet-stream' });
-  if (f.endsWith(path.sep + 'index.html')) { const h = fs.readFileSync(f, 'utf8'), i = h.lastIndexOf('</script>'); return r.end(h.slice(0, i) + '\n;window.__T={usKeep,usAll,usTill,usMsg};\n' + h.slice(i)); } fs.createReadStream(f).pipe(r); });
+  if (f.endsWith(path.sep + 'index.html')) { const h = fs.readFileSync(f, 'utf8'), i = h.lastIndexOf('</script>'); return r.end(h.slice(0, i) + '\n;window.__T={usKeep,usAll,usTill,usMsg,ls,usFamPhoto,trackAdd,guestDrop};\n' + h.slice(i)); } fs.createReadStream(f).pipe(r); });
 await new Promise(r => srv.listen(0, '127.0.0.1', r)); const BASE = `http://127.0.0.1:${srv.address().port}/`;
 let bad = 0; const ok = (n, c, m) => { console.log(`${c ? '✅' : '❌'} ${n}${c ? '' : ' — ' + JSON.stringify(m)}`); if (!c) bad++; };
 const br = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {}), DB = {}; let NET = 1;
@@ -35,10 +35,10 @@ const shot = async (pg, n) => { fs.mkdirSync(path.join(HERE, 'shots'), { recursi
 const go = async (pg, u) => { await pg.goto(u); await pg.waitForFunction(() => window.__T); await pg.waitForTimeout(1500); }, T = pg => pg.evaluate(() => document.body.innerText), tap = async (pg, t) => { await pg.getByText(t, { exact: true }).locator('visible=true').first().click({ timeout: 6000 }); await pg.waitForTimeout(700); };
 const docs = re => Object.keys(DB).filter(k => re.test(k));
 try {
-  const A = await phone(IOS, [48.8584, 2.2945]); await go(A, BASE + '?us=1'); await shot(A, 'us-start');
-  ok('만드는 화면: 이름 하나와 버튼 하나', /서로 위치 보기/.test(await T(A)) && await A.locator('.us-card input').count() === 1 && await A.locator('.us-card button').count() === 1, await T(A));
-  await tap(A, '링크 만들기'); ok('이름이 비면 만들지 않음', !(await A.evaluate(() => __T.usAll().length)), '');
-  await A.fill('#us-nm', '민석'); await tap(A, '링크 만들기'); await A.waitForSelector('.us-sheet'); await A.waitForTimeout(3000); await shot(A, 'us-empty');
+  const A = await phone(IOS, [48.8584, 2.2945]); await go(A, BASE + '?us=1'); await shot(A, 'us-icon'); ok('아이폰: 아이콘 만드는 순서부터', /홈 화면에 추가/.test(await T(A)) && await A.locator('.us-pick').count() === 0, await T(A)); await tap(A, '아이콘 없이 지금 하기'); await shot(A, 'us-start');
+  ok('만드는 화면: 이름 하나, 멤버와 가족 둘', /여행 멤버에게 보내기/.test(await T(A)) && /가족에게 보내기/.test(await T(A)) && await A.locator('.us-card input').count() === 1 && await A.locator('.us-pick').count() === 2 && /카카오로 로그인/.test(await T(A)), await T(A));
+  await tap(A, '여행 멤버에게 보내기'); ok('이름이 비면 만들지 않음', !(await A.evaluate(() => __T.usAll().length)), '');
+  await A.fill('#us-nm', '민석'); await tap(A, '여행 멤버에게 보내기'); await A.waitForSelector('.us-sheet'); await A.waitForTimeout(3000); await shot(A, 'us-empty');
   const o1 = await A.evaluate(() => __T.usAll()[0]), link = BASE + '?us=1#k=' + o1.c; ok('만들면 바로 링크 보내기가 보임', /카카오톡으로 링크 보내기/.test(await T(A)) && /링크를 보내 주세요/.test(await T(A)), await T(A));
   await tap(A, '카카오톡으로 링크 보내기'); const k1 = await A.evaluate(() => __kk[0]); ok('카톡 카드: 누구인지와 링크', /민석님과 서로 위치 보기/.test(k1.content.title) && k1.content.link.mobileWebUrl.endsWith('?us=1#k=' + o1.c), k1);
   ok('서버엔 잠긴 글만(이름·좌표·열쇠 없음)', !/48\.85|민석/.test(JSON.stringify(DB)) && !JSON.stringify(Object.keys(DB)).includes(o1.c) && docs(/\/ul\//).length === 1, Object.keys(DB));
@@ -62,9 +62,9 @@ try {
   const B2 = await phone(IOS, [48.8606, 2.3376]); await go(B2, link); ok('처음 온 사람이 남의 이름을 누르지 않게 접혀 있음', await B2.locator('.us-was button', { hasText: '민석' }).count() === 0, ''); await tap(B2, '전에 들어온 적이 있어요'); ok('전에 들어온 사람은 이름만 누르면 됨', await B2.locator('.us-was button', { hasText: '서연' }).count() === 1, await T(B2)); await B2.locator('.us-was button', { hasText: '서연' }).click(); await B2.waitForTimeout(3000);
   ok('이름을 눌러 들어오면 사람이 늘지 않음', docs(/\/ul\//).length === 3, docs(/\/ul\//)); await B2.close();
   // 다른 화면에 있어도 · 첫 화면 한 줄
-  await go(B, BASE); await shot(B, 'us-home'); const n0 = B.puts.filter(x => x[0] === 'PATCH' && /\/ul\//.test(x[1])).length; await B.waitForTimeout(5500); await B.evaluate(() => __T.usKeep()); await B.waitForTimeout(800);
+  await go(B, BASE); await shot(B, 'us-home'); const n0 = 0, z0 = B.puts.length; B.puts.length = 0; await B.evaluate(() => { const D0 = Date.now; Date.now = () => D0() + 90000; }); await B.waitForTimeout(500); await B.evaluate(() => __T.usKeep()); await B.waitForTimeout(800);
   ok('MPD 다른 화면을 봐도 위치가 감', B.puts.filter(x => x[0] === 'PATCH' && /\/ul\//.test(x[1])).length > n0, n0);
-  await go(C, BASE); await C.waitForTimeout(5500); ok('위치를 허락 안 한 휴대폰은 다른 화면에서 안 물음', await C.evaluate(() => __asked) === 0, '');
+  await go(C, BASE); await C.waitForTimeout(5500); ok('처음 화면에 위치 공유', /위치 공유/.test(await T(C)) || /지금 어디/.test(await T(C)), await T(C)); ok('위치를 허락 안 한 휴대폰은 다른 화면에서 안 물음', await C.evaluate(() => __asked) === 0, '');
   // 끄기
   await go(B, link); await B.waitForTimeout(1500); await B.locator('[aria-label="더 보기"]').click(); await B.waitForTimeout(300); await shot(B, 'us-menu'); await B.getByRole('switch').click(); await B.waitForTimeout(1800);
   ok('내 위치 끄기: 바로 한 줄로 알림', /내 위치를 꺼 두었어요/.test(await T(B)), await T(B)); const D = await phone(IOS, [48.85, 2.35]); await go(D, link); await D.fill('#us-nm', '지호'); await tap(D, '내 위치 켜고 보기'); await D.waitForTimeout(3000);
@@ -74,7 +74,7 @@ try {
   await B.reload(); await B.waitForFunction(() => window.__T); await B.waitForTimeout(2500); await tap(B, '켜기'); await B.waitForTimeout(2500); await D.waitForTimeout(8500); ok('꺼 둔 채 다시 열어 켜면 바로 상대에게 보임', await D.locator('.us-man', { hasText: '서연' }).count() === 1, await T(D));
   await B.evaluate(() => { window.__slow = 2500; }); await B.reload(); await B.waitForFunction(() => window.__T); await B.evaluate(() => { window.__slow = 2500; }); await B.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await B.waitForTimeout(600); await B.locator('[aria-label="더 보기"]').click(); await B.getByRole('switch').click(); await B.waitForTimeout(5000); await D.waitForTimeout(8500);
   ok('위치를 보내는 중에 꺼도 꺼진 채로', /위치를 꺼 두었어요/.test(await T(D)) && await D.locator('.us-man', { hasText: '서연' }).count() === 0, await T(D));
-  await go(C, link); const c0 = await C.evaluate(() => __asked); await C.waitForTimeout(33000); ok('거절한 뒤엔 저절로 다시 묻지 않음', c0 === 1 && await C.evaluate(() => __asked) === 1, c0);
+  await C.evaluate(() => sessionStorage.removeItem('usNo')); await go(C, link); const c0 = await C.evaluate(() => __asked); await C.waitForTimeout(33000); ok('거절한 뒤엔 저절로 다시 묻지 않음', c0 === 1 && await C.evaluate(() => __asked) === 1, c0);
   const F = await phone(IOS, [48.85, 2.35]); await go(F, link + '&me=abcdefgh&n=%EA%B0%80%EC%9D%80'); ok('번호가 실린 링크도 누르기 전엔 안 켜짐', await F.inputValue('#us-nm') === '가은' && await F.evaluate(() => __asked) === 0 && !(await F.evaluate(() => __T.usAll().length)), await T(F)); await F.close();
   // 인터넷 끊김
   NET = 0; const E = await phone(IOS, [48.85, 2.35]); await go(E, link); await E.waitForTimeout(3500); ok('인터넷이 끊기면 "끝난 링크"가 아니라 다시 열기', /열지 못했어요/.test(await T(E)) && /다시 열기/.test(await T(E)), await T(E)); NET = 1; await tap(E, '다시 열기'); await E.waitForTimeout(1500); ok('되면 이어서 열림', /민석님과/.test(await T(E)), await T(E));
@@ -86,4 +86,41 @@ try {
   await B.evaluate(() => { const D0 = Date.now; Date.now = () => D0() + 90000; return __T.usKeep(); }); await B.waitForTimeout(1500); ok('끝난 링크엔 다른 화면을 열어 둔 휴대폰도 안 보냄', !(await B.evaluate(() => __T.usAll().length)) && docs(/\/ul\//).length === 0, docs(/\/ul\//));
   for (const [n, p] of [['A', A], ['B', B], ['C', C], ['D', D], ['E', E]]) ok('화면 오류 없음 ' + n, !p.errs.length, p.errs);
 } catch (e) { ok('끝까지 돎', false, String(e).slice(0, 700)); for (const c of br.contexts()) for (const p of c.pages()) console.log(JSON.stringify([p.nav && p.nav.slice(-4), p.errs])); for (const c of br.contexts()) for (const p of c.pages()) await shot(p, 'us-fail' + Math.random().toString(36).slice(2, 5)).catch(() => {}); }
+try { for (const k of Object.keys(DB)) delete DB[k]; NET = 1;
+  // ---- 판 -699 가족에게 보내기 ----
+  const F = await phone(IOS, [48.8584, 2.2945], { nick: '민석' }); await go(F, BASE + '?us=1&to=f'); await F.waitForSelector('.us-sheet'); await F.waitForTimeout(3500); await shot(F, 'fam-made');
+  const o = await F.evaluate(() => __T.usAll()[0]), fl = BASE + '?us=1#k=' + o.c; ok('가족에게 보내기: 이름이 있으면 바로 만들어짐', o.k === 'f' && /가족에게 보이는 내 위치/.test(await T(F)) && /카카오톡으로 링크 보내기/.test(await T(F)), [o, await T(F)]);
+  await tap(F, '카카오톡으로 링크 보내기'); ok('가족 카드 글', /민석님이 지금 있는 곳/.test((await F.evaluate(() => __kk[0])).content.title), await F.evaluate(() => __kk[0]));
+  // 앱을 열 때마다 저절로 남음(다른 화면에서도)
+  for (const ll of [[48.8606, 2.3376], [48.8530, 2.3499]]) { await F.evaluate(p => sessionStorage.setItem('__ll', JSON.stringify(p)), ll); await go(F, BASE); await F.waitForTimeout(2500); }
+  const tr = await F.evaluate(() => __T.ls.get('usTrail', null)); ok('MPD를 열기만 해도 있던 곳이 저절로 남음', tr && tr.p.length === 3, tr); ok('다닌 길도 서버엔 잠긴 채', docs(/\/ut\//).length === 1 && !/48\.8/.test(JSON.stringify(DB)), docs(/./));
+  const n1 = await F.evaluate(async () => { const c = document.createElement('canvas'); c.width = c.height = 40; c.getContext('2d').fillRect(0, 0, 40, 40); const th = c.toDataURL('image/jpeg'), id = 'w_x1'; localStorage.setItem('trackName:' + id, '"하루"'); __T.ls.set('track:' + id, [[48.85, 2.34, Date.now() - 6e4, 20, 1], [48.851, 2.341, Date.now(), 20, 1]]); __T.ls.set('guestLinks', { 'w_x1~fam': { r: 'gvx', k: 'k', ph: {}, mn: 0 } }); return __T.usFamPhoto(id, 'https://gilbertgo.github.io/mapdiary/?v=gvx&rv=1#k=k', [{ thumb: th }, { thumb: th }]); }); ok('고른 사진을 가족 링크에도', n1 === 1 && docs(/\/ug\//).length === 1, n1);
+  const G = await phone(KK, null); await go(G, fl); await G.waitForTimeout(3500); await shot(G, 'fam-view');
+  ok('가족: 누르면 바로 지도 · 아무것도 안 켬 · 위치를 안 물음', /민석/.test(await T(G)) && await G.evaluate(() => __asked) === 0 && await G.locator('.us-man').count() === 1 && docs(/\/ul\//).length === 1 && !/내 위치가 안 가고/.test(await T(G)), await T(G));
+  ok('가족: 다닌 길과 사진이 보임', await G.locator('.us-map path').count() >= 2 && /사진 2장과 길 보기/.test(await T(G)) && await G.locator('.us-ph img').count() === 2, [await G.locator('.us-map path').count(), await T(G)]);
+  const v = await G.evaluate(() => { const s = document.querySelector('.us-sheet').getBoundingClientRect().top; return [...document.querySelectorAll('.us-man,.us-pt')].every(e => { const r = e.getBoundingClientRect(); return r.top > 0 && r.bottom < s; }); }); ok('이름표가 판 위에', v, v);
+  // 여러 날
+  await F.evaluate(() => { const T = __T.ls.get('usTrail', null), d = 864e5; T.p = [[48.80, 2.12, Date.now() - d - 36e5], [48.81, 2.13, Date.now() - d - 34e5], ...T.p]; __T.ls.set('usTrail', T); const R = __T.ls.get('usRooms', []); R[0].at -= 2 * d; __T.ls.set('usRooms', R); }); await F.reload(); await F.waitForFunction(() => window.__T); await F.waitForTimeout(3000); await go(F, fl); await F.waitForTimeout(2500);
+  await G.reload(); await G.waitForFunction(() => window.__T); await G.waitForTimeout(3500); await shot(G, 'fam-days'); ok('날마다 고르기', await G.locator('.us-chips button').count() === 2, await T(G)); await G.locator('.us-chips button').last().click(); await G.waitForTimeout(600); ok('지난 날을 누르면 그날 길', await G.locator('.us-map path').count() >= 2 && await G.locator('.us-ph').count() === 0, await T(G));
+  // 어디야? → 본인만
+  await F.evaluate(() => { const D0 = Date.now; }); await G.evaluate(() => { const D0 = Date.now; Date.now = () => D0() + 36e5; }); await G.waitForTimeout(9000); await G.locator('.us-b.ask').click(); const ak = await G.evaluate(() => __kk[__kk.length - 1]); ok('가족의 어디야? 링크', /지금 어디야/.test(ak.content.title) && /&q=1$/.test(ak.content.link.mobileWebUrl), ak);
+  const H = await phone(KK, [48.8462, 2.3371]); await go(H, fl + '&q=1'); await shot(H, 'fam-ask'); ok('어디야?를 누르면 본인인지 묻고, 누르기 전엔 안 보냄', /민석님이세요/.test(await T(H)) && await H.evaluate(() => __asked) === 0, await T(H));
+  await tap(H, '네, 내 위치 보여 주기'); await H.waitForTimeout(3000); ok('네를 누르면 같은 사람으로 보냄', docs(/\/ul\//).length === 1 && docs(/\/ut\//).length >= 2 && /가족에게 보이는 내 위치/.test(await T(H)), docs(/./));
+  // 가족도 원하면 켜기
+  await G.evaluate(() => { window.__ll = [37.5, 127]; }); await G.locator('[aria-label="더 보기"]').click(); await tap(G, '내 위치도 보여 주기'); await G.fill('#at', '엄마'); await tap(G, '확인'); await G.waitForTimeout(3000); ok('가족도 원하면 켤 수 있음', docs(/\/ul\//).length === 2, docs(/\/ul\//));
+  // 멤버와 안 섞임 · 기록 지우면 사진도 · 끝내기
+  await F.evaluate(async () => { await __T.guestDrop('w_x1'); }); await go(F, fl); await F.waitForTimeout(2500); ok('기록을 지우면 가족 링크의 사진도 사라짐', docs(/\/ug\//).length === 0, docs(/\/ug\//));
+  await F.locator('[aria-label="더 보기"]').click(); await F.waitForTimeout(300); await tap(F, '모두 끝내기'); await tap(F, '끝내기'); await F.waitForTimeout(2000); ok('끝내면 위치와 다닌 길이 모두 지워짐', docs(/\/(ul|ut|ug)\//).length === 0 && !(await F.evaluate(() => __T.ls.get('usTrail', null))), docs(/./));
+  // 거절하면 다른 화면에서 다시 안 물음
+  const N = await phone(IOS, null, { nick: '민석' }); await go(N, BASE + '?us=1&to=f'); await N.waitForTimeout(2500); const a0 = await N.evaluate(() => __asked); await go(N, BASE); await N.waitForTimeout(3000); ok('위치를 거절하면 다른 화면에서 다시 묻지 않음', a0 >= 1 && await N.evaluate(() => __asked) === 0, a0);
+  // 따로 된 아이콘
+  const P = await phone(IOS.replace('iPhone; CPU iPhone OS 18_5 like Mac OS X', 'Linux; Android 15'), [48.85, 2.35], { nick: '민석' }); await go(P, BASE + '?us=1&app=loc'); const mf = await P.evaluate(async () => { const m = document.querySelector('link[rel=manifest]').href, j = await (await fetch(m)).json(), im = await Promise.all(j.icons.map(async i => (await fetch(i.src)).ok)); return { n: j.name, s: j.start_url, id: j.id, im, t: document.querySelector('meta[name=apple-mobile-web-app-title]').content, a: (await fetch(document.querySelector('link[rel=apple-touch-icon]').href)).ok }; }); await shot(P, 'us-loc');
+  ok('위치 공유 화면은 따로 된 이름과 그림', mf.n === 'MPD 위치 공유' && /us=1/.test(mf.s) && mf.id !== './' && mf.im.every(Boolean) && mf.t === 'MPD 위치공유' && mf.a && /여행 기록 보기/.test(await T(P)), mf);
+  await tap(P, '가족에게 보내기'); await P.waitForSelector('.us-sheet'); await go(P, BASE + '?us=1&app=loc'); await P.waitForTimeout(1500); ok('아이콘을 누르면 바로 지도', await P.locator('.us-sheet').count() === 1, P.url()); await P.locator('[aria-label="뒤로"]').click(); await P.waitForTimeout(2000); ok('뒤로 가면 멤버와 가족 고르는 화면', await P.locator('.us-pick').count() === 2, P.url());
+  await go(P, BASE); ok('MPD 아이콘은 그대로', await P.evaluate(() => document.querySelector('link[rel=manifest]').getAttribute('href')) === 'manifest.webmanifest', ''); ok('화면 오류 없음 P', !P.errs.length, P.errs);
+  // 카톡 로그인
+  const K = await phone(IOS, [48.85, 2.35]); await K.addInitScript(() => { const A = { currentUser: null }; window.__mdAuthStub = { auth: A, onChange(f) { f(A.currentUser); }, signIn: async () => { A.currentUser = { uid: 'u9', displayName: '지호', providerData: [{ providerId: 'oidc.kakao' }], getIdToken: async () => 'a' }; }, signOut: async () => {} }; });
+  await go(K, BASE + '?us=1'); await tap(K, '아이콘 없이 지금 하기'); await shot(K, 'us-login'); await tap(K, '카카오로 로그인'); await K.waitForTimeout(800); await shot(K, 'us-loggedin'); ok('카톡으로 로그인하면 이름이 저절로', await K.inputValue('#us-nm') === '지호' && !/카카오로 로그인/.test(await T(K)), await T(K)); await tap(K, '가족에게 보내기'); await K.waitForSelector('.us-sheet'); ok('이름을 안 쓰고 바로 만들어짐', (await K.evaluate(() => __T.usAll()[0])).nm === '지호', '');
+  for (const [n, p] of [['F', F], ['G', G], ['H', H], ['N', N], ['K', K]]) ok('화면 오류 없음 ' + n, !p.errs.length, p.errs);
+} catch (e) { ok('가족 끝까지 돎', false, String(e).slice(0, 700)); for (const c of br.contexts()) for (const p of c.pages()) await shot(p, 'fam-fail' + Math.random().toString(36).slice(2, 5)).catch(() => {}); }
 await br.close(); srv.close(); process.exit(bad ? 1 : 0);
