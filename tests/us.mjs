@@ -25,9 +25,9 @@ async function phone(ua, ll, ls = {}) {   // ll null = 위치 허용 안 함
       if (k.split('/').length === 3) return r.fulfill({ json: { documents: Object.keys(DB).filter(x => x.startsWith(k + '/')).map(x => ({ name: 'p/' + x, fields: DB[x] })) }, headers: h });
       return DB[k] ? r.fulfill({ json: { fields: DB[k] }, headers: h }) : r.fulfill({ status: 404, json: {}, headers: h }); }
     return r.abort(); });
-  await cx.addInitScript(([ll, ls]) => { window.__ll = ll; window.__asked = 0; if (!localStorage.getItem('__i')) { localStorage.setItem('__i', '1'); for (const [k, v] of Object.entries(ls)) localStorage.setItem(k, JSON.stringify(v)); }
+  await cx.addInitScript(([ll, ls]) => { window.__ll = ll; window.__asked = 0; try { sessionStorage.setItem('kakaoStay', '1'); } catch {} if (!localStorage.getItem('__i')) { localStorage.setItem('__i', '1'); for (const [k, v] of Object.entries(ls)) localStorage.setItem(k, JSON.stringify(v)); }
     try { const P = JSON.parse(sessionStorage.getItem('__ll') || 'null'); if (P) window.__ll = P; } catch {}
-    Object.defineProperty(navigator, 'geolocation', { value: { watchPosition: () => 1, clearWatch() {}, getCurrentPosition(a, b) { window.__asked++; setTimeout(() => window.__ll ? a({ coords: { latitude: window.__ll[0], longitude: window.__ll[1], accuracy: 12 }, timestamp: Date.now() }) : b({ code: 1 }), 30); } }, configurable: true });
+    Object.defineProperty(navigator, 'geolocation', { value: { watchPosition: () => 1, clearWatch() {}, getCurrentPosition(a, b) { window.__asked++; setTimeout(() => window.__ll ? a({ coords: { latitude: window.__ll[0], longitude: window.__ll[1], accuracy: 12 }, timestamp: Date.now() }) : b({ code: 1 }), window.__slow || 30); } }, configurable: true });
     navigator.permissions.query = async () => ({ state: window.__ll ? 'granted' : 'prompt' }); window.open = u => { window.__op = u; }; }, [ll, ls]);
   const pg = await cx.newPage(); pg.errs = []; pg.puts = puts; pg.on('pageerror', e => pg.errs.push(e.message)); pg.nav = []; pg.on('framenavigated', f => pg.nav.push([Date.now() % 1e6, f.url().slice(-40)])); return pg;
 }
@@ -59,7 +59,7 @@ try {
   await A.addInitScript(() => { const D0 = Date.now; Date.now = () => D0() + 2 * 36e5; }); await A.reload(); await A.waitForFunction(() => window.__T); await A.waitForTimeout(2500); await shot(A, 'us-old');
   ok('오래된 위치는 언제 것인지', /2시간 전에 있던 곳/.test(await T(A)) && !/나와[^\n]*\n길찾기/.test(await T(A)) && await A.locator('.us-man.old').count() >= 1, await T(A));
   // 같은 사람이 다른 브라우저로
-  const B2 = await phone(IOS, [48.8606, 2.3376]); await go(B2, link); ok('전에 들어온 사람은 이름만 누르면 됨', await B2.locator('.us-was button', { hasText: '서연' }).count() === 1, await T(B2)); await B2.locator('.us-was button', { hasText: '서연' }).click(); await B2.waitForTimeout(3000);
+  const B2 = await phone(IOS, [48.8606, 2.3376]); await go(B2, link); ok('처음 온 사람이 남의 이름을 누르지 않게 접혀 있음', await B2.locator('.us-was button', { hasText: '민석' }).count() === 0, ''); await tap(B2, '전에 들어온 적이 있어요'); ok('전에 들어온 사람은 이름만 누르면 됨', await B2.locator('.us-was button', { hasText: '서연' }).count() === 1, await T(B2)); await B2.locator('.us-was button', { hasText: '서연' }).click(); await B2.waitForTimeout(3000);
   ok('이름을 눌러 들어오면 사람이 늘지 않음', docs(/\/ul\//).length === 3, docs(/\/ul\//)); await B2.close();
   // 다른 화면에 있어도 · 첫 화면 한 줄
   await go(B, BASE); await shot(B, 'us-home'); const n0 = B.puts.filter(x => x[0] === 'PATCH' && /\/ul\//.test(x[1])).length; await B.waitForTimeout(5500); await B.evaluate(() => __T.usKeep()); await B.waitForTimeout(800);
@@ -70,14 +70,20 @@ try {
   ok('내 위치 끄기: 바로 한 줄로 알림', /내 위치를 꺼 두었어요/.test(await T(B)), await T(B)); const D = await phone(IOS, [48.85, 2.35]); await go(D, link); await D.fill('#us-nm', '지호'); await tap(D, '내 위치 켜고 보기'); await D.waitForTimeout(3000);
   ok('끈 사람은 지도에서 사라짐', /위치를 꺼 두었어요/.test(await T(D)) && await D.locator('.us-man', { hasText: '서연' }).count() === 0, await T(D));
   ok('이름표가 서로 안 겹침', await D.evaluate(() => { const r = [...document.querySelectorAll('.us-man')].map(e => e.getBoundingClientRect()); return r.every((a, i) => r.every((b, j) => i >= j || a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top)); }), '');
+  // 점검에서 나온 것: 꺼 둔 채 다시 열고 켜기 · 올리는 중에 끄기 · 거절 뒤 안 묻기 · 넘어온 링크
+  await B.reload(); await B.waitForFunction(() => window.__T); await B.waitForTimeout(2500); await tap(B, '켜기'); await B.waitForTimeout(2500); await D.waitForTimeout(8500); ok('꺼 둔 채 다시 열어 켜면 바로 상대에게 보임', await D.locator('.us-man', { hasText: '서연' }).count() === 1, await T(D));
+  await B.evaluate(() => { window.__slow = 2500; }); await B.reload(); await B.waitForFunction(() => window.__T); await B.evaluate(() => { window.__slow = 2500; }); await B.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await B.waitForTimeout(600); await B.locator('[aria-label="더 보기"]').click(); await B.getByRole('switch').click(); await B.waitForTimeout(5000); await D.waitForTimeout(8500);
+  ok('위치를 보내는 중에 꺼도 꺼진 채로', /위치를 꺼 두었어요/.test(await T(D)) && await D.locator('.us-man', { hasText: '서연' }).count() === 0, await T(D));
+  await go(C, link); const c0 = await C.evaluate(() => __asked); await C.waitForTimeout(33000); ok('거절한 뒤엔 저절로 다시 묻지 않음', c0 === 1 && await C.evaluate(() => __asked) === 1, c0);
+  const F = await phone(IOS, [48.85, 2.35]); await go(F, link + '&me=abcdefgh&n=%EA%B0%80%EC%9D%80'); ok('번호가 실린 링크도 누르기 전엔 안 켜짐', await F.inputValue('#us-nm') === '가은' && await F.evaluate(() => __asked) === 0 && !(await F.evaluate(() => __T.usAll().length)), await T(F)); await F.close();
   // 인터넷 끊김
   NET = 0; const E = await phone(IOS, [48.85, 2.35]); await go(E, link); await E.waitForTimeout(3500); ok('인터넷이 끊기면 "끝난 링크"가 아니라 다시 열기', /열지 못했어요/.test(await T(E)) && /다시 열기/.test(await T(E)), await T(E)); NET = 1; await tap(E, '다시 열기'); await E.waitForTimeout(1500); ok('되면 이어서 열림', /민석님과/.test(await T(E)), await T(E));
   // 모두 끝내기
-  await A.locator('[aria-label="더 보기"]').click(); await A.waitForTimeout(300); await tap(A, '모두 끝내기'); await tap(A, '끝내기'); await A.waitForTimeout(1500); await shot(A, 'us-end');
+  await A.locator('[aria-label="더 보기"]').click(); await A.waitForTimeout(300); await tap(A, '모두 끝내기'); await go(B, link); await tap(B, '켜기'); await B.waitForTimeout(1500); await go(B, BASE); await B.waitForTimeout(6000); await A.evaluate(() => { window.__slow = 9000; }); await tap(A, '끝내기'); await A.waitForTimeout(1500); await shot(A, 'us-end');
   ok('끝내면 모두의 위치가 서버에서 지워짐', docs(/\/ul\//).length === 0 && /끝냈어요/.test(await T(A)) && !(await A.evaluate(() => __T.usAll().length)), docs(/./));
   await D.waitForTimeout(42000); ok('보고 있던 사람에게도 끝났다고', /위치 보기가 끝났어요/.test(await T(D)) && docs(/\/ul\//).length === 0, [await T(D), docs(/\/ul\//)]);
   await go(E, link); ok('끝난 링크는 다시 안 열림', /끝난 링크예요/.test(await T(E)), await T(E));
-  await go(B, BASE); await B.waitForTimeout(6000); await B.evaluate(() => __T.usKeep()); ok('끝난 링크엔 다른 화면에서도 안 보냄', docs(/\/ul\//).length === 0, docs(/\/ul\//));
+  await B.evaluate(() => { const D0 = Date.now; Date.now = () => D0() + 90000; return __T.usKeep(); }); await B.waitForTimeout(1500); ok('끝난 링크엔 다른 화면을 열어 둔 휴대폰도 안 보냄', !(await B.evaluate(() => __T.usAll().length)) && docs(/\/ul\//).length === 0, docs(/\/ul\//));
   for (const [n, p] of [['A', A], ['B', B], ['C', C], ['D', D], ['E', E]]) ok('화면 오류 없음 ' + n, !p.errs.length, p.errs);
 } catch (e) { ok('끝까지 돎', false, String(e).slice(0, 700)); for (const c of br.contexts()) for (const p of c.pages()) console.log(JSON.stringify([p.nav && p.nav.slice(-4), p.errs])); for (const c of br.contexts()) for (const p of c.pages()) await shot(p, 'us-fail' + Math.random().toString(36).slice(2, 5)).catch(() => {}); }
 await br.close(); srv.close(); process.exit(bad ? 1 : 0);

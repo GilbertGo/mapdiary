@@ -16832,7 +16832,7 @@ function trLocRow(x, from, me, on) {
 // 링크 하나로: 여행 계획도 로그인도 없이, 링크를 받은 사람끼리 지도에서 서로 보여요. 같은 링크를 받은 사람끼리만(친구 따로, 가족 따로).
 //   서버 rooms/{링크에서 만든 번호}/um/h = 만든 사람 이름·끝나는 때, /ul/{사람} = 이름과 마지막 위치 하나(지난 위치는 안 남김). 모두 링크 # 뒤 열쇠로 잠금.
 //   위치는 MPD를 열어 둔 동안만 가요(웹·아이폰은 화면이 꺼지면 못 보냄 — 그래서 오래된 위치엔 언제 것인지와 '어디야?'를 보임)
-var US_ERR = '', US_AT = 0, US_BUSY = null, US_OFF = null, US_CHK = new Set();
+var US_ERR = '', US_AT = 0, US_BUSY = null, US_OFF = null, US_DENY = false, US_FRESH = '', US_Q = new Map();
 function usAll() { return (ls.get('usRooms', []) || []).filter(x => x && x.c && x.me); }
 function usFind(c) { return usAll().find(x => x.c === c) || null; }
 function usPut(o) { const L = usAll(), i = L.findIndex(x => x.c === o.c); if (i >= 0) L[i] = o; else L.unshift(o); return ls.set('usRooms', L.slice(0, 20)); }
@@ -16850,25 +16850,35 @@ async function usGet(R) { const s = await fsGet(`rooms/${R.rid}/um/h`, 2); if (s
 async function usList(R) { const r = await fetchT(`${FS_URL}rooms/${R.rid}/ul?pageSize=50&key=${FS_KEY}`, { cache: 'no-store' }, 12000); if (!r.ok) throw new Error('net ' + r.status); const out = [];
   for (const x of (await r.json()).documents || []) try { out.push(Object.assign(await roomOpen(R.key, JSON.parse(x.fields.d.stringValue)), { id: x.name.split('/').pop() })); } catch {}
   return out; }
-function usPos(hi = true) { return new Promise((ok, no) => { if (!navigator.geolocation) return no({ code: 9 });
-  navigator.geolocation.getCurrentPosition(g => ok(g.coords), e => (e && e.code === 3 && hi) ? usPos(false).then(ok, no) : no(e || { code: 2 }), { enableHighAccuracy: hi, maximumAge: 15000, timeout: hi ? 15000 : 12000, mdAsk: true }); }); }
-// 내 위치를 켜 둔 모든 링크에 보내요. 여러 번 불려도 한 번에 하나
-function usSend() { return US_BUSY || (US_BUSY = (async () => { try {
-  const L = usAll().filter(o => usLive(o) && !o.off); if (!L.length) return null; let c;
-  try { c = await usPos(); } catch (e) { US_ERR = e && e.code === 1 ? 'perm' : 'fix'; for (const o of L) if (!o.sent) usPutMe(o, null).catch(() => {}); return null; }
-  let bad = 0;
-  for (const o of L) try { const R = await trRoom(o.c);
-      if (!US_CHK.has(o.c)) { const h = await usGet(R); if (!h || h.end) { usForget(o.c); fsDel(`rooms/${R.rid}/ul/${o.me}`).catch(() => {}); continue; } US_CHK.add(o.c); }   // 그새 끝난 링크엔 안 보냄
-      const n = usFind(o.c); if (!n || n.off) continue; await usPutMe(n, c); } catch { bad++; }
-  US_ERR = bad ? 'net' : ''; US_AT = Date.now(); return c;
-} finally { US_BUSY = null; } })()); }
-async function usPutMe(o, c) { const R = await trRoom(o.c);
-  await fsPut(`rooms/${R.rid}/ul/${o.me}`, JSON.stringify(await roomSeal(R.key, Object.assign({ nm: o.nm, at: Date.now() }, o.off ? { off: 1 } : c ? { lat: +c.latitude.toFixed(5), lng: +c.longitude.toFixed(5), acc: Math.round(c.accuracy || 0) } : { no: 1 }))));
-  if (c && !o.sent) { const n = usFind(o.c); if (n) { n.sent = 1; usPut(n); } } }
+function usPos(ask, hi = true) { return new Promise((ok, no) => { if (!navigator.geolocation) return no({ code: 9 });
+  navigator.geolocation.getCurrentPosition(g => ok(g.coords), e => (e && e.code === 3 && hi) ? usPos(ask, false).then(ok, no) : no(e || { code: 2 }), { enableHighAccuracy: hi, maximumAge: 15000, timeout: hi ? 15000 : 12000, mdAsk: !!ask }); }); }
+async function usMay() { try { return IN_NATIVE ? locOk() : (await navigator.permissions.query({ name: 'geolocation' })).state === 'granted'; } catch { return false; } }
+function usSet(c, v) { const o = usFind(c); if (o) usPut(Object.assign(o, v)); return o; }   // 늘 지금 저장된 것에 덧씀(다른 탭·늦은 답이 예전 값으로 덮지 않게)
+// 한 링크의 쓰기는 한 줄로(끄기·나가기 뒤에 늦은 위치가 올라가지 않게)
+function usSeq(c, fn) { const p = (US_Q.get(c) || Promise.resolve()).catch(() => {}).then(fn); US_Q.set(c, p); return p; }
+function usOver(h) { return !h || !!h.end || !!(h.till && Date.now() > h.till); }
+async function usClear(R) { for (const x of await usList(R)) await fsDel(`rooms/${R.rid}/ul/${x.id}`); }
+// 내 칸 쓰기: 쓰기 앞뒤로 끝난 링크인지 봐요(끝났으면 내 것까지 지움). pos 없으면 '꺼짐' 또는 '아직 안 켬'
+function usOne(c, pos) { return usSeq(c, async () => { let o = usFind(c); if (!o) return; const R = await trRoom(c), h = await usGet(R), mine = `rooms/${R.rid}/ul/${o.me}`, bye = async () => { usForget(c); await usClear(R); };
+  if (usOver(h)) return bye();
+  if (h.till !== o.till) usSet(c, { till: h.till });
+  if (!o.off && !o.want) { const x = await fsGet(mine, 1), was = x ? await roomOpen(R.key, JSON.parse(x)) : null; if (was && was.off) { usSet(c, { off: 1 }); return; } }   // 같은 사람이 다른 브라우저에서 껐으면 여기서도 꺼짐
+  o = usFind(c); if (!o) return;
+  await fsPut(mine, JSON.stringify(await roomSeal(R.key, Object.assign({ nm: o.nm, at: Date.now() }, o.off ? { off: 1 } : pos ? { lat: +pos.latitude.toFixed(5), lng: +pos.longitude.toFixed(5), acc: Math.round(pos.accuracy || 0) } : { no: 1 }))));
+  const n = usFind(c); if (!n) return; usPut(Object.assign(n, n.off ? (o.off ? { pend: 0 } : {}) : { want: 0 }, pos && !n.off ? { sent: 1 } : {}));
+  if (usOver(await usGet(R))) await bye(); }); }
+// 내 위치를 켜 둔 모든 링크에 보내요. 여러 번 불려도 한 번에 하나 · ask = 사람이 방금 누름(거절한 뒤엔 저절로 다시 묻지 않음)
+function usSend(ask) { if (US_BUSY) return US_BUSY; const p = usSend1(ask); US_BUSY = p; const z = () => { if (US_BUSY === p) US_BUSY = null; }; p.then(z, z); return p; }
+async function usSend1(ask) { let bad = 0; const each = async (L, c) => { for (const o of L) try { await usOne(o.c, c); } catch { bad++; } };
+  await each(usAll().filter(o => o.off && o.pend), null);   // 끄기를 못 보낸 것부터
+  const L = usAll().filter(o => !o.off); let c = null; if (!L.length) { US_ERR = bad ? 'net' : ''; return null; }
+  if (US_DENY && !ask && !(await usMay())) { US_ERR = 'perm'; return null; }
+  try { c = await usPos(ask); US_DENY = false; } catch (e) { const no = e && e.code === 1; US_DENY = !!no; await each(L.filter(o => !o.sent), null); US_ERR = no ? 'perm' : 'fix'; return null; }
+  await each(L, c); US_ERR = bad ? 'net' : ''; US_AT = Date.now(); return c; }
 // 다른 화면을 보고 있어도 MPD를 열어 둔 동안은 1분마다(위치를 이미 허락한 휴대폰만 — 엉뚱한 화면에서 묻지 않게)
 async function usKeep() { if (GV || LAB_QUIET || qs.get('us') || document.hidden) return; const L = usAll(); if (!L.length) return;
-  for (const o of L) if (!usLive(o)) { usForget(o.c); trRoom(o.c).then(R => fsDel(`rooms/${R.rid}/ul/${o.me}`)).catch(() => {}); }   // 끝난 날이 지나면 내 위치를 서버에서 지움
-  if (Date.now() - US_AT < 55000) return; let yes = false; try { yes = IN_NATIVE ? locOk() : (await navigator.permissions.query({ name: 'geolocation' })).state === 'granted'; } catch {} if (yes) await usSend(); }
+  for (const o of L) if (!usLive(o) || (o.off && o.pend)) await usOne(o.c, null).catch(() => {});   // 끝난 날이 지난 링크: 날짜가 미뤄졌으면 이어 가고, 아니면 서버에서 지움
+  if (Date.now() - US_AT < 55000) return; if (await usMay()) await usSend(); }
 if (!GV && !LAB_QUIET) { setTimeout(() => usKeep().catch(() => {}), 5000); setInterval(() => usKeep().catch(() => {}), 60000); document.addEventListener('visibilitychange', () => { if (!document.hidden) usKeep().catch(() => {}); }); }
 // 보내기: k 'inv' 처음 부르기 · 'ask' 지금 어디야?
 function usMsg(o, k) { const u = usUrl(o.c); return k === 'ask' ? { t: `${o.nm}: 지금 어디야?`, d: '누르면 서로 위치가 보여요', b: '내 위치 보여 주기', u } : { t: `${o.nm}님과 서로 위치 보기`, d: '누르면 지도에서 서로 어디 있는지 보여요. 로그인은 필요 없어요', b: '위치 보기', u }; }
@@ -16878,20 +16888,20 @@ async function usOther(o, k) { const m = usMsg(o, k), txt = `${m.t}\n${m.d}\n${m
   try { await navigator.clipboard.writeText(txt); toast('보낼 글을 복사했어요. 대화방에 붙여 넣어 주세요'); } catch { prompt('이 글을 복사해 보내 주세요', txt); } }
 function usInvite(o) { return [kakaoOK() ? kakaoBtn(() => usKakao(o, 'inv'), '카카오톡으로 링크 보내기') : null, el('button', { class: 'btn full ' + (kakaoOK() ? 'line' : 'primary'), type: 'button', text: '다른 앱으로 보내기', onclick: () => usOther(o, 'inv') })].filter(Boolean); }
 function usAsk(o) { return kakaoOK() ? usKakao(o, 'ask') : usOther(o, 'ask'); }
-function usPermHelp() { const ios = IS_IOS && !IN_NATIVE, app = IN_KAKAO ? '카카오톡' : ios ? 'Safari 웹사이트' : '';
+function usPermHelp(retry) { const ios = IS_IOS && !IN_NATIVE, app = IN_KAKAO ? '카카오톡' : ios ? 'Safari 웹사이트' : '';
   failSheet('내 위치 보내기', '이 화면이 위치를 쓰도록 허용되어 있지 않아요',
     ios ? [`아이폰 설정 → 개인정보 보호 및 보안 → 위치 서비스 → ${app}에서 '앱을 사용하는 동안'을 고릅니다`, '이 화면으로 돌아와 새로 엽니다'] : IN_NATIVE ? ['휴대폰 설정에서 MPD의 위치를 허용합니다'] : ['주소 왼쪽 그림을 눌러 위치를 허용합니다', '이 화면을 새로 엽니다'],
-    IN_NATIVE && window.mdNativeOpenSettings ? { text: '설정 열기', fn: () => window.mdNativeOpenSettings() } : IN_KAKAO ? { text: ios ? 'Safari로 열기' : '다른 브라우저로 열기', fn: () => { const o = usFind(usCode()); location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(usUrl(usCode()) + (o ? `&me=${o.me}&n=${encodeURIComponent(o.nm)}` : '')); } } : null); }
+    IN_NATIVE && window.mdNativeOpenSettings ? { text: '설정 열기', fn: () => window.mdNativeOpenSettings() } : IN_KAKAO ? { text: ios ? 'Safari로 열기' : '다른 브라우저로 열기', fn: () => { const o = usFind(usCode()); location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(usUrl(usCode()) + (o ? `&me=${o.me}&n=${encodeURIComponent(o.nm)}${o.mk ? '&mk=1' : ''}` : '')); } } : { text: '다시 해 보기', fn: retry }); }
 function usCode() { const m = /[#&]k=([a-z0-9]{16,40})/i.exec(location.hash); return m ? m[1] : ''; }
 function usBox(...k) { document.documentElement.classList.remove('us-on'); document.documentElement.classList.add('us-pg'); app.replaceChildren(el('div', { class: 'us-card' }, ...k.filter(Boolean))); scrollTo(0, 0); }
-function usBack() { return el('a', { class: 'us-ic', href: './', 'aria-label': '뒤로', onclick: backNav('./') }, cSvgBack()); }
+function usBack() { return IN_KAKAO ? el('span') : el('a', { class: 'us-ic', href: './', 'aria-label': '뒤로', onclick: backNav('./') }, cSvgBack()); }
 function cSvgBack() { const s = el('span', { style: 'display:flex' }); s.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>'; return s; }
 function viewUs() {
   if (US_OFF) { US_OFF(); US_OFF = null; } document.title = '서로 위치 보기 · MPD';
   const c = usCode(); if (!c) return usHome();
   const mv = /[#&]me=([a-z0-9]{8})&n=([^&]+)/i.exec(location.hash);   // 카톡 안 화면에서 브라우저로 넘어온 같은 사람
-  if (mv) { if (!usFind(c)) { let n = '일행'; try { n = decodeURIComponent(mv[2]).slice(0, 12) || n; } catch {} usPut({ c, me: mv[1], nm: n, till: 0 }); } history.replaceState(history.state, '', `./?us=1#k=${c}`); ovHash = location.hash; }
-  return usFind(c) ? usMap(c) : usJoin(c);
+  let as = null; if (mv) { let n = ''; try { n = decodeURIComponent(mv[2]).slice(0, 12); } catch {} as = { me: mv[1], nm: n, mk: /&mk=1/.test(location.hash) ? 1 : 0 }; history.replaceState(history.state, '', `./?us=1#k=${c}`); ovHash = location.hash; }
+  return usFind(c) ? usMap(c) : usJoin(c, as);   // 열기만 해서는 켜지 않아요 — 이름만 채우고 한 번 눌러야
 }
 addEventListener('hashchange', () => { if (qs.get('us')) viewUs(); });
 function usNameIn(v) { return el('input', { type: 'text', id: 'us-nm', maxlength: 12, value: v || '', placeholder: '예: 민석', autocomplete: 'nickname', 'aria-label': '내 이름' }); }
@@ -16900,7 +16910,7 @@ function usHome() {
   const go = el('button', { class: 'btn primary full big', type: 'button', text: '링크 만들기', onclick: async () => {
     const n = nm.value.trim(); if (!n) { nm.focus(); return toast('받는 사람이 알아보게 이름을 적어 주세요'); }
     go.disabled = true; go.textContent = '만드는 중…'; const o = { c: rid(20), me: rid(8), nm: n, till, mk: 1, at: Date.now() };
-    try { const R = await trRoom(o.c); await fsPut(`rooms/${R.rid}/um/h`, JSON.stringify(await roomSeal(R.key, { v: 1, nm: n, till, at: Date.now() }))); }
+    try { const R = await trRoom(o.c); await fsPut(`rooms/${R.rid}/um/h`, JSON.stringify(await roomSeal(R.key, { v: 1, nm: n, by: o.me, till, at: Date.now() }))); }
     catch { go.disabled = false; go.textContent = '링크 만들기'; return failSheet('링크 만들기', '인터넷이 끊겼거나 서버가 답하지 않았어요', ['인터넷이 되는 곳에서 다시 눌러 주세요']); }
     if (!ls.get('nick', '')) ls.set('nick', n); usPut(o); if (!usFind(o.c)) return; location.href = './?us=1#k=' + o.c; } });
   usBox(el('div', { class: 'us-hd' }, usBack()),
@@ -16912,21 +16922,22 @@ function usHome() {
     el('p', { class: 'us-s', text: `위치는 MPD를 열어 둔 동안에만 가고, ${usDay(till)}이 지나면 저절로 꺼져요.` }));
 }
 function usEnd(t, d) { usBox(el('div', { class: 'us-hd' }, usBack()), el('h1', { text: t }), el('p', { text: d }), el('a', { class: 'btn primary full', href: './?us=1', text: '새 링크 만들기' })); }
-async function usJoin(c) {
+async function usJoin(c, as) {
   usBox(el('p', { text: '여는 중이에요…' })); let R, h, L;
   try { R = await trRoom(c); h = await usGet(R); L = h && !h.end ? await usList(R) : []; }
   catch { return usCode() === c && usBox(el('h1', { text: '열지 못했어요' }), el('p', { text: '인터넷이 끊겼거나 서버가 답하지 않았어요.' }), el('button', { class: 'btn primary full', type: 'button', text: '다시 열기', onclick: () => viewUs() })); }
   if (usCode() !== c || usFind(c)) return;
-  if (!h || h.end || (h.till && Date.now() > h.till)) return usEnd('끝난 링크예요', '위치 보기가 끝나서 서버에 남은 위치도 없어요. 다시 보려면 새 링크를 만들어 보내면 돼요.');
-  const nm = usNameIn(ls.get('nick', ''));
-  const enter = (me, n) => { go.disabled = true; usPut({ c, me, nm: n, till: h.till || 0, who: L.filter(x => x.id !== me).map(x => x.nm) }); if (usFind(c)) viewUs(); };
-  const go = el('button', { class: 'btn primary full big', type: 'button', text: '내 위치 켜고 보기', onclick: () => {
+  if (usOver(h)) { if (h) usClear(R).catch(() => {}); return usEnd('끝난 링크예요', '다시 보려면 새 링크를 만들어 보내면 돼요.'); }
+  const nm = usNameIn((as && as.nm) || ls.get('nick', ''));
+  const enter = (me, n) => { go.disabled = true; US_FRESH = c; usPut({ c, me, nm: n, want: 1, mk: h.by === me ? 1 : 0, till: h.till || 0, who: L.filter(x => x.id !== me).map(x => x.nm) }); if (usFind(c)) viewUs(); };
+  const go = el('button', { class: 'btn primary full big', type: 'button', text: '내 위치 켜고 보기', onclick: () => { if (as && /^[a-z0-9]{8}$/i.test(as.me)) return enter(as.me, nm.value.trim() || '일행');
     let n = nm.value.trim() || '일행', k = 2; const b = n; while (L.some(x => x.nm === n)) n = `${b} ${k++}`; if (nm.value.trim() && !ls.get('nick', '')) ls.set('nick', nm.value.trim()); enter(rid(8), n); } });
-  const was = L.length ? L : [];
+  const back = L.length && !as ? el('div', { class: 'us-was' }, el('button', { type: 'button', text: '전에 들어온 적이 있어요', onclick: e => e.currentTarget.parentNode.replaceChildren(el('span', { text: '내 이름을 누르세요' }),
+    el('div', {}, ...L.map(x => el('button', { type: 'button', text: x.nm + (x.id === h.by ? ' (링크 만든 사람)' : ''), onclick: () => enter(x.id, x.nm) })))) })) : null;
   usBox(el('h1', { text: `${h.nm || '일행'}님과 서로 위치 보기` }), el('p', { text: '지도에서 서로 어디 있는지 보여요. 로그인은 필요 없어요.' }),
     el('label', { class: 'us-f' }, el('span', { text: '내 이름' }), nm), go,
     el('p', { class: 'us-s', text: `내 위치는 이 링크를 받은 사람에게만 보여요. 이 화면이나 MPD를 열어 둔 동안에만 가고, 언제든 끌 수 있어요.${h.till ? ` ${usDay(h.till)}이 지나면 저절로 꺼져요.` : ''}` }),
-    was.length ? el('div', { class: 'us-was' }, el('span', { text: '전에 들어온 적이 있으면 내 이름을 누르세요' }), el('div', {}, ...was.map(x => el('button', { type: 'button', text: x.nm, onclick: () => enter(x.id, x.nm) })))) : null);
+    back);
 }
 function usMap(c) {
   document.documentElement.classList.remove('us-pg'); document.documentElement.classList.add('us-on'); let R = null, L = null, h = null, map = null, lay = null, st = null, fit = 0, touched = false, polls = 0, dead = false, tm = 0, sig = '', bad = 0;
@@ -16958,40 +16969,40 @@ function usMap(c) {
       loc(x) && !old(x) ? el('button', { type: 'button', class: 'us-b', text: '길찾기', onclick: () => planGo({ lat: x.lat, lng: x.lng, n: `${x.nm} 위치` }) }) : el('button', { type: 'button', class: 'us-b ask', text: '어디야?', 'aria-label': `${x.nm}에게 지금 어디야? 보내기`, onclick: () => usAsk(o) }))));
     const bar = (t, b, f) => el('div', { class: 'us-warn', role: 'status' }, el('span', { text: t }), b ? el('button', { type: 'button', text: b, onclick: f }) : null);
     foot.replaceChildren(...[
-      bad >= 2 ? bar('인터넷이 끊겨 새 위치를 못 받고 있어요') : o.off ? bar('내 위치를 꺼 두었어요', '켜기', () => onoff(true)) : US_ERR === 'perm' ? bar('내 위치가 안 가고 있어요', '켜는 방법', usPermHelp) : US_ERR === 'net' ? bar('내 위치를 못 보냈어요. 저절로 다시 보내요') : US_ERR === 'fix' && !(m && loc(m) && !old(m)) ? bar('내 위치를 찾는 중이에요') : null,
+      bad >= 2 ? bar('인터넷이 끊겨 새 위치를 못 받고 있어요') : o.off ? bar('내 위치를 꺼 두었어요', '켜기', () => onoff(true)) : US_ERR === 'perm' ? bar('내 위치가 안 가고 있어요', '켜는 방법', () => usPermHelp(() => send(true))) : US_ERR === 'net' ? bar('내 위치를 못 보냈어요. 저절로 다시 보내요') : US_ERR === 'fix' && !(m && loc(m) && !old(m)) ? bar('내 위치를 찾는 중이에요') : null,
       !L ? el('p', { text: '여는 중이에요…' }) : O.length ? (O.some(x => !loc(x) || old(x)) ? el('p', { text: '‘어디야?’를 보내고 상대가 누르면 지금 위치가 보여요.' }) : null) : el('p', { text: '링크를 보내 주세요. 받은 사람이 누르면 여기에 보여요.' }),
       ...(L && !O.length ? usInvite(o) : [])].filter(Boolean)); }
   async function poll() { clearTimeout(tm); if (!alive()) return; if (!document.hidden) { try { if (!R) R = await trRoom(c);
-        if (polls++ % 5 === 0) { h = await usGet(R); if (!alive()) return; if (!h || h.end || (h.till && Date.now() > h.till)) { const o = me(); usForget(c); if (o) fsDel(`rooms/${R.rid}/ul/${o.me}`).catch(() => {}); if (h && !h.end) usWipe(R).catch(() => {}); US_OFF && US_OFF(); return usEnd('위치 보기가 끝났어요', '서로의 위치는 서버에서 지웠어요.'); }
-          US_CHK.add(c); const o = me(); if (o && h.till !== o.till) { o.till = h.till; usPut(o); } }
-        const N = await usList(R); if (!alive()) return; L = N; bad = 0; const o = me(), w = others().map(x => x.nm); if (o && JSON.stringify(o.who || []) !== JSON.stringify(w)) { o.who = w; usPut(o); }
+        if (polls++ % 5 === 0) { h = await usGet(R); if (!alive()) return; if (usOver(h)) { usForget(c); usSeq(c, () => usClear(R)).catch(() => {}); US_OFF && US_OFF(); return usEnd('위치 보기가 끝났어요', '서로의 위치는 서버에서 지웠어요.'); }
+          const o = me(); if (o && h.till !== o.till) usSet(c, { till: h.till }); }
+        const N = await usList(R); if (!alive()) return; L = N; bad = 0; const o = me(), w = others().map(x => x.nm); if (o && JSON.stringify(o.who || []) !== JSON.stringify(w)) usSet(c, { who: w });
         const z = L.find(loc); if (z) base(cnMain(z.lat, z.lng)); pins(); paint(); frame(); }
       catch { bad++; paint(); } }
     if (alive()) tm = setTimeout(poll, Date.now() - t0 < 5 * 60000 ? 8000 : 20000); }
-  async function send() { if (!alive() || document.hidden) return; const p = await usSend(); if (!alive()) return; if (!me()) return poll();
-    if (p && L) { const o = me(), i = L.findIndex(x => x.id === o.me), n = { id: o.me, nm: o.nm, lat: p.latitude, lng: p.longitude, acc: p.accuracy, at: Date.now() }; if (i >= 0) L[i] = n; else L.push(n); pins(); frame(); } sig = ''; paint(); }
+  async function send(ask) { if (!alive() || document.hidden) return; if (ask && US_BUSY) await US_BUSY.catch(() => {}); const p = await usSend(ask === true).catch(() => null); if (!alive()) return; if (!me()) return poll();
+    if (p && L && !me().off) { const o = me(), i = L.findIndex(x => x.id === o.me), n = { id: o.me, nm: o.nm, lat: p.latitude, lng: p.longitude, acc: p.accuracy, at: Date.now() }; if (i >= 0) L[i] = n; else L.push(n); pins(); frame(); } sig = ''; paint(); }
   const vis = () => { if (!document.hidden && alive()) { polls = 0; send(); poll(); } }; document.addEventListener('visibilitychange', vis);
   const iv = setInterval(() => { if (!alive()) return clearInterval(iv); send(); }, 30000);
-  async function onoff(on) { const o = me(); if (!o) return; const was = o.off; o.off = on ? 0 : 1; usPut(o); sig = ''; paint(); if (on) return send();
-    try { await usPutMe(o, null); toast('내 위치를 껐어요. 다른 사람 지도에서 사라졌어요'); poll(); } catch { o.off = was; usPut(o); sig = ''; paint(); failSheet('내 위치 끄기', '인터넷이 끊겨 서버에 남은 내 위치를 못 지웠어요', ['인터넷이 되는 곳에서 다시 꺼 주세요']); } }
+  async function onoff(on) { if (!me()) return; usSet(c, on ? { off: 0, want: 1, pend: 0 } : { off: 1, want: 0, pend: 1, sent: 0 }); sig = ''; paint(); if (on) return send(true);
+    try { await usOne(c, null); toast('내 위치를 껐어요. 다른 사람 지도에서 사라졌어요'); poll(); } catch { failSheet('내 위치 끄기', '새 위치는 더 안 가지만, 인터넷이 끊겨 마지막 위치가 아직 남아 있어요', ['인터넷이 되면 저절로 지워요']); } }
   function menu() { const o = me(); if (!o) return; const bg = el('div', { class: 'sheet-bg', onclick: e => { if (e.target === bg) bg.remove(); } }), b = (t, fn, v) => el('button', { type: 'button', onclick: () => { bg.remove(); fn(); } }, t, v ? el('span', { style: 'color:#5B6673', text: v }) : null);
     bg.append(el('div', { class: 'sheet', role: 'dialog', 'aria-label': '더 보기' }, el('div', { class: 'tx-menu' },
       b('사람 더 부르기', () => labSheet('링크 보내기', ...usInvite(o))),
       el('button', { type: 'button', role: 'switch', 'aria-checked': o.off ? 'false' : 'true', onclick: () => { bg.remove(); onoff(!!o.off); } }, '내 위치 보여 주기', el('span', { class: 'tx-sw' + (o.off ? '' : ' on') })),
-      b('내 이름 바꾸기', async () => { const v = await askText('내 이름 바꾸기', '이름', o.nm, '예: 민석', '', 12); if (!v) return; const n = me(); if (!n) return; n.nm = v; usPut(n); if (n.off) usPutMe(n, null).catch(() => {}); else send(); poll(); }),
+      b('내 이름 바꾸기', async () => { const v = await askText('내 이름 바꾸기', '이름', o.nm, '예: 민석', '', 12); if (!v) return; if (!usSet(c, { nm: v })) return; if (me().off) await usOne(c, null).catch(() => {}); else await send(); poll(); }),
       o.mk ? b('언제까지', till, o.till ? usDay(o.till) : '') : null, b('다른 링크 · 새로 만들기', () => { location.href = './?us=1'; }),
       b(o.mk ? '모두 끝내기' : '나가기', end)))); document.body.append(bg); }
   function till() { const set = async d => { s.remove(); const t = new Date(new Date(Date.now() + d * 864e5).setHours(23, 59, 0, 0)).getTime();
-      try { await fsPut(`rooms/${R.rid}/um/h`, JSON.stringify(await roomSeal(R.key, Object.assign({}, h, { till: t })))); h.till = t; const o = me(); o.till = t; usPut(o); toast(`${usDay(t)}까지 보여요`); } catch { failSheet('날짜 바꾸기', '인터넷이 끊겼거나 서버가 답하지 않았어요', ['인터넷이 되는 곳에서 다시 눌러 주세요']); } };
+      try { await fsPut(`rooms/${R.rid}/um/h`, JSON.stringify(await roomSeal(R.key, Object.assign({}, h, { till: t })))); h.till = t; usSet(c, { till: t }); toast(`${usDay(t)}까지 보여요`); } catch { failSheet('날짜 바꾸기', '인터넷이 끊겼거나 서버가 답하지 않았어요', ['인터넷이 되는 곳에서 다시 눌러 주세요']); } };
     const s = labSheet('언제까지 볼까요?', ...[[7, '일주일'], [14, '2주'], [30, '한 달']].map(([d, t]) => el('button', { class: 'btn line full', type: 'button', text: `${t} · ${usDay(Date.now() + d * 864e5)}까지`, onclick: () => h ? set(d) : s.remove() }))); }
   function end() { const o = me(); if (!o) return; const s = labSheet(o.mk ? '모두 끝낼까요?' : '나갈까요?', el('p', { class: 'sub', style: 'margin:0', text: o.mk ? '모두의 위치가 서버에서 지워지고 이 링크는 다시 열리지 않아요.' : '내 위치가 서버에서 지워져요. 링크를 다시 누르면 또 볼 수 있어요.' }),
-      el('button', { class: 'btn primary full', type: 'button', text: o.mk ? '끝내기' : '나가기', onclick: async () => { s.remove(); const mk = o.mk;
-        try { const Q = R || await trRoom(c); if (US_BUSY) await US_BUSY; usForget(c); if (mk) await usWipe(Q); else await fsDel(`rooms/${Q.rid}/ul/${o.me}`); US_OFF && US_OFF(); if (mk) usEnd('위치 보기를 끝냈어요', '모두의 위치를 서버에서 지웠어요.'); else { toastLater('나왔어요. 내 위치를 지웠어요'); location.replace('./'); } }
-        catch { usPut(o); failSheet(mk ? '끝내기' : '나가기', '인터넷이 끊겨 서버의 위치를 못 지웠어요', ['인터넷이 되는 곳에서 다시 눌러 주세요']); } } }), el('button', { class: 'btn line full', type: 'button', text: '닫기', onclick: () => s.remove() })); }
-  paint(); poll(); send();
+      el('button', { class: 'btn primary full', type: 'button', text: o.mk ? '끝내기' : '나가기', onclick: async e => { const mk = o.mk, b = e.currentTarget; b.disabled = true; b.textContent = mk ? '끝내는 중…' : '나가는 중…'; const keep = me() || o;
+        try { const Q = R || await trRoom(c); usForget(c); await usSeq(c, () => mk ? usWipe(Q) : fsDel(`rooms/${Q.rid}/ul/${o.me}`)); s.remove(); US_OFF && US_OFF(); if (mk) usEnd('위치 보기를 끝냈어요', '모두의 위치를 서버에서 지웠어요.'); else { toastLater('나왔어요. 내 위치를 지웠어요'); location.replace('./'); } }
+        catch { s.remove(); if (!usFind(c)) usPut(keep); failSheet(mk ? '끝내기' : '나가기', '인터넷이 끊겨 서버의 위치를 못 지웠어요', ['인터넷이 되는 곳에서 다시 눌러 주세요']); } } }), el('button', { class: 'btn line full', type: 'button', text: '닫기', onclick: () => s.remove() })); }
+  paint(); poll(); send(US_FRESH === c); US_FRESH = '';
 }
 // 모두 지우기: 끝 표시를 먼저 남기고(늦게 온 위치를 아무도 안 보게) 사람마다 지워요
-async function usWipe(R) { await fsPut(`rooms/${R.rid}/um/h`, JSON.stringify(await roomSeal(R.key, { v: 1, end: 1, at: Date.now() }))); for (const x of await usList(R)) await fsDel(`rooms/${R.rid}/ul/${x.id}`); }
+async function usWipe(R) { await fsPut(`rooms/${R.rid}/um/h`, JSON.stringify(await roomSeal(R.key, { v: 1, end: 1, at: Date.now() }))); await usClear(R); }
 // 첫 화면: 켜 둔 링크가 있을 때만 한 줄
 function usLine() { const L = usAll().filter(usLive); if (!L.length) return null; const w = [...new Set(L.flatMap(o => o.who || []))];
   return el('a', { class: 'us-line', href: L.length === 1 ? './?us=1#k=' + L[0].c : './?us=1' }, cSvg('pin', 20), el('b', { text: w.length ? `${usNames({ who: w })} 지금 어디` : '서로 위치 보기' }), el('i', { text: '›', 'aria-hidden': 'true' })); }
