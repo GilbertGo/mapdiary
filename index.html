@@ -5534,7 +5534,7 @@ function openBrag(info, t, count, allDone, room) {
       route, startPlace: info.startPlace || '출발 집결지', endPlace: info.meetPlace || '도착지',
       startTime: (info.durText ? mdOf(info.startAt) : '') + fmtClock(info.startAt ?? info.meetAt), endTime: (info.durText ? mdOf(info.meetAt) : '') + fmtClock(info.meetAt), stats,   // 여러 날이면 날짜도
       modes: rModes,
-      spots: spotsOf(t).filter(s => !inZone(s)).slice(0, 10).map(s => Object.assign({ n: s.n, lat: s.lat, lng: s.lng }, s.m ? { m: s.m } : {}, s.k ? { k: s.k } : {})),
+      spots: spotsOf(t).filter(s => !s.us && !inZone(s)).slice(0, 10).map(s => Object.assign({ n: s.n, lat: s.lat, lng: s.lng }, s.m ? { m: s.m } : {}, s.k ? { k: s.k } : {})),
       note: ls.get('walkNote:' + t, '') || undefined,
       golf: golf && golfTot(golf, 0).played ? (({ cur, ...g }) => g)(golf) : undefined,
       modeLabel: ls.get('walkMode:' + t, null) ? M.label : '', modeK: ls.get('walkMode:' + t, null) ? M.k : '' };
@@ -5627,7 +5627,7 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.12.25-701';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.12.25-703';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
 const UI_NOTES = "MPD 여행 중 첫 화면이 앱 소개 한 줄과 카카오 로그인으로 간단해졌어요. 로그인하면 멤버 초대와 가족과 위치 공유 메뉴가 나와요. 링크를 받은 사람도 로그인하면 봐요 · 지도 위에 지금 공유 중인지 늘 보이고 눈 버튼으로 내 위치를 숨기거나 보여요 · 만날 곳을 정하면 멤버 모두 지도에 깃발로 보여요 · 대화에 한마디를 쓰면 얼굴 위 말풍선에 떠 있어요 · 모두 보기를 누르면 멤버가 한 화면에 들어와요 · 위치 지도에 이름표 대신 얼굴 사진이 보여요. 나 화면에 넣어 둔 프로필 사진을 써요";
 // 판 -531: 쓰는 사람에게 띄울 큰 변화 한 줄(새 기능·화면이 크게 바뀜일 때만). 비우면 새 판 창을 안 띄움 — 작은 고침·개발 이야기는 여기 쓰지 말 것
@@ -5911,10 +5911,12 @@ const gvChunks = s => { const a = []; for (let i = 0; i < s.length; i += GV_CH) 
 const gvPh = id => hash32(String(id)) + String(id).length.toString(36);
 let gvBusy = Promise.resolve();
 // 기록 하나(여행이면 모든 날)를 다른 사람이 같은 화면으로 볼 수 있게 묶기: 받은 링크(guestPut)와 앨범(famTripPut)이 같이 써요. 사진 번호는 받는 쪽에서 'gv_'가 붙어요
+// 판 -702 '여행 중'에서 남긴 하트와 메모는 '나만 보여요'라 어느 링크·앨범에도 안 실림(us)
+function usNoHeart(v) { try { const L = JSON.parse(v); return Array.isArray(L) && L.some(q => q && q.us) ? JSON.stringify(L.filter(q => !(q && q.us))) : v; } catch { return v; } }
 function gvPack(t, A, ids, hide) {
   // 기록 저장 칸(여행이면 날마다 + 여행 자체)
   const kv = {};
-  for (const id of [...ids, ...(A ? [t] : [])]) for (const [k, v] of Object.entries(recPack(id))) if (!GV_SKIP.includes(k)) kv[k + id] = v;
+  for (const id of [...ids, ...(A ? [t] : [])]) for (const [k, v] of Object.entries(recPack(id))) if (!GV_SKIP.includes(k)) kv[k + id] = k === 'walkSpots:' ? usNoHeart(v) : v;
   if (A) kv.albums = JSON.stringify([A]);
   { const B = ls.get('pbBook:' + t, null), X = ls.get('pbHide:' + t, null);   // 판 -488 포토북 링크: 제목·글·표지·뺀 사진(받은 쪽 사진 아이디는 gv_)
     if (B) kv['pbBook:' + t] = JSON.stringify({ ...B, cv: B.cv ? 'gv_' + B.cv : '', mc: Array.isArray(B.mc) ? B.mc.map(L => (L || []).map(x => 'gv_' + x)) : undefined }); if (Array.isArray(X) && X.length) kv['pbHide:' + t] = JSON.stringify(X.map(x => 'gv_' + x)); }
@@ -5929,7 +5931,7 @@ function gvPack(t, A, ids, hide) {
     if (trs.length) { const a = trs[0][0], b = trs[trs.length - 1][trs[trs.length - 1].length - 1]; zone = [[a[0], a[1]], [b[0], b[1]]]; }
     const inZ = (la, ln) => la != null && zone.some(z => dist(z[0], z[1], la, ln) < HM);
     for (const id of ids) {
-      { const sp = ls.get('walkSpots:' + id, null); if (Array.isArray(sp)) kv['walkSpots:' + id] = JSON.stringify(sp.filter(q => !inZ(q.lat, q.lng))); const g = ls.get('walkGuide:' + id, null); if (g && Array.isArray(g.route)) kv['walkGuide:' + id] = JSON.stringify({ ...g, route: g.route.filter(q => !inZ(q[0], q[1])), spots: (g.spots || []).filter(q => !inZ(q.lat, q.lng)) }); }   // 길이 짧은 날도, 따라간 길도 가림
+      { const sp = ls.get('walkSpots:' + id, null); if (Array.isArray(sp)) kv['walkSpots:' + id] = JSON.stringify(sp.filter(q => !(q && q.us) && !inZ(q.lat, q.lng))); const g = ls.get('walkGuide:' + id, null); if (g && Array.isArray(g.route)) kv['walkGuide:' + id] = JSON.stringify({ ...g, route: g.route.filter(q => !inZ(q[0], q[1])), spots: (g.spots || []).filter(q => !inZ(q.lat, q.lng)) }); }   // 길이 짧은 날도, 따라간 길도 가림
       const tr = trackLoad(id); if (tr.length < 2) continue;
       let R = tr.filter(q => !inZ(q[0], q[1]));
       if (R.length < 2) { const T = trimEnds(tr, null, HM); R = T.R ? tr.slice(tr.indexOf(T.R[0]), tr.indexOf(T.R[T.R.length - 1]) + 1) : []; }
@@ -5954,7 +5956,7 @@ async function guestPut(g, prog) {
   const { kv, inZone } = gvPack(t, A, ids, st.hide);
   if (gvFam(K)) for (const k of Object.keys(kv)) if (famTrDrop.includes(k.slice(0, k.indexOf(':') + 1)) || k.startsWith('walkNote:')) delete kv[k];   // 가족에게는 길과 사진만(심박·메모는 안 보냄)
   if (gvFam(K)) { if (Array.isArray(g.only)) st.seen = Date.now(); const cut = usFamCut(t, st); if (cut) { const P = trackLoad(t).filter(q => !cut(q[2])); if (P.length > 1) kv['track:' + t] = JSON.stringify(P); else delete kv['track:' + t];
-    const sp = ls.get('walkSpots:' + t, null); if (Array.isArray(sp)) kv['walkSpots:' + t] = JSON.stringify(sp.filter(q => !cut(q.ts || q.t || 0))); } }   // 판 -699 위치를 꺼 둔 동안은 빼요
+    const sp = ls.get('walkSpots:' + t, null); if (Array.isArray(sp)) kv['walkSpots:' + t] = JSON.stringify(sp.filter(q => !(q && q.us) && !cut(q.ts || q.t || 0))); } }   // 판 -699 위치를 꺼 둔 동안은 빼요
   if (gvFam(K)) delete kv['walkAlbum:' + t];   // 하루만 보내니 받은 쪽은 하루 여행 화면(길 따라 보기)으로 — 묶음 표시가 있으면 예전 숫자 화면이 열렸음
   // 사진: 새 것만 1280px로 잠가 올려요 · 동영상은 빼요
   const phs = st.phOn ? gvOnly(K, st, await photoImgs(t)).filter(p => p.blob) : [], keep = new Set(phs.map(p => String(p.id)));
@@ -7726,7 +7728,7 @@ function fbAuth() {
     // 카카오는 Firebase(Identity Platform)의 OpenID Connect 제공업체 'oidc.kakao'로 붙여요(2026-10-20)
     const prov = kind => { if (kind !== 'kakao') return new A.GoogleAuthProvider(); const p = new A.OAuthProvider('oidc.kakao'); p.addScope('openid'); p.addScope('profile_nickname'); return p; };
     return (fbReady = { auth, onChange: f => A.onAuthStateChanged(auth, f), signIn: kind => A.signInWithPopup(auth, prov(kind)), signOut: () => A.signOut(auth) });
-  })().catch(e => { fbAuthP = null; throw e; }));   // 판 -701: 인터넷이 약할 때 한 번 실패한 것을 기억해 다시 눌러도 계속 안 되던 것
+  })().catch(e => { fbAuthP = null; throw e; }));   // 판 -703: 인터넷이 약할 때 한 번 실패한 것을 기억해 다시 눌러도 계속 안 되던 것
 }
 // '화면이 새로 바뀌었어요' 창 (2026-10-21 사용자 '업그레이드를 자동으로 하니까 잘 모르겠어. 업그레이드되는 걸 알 수 있게'):
 // 지난번에 본 판(ls uiSeen)과 지금 판이 다르면 한 번 띄워요. 처음 연 사람·받은 링크 화면·기록 중엔 안 띄움(기록 중이면 끝난 뒤에)
@@ -12022,7 +12024,7 @@ function planGo(x) {   // 길찾기: 중국은 네이버지도가 안 돼서 가
   if (!famKr(x.lat, x.lng)) { window.open(gDirUrl(null, x), '_blank', 'noopener'); return; }   // 판 -568 (사용자 일본 '구글맵으로 길찾기하는데 불편하네'): 우리나라 밖은 구글 지도 · 지금 위치에서 · 가게 이름으로(예전엔 일본에서도 네이버 지도)
   naverOpen({ lat: x.lat, lng: x.lng, n: x.n });
 }
-// 판 -700 (사용자 '길찾기 누르니 네이버지도가 열리네' → '구글로 열리게 해'): 사람 위치 · 갈 곳 핀 길찾기는 우리나라에서도 구글 지도(중국만 가오더). 계획 장소 길찾기는 planGo 그대로
+// 판 -700 (사용자 '길찾기 누르니 네이버지도가 열리네' → '구글로 열리게 해'): 사람 위치 길찾기는 우리나라에서도 구글 지도(중국만 가오더). 계획 장소 길찾기는 planGo 그대로
 //   우리나라 구글 지도는 아직 걷기 · 자동차 길이 없어(2026-12) 버스 · 지하철로 열어요 — 구글이 걷기를 열면 'transit'만 빼면 됨
 function whereGo(x) {
   if (!Number.isFinite(x.lat) || cnMain(x.lat, x.lng)) return planGo(x);   // cnMain = 중국 본토만(planInChina는 큰 네모라 홍콩 · 타이베이 · 오키나와가 들어감)
@@ -16848,7 +16850,7 @@ function trLocRow(x, from, me, on) {
     mine || x.off ? null : el('button', { type: 'button', class: 'tl-go', text: '길찾기', onclick: () => whereGo({ lat: x.lat, lng: x.lng, n: `${x.nm || '일행'} 위치` }) }));
 }
 // ---------- 📍 판 -698 서로 위치 보기 (사용자 '둘이 서로 궁금할 때 켜보면 되잖아' · '가족과도 그런거지' → '해봐') ----------
-// 링크 하나로: 여행 계획 없이(로그인은 보내는 사람도 받는 사람도 함, 판 -701), 링크를 받은 사람끼리 지도에서 서로 보여요. 같은 링크를 받은 사람끼리만(친구 따로, 가족 따로).
+// 링크 하나로: 여행 계획 없이(로그인은 보내는 사람도 받는 사람도 함, 판 -703), 링크를 받은 사람끼리 지도에서 서로 보여요. 같은 링크를 받은 사람끼리만(친구 따로, 가족 따로).
 //   서버 rooms/{링크에서 만든 번호}/um/h = 만든 사람 이름·끝나는 때, /ul/{사람} = 이름과 마지막 위치 하나(지난 위치는 안 남김). 모두 링크 # 뒤 열쇠로 잠금.
 //   위치는 MPD를 열어 둔 동안만 가요(웹·아이폰은 화면이 꺼지면 못 보냄 — 그래서 오래된 위치엔 언제 것인지와 '어디야?'를 보임)
 //   판 -699 (사용자 '여행멤버에게 보내기와 가족에게보내기 모드로 나누는건?' · '위치기록은 앱열면 자동으로 기록되게'): 링크 종류 k — 'm' 여행 멤버(서로 보임) · 'f' 가족(만든 사람의 지금 위치·다닌 길·고른 사진을 보기만, 받은 사람은 아무것도 안 켬)
@@ -16888,7 +16890,84 @@ function usGap(o, ts) { return !!(o.off && o.offAt && ts >= o.offAt) || (o.gap |
 function usGapMix(a, b) { const M = new Map([...(a || []), ...(b || [])].map(g => [g.join('-'), g])); return [...M.values()].sort((x, y) => x[0] - y[0]).slice(-60); }
 function usLikes() { return ls.get('usLikes', []) || []; }
 // 다녀와서 사진과 합쳐 여행 기록을 만들 자리(이 휴대폰에만, 링크를 끝내도 남음 · 기록 중이면 기록에 남으니 뺌)
-function usPathAdd(c) { if (ls.get('walkNow', null) || (c.accuracy || 0) > 200) return; const P = ls.get('usPath', []) || [], z = P[P.length - 1]; if (z && dist(z[0], z[1], c.latitude, c.longitude) < 40) return; P.push([+c.latitude.toFixed(5), +c.longitude.toFixed(5), Date.now()]); ls.set('usPath', P.slice(-3000)); }
+function usPathAdd(c) { if (ls.get('walkNow', null) || (c.accuracy || 0) > 200) return; const P = ls.get('usPath', []) || [], z = P[P.length - 1]; if (z && dist(z[0], z[1], c.latitude, c.longitude) < 40) return; P.push([+c.latitude.toFixed(5), +c.longitude.toFixed(5), Date.now(), usKey(Date.now())]); ls.set('usPath', P.slice(-3000)); }
+// 판 -702 (사용자 여행 중 캡처 '왜 기록이 없다고 나오지? 자동기록아냐?' → '네'): '여행 중'에서 위치를 켜 둔 동안 연 자리(usPath)와 하트(usLikes)를 날마다 MPD 기록 하나로 저절로 만들어 이어 가요
+//   usRec = { mk: 이 휴대폰 표시, h0: 맨 처음 자리, go: 사람이 '기록으로 남기기'를 눌러 집 조건을 안 보는 때까지, d: { '2026-12-25': { id, last, nm, ar } }, g: { 날: 번호 바꾼 횟수 }, lk: { 하트: 넣은 기록 } } (이 휴대폰에만)
+//   날은 자리를 남긴 그때 한 번 정해 둠(q[3]·x.d — 나라를 옮겨 휴대폰 시간대가 바뀌어도 같은 날, 지운 날이 옆 날로 되살아나지 않게)
+//   저절로 만드는 날: 여행 계획 날짜이거나 집에서 40km 넘게 간 날. 집 = 내 다른 기록 5개 넘으면 가장 많이 시작한 곳, 모르면 위치를 처음 켠 곳. 하트는 사람이 남긴 것이라 어디서나
+//   안 만드는 날: 자동 기록이 켜진 앱 · 그날 다른 여행 기록이 있음 · 500m도 안 움직임 · 끝낸 여행
+var US_RB = null, US_RS = 0, US_RG = '', US_RT = 0;
+function usRecId(id) { return /^walk_us/.test(id); }
+function usRecSync(quiet, go) { if (US_RB) return go ? US_RB.then(() => usRecSync(quiet, go)) : US_RB;
+  const run = () => usRecSync1(quiet, go), L = navigator.locks;   // 두 창이 같이 돌지 않게
+  US_RB = (L && L.request ? L.request('mpdUsRec', run) : run()).catch(e => { US_RG = ''; try { window.mpdErr && window.mpdErr('여행 중 기록: ' + String(e && e.message || e).slice(0, 80)); } catch {} return 0; }).finally(() => { US_RB = null; }); return US_RB; }
+function usRecLive(R) { return !!R && !isGone(R.id) && localStorage.getItem('track:' + R.id) != null; }
+// 아직 기록이 안 된 자리 수(빈 화면 글과 '기록으로 남기기')
+function usRecWait() { const S = ls.get('usRec', null) || { d: {} }; return (ls.get('usPath', []) || []).filter(q => !S.d[q[3] || usKey(q[2])]).length; }
+async function usRecSync1(quiet, go) {
+  if (GV || LAB_QUIET) return 0; let P = ls.get('usPath', []) || [], K = usLikes(); if (!P.length && !K.length && !ls.get('usRec', null)) return 0;
+  const sg = P.length + '|' + (P.length ? P[P.length - 1][2] : 0) + JSON.stringify(K) + usKey(Date.now()); if (sg === US_RG && !go) return 0; US_RG = sg;   // 바뀐 게 없으면 안 셈(1분마다 불림)
+  if (P.some(q => !q[3])) { P = P.map(q => q[3] ? q : [q[0], q[1], q[2], usKey(q[2])]); if (!ls.set('usPath', P)) return 0; }   // 예전 판에서 남은 자리
+  if (K.some(x => !x.d)) { K = K.map(x => x.d ? x : { ...x, d: usKey(x.ts) }); if (!ls.set('usLikes', K)) return 0; }
+  const S0 = ls.get('usRec', null), sj = JSON.stringify(S0), S = S0 && S0.d ? S0 : { mk: rid(6), d: {}, lk: {} }, day0 = k => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); }; let made = 0, ch = 0; S.g = S.g || {};
+  if (!S.h0 && P.length) S.h0 = [P[0][0], P[0][1]];
+  if (go) S.go = Math.max(Date.now() + 14 * 864e5, ...usAll().map(o => o.till || 0));
+  if (JSON.stringify(S) !== sj) if (!ls.set('usRec', S)) return 0;   // 번호를 먼저 적어 둠: 못 적으면 기록도 안 만듦(다음에 또 만들어 두 개가 되지 않게)
+  const w = ls.get('walkNow', null), wt = w ? trackLoad(w) : [], oth = pastTrips().filter(x => !x.album && x.t !== w && !usRecId(x.t));
+  const home = oth.length >= 5 ? tripHome(oth.map(x => { const q = trackLoad(x.t)[0]; return [q[2], q[0], q[1]]; })) : S.h0 || null, free = !!(go || S.go > Date.now());
+  const G = {}, at = k => G[k] = G[k] || { p: [], l: [] }, TR = ['travel', 'camp', 'backpack', 'date', 'daily'];
+  const dayRec = d => oth.filter(x => TR.includes(ls.get('walkMode:' + x.t, '')) && usKey(x.info.startAt) <= d && usKey(x.info.meetAt) >= d).map(x => x.t), wDay = d => wt.length && usKey(wt[0][2]) <= d && usKey(wt[wt.length - 1][2]) >= d;
+  // 하트: 그때 돌던 기록 → 그날 다른 여행 기록 → 그날 '여행 중' 기록
+  const inRec = x => { if (wt.length && x.ts >= wt[0][2] - 3e5) return w; const y = oth.find(y => x.ts >= y.info.startAt - 3e5 && x.ts <= y.info.meetAt + 3e5 && ls.get('walkMode:' + y.t, '') !== 'pgolf'); return y ? y.t : usRecLive(S.d[x.d]) ? '' : dayRec(x.d)[0] || (wDay(x.d) ? w : ''); };
+  const spot = (t, x) => { const L = ls.get('walkSpots:' + t, []) || []; L.push({ n: '좋았던 곳', lat: x.la, lng: x.ln, ts: x.ts, us: x.id, um: x.m || '', ...(x.m ? { m: x.m } : {}) }); if (!ls.set('walkSpots:' + t, L.sort((a, b) => (a.ts || 0) - (b.ts || 0)))) return false; S.lk[x.id] = t; ch++; return true; };
+  for (const q of P) at(q[3]).p.push(q);
+  for (const x of K) if (!S.lk[x.id]) { const t = inRec(x); if (t) spot(t, x); else at(x.d).l.push(x); }
+  // '여행 중'에서 메모를 고치거나 하트를 지우면 기록에도(기록에서 고친 메모·지운 하트는 그대로)
+  for (const [lid, t] of Object.entries(S.lk)) { const x = K.find(y => y.id === lid), L = ls.get('walkSpots:' + t, null), i = Array.isArray(L) ? L.findIndex(y => y && y.us === lid) : -1; if (i < 0 || isGone(t)) continue;
+    if (!x && K.length < 500) { L.splice(i, 1); ls.set('walkSpots:' + t, L); ch++;
+      const d = Object.keys(S.d).find(k => S.d[k].id === t), R = d && S.d[d]; if (R && !R.last && !L.length && !ls.get('walkAlbum:' + t, null) && !(await photoList(t)).length) { S.g[d] = (S.g[d] || 0) + 1; delete S.d[d]; if (ls.set('usRec', S)) await recWipe(t); } }   // 하트만으로 만든 기록은 그 하트를 지우면 같이
+    else if (x && (x.m || '') !== (L[i].um || '')) { L[i] = { ...L[i], m: x.m || '', um: x.m || '' }; if (!x.m) delete L[i].m; ls.set('walkSpots:' + t, L); ch++; } }
+  const auto = autoOn(), plans = planAll().filter(p => p.start), cl = ls.get('cloudLast', null);
+  const hold = !!cloudAcct() && navigator.onLine && !(cl && cl.at > REC_UP_T0) && Date.now() - REC_UP_T0 < 40000;   // 로그인했으면 다른 기기 기록을 먼저 받아 본 뒤에(같은 날이 둘이 되지 않게)
+  for (const d of Object.keys(G).sort()) { const g = G[d]; let R = S.d[d]; if (R && !usRecLive(R)) continue;
+    const lk = g.l.map(x => [x.la, x.ln, x.ts]); let pts = g.p.filter(q => !R || q[2] > R.last);
+    if (!pts.length && !lk.length) continue;
+    const D = day0(d), dOf = p => Math.round((D - planDate(p, 0)) / 864e5), on = plans.filter(p => dOf(p) >= 0 && dOf(p) < (p.nd || 1)), plan = on.find(p => albumGet(ls.get('planAlbum:' + p.id, '') || '')) || on[0] || null;
+    if (!R) {
+      if ((auto && !lk.length) || (plan && tripEnded(plan) && !lk.length)) continue;
+      if (dayRec(d).length || wDay(d)) continue;
+      if (hold) { if (!US_RT) US_RT = setTimeout(() => { US_RT = 0; US_RG = ''; usRecSync(quiet); }, 8000); continue; }
+      if (!lk.length && !go) { if (!pts.some(q => dist(q[0], q[1], pts[0][0], pts[0][1]) >= 500)) continue; if (!plan && !free && !(home && pts.some(q => dist(q[0], q[1], home[0], home[1]) >= 40000))) continue; }
+      R = { id: 'walk_us' + hash32(S.mk + d + (S.g[d] ? '.' + S.g[d] : '')), last: 0, nm: '' }; if (isGone(R.id)) continue; }
+    const had = trackLoad(R.id), old = !S.d[d] && had.length > 0;   // old: 지난번에 만들고 표시를 못 남긴 것 → 이름·묶음은 그대로 이어 감
+    if (!trEdited(R.id)) { const tr = had.slice(); for (const q of [...pts, ...lk]) if (!tr.some(z => z[2] === q[2] || (Math.abs(z[2] - q[2]) < 6e4 && dist(z[0], z[1], q[0], q[1]) < 15))) tr.push([q[0], q[1], q[2]]);
+      tr.sort((a, b) => a[2] - b[2]); if (tr.length === 1) tr.push([tr[0][0], tr[0][1], tr[0][2] + 6e4]);
+      if (tr.length !== had.length && !ls.set('track:' + R.id, tr)) { US_RG = ''; return made; } }   // 저장이 안 되면 아무것도 안 바꾸고 다음에 다시
+    if (pts.length) R.last = Math.max(R.last, pts[pts.length - 1][2]);
+    if (!S.d[d]) { const yes = Object.keys(S.d).filter(k => k < d && D - day0(k) <= 2.2 * 864e5 && usRecLive(S.d[k])).sort().pop(); S.d[d] = R; made++;
+      if (old) R.nm = ls.get('trackName:' + R.id, ''); else { ls.set('walkMode:' + R.id, 'travel'); if (devTz()) ls.set('walkTz:' + R.id, devTz()); usRecJoin(S, d, R, plan, yes ? S.d[yes] : null); } }
+    for (const x of g.l) spot(R.id, x);
+    ls.set('usRec', S); ch++; }
+  if (!ch) return 0; ls.set('usRec', S);
+  for (const R of Object.values(S.d)) if (!R.ar && usRecLive(R) && navigator.onLine) await usRecName(R);
+  dispatchEvent(new Event('track-changed')); try { syncPush(); } catch {}
+  if (made || Date.now() - US_RS > 10 * 60000) { US_RS = Date.now(); try { if (cloudUser) cloudSync(true); } catch {} }
+  if (made && !quiet) toast("'여행 중'에서 지나온 곳을 MPD 기록으로 남겼어요");
+  return made;
+}
+// 이름과 묶음: 계획이 있으면 그 여행의 n일차, 없으면 첫날은 '12월 25일 여행', 이어지는 날부터 여행 한 묶음
+function usRecJoin(S, d, R, plan, prev) {
+  const nmOf = () => { const [, m, x] = d.split('-'); return `${+m}월 ${+x}일 여행`; }; let a = null;
+  if (plan) { a = albumGet(ls.get('planAlbum:' + plan.id, '') || ''); if (!a) { a = { id: 'album_' + rid(8), name: plan.name || '여행', mode: 'travel', days: [], at: Date.now() }; ls.set('walkMode:' + a.id, 'travel'); ls.set('planAlbum:' + plan.id, a.id); } }
+  else if (prev) { const pa = ls.get('walkAlbum:' + prev.id, null); a = pa && albumGet(pa); if (a && planOfAlbum(a.id)) a = null;   // 앞 여행 계획이 어제 끝났으면 거기에 안 붙임
+    else if (!a && !pa) { const nm = ls.get('trackName:' + prev.id, '') || '여행'; a = { id: 'album_us' + hash32(S.mk + d), name: nm, mode: 'travel', days: [prev.id], at: Date.now() }; ls.set('walkMode:' + a.id, 'travel'); ls.set('walkAlbum:' + prev.id, a.id); if (nm === prev.nm) { prev.nm = `${nm} 1일차`; ls.set('trackName:' + prev.id, prev.nm); } } }
+  if (!a) { R.nm = nmOf(); ls.set('trackName:' + R.id, R.nm); return; }
+  const t0 = id => (trackLoad(id)[0] || [])[2] || 0; a = { ...a, days: [...new Set([...a.days, R.id])].sort((x, y) => t0(x) - t0(y)), last: Math.max(a.last || 0, trackLoad(R.id).slice(-1)[0][2]) }; albumSave(a); ls.set('walkAlbum:' + R.id, a.id);
+  const k = plan ? recPlanDay(R.id, plan) : null; R.nm = `${a.name} ${k != null && k >= 0 ? k + 1 : albumDayOrd(a.days).get(R.id)}일차`; ls.set('trackName:' + R.id, R.nm); R.ar = 1; }
+// 도시 이름(판 -525 areaOf, 도시까지만): 앱이 붙인 '12월 25일 여행'이 그대로일 때만 한 번
+async function usRecName(R) { const tr = trackLoad(R.id); if (tr.length < 2 || !/^\d+월 \d+일 여행$/.test(R.nm || '')) return; let a = ''; try { a = await areaOf(tr.map(q => [q[0], q[1]]), 5); } catch {} if (!a) return;
+  const S = ls.get('usRec', null), k = S && Object.keys(S.d).find(k => S.d[k].id === R.id); if (!k) return; const was = R.nm, al = ls.get('walkAlbum:' + R.id, null), A = al && albumGet(al), nm = `${a} 여행`;
+  if (!A && ls.get('trackName:' + R.id, '') === was) { ls.set('trackName:' + R.id, nm); R.nm = S.d[k].nm = nm; } R.ar = S.d[k].ar = 1; ls.set('usRec', S); }
 function usFamOn() { return usAll().filter(o => o.mk && o.k === 'f' && !o.off && usLive(o)); }
 function usTrailAdd(c) { const F = usFamOn(); if (!F.length) return; const T = ls.get('usTrail', null) || { id: rid(4), p: [] }, n0 = T.p.length, from = Math.min(...F.map(o => o.at || Date.now()));
   const put = (la, ln, ts) => { const z = T.p[T.p.length - 1]; if (ts < from || F.every(o => usGap(o, ts)) || z && (ts <= z[2] || dist(z[0], z[1], la, ln) < 40)) return; T.p.push([+la.toFixed(5), +ln.toFixed(5), ts]); };
@@ -16940,7 +17019,7 @@ async function usFace() { const src = ls.get('myPhoto', '') || ''; if (US_PH.src
   US_PH = { src, out }; return out; }
 function usPhOk(v) { return typeof v === 'string' && v.length < 30000 && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(v); }   // 남이 보낸 값이라 그림일 때만
 function usAv(id, nm, ph) { if (!usPhOk(ph)) return trDot(id, nm); return el('span', { class: 'us-av', title: nm || '', style: `background-image:url("${ph}")` }); }
-// 만날 곳·한마디(판 -701, 음성으로 정함: '여기서 만나자라고 결정하는 기능' · '최근 한 말만, 그냥 띄워 놓는 거'). 내 칸(ul)에 같이 잠가 둠
+// 만날 곳·한마디(판 -703, 음성으로 정함: '여기서 만나자라고 결정하는 기능' · '최근 한 말만, 그냥 띄워 놓는 거'). 내 칸(ul)에 같이 잠가 둠
 // 만날 곳은 링크마다 한 자리 ul/meet(사람 칸에 두면 지운 사람이 나갔을 때 예전 것이 되살아났음). 못 보낸 것은 o.mt에 남겨 다시 보냄 · 한마디는 내 칸에, 못 보낸 것은 sd
 function usPpl(L) { return L.filter(x => x.id !== 'meet'); }
 function usMeet(c) { return usSeq(c, async () => { const o = usFind(c), v = o && o.mt; if (!v || o.v) return null; const R = await trRoom(c); if (usOver(await usGet(R))) return null; const k = `rooms/${R.rid}/ul/meet`, x = await fsGet(k, 1); if (x === undefined) throw new Error('net');
@@ -16966,13 +17045,15 @@ async function usSend1(ask) { let bad = 0; const each = async (L, c) => { for (c
   await usRetry(); await usFamSweep().catch(() => {});
   const L = usAll().filter(o => !o.off && !o.v); let c = null; if (!L.length) { US_ERR = bad ? 'net' : ''; return null; }
   if (US_DENY && !ask && !(await usMay())) { US_ERR = 'perm'; return null; }
-  try { c = await usPos(ask); usDeny(false); usTrailAdd(c); usPathAdd(c); } catch (e) { const no = e && e.code === 1; usDeny(!!no); await each(L.filter(o => !o.sent), null); US_ERR = no ? 'perm' : 'fix'; return null; }
+  try { c = await usPos(ask); usDeny(false); usTrailAdd(c); usPathAdd(c); usRecSync(); } catch (e) { const no = e && e.code === 1; usDeny(!!no); await each(L.filter(o => !o.sent), null); US_ERR = no ? 'perm' : 'fix'; return null; }
   await each(L, c); US_ERR = bad ? 'net' : ''; US_AT = Date.now(); return c; }
 // 다른 화면을 보고 있어도 MPD를 열어 둔 동안은 1분마다(위치를 이미 허락한 휴대폰만 — 엉뚱한 화면에서 묻지 않게)
 async function usKeep() { if (GV || LAB_QUIET || qs.get('us') || document.hidden) return; const L = usAll(); if (!L.length) return;
   for (const o of L) if (!usLive(o) || (o.off && o.pend)) await usOne(o.c, o.off && o.pend ? null : false).catch(() => {}); await usRetry();   // 끝난 날이 지난 링크: 날짜가 미뤄졌으면 이어 가고, 아니면 서버에서 지움
   if (Date.now() - US_AT < 55000) return; if (await usMay() || (!IN_NATIVE && !US_DENY && L.some(o => o.mk && !o.off))) await usSend(); }   // 판 -699 링크를 만든 사람은 MPD를 열면 바로(아이폰은 날마다 한 번 물을 수 있음, 거절하면 그날은 안 물음)
-if (!GV && !LAB_QUIET) { setTimeout(() => usKeep().catch(() => {}), 1500); setInterval(() => usKeep().catch(() => {}), 60000); document.addEventListener('visibilitychange', () => { if (!document.hidden) usKeep().catch(() => {}); }); }
+if (!GV && !LAB_QUIET) { setTimeout(async () => { const home = !location.search || (qs.get('my') && !qs.get('t')), n = await usRecSync(home); if (!n || !home) return;   // 판 -702 예전 판에서 남은 자리도 기록으로(목록을 보고 있고 아직 안 만졌으면 바로 보이게)
+    const m = "'여행 중'에서 지나온 곳을 MPD 기록으로 남겼어요"; if (MD_TOUCHED || document.hidden || document.querySelector('.sheet-bg')) return toast(m); try { sessionStorage.setItem('mdToast', m); } catch {} await bigDone(); location.reload(); }, 900);
+  setTimeout(() => usKeep().catch(() => {}), 1500); setInterval(() => usKeep().catch(() => {}), 60000); document.addEventListener('visibilitychange', () => { if (!document.hidden) usKeep().catch(() => {}); }); }
 // 보내기: k 'inv' 처음 부르기 · 'ask' 지금 어디야?
 function usMsg(o, k) { const u = usUrl(o.c), f = o.k === 'f', nm = o.nm || String(ls.get('nick', '') || '').trim();
   return k === 'ask' ? { t: (nm ? nm + ': ' : '') + '지금 어디야?', d: f ? '누르면 내 위치를 보여 줄 수 있어요' : '누르면 서로 위치가 보여요', b: '내 위치 보여 주기', u: f && !o.mk ? u + '&q=1' : u }
@@ -16998,7 +17079,7 @@ function usBack(top) { const L = usLoc(), u = L ? './?us=1&all=1' : './'; return
 function cSvgBack() { const s = el('span', { style: 'display:flex' }); s.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>'; return s; }
 function viewUs() {
   if (US_OFF) { US_OFF(); US_OFF = null; } document.title = 'MPD 여행 중';
-  const c = usCode(); if (!c) return usHome();
+  const c = usCode(); US_H0 = c ? location.href : ''; if (!c) return usHome();
   const mv = /[#&]me=([a-z0-9]{8})&n=([^&]+)/i.exec(location.hash);   // 카톡 안 화면에서 브라우저로 넘어온 같은 사람
   let as = null; if (mv) { let n = ''; try { n = decodeURIComponent(mv[2]).slice(0, 12); } catch {} as = { me: mv[1], nm: n, mk: /&mk=1/.test(location.hash) ? 1 : 0 }; history.replaceState(history.state, '', `./?us=1#k=${c}`); ovHash = location.hash; }
   const q = /[#&]q=1/.test(location.hash); if (q && !mv) { history.replaceState(history.state, '', `./?us=1#k=${c}`); ovHash = location.hash; }
@@ -17006,7 +17087,7 @@ function viewUs() {
   { const o = usFind(c); if (!cloudAcct() && !(o && !o.v)) return usGate(c, go); } US_GO = null;   // 이미 내 위치를 보내는 휴대폰은 로그아웃돼 있어도 지도로(숨기기 · 끝내기를 막지 않게)
   return go();   // 열기만 해서는 켜지 않아요 — 이름만 채우고 한 번 눌러야
 }
-var US_GO = null;   // 로그인하면 이어서 열 화면
+var US_GO = null, US_H0 = '';   // 로그인하면 이어서 열 화면 · 처음 연 주소(어디야? 표시까지)
 // 받은 사람도 로그인부터(사용자 '받은 사람도 로그인 해야해'). 누가 보낸 링크인지 보여 주고, 로그인하면 그 화면으로 바로 이어짐
 function usGate(c, go) { US_GO = go; const p = el('p', { text: '로그인하면 지도에서 볼 수 있어요.' });
   usBox(usStart(p), usKk());
@@ -17014,7 +17095,9 @@ function usGate(c, go) { US_GO = go; const p = el('p', { text: '로그인하면 
     if (!p.isConnected || usCode() !== c) return; if (usOver(h)) return usEnd('끝난 링크예요', '다시 보려면 새 링크를 만들어 보내면 돼요.');
     p.textContent = `${h.nm || '일행'}님이 여행 중 위치를 보냈어요. 로그인하면 지도에서 볼 수 있어요.`; })(); }
 function usStart(p) { return el('div', { class: 'us-start' }, el('img', { src: 'loc/icon-192.png', alt: '' }), el('h1', { text: 'MPD 여행 중' }), p); }
-function usKk() { if (!IN_NATIVE) fbAuth().catch(() => {});   // 누른 바로 그때 창이 열리게 미리
+function usKk() { if (!IN_NATIVE) fbAuth().catch(() => {   // 누른 바로 그때 창이 열리게 미리. 인터넷이 약해 못 받았으면 돌아올 때 다시 — 한 번 실패한 것을 다시 안 받는 브라우저가 있어 그땐 화면을 새로 엶(1분에 한 번까지)
+    const iv = setInterval(async () => { if (!document.querySelector('.us-card .kk-btn')) return clearInterval(iv); try { await fetch(`https://www.gstatic.com/firebasejs/${FB_VER}/firebase-app.js`, { mode: 'no-cors', cache: 'no-store' }); } catch { return; } clearInterval(iv);
+      fbAuth().catch(() => { let t = 0; try { t = +sessionStorage.getItem('usRl') || 0; sessionStorage.setItem('usRl', String(Date.now())); } catch { return; } if (Date.now() - t < 60000) return; if (US_H0) history.replaceState(history.state, '', US_H0); location.reload(); }); }, 3000); });
   return kakaoBtn(async () => { await cloudLogin('kakao'); if (IN_NATIVE) return; const F = await fbAuth().catch(() => null), u = F && F.auth && F.auth.currentUser; if (!u) return; ls.set('cloudOn', true); ls.set('cloudName', cloudWho(u)); cloudUser = u; cloudWatch(); usLogged(); }); }
 addEventListener('hashchange', () => { if (qs.get('us')) viewUs(); });
 function usNameIn(v) { return el('input', { type: 'text', id: 'us-nm', maxlength: 12, value: v || '', placeholder: '예: 민석', autocomplete: 'nickname', 'aria-label': '내 이름' }); }
@@ -17089,7 +17172,7 @@ async function usJoin(c, as, q) {
 function usOwn(c, h) { US_FRESH = c; usPut({ c, me: h.by, nm: h.nm, k: h.k, mk: 1, ow: 1, want: 1, inv: 1, till: h.till || 0, at: Date.now() }); if (usFind(c)) viewUs(); }   // 만든 사람이 다른 브라우저에서 이어 감
 function usMap(c) {
   document.documentElement.classList.remove('us-pg'); document.documentElement.classList.add('us-on'); let R = null, L = null, h = null, map = null, lay = null, st = null, fit = 0, touched = false, polls = 0, dead = false, tm = 0, sig = '', bad = 0;
-  const me = () => usFind(c), t0 = Date.now(), mapEl = el('div', { class: 'us-map' }), rows = el('div', { class: 'us-rows' }), dayEl = el('div', { class: 'us-days' }), foot = el('div', { class: 'us-foot' }), goEl = el('div', { class: 'us-go' }), sheet = el('div', { class: 'us-sheet' }, rows, goEl, dayEl, foot); let pk = null; const GP = '<svg width="34" height="44" viewBox="0 0 34 44" aria-hidden="true"><path d="M17 42.5C15 35 3 26 3 16a14 14 0 1 1 28 0c0 10-12 19-14 26.5z" fill="#E8453C" stroke="#fff" stroke-width="2.5"/><circle cx="17" cy="16" r="5" fill="#fff"/></svg>', MP = GP.replace('#E8453C', '#12875A').replace('<circle cx="17" cy="16" r="5" fill="#fff"/>', '<path d="M12.5 24V8.5M12.5 9h10l-2.6 3.6 2.6 3.6h-10" fill="#fff" stroke="#fff" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>'), goIc = k => { const i = el('span', { class: 'us-gi', 'aria-hidden': 'true' }); i.innerHTML = k || GP; return i; }; let days = null, sel = '', tl = null, dsig = '';
+  const me = () => usFind(c), t0 = Date.now(), mapEl = el('div', { class: 'us-map' }), rows = el('div', { class: 'us-rows' }), dayEl = el('div', { class: 'us-days' }), foot = el('div', { class: 'us-foot' }), goEl = el('div', { class: 'us-go' }), sheet = el('div', { class: 'us-sheet' }, rows, goEl, dayEl, foot); let pk = null; const MP = '<svg width="34" height="44" viewBox="0 0 34 44" aria-hidden="true"><path d="M17 42.5C15 35 3 26 3 16a14 14 0 1 1 28 0c0 10-12 19-14 26.5z" fill="#12875A" stroke="#fff" stroke-width="2.5"/><path d="M12.5 24V8.5M12.5 9h10l-2.6 3.6 2.6 3.6h-10" fill="#fff" stroke="#fff" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>', goIc = () => { const i = el('span', { class: 'us-gi', 'aria-hidden': 'true' }); i.innerHTML = MP; return i; }; let days = null, sel = '', tl = null, dsig = '';
   const more = el('button', { type: 'button', class: 'us-ic', 'aria-label': '더 보기', onclick: () => menu() }); more.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>';
   // 내 위치 단추(누르면 내 자리로) + 바라보는 쪽 부채꼴. 보기만 하거나 꺼 둔 사람은 이 화면에만 그리고 보내지 않아요
   let self = null, hd = null, hf = 0; const on = () => { const o = me(); return !!o && !o.v && !o.off; };
@@ -17105,11 +17188,11 @@ function usMap(c) {
   const lb = (b, k, t) => b.replaceChildren(typeof k === 'string' ? usIc(k) : k, el('span', { text: t })); lb(locB, 'me', '내 위치');
   // 좋은 곳 하트: 누르면 지금 자리가 바로 남고(이 휴대폰에만), 원하면 짧은 메모
   const likB = el('button', { type: 'button', class: 'us-ib us-lik', 'aria-label': '여기 좋아요', onclick: async () => { if (likB.disabled) return; likB.disabled = true;
-    try { const m = mine(), g = on() && m && loc(m) && Date.now() - m.at < 60000 ? { lat: m.lat, lng: m.lng } : await near(true); if (!alive()) return; const L0 = usLikes(), was = L0.find(x => Date.now() - x.ts < 10 * 60000 && dist(x.la, x.ln, g.lat, g.lng) < 30), x = was || { id: rid(8), la: +g.lat.toFixed(6), ln: +g.lng.toFixed(6), ts: Date.now(), m: '' };
-      if (!was && !ls.set('usLikes', [...L0, x].slice(-500))) return; pins(); likSheet(x.id); }
+    try { const m = mine(), g = on() && m && loc(m) && Date.now() - m.at < 60000 ? { lat: m.lat, lng: m.lng } : await near(true); if (!alive()) return; const L0 = usLikes(), was = L0.find(x => Date.now() - x.ts < 10 * 60000 && dist(x.la, x.ln, g.lat, g.lng) < 30), x = was || { id: rid(8), la: +g.lat.toFixed(6), ln: +g.lng.toFixed(6), ts: Date.now(), d: usKey(Date.now()), m: '' };
+      if (!was && !ls.set('usLikes', [...L0, x].slice(-500))) return; usRecSync(true); pins(); likSheet(x.id); }
     catch (e) { if (e && e.code === 1) usPermHelp(() => likB.click()); else toast('위치를 찾지 못했어요. 하늘이 보이는 곳에서 다시 눌러 주세요'); } finally { likB.disabled = false; } } });
   lb(likB, cSvg('heart', 24), '좋아요');
-  const allB = el('button', { type: 'button', class: 'us-ib', 'aria-label': '모두 보기', onclick: () => { touched = false; fit = ''; frame(); } }), eyeB = el('button', { type: 'button', class: 'us-ib', role: 'switch', onclick: () => onoff(!!me().off) }), mtB = el('button', { type: 'button', class: 'us-ib us-mtb', 'aria-label': '만날 곳', onclick: () => goPick(null, true) }), sayB = el('button', { type: 'button', class: 'us-ib', 'aria-label': '대화', onclick: () => saySheet() });
+  const allB = el('button', { type: 'button', class: 'us-ib', 'aria-label': '모두 보기', onclick: () => { touched = false; fit = ''; frame(); } }), eyeB = el('button', { type: 'button', class: 'us-ib', role: 'switch', onclick: () => onoff(!!me().off) }), mtB = el('button', { type: 'button', class: 'us-ib us-mtb', 'aria-label': '만날 곳', onclick: () => goPick() }), sayB = el('button', { type: 'button', class: 'us-ib', 'aria-label': '대화', onclick: () => saySheet() });
   lb(allB, 'all', '모두 보기'); lb(mtB, 'flag', '만날 곳'); lb(sayB, 'chat', '대화'); const btns = el('div', { class: 'us-bw' }, el('div', { class: 'us-bt l' }, sayB, likB), el('div', { class: 'us-bt' }, allB, locB, eyeB, mtB));
   // 맨 위 카드: 지금 내 위치가 나가고 있는지 늘 보임
   const stat = el('small', { role: 'status' }), exitB = el('button', { type: 'button', class: 'us-ex', onclick: () => me() && (me().v ? drop() : end()) });
@@ -17126,9 +17209,9 @@ function usMap(c) {
   function saySheet() { const o = me(); if (!o) return; usSet(c, { sayAt: Date.now() }); chrome(); const t = el('input', { type: 'text', id: 'us-say', maxlength: 60, placeholder: '한마디 쓰기', 'aria-label': '한마디', autocomplete: 'off' }), W = [...others().filter(x => usSayOk(x.say)), usSayOk(o.say) ? { id: o.me, nm: '나', ph: US_PH.out, say: o.say } : null].filter(Boolean).sort((a, b) => a.say.at - b.say.at);
     const go1 = () => { const v = t.value.trim(); if (!v) return t.focus(); S.remove(); put({ say: { t: v, at: Date.now() }, sd: 1, sayAt: Date.now() }, '한마디 보내기'); }; t.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) go1(); };
     const S = labSheet('대화', W.length ? el('div', { class: 'us-talk' }, ...W.map(x => el('div', {}, usAv(x.id, x.nm, x.ph), el('span', {}, el('b', { text: x.say.t }), el('small', { text: `${x.nm} · ${usWhen(x.say.at)}` }))))) : null, el('p', { class: 'sub', style: 'margin:0', text: '마지막 한마디만 지도 위 얼굴에 떠 있어요.' }), el('div', { class: 'us-f' }, t), el('button', { class: 'btn primary full', type: 'button', text: '보내기', onclick: go1 }), usSayOk(o.say) ? el('button', { class: 'btn line full', type: 'button', text: '내 말풍선 지우기', onclick: () => { S.remove(); put({ say: null, sd: 1 }, '말풍선 지우기'); } }) : null); setTimeout(() => t.focus(), 100); }
-  function likSheet(id) { const x = usLikes().find(y => y.id === id); if (!x) return; const t = el('input', { type: 'text', id: 'us-memo', maxlength: 60, value: x.m || '', placeholder: '짧은 메모 (안 써도 돼요)', 'aria-label': '짧은 메모' }), save = () => { ls.set('usLikes', usLikes().map(y => y.id === id ? { ...y, m: t.value.trim() } : y)); S.remove(); pins(); };
+  function likSheet(id) { const x = usLikes().find(y => y.id === id); if (!x) return; const t = el('input', { type: 'text', id: 'us-memo', maxlength: 60, value: x.m || '', placeholder: '짧은 메모 (안 써도 돼요)', 'aria-label': '짧은 메모' }), save = () => { ls.set('usLikes', usLikes().map(y => y.id === id ? { ...y, m: t.value.trim() } : y)); usRecSync(true); S.remove(); pins(); };
     t.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) save(); };
-    const S = labSheet('좋은 곳으로 남겼어요', el('p', { class: 'sub', style: 'margin:0', text: `${usKeyTxt(usKey(x.ts))} ${new Date(x.ts).toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' })} · 나만 보여요` }), el('div', { class: 'us-f' }, t), el('button', { class: 'btn primary full', type: 'button', text: '저장', onclick: save }), el('button', { class: 'btn line full', type: 'button', text: '지우기', onclick: () => { ls.set('usLikes', usLikes().filter(y => y.id !== id)); S.remove(); pins(); } })); }
+    const S = labSheet('좋은 곳으로 남겼어요', el('p', { class: 'sub', style: 'margin:0', text: `${usKeyTxt(usKey(x.ts))} ${new Date(x.ts).toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' })} · 여행 기록에 남고 나만 보여요` }), el('div', { class: 'us-f' }, t), el('button', { class: 'btn primary full', type: 'button', text: '저장', onclick: save }), el('button', { class: 'btn line full', type: 'button', text: '지우기', onclick: () => { ls.set('usLikes', usLikes().filter(y => y.id !== id)); usRecSync(true); S.remove(); pins(); } })); }
   app.replaceChildren(mapEl, el('div', { class: 'us-top' }, usBack(), el('div', { class: 'us-ttl' }, el('b', { text: me().v && (me().who || [])[0] ? `${me().who[0]}님은 여행 중` : 'MPD 여행 중' }), stat), more, exitB), btns, sheet);
   const alive = () => !dead && mapEl.isConnected, loc = x => Number.isFinite(x.lat) && !x.off, old = x => Date.now() - x.at > 5 * 60000;
   const mine = () => (L || []).find(x => x.id === (me() || {}).me), others = () => (L || []).filter(x => x.id !== (me() || {}).me).sort((a, b) => (loc(b) - loc(a)) || b.at - a.at);
@@ -17148,23 +17231,20 @@ function usMap(c) {
     const size = x => { const z = usSayOk(x.say) ? x.say.t.slice(0, 60) : '', o = !z && !old(x) ? 0 : 130; return [Math.min(176, Math.max(56, 26 + Math.max(z.length, String(x.nm).length + (z ? 6 : 0)) * 16, o)), 32 + (z ? 17 : 0) + (z && old(x) ? 16 : 0) + (!z && old(x) ? 16 : 0)]; };
     if (m) { const g = map.latLngToLayerPoint([m.lat, m.lng]), I = { nm: '나', at: Date.now(), say: on() ? me().say : null }; done.push([g.x, g.y, 50, 50]); if (usSayOk(I.say)) { const [w, k] = size(I); done.push([g.x, g.y - 30 - k / 2, w, k]); window.L.marker([m.lat, m.lng], { interactive: false, zIndexOffset: 520, icon: window.L.divIcon({ className: '', iconSize: [0, 0], html: el('div', { class: 'us-mybb' }, bb(I, true)) }) }).addTo(lay); } }
     const MT = meet(); if (MT && !pk) { const g = map.latLngToLayerPoint([MT.lat, MT.lng]); done.push([g.x, g.y - 22, 36, 44]); window.L.marker([MT.lat, MT.lng], { zIndexOffset: 560, title: '만날 곳', icon: window.L.divIcon({ className: '', iconSize: [0, 0], html: `<i class="us-gp us-mt">${MP}</i><b class="us-gd">만날 곳${m ? ` ${fmtDist(dist(m.lat, m.lng, MT.lat, MT.lng))}` : ''}</b>` }) }).on('click', () => go(MT)).addTo(lay); }
-    const G = (me() || {}).go; if (G && !pk) { const g = map.latLngToLayerPoint([G.lat, G.lng]); done.push([g.x + 20, g.y - 22, 110, 44]); }
-    if (G && !pk) window.L.marker([G.lat, G.lng], { zIndexOffset: 550, title: '갈 곳', icon: window.L.divIcon({ className: '', iconSize: [0, 0], html: `<i class="us-gp">${GP}</i>${m ? `<b class="us-gd">${fmtDist(dist(m.lat, m.lng, G.lat, G.lng))}</b>` : ''}` }) }).on('click', () => go(G)).addTo(lay);
     goRow(m);
     for (const x of others().filter(loc)) { const p = map.latLngToLayerPoint([x.lat, x.lng]), [w, k0] = size(x), hh = k0 + 57; const cy = map.layerPointToContainerPoint(p).y, hit = y => done.reduce((n, q) => n + Math.max(0, (q[2] + w) / 2 + 4 - Math.abs(q[0] - p.x)) * Math.max(0, (q[3] + hh) / 2 + 2 - Math.abs(q[1] - (p.y + y - hh / 2))), 0), lo = 78, hi = innerHeight - sheet.offsetHeight - 24, seen = cy > lo && cy < hi, C = [26]; for (let i = 1; i < 12; i++) C.push(26 - 30 * i, 26 + 30 * i);
       const fits = C.filter(y => !seen || (cy + y - hh > lo && cy + y < hi)), y = (fits.length ? fits : [26]).reduce((a, b) => { const g = hit(b); return !a || g < a[1] ? [b, g] : a; }, null)[0];   // 안 겹치는 가장 가까운 자리, 없으면 가장 덜 겹치는 자리(맨 위 카드와 아래 판 밖으로는 안 나감)
        done.push([p.x, p.y + y - hh / 2, w, hh]);
       const lab = el('button', { type: 'button', class: 'us-man' + (old(x) ? ' old' : ''), style: `top:${y}px;--c:${trCol(x.id)}` }, bb(x), usAv(x.id, x.nm, x.ph));
       window.L.marker([x.lat, x.lng], { zIndexOffset: 600, icon: window.L.divIcon({ className: '', iconSize: [0, 0], html: el('div', {}, el('i', { class: 'us-pt', style: `background:${trCol(x.id)}` }), lab) }) }).on('click', () => pickOne(x)).addTo(lay); } }
-  // 갈 곳 핀 하나(이 휴대폰에만, 남에게 안 보냄): 지도를 움직여 가운데 핀에 맞추고 정함 · 지도를 꾹 눌러도 같음
-  function goRow(m) { const G = (me() || {}).go, Z = meet(), far = q => m ? fmtDist(dist(m.lat, m.lng, q.lat, q.lng)) : '', k = pk ? '' : JSON.stringify([G, G && far(G), Z, Z && far(Z)]); if (goEl.dataset.k === k) return; goEl.dataset.k = k;
-    const row = (q, t, d, ic) => el('div', { class: 'us-row' }, el('button', { type: 'button', class: 'us-w', onclick: () => go(q) }, goIc(ic), el('span', {}, el('b', { text: t }), el('small', { text: [far(q) && `나와 ${far(q)}`, d].filter(Boolean).join(' · ') }))), el('button', { type: 'button', class: 'us-b', text: '길찾기', onclick: () => whereGo({ lat: q.lat, lng: q.lng, n: t }) }));
-    goEl.replaceChildren(...(pk ? [] : [Z ? row(Z, '만날 곳', Z.by === me().me ? '내가 정했어요' : `${String(Z.nm || '멤버').slice(0, 12)}님이 정했어요`, MP) : null, G ? row(G, '갈 곳', '나만 보여요') : null].filter(Boolean))); }
-  function goPick(at, mt) { if (pk || !me()) return; touched = true; const G = at || (mt ? meet() : me().go), y = () => (sheet.offsetHeight - 60) / 2, put = q => { const z = Math.max(map.getZoom(), 15); map.setView(map.unproject(map.project([q.lat, q.lng], z).add([0, y()]), z), z, { animate: false }); };
-    const cross = el('i', { class: 'us-gp us-cross' }); cross.innerHTML = mt ? MP : GP; const done = () => { pk = null; cross.remove(); bar.remove(); sheet.classList.remove('us-pk'); btns.hidden = false; pins(); if (mt) { touched = false; fit = ''; frame(); } };
-    const bar = el('div', { class: 'us-pkb' }, el('p', { text: mt ? '지도를 움직여 만날 곳을 맞추세요. 멤버 모두에게 보여요' : '지도를 움직여 갈 곳을 핀 끝에 맞추세요' }), el('button', { class: 'btn primary full', type: 'button', text: '여기로 정하기', onclick: () => { const r = mapEl.getBoundingClientRect(), t = cross.getBoundingClientRect(), q = map.containerPointToLatLng([t.left - r.left, t.top - r.top]); const v = { lat: +q.lat.toFixed(6), lng: +q.lng.toFixed(6) }; mt ? setMeet(v) : usSet(c, { go: v }); done(); } }), mt && meet() ? el('button', { class: 'btn line full', type: 'button', text: '만날 곳 지우기', onclick: () => { setMeet(null); done(); } }) : null, el('button', { class: 'btn line full', type: 'button', text: '그만두기', onclick: done }));
+  // 만날 곳: 지도를 움직여 가운데 핀에 맞추고 정함
+  function goRow(m) { const Z = meet(), far = q => m ? fmtDist(dist(m.lat, m.lng, q.lat, q.lng)) : '', k = pk ? '' : JSON.stringify([Z, Z && far(Z)]); if (goEl.dataset.k === k) return; goEl.dataset.k = k;
+    const row = (q, t, d) => el('div', { class: 'us-row' }, el('button', { type: 'button', class: 'us-w', onclick: () => go(q) }, goIc(), el('span', {}, el('b', { text: t }), el('small', { text: [far(q) && `나와 ${far(q)}`, d].filter(Boolean).join(' · ') }))), el('button', { type: 'button', class: 'us-b', text: '길찾기', onclick: () => whereGo({ lat: q.lat, lng: q.lng, n: t }) }));
+    goEl.replaceChildren(...(pk ? [] : [Z ? row(Z, '만날 곳', Z.by === me().me ? '내가 정했어요' : `${String(Z.nm || '멤버').slice(0, 12)}님이 정했어요`) : null].filter(Boolean))); }
+  function goPick() { if (pk || !me()) return; touched = true; const G = meet(), y = () => (sheet.offsetHeight - 60) / 2, put = q => { const z = Math.max(map.getZoom(), 15); map.setView(map.unproject(map.project([q.lat, q.lng], z).add([0, y()]), z), z, { animate: false }); };
+    const cross = el('i', { class: 'us-gp us-cross' }); cross.innerHTML = MP; const done = () => { pk = null; cross.remove(); bar.remove(); sheet.classList.remove('us-pk'); btns.hidden = false; pins(); touched = false; fit = ''; frame(); };
+    const bar = el('div', { class: 'us-pkb' }, el('p', { text: '지도를 움직여 만날 곳을 맞추세요. 멤버 모두에게 보여요' }), el('button', { class: 'btn primary full', type: 'button', text: '여기로 정하기', onclick: () => { const r = mapEl.getBoundingClientRect(), t = cross.getBoundingClientRect(), q = map.containerPointToLatLng([t.left - r.left, t.top - r.top]); const v = { lat: +q.lat.toFixed(6), lng: +q.lng.toFixed(6) }; setMeet(v); done(); } }), meet() ? el('button', { class: 'btn line full', type: 'button', text: '만날 곳 지우기', onclick: () => { setMeet(null); done(); } }) : null, el('button', { class: 'btn line full', type: 'button', text: '그만두기', onclick: done }));
     pk = done; btns.hidden = true; sheet.classList.add('us-pk'); sheet.append(bar); app.append(cross); requestAnimationFrame(() => { cross.style.top = (innerHeight - sheet.offsetHeight + 60) / 2 + 'px'; if (G) put(G); }); pins(); }
-  map.on('contextmenu', e => { if (!e.originalEvent || !e.originalEvent.target.closest('.us-man')) goPick(e.latlng); });
   // 가족 링크: 고른 날 다닌 길. 오래 닫아 둔 사이는 점선(실제로 간 길이 아니라 앞뒤를 이은 줄)
   const cur = () => (days || []).find(x => x.d === sel), last = x => days && days[0] && x === days[0];
   function trail() { tl.clearLayers(); const x = cur(); if (!x || !x.p.length) return; let g = [[x.p[0][0], x.p[0][1]]]; const S = [], gap = [];
@@ -17209,12 +17289,11 @@ function usMap(c) {
   async function onoff(on) { if (!me()) return; usShow(c, on); sig = ''; paint(); if (on) return send(true);
     try { await usOne(c, null); sig = ''; paint(); poll(); } catch { failSheet(...US_HIDE_ERR); } }
   function menu() { const o = me(); if (!o) return; const bg = el('div', { class: 'sheet-bg', onclick: e => { if (e.target === bg) bg.remove(); } }), b = (t, fn, v) => el('button', { type: 'button', onclick: () => { bg.remove(); fn(); } }, t, v ? el('span', { style: 'color:#5B6673', text: v }) : null);
-    const gm = [b(o.go ? '갈 곳 바꾸기' : '갈 곳 핀 꽂기', () => goPick()), o.go ? b('갈 곳 지우기', () => { usSet(c, { go: null }); pins(); }) : null].filter(Boolean);
-    if (o.v) { bg.append(el('div', { class: 'sheet', role: 'dialog', 'aria-label': '더 보기' }, el('div', { class: 'tx-menu' }, ...gm, b('다른 가족에게도 보내기', () => labSheet('링크 보내기', ...usInvite(o))),
+    if (o.v) { bg.append(el('div', { class: 'sheet', role: 'dialog', 'aria-label': '더 보기' }, el('div', { class: 'tx-menu' }, b('다른 가족에게도 보내기', () => labSheet('링크 보내기', ...usInvite(o))),
       b('내 위치도 보여 주기', async () => { const v = await askText('내 위치도 보여 주기', '내 이름', ls.get('nick', ''), '예: 엄마', '이 링크를 받은 사람 지도에 내 위치가 보여요.', 12); if (!v || !me()) return; usSet(c, { v: 0, me: rid(8), nm: v, want: 1 }); sig = ''; await send(true); poll(); }),
       h ? b(`${h.nm}님 본인이에요`, () => labSheet(`${h.nm}님이세요?`, el('p', { class: 'sub', style: 'margin:0', text: '이 휴대폰의 위치가 가족에게 보여요.' }), el('button', { class: 'btn primary full', type: 'button', text: '네, 내 위치 보여 주기', onclick: e => { e.currentTarget.closest('.sheet-bg').remove(); usOwn(c, h); } }))) : null))); document.body.append(bg); return; }
-    bg.append(el('div', { class: 'sheet', role: 'dialog', 'aria-label': '더 보기' }, el('div', { class: 'tx-menu' }, ...[...gm,
-      b(o.k === 'f' ? '다른 가족에게도 보내기' : '사람 더 부르기', () => labSheet('링크 보내기', ...usInvite(o))),
+    bg.append(el('div', { class: 'sheet', role: 'dialog', 'aria-label': '더 보기' }, el('div', { class: 'tx-menu' }, ...[
+      b(o.k === 'f' ? '다른 가족에게도 보내기' : '멤버 초대', () => labSheet('링크 보내기', ...usInvite(o))),
       b('내 이름 바꾸기', async () => { const v = await askText('내 이름 바꾸기', '이름', o.nm, '예: 민석', '', 12); if (!v) return; if (!usSet(c, { nm: v })) return; if (me().off) await usOne(c, null).catch(() => {}); else await send(); poll(); }),
       o.mk ? b('언제까지', till, o.till ? usDay(o.till) : '') : null, b(o.k === 'f' ? '멤버 초대' : '가족과 위치 공유', () => { location.href = './?us=1&to=' + (o.k === 'f' ? 'm' : 'f'); }),
       o.ow ? b(`${o.nm}님이 아니에요`, async () => { const T = ls.get('usTrail', null), Q = R || await trRoom(c); usPut({ c, v: 1, k: 'f', till: o.till || 0, who: [o.nm] }); ls.set('usTrail', null);
@@ -24960,6 +25039,12 @@ function wsView(S) {
 }
 // 판 -689 내 MPD 탭(전체 · 여행 · 산행 · 러닝 · 일상) 나누기 — 내 MPD 목록과 추억 지도 첫 화면(viewAtlas)이 같이 써요. 규칙은 판 -675에 정한 그대로(viewMyList 안에 있던 것을 옮김)
 //   모든 기록은 어느 한 탭에 꼭 들어가고 전체 = 그걸 합친 것 · 여행에 묶인 날은 여행 카드 한 장, 산행·러닝 탭엔 그날만 따로도
+// 판 -702 빈 화면엔 왜 비었는지(사용자 '왜 기록이 없다고 나오지? 자동기록아냐?' — 크롬으로 연 MPD라 앱 기록이 안 보였음). '여행 중' 위치가 남아 있으면 언제 기록이 되는지 먼저
+function emptyWhy() {
+  const n = usRecWait(), web = !IN_NATIVE && !cloudAcct();
+  const a = n ? `아직 기록이 없어요. '여행 중'에서 지나온 곳 ${n}곳은 남아 있어요.` : web ? '이 화면에는 아직 기록이 없어요.' : '';
+  const b = web ? (IS_ANDROID_WEB ? 'MPD 앱에 있는 기록은 아래에서 같은 계정으로 로그인하면 보여요. 자동 기록은 MPD 앱에서만 돼요.' : '다른 곳에 있는 기록은 아래에서 같은 계정으로 로그인하면 보여요.') : '';
+  return [a, b].filter(Boolean).join('\n\n') || '아직 저장한 기록이 없어요. 기록을 시작하거나, 사진첩의 지난 여행으로 채워 보세요.'; }
 function myGroups(list, live) {
   const autoSet = new Set((ls.get('autoIds', []) || []).map(a => a.id)), kOf = t => ls.get('walkMode:' + t, null);
   const isAuto = x => !x.album && x.t !== live && (autoSet.has(x.t) || /^\d{2}:\d{2} (걷기|자전거|차로 이동)$/.test(ls.get('trackName:' + x.t, '') || ''));
@@ -25224,7 +25309,7 @@ function viewMyList(opt) {
     tabs.replaceChildren(...GRP.map(([g, nm]) => { const b = tab(g, g === 'run' && byG.run.length ? runName(byG.run) : nm); if (on === g) { b.className = 'on'; b.setAttribute('aria-pressed', 'true'); } return b; }));   // 기록이 없는 탭도 숨기지 않아요
     { const lsRow = lsFlip.parentElement; if (lsRow) lsRow.style.setProperty('display', dk && mode !== 'all' ? 'none' : '', 'important'); lsFlip.hidden = mode !== 'all' || !list.length; lsFlip.replaceChildren(cSvg(calOn ? 'list' : 'cal', 18), calOn ? '목록' : '달력'); }
     const back = (g, nm) => el('button', { class: 'ml-back', type: 'button', text: `‹ ${nm}`, onclick: () => { mode = g; ls.set('myView', g); draw(); } });
-    body.replaceChildren(...(!list.length && mode === 'all' ? [el('div', { class: 'card sub center', text: '아직 저장한 기록이 없어요. 기록을 시작하거나, 사진첩의 지난 여행으로 채워 보세요.' }), (b => { b.classList.add('mm-pf'); return b; })(linkEl(pfLabel(), pfOpen)), el('button', { class: 'btn line full', type: 'button', onclick: cRecordSheet }, '+ 기록하기')]   // 판 -670 빈 화면이 아니게
+    body.replaceChildren(...(!list.length && mode === 'all' ? [el('div', { class: 'card sub center', style: 'white-space:pre-line;word-break:keep-all', text: emptyWhy() }), usRecWait() ? el('button', { class: 'btn primary full', type: 'button', text: '지나온 곳을 기록으로 남기기', onclick: async e => { e.currentTarget.disabled = true; if (await usRecSync(true, true)) { await bigDone(); toastLater('지나온 곳을 기록으로 남겼어요'); location.reload(); } else failSheet('기록으로 남기기', '저장하지 못했어요', ['잠시 뒤 다시 눌러 주세요']); } }) : null, (b => { b.classList.add('mm-pf'); return b; })(linkEl(pfLabel(), pfOpen)), el('button', { class: 'btn line full', type: 'button', onclick: cRecordSheet }, '+ 기록하기')].filter(Boolean)   // 판 -670 빈 화면이 아니게
       : mode === 'world' ? [back('trip', '여행'), ...wsView(WS())] : mode === 'peaks' ? [back('hike', '산행'), ...peaksView(() => { if (mode === 'peaks') draw(); })] : mode === 'food' ? [back('life', '일상'), ...foodView()] : mode === 'all' ? allView()
       : mode === 'hike' ? hikeView() : mode === 'run' ? runView() : mode === 'life' ? lifeView() : tripView()).filter(Boolean));
   }
@@ -27196,7 +27281,8 @@ async function viewMyOne(t) {
   const off = officialOf(tr);
   // 숫자 칸 (2026-10-29 애플 피트니스처럼: 이름 작게 · 값 크게 그 색). 등산·자전거 앱도 같은 칸을 씀
   const mv = movingMs(tr, M.car), H = ls.get('walkHr:' + t, null), stepN = (ls.get('walkSteps:' + t, {}).n || 0) || (H && H.steps) || 0;
-  const km = st.walk >= 1000 ? [(st.walk / 1000).toFixed(2), 'km'] : [String(Math.round(st.walk)), 'm'];
+  const gapOnly = st.walk < 50 && st.d - st.walk > 300, kmV = gapOnly ? st.d : st.walk;   // 판 -702 띄엄띄엄 남은 자리뿐인 날은 '걸은 거리 0m' 대신 전체 이동
+  const km = kmV >= 1000 ? [(kmV / 1000).toFixed(2), 'km'] : [String(Math.round(kmV)), 'm'];
   const stays = spots.filter(s => s.k === 'stay').length, stars = spots.length - stays, cad = H && H.cad ? H.cad : M.k === 'run' && stepN > 20 && mv > 60000 ? Math.round(stepN / (mv / 60000)) : 0;
   const stats = statGrid([
     golf && golfSummary(golf) ? ['타수', golfSummary(golf)] : null,
@@ -27218,7 +27304,7 @@ async function viewMyOne(t) {
     // 2026-11-07 걷기: 걸음 수·평균 보폭 (걸은 거리 ÷ 걸음, 30~200cm일 때만)
     !x.album && ['trek', 'hike', 'daily', 'date', 'travel'].includes(M.k) && stepN >= 200 ? ['걸음 수', stepN.toLocaleString(), '보'] : null,
     !x.album && ['trek', 'hike', 'daily', 'date', 'travel'].includes(M.k) && stepN >= 200 && st.walk / stepN >= .3 && st.walk / stepN <= 2 ? ['평균 보폭', Math.round(st.walk / stepN * 100), 'cm'] : null,
-    st.d - st.walk > 300 ? ['전체 이동', fmtDist(st.d)] : null,
+    st.d - st.walk > 300 && !gapOnly ? ['전체 이동', fmtDist(st.d)] : null,
     st.fly > 0 ? ['✈ 비행', `${fmtDist(st.fly)} · 약 ${fmtDur(st.flyMs)}`] : null,
     stays ? ['들른 곳', stays, '곳'] : null, stars ? ['별표', stars, '곳'] : null]);
   const kmc = x.album || M.k === 'pgolf' ? null : kmCard(kmRows(t, tr, trackModes(tr, M.car), M.k === 'run'), { elev: ELEV_MODES.includes(M.k) || (ev && ev.gain >= 30), run: M.k === 'run', bike: M.k === 'bike' });
@@ -27233,7 +27319,7 @@ async function viewMyOne(t) {
   const gpx = () => gpxSave(info.name, tr);   // 하루 기록·여러 날 여행 모두 (2026-11-10)
   // 큰 숫자 셋: 거리 · 시간 · (오른 높이 | 페이스 | 속도)
   const third = ev && ev.gain >= 10 ? ['오른 높이', ev.gain.toLocaleString(), 'm'] : M.k === 'bike' && mv > 0 ? ['평균 속도', (st.walk / 1000 / (mv / 3600000)).toFixed(1), 'km/h'] : M.k === 'run' && st.walk >= 200 && mv > 0 ? ['페이스', fmtPace(st.walk, mv), ''] : (spots.length ? ['들른 곳·별표', spots.length, '곳'] : null);
-  const big3 = el('div', { class: 'vw-3' }, ...[[`${M.did} 거리`, km[0], km[1]], [x.album ? '기간' : '시간', x.album ? (info.durText || '') : fmtRunTime(off && off.ms ? off.ms : st.ms), ''], third].filter(Boolean)
+  const big3 = el('div', { class: 'vw-3' }, ...[[gapOnly ? '전체 이동' : `${M.did} 거리`, km[0], km[1]], [x.album ? '기간' : '시간', x.album ? (info.durText || '') : fmtRunTime(off && off.ms ? off.ms : st.ms), ''], third].filter(Boolean)
     .map(([k, v, u]) => el('div', {}, el('small', { text: k }), el('b', { text: String(v) }), u ? el('em', { text: u }) : null)));
   const act = (svg, label, on, pri) => typeof on === 'string' ? el('a', { class: 'vw-act' + (pri ? ' pri' : ''), href: on }, el('i', {}, cSvg(svg, 22)), label) : el('button', { class: 'vw-act' + (pri ? ' pri' : ''), type: 'button', onclick: on }, el('i', {}, cSvg(svg, 22)), label);
   const canFilm = !(live || (x.album && (albumGet(t)?.days || []).includes(ls.get('walkNow', null))));
@@ -27346,7 +27432,7 @@ async function viewMyOne(t) {
   { const vb = app.querySelector('.vw-bar'), jl = !GV && jsLine(t); if (vb && jl) vb.after(jl); else if (vb && !GV) sdLine(t, vb); if (vb && !live && !jl) { edgeLine(t, vb); tsFixLine(t, vb); carLine(t, vb); } if (vb && !GV) { const al = ls.get('walkAlbum:' + t, null), A = al && albumGet(al); if (!live) mixLine(A ? al : t, vb); vidLine(A && A.days && A.days.length ? A.days : [t], A ? al : t, vb); galSyncLine(A && A.days && A.days.length ? A.days : [t], A ? al : t, vb); recvLine(A && A.days && A.days.length ? A.days : [t], A ? al : t, vb); oldLine(A && A.days && A.days.length ? A.days : [t], A ? al : t, vb); rcvGlow(); } }   // 판 -465 · 판 -473 앞뒤 날 · 판 -476 받은 사진 차례
   if (!GV && new URLSearchParams(location.search).get('bind') === '1') { try { history.replaceState(history.state, '', location.href.replace(/&bind=1/, '')); } catch {} setTimeout(() => bindOpen(t), 400); }   // 판 -483 찾은 여행 카드에서 왔을 때
   setTimeout(async () => {
-    const nb = big3.querySelectorAll('b'), m = routeMap(mapEl, tr.map(q => [q[0], q[1]]), null, trackModes(tr, M.car), spots, live ? null : { ts: tr.map(q => q[2]), walk: st.walk, km: nb[0], tm: x.album ? null : nb[1], ms: off && off.ms ? off.ms : st.ms });   /* 판 -678 */ addFullBtn(m, mapEl); mapMini(mapEl.parentNode, mapEl, () => m);
+    const nb = big3.querySelectorAll('b'), m = routeMap(mapEl, tr.map(q => [q[0], q[1]]), null, trackModes(tr, M.car), spots, live ? null : { ts: tr.map(q => q[2]), walk: st.walk, km: gapOnly ? null : nb[0], tm: x.album ? null : nb[1], ms: off && off.ms ? off.ms : st.ms });   /* 판 -678 */ addFullBtn(m, mapEl); mapMini(mapEl.parentNode, mapEl, () => m);
     // 판 -246 사용자 '이게 최선이냐?': 지도 길은 한 가지 색으로 깔끔하게, 빠르기는 아래 그래프에서
     if (!x.album) vwPicker(m, tr, M, t, pickEl, trackModes(tr, M.car), elevEl);   // 길을 누르면 그 지점 데이터 (여러 날 여행은 날마다 시각이 달라 뺌)
     golfLyr = L.layerGroup().addTo(m); drawGolf();
