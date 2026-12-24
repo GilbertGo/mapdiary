@@ -58,6 +58,9 @@ try {
   ok('짐작한 곳 이름 안 씀', !/들른 곳/.test(r.t), r.t.slice(0, 400));
   ok('일행 둘: 거리와 언제 위치인지, 끈 사람은 안 보임', r.men.length === 2 && /민준.*나와 .*m/.test(r.men[0]) && /서연.*있던 곳/.test(r.men[1]) && r.man === 2, r.men);
   ok('잘 안 쓰는 버튼은 더 보기 안에', r.more, 0);
+  const bt = await pg.evaluate(() => { const T = () => [...document.querySelectorAll('#app button')].map(b => b.textContent).join('|'); const web = T(), had = window.mdNativePhotos; return { web, had: !!had, all: document.querySelector('#app').textContent }; });
+  ok('사진·동영상 찍기 버튼 없음', !/사진 찍기|동영상 찍기|휴대폰에도 저장/.test(bt.all) && /좋은 곳 남기기/.test(bt.all) && /가족에게 보내기/.test(bt.all), bt.web);
+  ok('불러오기는 사진첩을 저절로 못 보는 웹·예전 앱에만', bt.had !== /불러오기/.test(bt.web), bt);
   const vis = await pg.evaluate(() => { const b = document.querySelector('.mapbox').getBoundingClientRect(), i = e => { const x = e.getBoundingClientRect(), cx = x.x + x.width / 2, cy = x.y + x.height / 2; return cx > b.x && cx < b.right && cy > b.y && cy < b.bottom; }; return [[...document.querySelectorAll('.td-pin')].every(i), i([...document.querySelectorAll('.td-man')].find(e => /민준/.test(e.textContent)))]; });
   ok('처음 열면 오늘 길과 지금 있는 일행이 한눈에', vis[0] && vis[1], vis);
   // 위치 권한이 꺼지면 사실대로
