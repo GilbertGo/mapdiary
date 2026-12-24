@@ -18,7 +18,7 @@ export async function albumTest(page, { BASE, ok, noErr, sleep, newPage }) {
     await new Promise(z => setTimeout(z, 800));
   });
   await open(page, '?album=1', 'uidA', '민석');
-  await page.getByText('가족 앨범 만들기').click(); await until(page, async () => (await txt(page)).includes('아직 올린 이야기가 없어요'), '가족 앨범이 만들어짐');
+  await page.getByText('가족 앨범 만들기').click(); await until(page, async () => (await txt(page)).includes('아직 올린 여행이 없어요'), '가족 앨범이 만들어짐');
   const aid = /a=([a-z0-9]+)/.exec(page.url())[1]; ok(S.get(`albums/${aid}/b/_info`).q.k === 'fam', '가족 종류');
   // 올리기: 사진 한 장 빼고, 도중에 서버가 끊김 → 안 됐어요 창 → 이어서 겹침 없이
   await page.evaluate(() => __T.famFromMD('album_fa', '바다 여행')); await page.locator('.fm-pk button').nth(2).click();
@@ -27,7 +27,7 @@ export async function albumTest(page, { BASE, ok, noErr, sleep, newPage }) {
   await until(page, () => page.evaluate(() => document.body.innerText.includes('남은 사진만 저절로')), '끊기면 안 됐어요 창'); S.ST.down = false; S.ST.slow = 0;
   await page.evaluate(() => { document.querySelectorAll('.save-fail').forEach(x => x.remove()); __T.famJobRun(); });
   await until(page, () => (S.get(`albums/${aid}/b/s_album_fa`) || { q: {} }).q.c === 5, '이어서 5장'); ok(pk(/\/p\//).length === 5 && pk(/\/i\/p/).length === 5, '겹쳐 올리지 않음: ' + pk(/\/p\//).length);
-  await until(page, async () => /바다 여행[\s\S]*사진 5장 · 내가 올림/.test(await txt(page)), '이야기 카드');
+  await until(page, async () => /바다 여행[\s\S]*사진 5장/.test(await txt(page)), '이야기 카드');
   await open(page, '?my=1', 'uidA', '민석'); await until(page, async () => await page.locator('[aria-label="가족 앨범에 올림"]').count() > 0, '카드에 가족 표시'); ok(await page.locator('.fm-ask').count() === 0, '올린 여행은 다시 안 물음');
   // 사진만이 아니라 여행 통째로: 길·메모·이름이 본문에, 뺀 사진과 심박수는 없음
   await until(page, () => !!((S.get(`albums/${aid}/b/s_album_fa`) || { q: {} }).q.tr), '여행 본문'); { const q = S.get(`albums/${aid}/b/s_album_fa`).q, man = await page.evaluate(async ([a, tr]) => __T.famTripRead(a, tr), [aid, q.tr]);
@@ -79,11 +79,28 @@ export async function albumTest(page, { BASE, ok, noErr, sleep, newPage }) {
   // 예전 판이 올린 사진(이야기 줄 없음)도 보임
   const f = JSON.parse(JSON.stringify(S.D.get(pk(/\/p\//)[0]))); f.mdId = { stringValue: 'walk_old' }; f.mdName = { stringValue: '지난 나들이' }; S.D.set(`albums/${aid}/p/poldone`, f);
   await open(page, `?album=1#a=${aid}`, 'uidA', '민석'); await until(page, async () => /지난 나들이/.test(await txt(page)), '예전 사진도 이야기로');
+  // 판 -694 맨 위 여행 = 사진 + 다닌 길, 초대 = 로그인 없이 바로 보는 링크
+  await until(page, async () => await page.locator('.fm-hero .fm-hm').count() === 1 && await page.locator('.fm-add').count() === 1 && await page.locator('.fm-up').count() === 0, '맨 위 여행에 다닌 길, 올리기는 작은 글로');
+  await until(page, () => !!S.get(`albums/${aid}/b/s_album_fa`).q.pkn, '맨 위 여행 사진 고르기'); if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '-home.png' });
+  await page.evaluate(() => { Object.defineProperty(navigator, 'share', { configurable: true, value: async d => { window.__sh = d.text; } }); }); await page.getByText('초대', { exact: true }).click(); const send = page.getByText('다른 앱으로 보내기 · 링크 복사'); await until(page, async () => await send.isEnabled(), '초대 카드 준비', 30000); if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '-invite.png' });
+  await send.click(); const inv = await page.evaluate(() => __sh), iu = BASE + '?' + /\?(v=gv\S+)/.exec(inv)[1], room = /v=(gv[a-z0-9]+)/.exec(iu)[1], inR0 = () => S.keys(`rooms/${room}/`); let inR = inR0; ok(inv.includes('바다 여행') && iu.includes('&rv=1#k=') && inR().some(k => k.includes('/m/h')), '보내는 글: ' + inv);
+  { const V = await newPage(); await V.ctx.route(re, S.route); await V.goto(BASE + 'privacy.html'); await V.goto(iu); await until(V, () => V.evaluate(() => document.documentElement.classList.contains('ts-route') && !!document.querySelector('.rv-c')), '로그인 없이 경로 보기로 바로', 30000); if (process.env.SHOT) await V.screenshot({ path: process.env.SHOT + '-route.png' });
+    ok(await V.evaluate(async () => { const L = await __T.photoList('album_fa'); return L.length === 5 && !L.some(p => p.id === 'gv_fap1'); }), '앨범에 있는 사진만(뺀 사진 없음)'); ok(await V.locator('a', { hasText: '앨범에 들어가기' }).getAttribute('href') === `./?album=1#j=${aid}.${S.get('albums/' + aid).code}`, '다 본 자리에 앨범에 들어가기'); ok(!(await V.evaluate(() => document.body.innerText)).includes('내 사진도 보태기'), '딴 곳으로 가는 사진 보태기는 없음');
+    ok(await V.evaluate(() => { const T = __T.ls.get('track:walk_fa0', []), Z = __T.ls.get('track:walk_fa2', []); return T.length > 1 && T[0][0] > 33.3044 && Z[Z.length - 1][0] < 33.3146; }), '가족 앨범도 링크에선 출발·도착 500m를 가림');
+    ok(await V.evaluate(() => !JSON.parse(localStorage.getItem('albums') || '[]').length), '받은 사람 기록에 안 섞임');
+    await V.goto(iu.replace('&rv=1', '&all=1')); await until(V, async () => await V.locator('.ts-tl img[data-pid]').count() > 0, '사진 보기로 바로'); }
+  await page.evaluate(() => document.querySelectorAll('.sheet-bg').forEach(x => x.remove()));
+  // 초대 링크를 새로 만들면 예전 방은 지워지고, 준비하는 사이 다른 기기에서 내리면 올리던 방도 남지 않음
+  { page.on('dialog', () => {}); await page.getByLabel('앨범 설정').click(); await page.getByText('초대 링크 새로 만들기').click(); await until(page, () => !inR().length, '새 초대 링크 → 예전 방 지움');
+    const row0 = S.D.get(`albums/${aid}/b/s_album_fa`), rooms = () => S.keys('rooms/gv').filter(k => /\/(m|p)\//.test(k)); await until(page, async () => !(await page.locator('.sheet-bg').count()), '설정 닫힘'); S.ST.slow = 200; await page.getByText('초대', { exact: true }).click(); await until(page, () => rooms().length > 0, '다시 준비 시작', 20000);
+    const gone = JSON.parse(JSON.stringify(row0)); gone.q.mapValue.fields.c = { integerValue: '0' }; delete gone.q.mapValue.fields.tr; S.D.set(`albums/${aid}/b/s_album_fa`, gone); await until(page, () => page.evaluate(() => document.body.innerText.includes('초대 카드 만들기')), '안 됐어요 창', 30000); S.ST.slow = 0; await until(page, () => !rooms().length, '올리던 방도 지움'); S.D.set(`albums/${aid}/b/s_album_fa`, row0); await page.evaluate(() => document.querySelectorAll('.save-fail,.sheet-bg').forEach(x => x.remove()));
+    const iq = S.D.get(`albums/${aid}/b/inv_s_album_fa`); ok(!iq || !JSON.stringify(iq).includes('"k"'), '여는 열쇠도 안 남음');
+    await open(page, `?album=1#a=${aid}`, 'uidA', '민석'); await page.getByText('초대', { exact: true }).click(); await until(page, async () => await page.getByText('다른 앱으로 보내기 · 링크 복사').isEnabled(), '다시 초대', 30000); await until(page, () => rooms().some(k => k.endsWith('/m/h')), '새 방'); await page.evaluate(() => document.querySelectorAll('.sheet-bg').forEach(x => x.remove())); inR = rooms; }
   // 내리기: 서버에서도 사라지고 표시도 빠짐, 내 사진은 그대로
   await page.locator('.fm-big', { hasText: '바다 여행' }).click(); await tripIn(page, 'uidA', '민석');
   const faTr = S.get(`albums/${aid}/b/s_album_fa`).q.tr.v;
   await page.locator('[aria-label="이 여행 메뉴"]').first().evaluate(x => x.click()); await page.getByText('앨범에서 내리기').click();
-  await until(page, () => pk(/\/p\//).length === 1, '서버에서 지움'); await until(page, () => !pk(/\/i\/t/).some(k => k.includes(faTr)), '여행 본문도 지움'); await open(page, `?album=1#a=${aid}`, 'uidA', '민석'); await until(page, () => page.evaluate(() => !(localStorage.getItem('famOn') || '').includes('album_fa')), '표시 빠짐'); await until(page, () => !pk(/\/c\//).length && !pk(/_o0$/).length, '댓글·보내 둔 원본도 지움');
+  await until(page, () => pk(/\/p\//).length === 1, '서버에서 지움'); await until(page, () => !pk(/\/i\/t/).some(k => k.includes(faTr)), '여행 본문도 지움'); await until(page, () => !inR().length, '초대로 보낸 방도 지움'); await until(page, () => /album=1/.test(page.url()), '앨범으로 돌아감'); await open(page, `?album=1#a=${aid}`, 'uidA', '민석'); await until(page, () => page.evaluate(() => !(localStorage.getItem('famOn') || '').includes('album_fa')), '표시 빠짐'); await until(page, () => !pk(/\/c\//).length && !pk(/_o0$/).length, '댓글·보내 둔 원본도 지움');
   ok(await page.evaluate(async () => (await __T.photoList('album_fa')).length) === 6, '내 사진은 그대로');
   // 뒤로: 링크로 바로 연 앨범 → 이야기 → 휴대폰 뒤로 → ‹ 한 번이면 목록
   await open(page, `?album=1#a=${aid}`, 'uidA', '민석'); await page.locator('.fm-big').first().click(); await until(page, async () => await page.locator('.fm-ph').count() > 0, '이야기'); await page.goBack(); await until(page, async () => /지난 나들이/.test(await txt(page)) && !page.url().includes('&s='), '휴대폰 뒤로');

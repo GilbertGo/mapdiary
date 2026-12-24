@@ -21,6 +21,7 @@ export function famStore() {
     if (m) { const Q = m[2] === 'runQuery' ? body.structuredQuery : body.structuredAggregationQuery.structuredQuery, col = m[1] + '/' + Q.from[0].collectionId, w = Q.where && Q.where.fieldFilter;
       const L = kids(col).filter(k => { if (!w) return true; const a = at(D.get(k), w.field.fieldPath), b = val(w.value); return w.op === 'EQUAL' ? a === b : a != null && a > b; });
       return js(r, m[2] === 'runQuery' ? L.length ? L.map(k => ({ document: doc(k, Q.select && Q.select.fields.map(f => f.fieldPath)) })) : [{}] : [{ result: { aggregateFields: { n: { integerValue: String(L.length) } } } }]); }
+    if (q.method() === 'DELETE') { D.delete(p); return js(r, {}); }
     if (q.method() === 'PATCH') { D.set(p, body.fields); return js(r, doc(p)); }
     if (p.split('/').length % 2) return js(r, { documents: kids(p).map(k => doc(k)) });
     return D.has(p) ? js(r, doc(p)) : js(r, { error: {} }, 404);
