@@ -16919,7 +16919,7 @@ function usOne(c, pos) { return usSeq(c, async () => { let o = usFind(c); if (!o
   if (o.v) return;
   if (h.k && h.k !== o.k) usSet(c, { k: h.k });
   if (pos === false) return;   // 날짜만 맞춤(있던 위치를 덮지 않게)
-  const x = await fsGet(mine, 1), was = x ? await roomOpen(R.key, JSON.parse(x)) : null; if (was && !o.sd) o = usSet(c, { say: usSayOk(was.say) ? was.say : null }) || o;   // 같은 사람이 다른 브라우저에서 쓴 한마디를 덮지 않게
+  const x = await fsGet(mine, 1), was = x ? await roomOpen(R.key, JSON.parse(x)) : null; o = usFind(c); if (!o) return; if (was && !o.sd) o = usSet(c, { say: usSayOk(was.say) ? was.say : null }) || o;   // 같은 사람이 다른 브라우저에서 쓴 한마디를 덮지 않게
   if (!o.off && (!o.want || !pos)) { if (was && was.off && !o.want) { usSet(c, { off: 1, offAt: was.oa || was.at || Date.now() }); return; }
     if (was && was.gp) usSet(c, { gap: usGapMix((usFind(c) || {}).gap, was.gp) }); if (!pos && was && Number.isFinite(was.lat)) return; }   // 같은 사람이 다른 브라우저에서 껐으면 여기서도 꺼짐
   const face = await usFace(); o = usFind(c); if (!o) return;
@@ -17197,7 +17197,8 @@ function usMap(c) {
   async function poll() { clearTimeout(tm); if (!alive()) return; if (!document.hidden) { try { if (!R) R = await trRoom(c);
         if (polls++ % 5 === 0) { h = await usGet(R); if (!alive()) return; if (usOver(h)) { usForget(c); if (h && h.end) usFamEnd(c).catch(() => {}); usSeq(c, () => usClear(R)).catch(() => {}); US_OFF && US_OFF(); return usEnd('위치 보기가 끝났어요', '서로의 위치는 서버에서 지웠어요.'); }
           const o = me(); if (o && h.till !== o.till) usSet(c, { till: h.till }); }
-        const N = await usList(R); if (!alive()) return; L = usPpl(N); { const z = (N.find(x => x.id === 'meet') || {}).mt; if (usMtOk(z) && (!MX || z.at >= MX.at)) MX = z; } if (h && h.k === 'f' && (!days || polls % 5 === 1)) { const D = await usDays(R).catch(() => days); if (!alive()) return; const top = days && days[0] && days[0].d; days = D || []; if (!sel || sel === top || !cur()) sel = (days[0] || {}).d || ''; dayPaint(); } bad = 0; const o = me(), w = others().map(x => x.nm); if (o && JSON.stringify(o.who || []) !== JSON.stringify(w)) usSet(c, { who: w });
+        const N = await usList(R); if (!alive()) return; L = usPpl(N); { const z = (N.find(x => x.id === 'meet') || {}).mt; const a = me(); if (usMtOk(z) && (!MX || z.at >= MX.at)) MX = z; else if (MX && a && !a.v && !a.mt && MX.by === a.me) { usSet(c, { mt: MX }); usMeet(c).catch(() => {}); }   // 둘이 거의 같이 정해 내 것(더 나중)이 덮였으면 다시 올림
+          } if (h && h.k === 'f' && (!days || polls % 5 === 1)) { const D = await usDays(R).catch(() => days); if (!alive()) return; const top = days && days[0] && days[0].d; days = D || []; if (!sel || sel === top || !cur()) sel = (days[0] || {}).d || ''; dayPaint(); } bad = 0; const o = me(), w = others().map(x => x.nm); if (o && JSON.stringify(o.who || []) !== JSON.stringify(w)) usSet(c, { who: w });
         const z = L.find(loc); if (z) base(cnMain(z.lat, z.lng)); pins(); paint(); frame(); }
       catch { bad++; paint(); } }
     if (alive()) tm = setTimeout(poll, Date.now() - t0 < 5 * 60000 || (L || []).some(x => usSayOk(x.say) && Date.now() - x.say.at < 10 * 60000) ? 8000 : 20000); }
@@ -17223,7 +17224,8 @@ function usMap(c) {
     const s = labSheet('언제까지 볼까요?', ...[[7, '일주일'], [14, '2주'], [30, '한 달']].map(([d, t]) => el('button', { class: 'btn line full', type: 'button', text: `${t} · ${usDay(Date.now() + d * 864e5)}까지`, onclick: () => h ? set(d) : s.remove() }))); }
   function end() { const o = me(); if (!o) return; const s = labSheet(o.mk ? '모두 끝낼까요?' : '나갈까요?', el('p', { class: 'sub', style: 'margin:0', text: o.mk ? (ls.get('usFam', []) || []).some(y => y.c === c) ? '위치와 다닌 길, 여기에 올린 사진 보기가 서버에서 지워지고 이 링크는 다시 열리지 않아요.' : '위치와 다닌 길이 서버에서 지워지고 이 링크는 다시 열리지 않아요.' : '내 위치가 서버에서 지워져요. 링크를 다시 누르면 또 볼 수 있어요.' }),
       el('button', { class: 'btn primary full', type: 'button', text: o.mk ? '끝내기' : '나가기', onclick: async e => { const mk = o.mk, b = e.currentTarget; b.disabled = true; b.textContent = mk ? '끝내는 중…' : '나가는 중…'; const keep = me() || o;
-        try { const Q = R || await trRoom(c); usForget(c); await usSeq(c, () => mk ? usWipe(Q) : fsDel(`rooms/${Q.rid}/ul/${o.me}`)); if (mk) await usFamEnd(c); s.remove(); US_OFF && US_OFF(); if (mk) usEnd('위치 보기를 끝냈어요', '위치와 다닌 길을 서버에서 지웠어요.'); else { toastLater('나왔어요. 내 위치를 지웠어요'); location.replace('./'); } }
+        try { const Q = R || await trRoom(c); usForget(c); await usSeq(c, async () => { if (mk) return usWipe(Q); await fsDel(`rooms/${Q.rid}/ul/${o.me}`); const z = mtAll(); if (z && z.by === o.me) await fsPut(`rooms/${Q.rid}/ul/meet`, JSON.stringify(await roomSeal(Q.key, { nm: '만날 곳', at: Date.now(), mt: { x: 1, at: Math.max(Date.now(), z.at + 1) } }))); }); if (mk)   // 내가 정한 만날 곳은 나갈 때 이름과 함께 지움
+          await usFamEnd(c); s.remove(); US_OFF && US_OFF(); if (mk) usEnd('위치 보기를 끝냈어요', '위치와 다닌 길을 서버에서 지웠어요.'); else { toastLater('나왔어요. 내 위치를 지웠어요'); location.replace('./'); } }
         catch { s.remove(); if (!usFind(c)) usPut(keep); failSheet(mk ? '끝내기' : '나가기', '인터넷이 끊겨 서버의 위치를 못 지웠어요', ['인터넷이 되는 곳에서 다시 눌러 주세요']); } } }), el('button', { class: 'btn line full', type: 'button', text: '닫기', onclick: () => s.remove() })); }
   paint(); poll(); send(US_FRESH === c); US_FRESH = '';
 }
