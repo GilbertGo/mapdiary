@@ -129,7 +129,7 @@ try { for (const k of Object.keys(DB)) delete DB[k]; NET = 1;
   // 링크가 끝난 뒤(날짜 지남)에는 여러 번 올려도 그 뒤 길이 안 실림
   const ex = await F.evaluate(() => { const k = ['usRooms', 'usFam', 'usTrail'], keep = k.map(x => __T.ls.get(x, null)), n = Date.now(), R = __T.ls.get('usRooms', []); R[0].till = n - 1000; __T.ls.set('usRooms', R); const a = __T.usFamCut('w_x1', { at: n + 5000 })(n); __T.usForget(R[0].c); const b = __T.usFamCut('w_x1', { at: n + 5000 }), out = [a, b(n), b(n + 6000), b(n - 9e7)]; k.forEach((x, i) => __T.ls.set(x, keep[i])); return out; }); ok('끝난 뒤의 길은 사진과 길 보기에도 안 실림', ex.join() === 'true,true,true,false', ex);
   await F.evaluate(() => __T.ls.set('walkNow', null));
-  // 판 -702 끝나는 날: 메뉴엔 없고, 전날부터 만든 사람에게만 한 줄 → 누르면 일주일 더(서버까지)
+  // 판 -703 끝나는 날: 메뉴엔 없고, 전날부터 만든 사람에게만 한 줄 → 누르면 일주일 더(서버까지)
   { await F.locator('[aria-label="더 보기"]').click(); await F.waitForTimeout(300); const mt = await F.locator('.tx-menu').innerText(); ok('메뉴에 언제까지 없음', !/언제까지/.test(mt) && /모두 끝내기/.test(mt), mt); await F.mouse.click(195, 60); await F.waitForTimeout(300);
     ok('끝나는 날이 멀면 줄 없음', !/꺼져요/.test(await F.locator('.us-foot').innerText()), await T(F));
     const day = n => F.evaluate(n => { const d = new Date(); d.setDate(d.getDate() + n); return d.setHours(23, 59, 0, 0); }, n), mine = () => F.evaluate(() => __T.usAll()[0].till), t0 = await mine();
