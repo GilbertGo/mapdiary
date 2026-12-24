@@ -348,6 +348,7 @@ html.tx-on .tx-me{display:flex;position:fixed;right:14px;bottom:calc(var(--tx-pe
 html.us-pg,html.us-pg body{background:#F7F8FA!important}html.us-pg body::before,html.us-pg body::after{display:none!important}
 .us-card{max-width:520px;margin:0 auto;padding:calc(12px + env(safe-area-inset-top,0px)) 20px calc(40px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:16px;color:#17212B}.us-card h1{margin:8px 0 0;font-size:26px;line-height:1.3;color:#17212B}.us-card h2{margin:12px 0 0;font-size:18px;color:#17212B}.us-card p{margin:0;font-size:16px;line-height:1.55;color:#4E5968}.us-card .us-s{font-size:14px}
 .us-try{display:flex;flex-direction:column;gap:14px;margin-top:4px;padding:0 18px 18px;background:#fff;border-radius:22px;overflow:hidden;box-shadow:0 2px 12px rgba(23,33,43,.08)}.us-card .us-try h2{margin:4px 0 0;font-size:19px;line-height:1.35;color:#17212B;word-break:keep-all}
+.us-card p,.us-try small{word-break:keep-all}.us-try .btn{height:auto;min-height:54px;padding:10px 14px;line-height:1.3}
 .us-try-p{position:relative;margin:0 -18px;aspect-ratio:350/170;overflow:hidden}.us-try-p svg{display:block;width:100%;height:100%}.us-try-p path[class]{fill:none;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1;animation:usTryR 2.4s .3s ease-in-out both}.us-try-p .r0{stroke:#fff;stroke-width:9}.us-try-p .r1{stroke:#F2645A;stroke-width:5}
 .us-try-p img{position:absolute;width:64px;height:64px;margin:-32px 0 0 -32px;box-sizing:border-box;border:3px solid #fff;border-radius:50%;object-fit:cover;box-shadow:0 3px 10px rgba(23,33,43,.3);animation:usTryP .45s .3s cubic-bezier(.2,1.4,.5,1) both}.us-try-p img:nth-of-type(2){animation-delay:1.35s}.us-try-p img:nth-of-type(3){animation-delay:2.5s}.us-try-p>i{position:absolute;left:12px;top:12px;padding:3px 10px;border-radius:12px;background:rgba(23,33,43,.62);color:#fff;font:600 13px/1.4 Pretendard,sans-serif}
 @keyframes usTryR{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}@keyframes usTryP{from{transform:scale(0)}to{transform:scale(1)}}@media (prefers-reduced-motion:reduce){.us-try-p *{animation:none!important}}
@@ -16857,7 +16858,7 @@ var US_ERR = '', US_AT = 0, US_BUSY = null, US_OFF = null, US_DENY = (() => { tr
 function usAll() { return (ls.get('usRooms', []) || []).filter(x => x && x.c && (x.me || x.v)); }   // v = 가족 링크를 보기만 하는 사람
 function usFind(c) { return usAll().find(x => x.c === c) || null; }
 function usPut(o) { const L = usAll(), i = L.findIndex(x => x.c === o.c); if (i >= 0) L[i] = o; else L.unshift(o); return ls.set('usRooms', L.slice(0, 20)); }
-function usForget(c) { const o = usFind(c), F = ls.get('usFam', []) || []; if (o && F.some(y => y.c === c && !y.z)) ls.set('usFam', F.map(y => y.c === c && !y.z ? { ...y, z: Math.min(o.till || Infinity, Date.now()) } : y));   // 끝난 때를 한 번 적어 둠(그 뒤 길은 사진 링크에도 안 실림)
+function usForget(c) { const o = usFind(c); if (o && o.me && !o.v) ls.set('usDone', [{ c, t0: o.at || o.t0 || 0, z: Date.now() }, ...(ls.get('usDone', []) || []).filter(y => y.c !== c)].slice(0, 10)); const F = ls.get('usFam', []) || []; if (o && F.some(y => y.c === c && !y.z)) ls.set('usFam', F.map(y => y.c === c && !y.z ? { ...y, z: Math.min(o.till || Infinity, Date.now()) } : y));   // 끝난 때를 한 번 적어 둠(그 뒤 길은 사진 링크에도 안 실림)
   ls.set('usRooms', usAll().filter(x => x.c !== c)); if (ls.get('usTrail', null) && !usAll().some(o => o.mk && o.k === 'f')) ls.set('usTrail', null); }
 function usLive(o) { return !o.till || Date.now() < o.till; }
 function usUrl(c) { return `${APP_BASE.replace(/index\.html$/, '')}?us=1#k=${c}`; }
@@ -17009,26 +17010,28 @@ function usHome(skip) {
   if ((to === 'm' || to === 'f') && (of(to) || nm.value.trim())) pick(to, null, true);
 }
 // 끝난 화면(만든 사람·받은 사람 모두 봄) = 남은 것 알리기 + MPD로 이 여행을 어떻게 남기는지 보여 주고 바로 해 보게 (판 -701, 사용자 '+mpd앱으로 어떻게 할 수 있단 정보 줘야지. 써보게. 이런게 홍보야')
-//   날짜: 위치를 켜 두고 지나온 자리(usPath) 가운데 이번 것 · 사흘 넘게 비면 앞 여행으로 봄
-function usEndDays() { const P = ls.get('usPath', []) || []; let i = P.length - 1; if (i < 0) return null; while (i > 0 && P[i][2] - P[i - 1][2] < 3 * 864e5) i--; return [usKey(P[i][2]), usKey(P[P.length - 1][2])]; }
-function usEnd(t, d, mine) { const D = mine ? usEndDays() : null;
-  usBox(el('div', { class: 'us-hd' }, usBack()), el('h1', { text: t }), el('p', {}, d, D ? el('br') : null, D ? '지나온 곳은 이 휴대폰에 그대로 남아 있어요.' : null), usTry(D),
+//   날짜: 이 링크를 만들거나 들어온 뒤 지나온 자리(usPath)만 · 사흘 넘게 비면 앞 여행으로 봄 · 보기만 한 사람은 없음. 끝낸 뒤 새로 고쳐도 알게 usForget이 usDone에 남겨요
+function usEndDays(x) { if (!x) return null; const P = (ls.get('usPath', []) || []).filter(q => q[2] >= (x.t0 || 0) - 6e4 && q[2] <= x.z + 6e4); let i = P.length - 1; if (i < 0 || (!x.t0 && x.z - P[i][2] > 3 * 864e5)) return null;
+  while (i > 0 && P[i][2] - P[i - 1][2] < 3 * 864e5) i--; return [usKey(P[i][2]), usKey(P[P.length - 1][2])]; }
+function usEnd(t, d, c) { const x = (ls.get('usDone', []) || []).find(y => y.c === (c || usCode())) || null, D = usEndDays(x);
+  usBox(el('div', { class: 'us-hd' }, usBack()), el('h1', { text: t }), el('p', {}, d, D ? el('br') : null, D ? '지나온 곳은 이 휴대폰에 그대로 남아 있어요.' : null), usTry(D, x),
     el('a', { class: 'btn line full', href: './?us=1&all=1', text: '위치 보기 링크 새로 만들기' })); }
 // 써 보는 길은 그 기기에서 정말 되는 것만: 안드로이드 웹은 사진 위치가 지워져 앱으로, 카톡 안과 처음 온 사람은 소개 쪽으로, 앱·아이폰·컴퓨터는 그 자리에서 사진으로 만들기
-function usTry(D) {
+function usTry(D, x) {
   const pic = el('div', { class: 'us-try-p', role: 'img', 'aria-label': '다닌 길과 사진이 지도에 놓인 여행 기록 예시' });
   pic.innerHTML = `<svg viewBox="0 0 350 196" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="350" height="196" fill="#E9F0E4"/><path d="M-5 150C60 120 92 178 160 160S262 108 355 134V200H-5Z" fill="#BFE0F0"/><path d="M214-5C196 34 246 60 230 104" stroke="#fff" stroke-width="7" fill="none"/><path d="M-5 62C70 44 150 88 355 40" stroke="#fff" stroke-width="7" fill="none"/><path d="M96-5C104 50 70 90 84 146" stroke="#fff" stroke-width="5" fill="none"/><path d="M258-5h100v36c-40 16-84 8-100-36Z" fill="#CFE3C2"/><path class="r0" d="M44 128C70 78 116 96 140 72S214 84 232 106S284 104 306 62" pathLength="1"/><path class="r1" d="M44 128C70 78 116 96 140 72S214 84 232 106S284 104 306 62" pathLength="1"/></svg>`;
-  for (const [n, x, y] of [['furong', 12.6, 65], ['glass', 46, 36.7], ['baofeng', 87.4, 36]]) pic.append(el('img', { src: `img/onb-${n}.jpg`, alt: '', style: `left:${x}%;top:${y}%` }));
+  for (const [n, a, b] of [['furong', 12.6, 65], ['glass', 46, 36.7], ['baofeng', 87.4, 36]]) pic.append(el('img', { src: `${IN_NATIVE ? APP_BASE.replace(/index\.html$/, '') : './'}img/onb-${n}.jpg`, alt: '', onerror: e => e.target.remove(), style: `left:${a}%;top:${b}%` }));
   pic.append(el('i', { text: '예시' }));
-  const own = meTooOwn(), here = IN_NATIVE || (!IN_KAKAO && !IS_ANDROID_WEB && (own || D)), had = !!D && here && recDaysSet().has(D[1]);
+  const own = meTooOwn(), here = IN_NATIVE || (!IN_KAKAO && !IS_ANDROID_WEB && (own || D)), W = D || (x && x.t0 ? [usKey(x.t0), usKey(x.z)] : null), had = !!W && here && [...recDaysSet()].some(k => k >= W[0] && k <= W[1]);
   const make = () => { ptOpen(); const f = document.getElementById('pt-f'), z = document.getElementById('pt-t'); if (D && f && z) { f.value = D[0]; z.value = D[1]; } };
   const go = had ? el('a', { class: 'btn primary full', href: './', text: 'MPD에서 내 여행 보기' })
     : here ? el('button', { class: 'btn primary full', type: 'button', text: D ? '이번 여행 사진으로 만들어 보기' : '내 여행 사진으로 만들어 보기', onclick: make })
     : el('a', { class: 'btn primary full', href: 'md.html?from=loc', text: IS_ANDROID_WEB ? 'MPD 앱 무료로 받기' : 'MPD 무료로 써 보기' });
   const li = (ic, a, b) => el('li', {}, el('i', { 'aria-hidden': 'true' }, cSvg(ic, 22)), el('span', {}, el('b', { text: a }), el('small', { text: b })));
-  return el('section', { class: 'us-try' }, pic, el('h2', { text: D ? '이번 여행, MPD로 이렇게 남아요' : '내 여행도 MPD로 이렇게 남아요' }),
+  return el('section', { class: 'us-try' }, pic, el('h2', { text: D || had ? '이번 여행, MPD로 이렇게 남아요' : '내 여행도 MPD로 이렇게 남아요' }),
     el('ul', {}, li('img', '사진만 있으면 돼요', '찍은 자리를 이어 다닌 길을 그려요'), li('film', '길 따라 가는 여행 영상', '지도 위로 사진이 하나씩 나와요'), li('share', '가족에게는 링크 하나', '설치하지 않고 지도와 사진을 봐요')),
-    go, !had && !here && IS_ANDROID_WEB ? el('p', { class: 'us-s', text: '앱을 열고 ‘+ 기록하기 → 지난 날 기록하기’에서 여행 날짜만 고르면 돼요.' }) : null);
+    go, had ? null : !here && IS_ANDROID_WEB ? el('p', { class: 'us-s', text: '앱을 열고 ‘+ 기록하기 → 지난 날 기록하기’에서 여행 날짜만 고르면 돼요.' })
+      : here && D && !IN_NATIVE ? el('p', { class: 'us-s', text: `${usKeyTxt(D[0])}${D[1] === D[0] ? '' : `부터 ${usKeyTxt(D[1])}까지`} 찍은 사진을 고르면 돼요.` }) : null);
 }
 async function usJoin(c, as, q) {
   usBox(el('p', { text: '여는 중이에요…' })); let R, h, L;
@@ -17043,7 +17046,7 @@ async function usJoin(c, as, q) {
       el('button', { class: 'btn primary full big', type: 'button', text: '네, 내 위치 보여 주기', onclick: () => usOwn(c, h) }), el('button', { class: 'btn line full', type: 'button', text: '아니요, 보기만', onclick: see }),
       el('p', { class: 'us-s', text: `${h.nm}님의 지금 위치와 다닌 길이 이 링크를 받은 가족에게 보여요.` })); }
   const nm = usNameIn((as && as.nm) || ls.get('nick', ''));
-  const enter = (me, n) => { go.disabled = true; US_FRESH = c; usPut({ c, me, nm: n, want: 1, mk: h.by === me ? 1 : 0, till: h.till || 0, who: L.filter(x => x.id !== me).map(x => x.nm) }); if (usFind(c)) viewUs(); };
+  const enter = (me, n) => { go.disabled = true; US_FRESH = c; usPut({ c, me, nm: n, want: 1, t0: Date.now(), mk: h.by === me ? 1 : 0, till: h.till || 0, who: L.filter(x => x.id !== me).map(x => x.nm) }); if (usFind(c)) viewUs(); };
   const go = el('button', { class: 'btn primary full big', type: 'button', text: '내 위치 켜고 보기', onclick: () => { if (as && /^[a-z0-9]{8}$/i.test(as.me)) return enter(as.me, nm.value.trim() || '일행');
     let n = nm.value.trim() || '일행', k = 2; const b = n; while (L.some(x => x.nm === n)) n = `${b} ${k++}`; if (nm.value.trim() && !ls.get('nick', '')) ls.set('nick', nm.value.trim()); enter(rid(8), n); } });
   const back = L.length && !as ? el('div', { class: 'us-was' }, el('button', { type: 'button', text: '전에 들어온 적이 있어요', onclick: e => e.currentTarget.parentNode.replaceChildren(el('span', { text: '내 이름을 누르세요' }),
@@ -17134,7 +17137,7 @@ function usMap(c) {
       ...(L && (o.mk && o.k === 'f' ? !o.inv : !O.length && !o.v) ? usInvite(o) : []),
       L && o.mk && o.k === 'f' && o.inv ? el('button', { class: 'btn full line', type: 'button', text: '사진 골라 보내기', onclick: () => usPickSend(o) }) : null].filter(Boolean)); }
   async function poll() { clearTimeout(tm); if (!alive()) return; if (!document.hidden) { try { if (!R) R = await trRoom(c);
-        if (polls++ % 5 === 0) { h = await usGet(R); if (!alive()) return; if (usOver(h)) { usForget(c); if (h && h.end) usFamEnd(c).catch(() => {}); usSeq(c, () => usClear(R)).catch(() => {}); US_OFF && US_OFF(); return usEnd('위치 보기가 끝났어요', '서로의 위치는 서버에서 지웠어요.', true); }
+        if (polls++ % 5 === 0) { h = await usGet(R); if (!alive()) return; if (usOver(h)) { usForget(c); if (h && h.end) usFamEnd(c).catch(() => {}); usSeq(c, () => usClear(R)).catch(() => {}); US_OFF && US_OFF(); return usEnd('위치 보기가 끝났어요', '서로의 위치는 서버에서 지웠어요.', c); }
           const o = me(); if (o && h.till !== o.till) usSet(c, { till: h.till }); }
         const N = await usList(R); if (!alive()) return; L = N; if (h && h.k === 'f' && (!days || polls % 5 === 1)) { const D = await usDays(R).catch(() => days); if (!alive()) return; const top = days && days[0] && days[0].d; days = D || []; if (!sel || sel === top || !cur()) sel = (days[0] || {}).d || ''; dayPaint(); } bad = 0; const o = me(), w = others().map(x => x.nm); if (o && JSON.stringify(o.who || []) !== JSON.stringify(w)) usSet(c, { who: w });
         const z = L.find(loc); if (z) base(cnMain(z.lat, z.lng)); pins(); paint(); frame(); }
@@ -17165,7 +17168,7 @@ function usMap(c) {
     const s = labSheet('언제까지 볼까요?', ...[[7, '일주일'], [14, '2주'], [30, '한 달']].map(([d, t]) => el('button', { class: 'btn line full', type: 'button', text: `${t} · ${usDay(Date.now() + d * 864e5)}까지`, onclick: () => h ? set(d) : s.remove() }))); }
   function end() { const o = me(); if (!o) return; const s = labSheet(o.mk ? '모두 끝낼까요?' : '나갈까요?', el('p', { class: 'sub', style: 'margin:0', text: o.mk ? (ls.get('usFam', []) || []).some(y => y.c === c) ? '위치와 다닌 길, 여기에 올린 사진 보기가 서버에서 지워지고 이 링크는 다시 열리지 않아요.' : '위치와 다닌 길이 서버에서 지워지고 이 링크는 다시 열리지 않아요.' : '내 위치가 서버에서 지워져요. 링크를 다시 누르면 또 볼 수 있어요.' }),
       el('button', { class: 'btn primary full', type: 'button', text: o.mk ? '끝내기' : '나가기', onclick: async e => { const mk = o.mk, b = e.currentTarget; b.disabled = true; b.textContent = mk ? '끝내는 중…' : '나가는 중…'; const keep = me() || o;
-        try { const Q = R || await trRoom(c); usForget(c); await usSeq(c, () => mk ? usWipe(Q) : fsDel(`rooms/${Q.rid}/ul/${o.me}`)); if (mk) await usFamEnd(c); s.remove(); US_OFF && US_OFF(); if (mk) usEnd('위치 보기를 끝냈어요', '위치와 다닌 길을 서버에서 지웠어요.', true); else { toastLater('나왔어요. 내 위치를 지웠어요'); location.replace('./'); } }
+        try { const Q = R || await trRoom(c); usForget(c); await usSeq(c, () => mk ? usWipe(Q) : fsDel(`rooms/${Q.rid}/ul/${o.me}`)); if (mk) await usFamEnd(c); s.remove(); US_OFF && US_OFF(); if (mk) usEnd('위치 보기를 끝냈어요', '위치와 다닌 길을 서버에서 지웠어요.', c); else { toastLater('나왔어요. 내 위치를 지웠어요'); location.replace('./'); } }
         catch { s.remove(); if (!usFind(c)) usPut(keep); failSheet(mk ? '끝내기' : '나가기', '인터넷이 끊겨 서버의 위치를 못 지웠어요', ['인터넷이 되는 곳에서 다시 눌러 주세요']); } } }), el('button', { class: 'btn line full', type: 'button', text: '닫기', onclick: () => s.remove() })); }
   paint(); poll(); send(US_FRESH === c); US_FRESH = '';
 }
