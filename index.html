@@ -5529,7 +5529,7 @@ function openBrag(info, t, count, allDone, room) {
       route, startPlace: info.startPlace || '출발 집결지', endPlace: info.meetPlace || '도착지',
       startTime: (info.durText ? mdOf(info.startAt) : '') + fmtClock(info.startAt ?? info.meetAt), endTime: (info.durText ? mdOf(info.meetAt) : '') + fmtClock(info.meetAt), stats,   // 여러 날이면 날짜도
       modes: rModes,
-      spots: spotsOf(t).filter(s => !inZone(s)).slice(0, 10).map(s => Object.assign({ n: s.n, lat: s.lat, lng: s.lng }, s.m ? { m: s.m } : {}, s.k ? { k: s.k } : {})),
+      spots: spotsOf(t).filter(s => !s.us && !inZone(s)).slice(0, 10).map(s => Object.assign({ n: s.n, lat: s.lat, lng: s.lng }, s.m ? { m: s.m } : {}, s.k ? { k: s.k } : {})),
       note: ls.get('walkNote:' + t, '') || undefined,
       golf: golf && golfTot(golf, 0).played ? (({ cur, ...g }) => g)(golf) : undefined,
       modeLabel: ls.get('walkMode:' + t, null) ? M.label : '', modeK: ls.get('walkMode:' + t, null) ? M.k : '' };
@@ -5906,10 +5906,12 @@ const gvChunks = s => { const a = []; for (let i = 0; i < s.length; i += GV_CH) 
 const gvPh = id => hash32(String(id)) + String(id).length.toString(36);
 let gvBusy = Promise.resolve();
 // 기록 하나(여행이면 모든 날)를 다른 사람이 같은 화면으로 볼 수 있게 묶기: 받은 링크(guestPut)와 앨범(famTripPut)이 같이 써요. 사진 번호는 받는 쪽에서 'gv_'가 붙어요
+// 판 -701 '여행 중'에서 남긴 하트와 메모는 '나만 보여요'라 어느 링크·앨범에도 안 실림(us)
+function usNoHeart(v) { try { const L = JSON.parse(v); return Array.isArray(L) && L.some(q => q && q.us) ? JSON.stringify(L.filter(q => !(q && q.us))) : v; } catch { return v; } }
 function gvPack(t, A, ids, hide) {
   // 기록 저장 칸(여행이면 날마다 + 여행 자체)
   const kv = {};
-  for (const id of [...ids, ...(A ? [t] : [])]) for (const [k, v] of Object.entries(recPack(id))) if (!GV_SKIP.includes(k)) kv[k + id] = v;
+  for (const id of [...ids, ...(A ? [t] : [])]) for (const [k, v] of Object.entries(recPack(id))) if (!GV_SKIP.includes(k)) kv[k + id] = k === 'walkSpots:' ? usNoHeart(v) : v;
   if (A) kv.albums = JSON.stringify([A]);
   { const B = ls.get('pbBook:' + t, null), X = ls.get('pbHide:' + t, null);   // 판 -488 포토북 링크: 제목·글·표지·뺀 사진(받은 쪽 사진 아이디는 gv_)
     if (B) kv['pbBook:' + t] = JSON.stringify({ ...B, cv: B.cv ? 'gv_' + B.cv : '', mc: Array.isArray(B.mc) ? B.mc.map(L => (L || []).map(x => 'gv_' + x)) : undefined }); if (Array.isArray(X) && X.length) kv['pbHide:' + t] = JSON.stringify(X.map(x => 'gv_' + x)); }
@@ -5924,7 +5926,7 @@ function gvPack(t, A, ids, hide) {
     if (trs.length) { const a = trs[0][0], b = trs[trs.length - 1][trs[trs.length - 1].length - 1]; zone = [[a[0], a[1]], [b[0], b[1]]]; }
     const inZ = (la, ln) => la != null && zone.some(z => dist(z[0], z[1], la, ln) < HM);
     for (const id of ids) {
-      { const sp = ls.get('walkSpots:' + id, null); if (Array.isArray(sp)) kv['walkSpots:' + id] = JSON.stringify(sp.filter(q => !inZ(q.lat, q.lng))); const g = ls.get('walkGuide:' + id, null); if (g && Array.isArray(g.route)) kv['walkGuide:' + id] = JSON.stringify({ ...g, route: g.route.filter(q => !inZ(q[0], q[1])), spots: (g.spots || []).filter(q => !inZ(q.lat, q.lng)) }); }   // 길이 짧은 날도, 따라간 길도 가림
+      { const sp = ls.get('walkSpots:' + id, null); if (Array.isArray(sp)) kv['walkSpots:' + id] = JSON.stringify(sp.filter(q => !(q && q.us) && !inZ(q.lat, q.lng))); const g = ls.get('walkGuide:' + id, null); if (g && Array.isArray(g.route)) kv['walkGuide:' + id] = JSON.stringify({ ...g, route: g.route.filter(q => !inZ(q[0], q[1])), spots: (g.spots || []).filter(q => !inZ(q.lat, q.lng)) }); }   // 길이 짧은 날도, 따라간 길도 가림
       const tr = trackLoad(id); if (tr.length < 2) continue;
       let R = tr.filter(q => !inZ(q[0], q[1]));
       if (R.length < 2) { const T = trimEnds(tr, null, HM); R = T.R ? tr.slice(tr.indexOf(T.R[0]), tr.indexOf(T.R[T.R.length - 1]) + 1) : []; }
@@ -5949,9 +5951,7 @@ async function guestPut(g, prog) {
   const { kv, inZone } = gvPack(t, A, ids, st.hide);
   if (gvFam(K)) for (const k of Object.keys(kv)) if (famTrDrop.includes(k.slice(0, k.indexOf(':') + 1)) || k.startsWith('walkNote:')) delete kv[k];   // 가족에게는 길과 사진만(심박·메모는 안 보냄)
   if (gvFam(K)) { if (Array.isArray(g.only)) st.seen = Date.now(); const cut = usFamCut(t, st); if (cut) { const P = trackLoad(t).filter(q => !cut(q[2])); if (P.length > 1) kv['track:' + t] = JSON.stringify(P); else delete kv['track:' + t];
-    const sp = ls.get('walkSpots:' + t, null); if (Array.isArray(sp)) kv['walkSpots:' + t] = JSON.stringify(sp.filter(q => !cut(q.ts || q.t || 0))); }
-    try { const L = JSON.parse(kv['walkSpots:' + t] || 'null'); if (Array.isArray(L) && L.some(q => q && q.us)) kv['walkSpots:' + t] = JSON.stringify(L.filter(q => !(q && q.us))); } catch {} }   // 판 -701 '여행 중'에서 남긴 하트와 메모는 가족 링크에 안 실림
-    // 판 -699 위치를 꺼 둔 동안은 빼요
+    const sp = ls.get('walkSpots:' + t, null); if (Array.isArray(sp)) kv['walkSpots:' + t] = JSON.stringify(sp.filter(q => !(q && q.us) && !cut(q.ts || q.t || 0))); } }   // 판 -699 위치를 꺼 둔 동안은 빼요
   if (gvFam(K)) delete kv['walkAlbum:' + t];   // 하루만 보내니 받은 쪽은 하루 여행 화면(길 따라 보기)으로 — 묶음 표시가 있으면 예전 숫자 화면이 열렸음
   // 사진: 새 것만 1280px로 잠가 올려요 · 동영상은 빼요
   const phs = st.phOn ? gvOnly(K, st, await photoImgs(t)).filter(p => p.blob) : [], keep = new Set(phs.map(p => String(p.id)));
@@ -16879,50 +16879,66 @@ function usGap(o, ts) { return !!(o.off && o.offAt && ts >= o.offAt) || (o.gap |
 function usGapMix(a, b) { const M = new Map([...(a || []), ...(b || [])].map(g => [g.join('-'), g])); return [...M.values()].sort((x, y) => x[0] - y[0]).slice(-60); }
 function usLikes() { return ls.get('usLikes', []) || []; }
 // 다녀와서 사진과 합쳐 여행 기록을 만들 자리(이 휴대폰에만, 링크를 끝내도 남음 · 기록 중이면 기록에 남으니 뺌)
-function usPathAdd(c) { if (ls.get('walkNow', null) || (c.accuracy || 0) > 200) return; const P = ls.get('usPath', []) || [], z = P[P.length - 1]; if (z && dist(z[0], z[1], c.latitude, c.longitude) < 40) return; P.push([+c.latitude.toFixed(5), +c.longitude.toFixed(5), Date.now()]); ls.set('usPath', P.slice(-3000)); }
+function usPathAdd(c) { if (ls.get('walkNow', null) || (c.accuracy || 0) > 200) return; const P = ls.get('usPath', []) || [], z = P[P.length - 1]; if (z && dist(z[0], z[1], c.latitude, c.longitude) < 40) return; P.push([+c.latitude.toFixed(5), +c.longitude.toFixed(5), Date.now(), usKey(Date.now())]); ls.set('usPath', P.slice(-3000)); }
 // 판 -701 (사용자 여행 중 캡처 '왜 기록이 없다고 나오지? 자동기록아냐?' → '네'): '여행 중'에서 위치를 켜 둔 동안 연 자리(usPath)와 하트(usLikes)를 날마다 MPD 기록 하나로 저절로 만들어 이어 가요
-//   usRec = { mk: 이 휴대폰 표시, d: { '2026-12-25': { id, last: 마지막으로 넣은 점 시각, nm: 앱이 붙인 이름, ar: 도시 이름 찾음 } }, lk: { 하트: 넣은 기록 } } (이 휴대폰에만)
-//   안 만드는 날: 자동 기록이 켜진 앱 · 그날 다른 여행 기록이 있음 · 500m도 안 움직이고 하트도 없음 · 아직 떠나기 전(30일 안 여행 계획의 출발 전날까지) · 집에서 40km 안 · 그 여행을 끝냄
-//   지운 기록은 다시 안 만들고, 넣은 점보다 새 점만 더해요(사람이 자른 길·고친 이름은 그대로)
-var US_RB = null, US_RS = 0, US_RG = '';
+//   usRec = { mk: 이 휴대폰 표시, h0: 맨 처음 자리, go: 사람이 '기록으로 남기기'를 눌러 집 조건을 안 보는 때까지, d: { '2026-12-25': { id, last, nm, ar } }, g: { 날: 번호 바꾼 횟수 }, lk: { 하트: 넣은 기록 } } (이 휴대폰에만)
+//   날은 자리를 남긴 그때 한 번 정해 둠(q[3]·x.d — 나라를 옮겨 휴대폰 시간대가 바뀌어도 같은 날, 지운 날이 옆 날로 되살아나지 않게)
+//   저절로 만드는 날: 여행 계획 날짜이거나 집에서 40km 넘게 간 날. 집 = 내 다른 기록 5개 넘으면 가장 많이 시작한 곳, 모르면 위치를 처음 켠 곳. 하트는 사람이 남긴 것이라 어디서나
+//   안 만드는 날: 자동 기록이 켜진 앱 · 그날 다른 여행 기록이 있음 · 500m도 안 움직임 · 끝낸 여행
+var US_RB = null, US_RS = 0, US_RG = '', US_RT = 0;
 function usRecId(id) { return /^walk_us/.test(id); }
-function usRecSync(quiet) { if (US_RB) return US_RB; US_RB = usRecSync1(quiet).catch(e => { try { window.mpdErr && window.mpdErr('여행 중 기록: ' + String(e && e.message || e).slice(0, 80)); } catch {} return 0; }).finally(() => { US_RB = null; }); return US_RB; }
-async function usRecSync1(quiet) {
-  if (GV || LAB_QUIET) return 0; const P = ls.get('usPath', []) || [], K = usLikes(); if (!P.length && !K.length && !ls.get('usRec', null)) return 0;
-  const sg = P.length + '|' + (P.length ? P[P.length - 1][2] : 0) + JSON.stringify(K) + usKey(Date.now()); if (sg === US_RG) return 0; US_RG = sg;   // 바뀐 게 없으면 안 셈(1분마다 불림)
-  const S = ls.get('usRec', null) || { mk: rid(6), d: {}, lk: {} }, day0 = k => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); }; let made = 0, ch = 0;
-  const recs = pastTrips().filter(x => !x.album && x.t !== ls.get('walkNow', null)), oth = recs.filter(x => !usRecId(x.t)), home = oth.length >= 5 ? tripHome(oth.map(x => { const q = trackLoad(x.t)[0]; return [q[2], q[0], q[1]]; })) : null, w = ls.get('walkNow', null), wt = w ? trackLoad(w) : [];
-  const alive = R => R && !isGone(R.id) && localStorage.getItem('track:' + R.id) != null, G = {}, at = k => G[k] = G[k] || { p: [], l: [] };
-  // 하트: 그때 다른 기록이 돌고 있었으면 그 기록에(기록 중이면 usPath가 안 남음), 아니면 그날 '여행 중' 기록에
-  const inRec = ts => { if (wt.length && ts >= wt[0][2] - 3e5) return w; const x = oth.find(x => ts >= x.info.startAt - 3e5 && ts <= x.info.meetAt + 3e5 && ls.get('walkMode:' + x.t, '') !== 'pgolf'); return x ? x.t : ''; };
-  const spot = (t, x) => { const L = ls.get('walkSpots:' + t, []) || []; L.push({ n: '좋았던 곳', lat: x.la, lng: x.ln, ts: x.ts, us: x.id, ...(x.m ? { m: x.m } : {}) }); if (!ls.set('walkSpots:' + t, L.sort((a, b) => (a.ts || 0) - (b.ts || 0)))) return false; S.lk[x.id] = t; ch++; return true; };
-  for (const q of P) at(usKey(q[2])).p.push(q);
-  for (const x of K) if (!S.lk[x.id]) { const t = inRec(x.ts); if (t) spot(t, x); else at(usKey(x.ts)).l.push(x); }
-  // '여행 중'에서 메모를 고치거나 하트를 지우면 기록에도(기록에서 지운 것은 다시 안 넣음)
+function usRecSync(quiet, go) { if (US_RB) return go ? US_RB.then(() => usRecSync(quiet, go)) : US_RB;
+  const run = () => usRecSync1(quiet, go), L = navigator.locks;   // 두 창이 같이 돌지 않게
+  US_RB = (L && L.request ? L.request('mpdUsRec', run) : run()).catch(e => { US_RG = ''; try { window.mpdErr && window.mpdErr('여행 중 기록: ' + String(e && e.message || e).slice(0, 80)); } catch {} return 0; }).finally(() => { US_RB = null; }); return US_RB; }
+function usRecLive(R) { return !!R && !isGone(R.id) && localStorage.getItem('track:' + R.id) != null; }
+// 아직 기록이 안 된 자리 수(빈 화면 글과 '기록으로 남기기')
+function usRecWait() { const S = ls.get('usRec', null) || { d: {} }; return (ls.get('usPath', []) || []).filter(q => !S.d[q[3] || usKey(q[2])]).length; }
+async function usRecSync1(quiet, go) {
+  if (GV || LAB_QUIET) return 0; let P = ls.get('usPath', []) || [], K = usLikes(); if (!P.length && !K.length && !ls.get('usRec', null)) return 0;
+  const sg = P.length + '|' + (P.length ? P[P.length - 1][2] : 0) + JSON.stringify(K) + usKey(Date.now()); if (sg === US_RG && !go) return 0; US_RG = sg;   // 바뀐 게 없으면 안 셈(1분마다 불림)
+  if (P.some(q => !q[3])) { P = P.map(q => q[3] ? q : [q[0], q[1], q[2], usKey(q[2])]); if (!ls.set('usPath', P)) return 0; }   // 예전 판에서 남은 자리
+  if (K.some(x => !x.d)) { K = K.map(x => x.d ? x : { ...x, d: usKey(x.ts) }); if (!ls.set('usLikes', K)) return 0; }
+  const S0 = ls.get('usRec', null), sj = JSON.stringify(S0), S = S0 && S0.d ? S0 : { mk: rid(6), d: {}, lk: {} }, day0 = k => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); }; let made = 0, ch = 0; S.g = S.g || {};
+  if (!S.h0 && P.length) S.h0 = [P[0][0], P[0][1]];
+  if (go) S.go = Math.max(Date.now() + 14 * 864e5, ...usAll().map(o => o.till || 0));
+  if (JSON.stringify(S) !== sj) if (!ls.set('usRec', S)) return 0;   // 번호를 먼저 적어 둠: 못 적으면 기록도 안 만듦(다음에 또 만들어 두 개가 되지 않게)
+  const w = ls.get('walkNow', null), wt = w ? trackLoad(w) : [], oth = pastTrips().filter(x => !x.album && x.t !== w && !usRecId(x.t));
+  const home = oth.length >= 5 ? tripHome(oth.map(x => { const q = trackLoad(x.t)[0]; return [q[2], q[0], q[1]]; })) : S.h0 || null, free = !!(go || S.go > Date.now());
+  const G = {}, at = k => G[k] = G[k] || { p: [], l: [] }, TR = ['travel', 'camp', 'backpack', 'date', 'daily'];
+  const dayRec = d => oth.filter(x => TR.includes(ls.get('walkMode:' + x.t, '')) && usKey(x.info.startAt) <= d && usKey(x.info.meetAt) >= d).map(x => x.t), wDay = d => wt.length && usKey(wt[0][2]) <= d && usKey(wt[wt.length - 1][2]) >= d;
+  // 하트: 그때 돌던 기록 → 그날 다른 여행 기록 → 그날 '여행 중' 기록
+  const inRec = x => { if (wt.length && x.ts >= wt[0][2] - 3e5) return w; const y = oth.find(y => x.ts >= y.info.startAt - 3e5 && x.ts <= y.info.meetAt + 3e5 && ls.get('walkMode:' + y.t, '') !== 'pgolf'); return y ? y.t : usRecLive(S.d[x.d]) ? '' : dayRec(x.d)[0] || (wDay(x.d) ? w : ''); };
+  const spot = (t, x) => { const L = ls.get('walkSpots:' + t, []) || []; L.push({ n: '좋았던 곳', lat: x.la, lng: x.ln, ts: x.ts, us: x.id, um: x.m || '', ...(x.m ? { m: x.m } : {}) }); if (!ls.set('walkSpots:' + t, L.sort((a, b) => (a.ts || 0) - (b.ts || 0)))) return false; S.lk[x.id] = t; ch++; return true; };
+  for (const q of P) at(q[3]).p.push(q);
+  for (const x of K) if (!S.lk[x.id]) { const t = inRec(x); if (t) spot(t, x); else at(x.d).l.push(x); }
+  // '여행 중'에서 메모를 고치거나 하트를 지우면 기록에도(기록에서 고친 메모·지운 하트는 그대로)
   for (const [lid, t] of Object.entries(S.lk)) { const x = K.find(y => y.id === lid), L = ls.get('walkSpots:' + t, null), i = Array.isArray(L) ? L.findIndex(y => y && y.us === lid) : -1; if (i < 0 || isGone(t)) continue;
-    if (!x && K.length < 500) { L.splice(i, 1); ls.set('walkSpots:' + t, L); ch++; } else if (x && (x.m || '') !== (L[i].um != null ? L[i].um : L[i].m || '')) { L[i] = { ...L[i], m: x.m || '', um: x.m || '' }; if (!x.m) delete L[i].m; ls.set('walkSpots:' + t, L); ch++; } }
-  const auto = autoOn(), plans = planAll().filter(p => p.start);
-  for (const d of Object.keys(G).sort()) { const g = G[d]; let R = S.d[d]; if (R && !alive(R)) continue;
+    if (!x && K.length < 500) { L.splice(i, 1); ls.set('walkSpots:' + t, L); ch++;
+      const d = Object.keys(S.d).find(k => S.d[k].id === t), R = d && S.d[d]; if (R && !R.last && !L.length && !ls.get('walkAlbum:' + t, null) && !(await photoList(t)).length) { S.g[d] = (S.g[d] || 0) + 1; delete S.d[d]; if (ls.set('usRec', S)) await recWipe(t); } }   // 하트만으로 만든 기록은 그 하트를 지우면 같이
+    else if (x && (x.m || '') !== (L[i].um || '')) { L[i] = { ...L[i], m: x.m || '', um: x.m || '' }; if (!x.m) delete L[i].m; ls.set('walkSpots:' + t, L); ch++; } }
+  const auto = autoOn(), plans = planAll().filter(p => p.start), cl = ls.get('cloudLast', null);
+  const hold = !!cloudAcct() && navigator.onLine && !(cl && cl.at > REC_UP_T0) && Date.now() - REC_UP_T0 < 40000;   // 로그인했으면 다른 기기 기록을 먼저 받아 본 뒤에(같은 날이 둘이 되지 않게)
+  for (const d of Object.keys(G).sort()) { const g = G[d]; let R = S.d[d]; if (R && !usRecLive(R)) continue;
     const lk = g.l.map(x => [x.la, x.ln, x.ts]); let pts = g.p.filter(q => !R || q[2] > R.last);
     if (!pts.length && !lk.length) continue;
     const D = day0(d), dOf = p => Math.round((D - planDate(p, 0)) / 864e5), on = plans.filter(p => dOf(p) >= 0 && dOf(p) < (p.nd || 1)), plan = on.find(p => albumGet(ls.get('planAlbum:' + p.id, '') || '')) || on[0] || null;
     if (!R) {
-      if (auto || (plan && tripEnded(plan))) continue;
-      if (oth.some(x => ['travel', 'camp', 'backpack', 'date', 'daily'].includes(ls.get('walkMode:' + x.t, '')) && usKey(x.info.startAt) <= d && usKey(x.info.meetAt) >= d) || (w && wt.length && usKey(wt[0][2]) <= d && usKey(wt[wt.length - 1][2]) >= d)) continue;
-      const all = [...pts, ...lk]; if (!lk.length && !pts.some(q => dist(q[0], q[1], pts[0][0], pts[0][1]) >= 500)) continue;
-      if (!plan && !lk.length && (plans.some(p => dOf(p) < 0 && dOf(p) >= -30) || (home && all.every(q => dist(q[0], q[1], home[0], home[1]) < 40000)))) continue;
-      R = { id: 'walk_us' + hash32(S.mk + d), last: 0, nm: '' }; if (isGone(R.id)) continue; }
-    else if (trEdited(R.id)) { pts = []; if (!lk.length) continue; }
-    const had = trackLoad(R.id), tr = had.slice(); for (const q of [...pts, ...lk]) if (!tr.some(z => z[2] === q[2] || (Math.abs(z[2] - q[2]) < 6e4 && dist(z[0], z[1], q[0], q[1]) < 15))) tr.push([q[0], q[1], q[2]]);
-    tr.sort((a, b) => a[2] - b[2]); if (tr.length === 1) tr.push([tr[0][0], tr[0][1], tr[0][2] + 6e4]);
-    if (tr.length !== had.length && !ls.set('track:' + R.id, tr)) { US_RG = ''; return made; }   // 저장이 안 되면 아무것도 안 바꾸고 다음에 다시
+      if ((auto && !lk.length) || (plan && tripEnded(plan) && !lk.length)) continue;
+      if (dayRec(d).length || wDay(d)) continue;
+      if (hold) { if (!US_RT) US_RT = setTimeout(() => { US_RT = 0; US_RG = ''; usRecSync(quiet); }, 8000); continue; }
+      if (!lk.length && !go) { if (!pts.some(q => dist(q[0], q[1], pts[0][0], pts[0][1]) >= 500)) continue; if (!plan && !free && !(home && pts.some(q => dist(q[0], q[1], home[0], home[1]) >= 40000))) continue; }
+      R = { id: 'walk_us' + hash32(S.mk + d + (S.g[d] ? '.' + S.g[d] : '')), last: 0, nm: '' }; if (isGone(R.id)) continue; }
+    const had = trackLoad(R.id), old = !S.d[d] && had.length > 0;   // old: 지난번에 만들고 표시를 못 남긴 것 → 이름·묶음은 그대로 이어 감
+    if (!trEdited(R.id)) { const tr = had.slice(); for (const q of [...pts, ...lk]) if (!tr.some(z => z[2] === q[2] || (Math.abs(z[2] - q[2]) < 6e4 && dist(z[0], z[1], q[0], q[1]) < 15))) tr.push([q[0], q[1], q[2]]);
+      tr.sort((a, b) => a[2] - b[2]); if (tr.length === 1) tr.push([tr[0][0], tr[0][1], tr[0][2] + 6e4]);
+      if (tr.length !== had.length && !ls.set('track:' + R.id, tr)) { US_RG = ''; return made; } }   // 저장이 안 되면 아무것도 안 바꾸고 다음에 다시
     if (pts.length) R.last = Math.max(R.last, pts[pts.length - 1][2]);
-    if (!S.d[d]) { const yes = Object.keys(S.d).filter(k => k < d && D - day0(k) <= 2.2 * 864e5 && alive(S.d[k])).sort().pop();
-      ls.set('walkMode:' + R.id, 'travel'); if (devTz()) ls.set('walkTz:' + R.id, devTz()); S.d[d] = R; made++; usRecJoin(S, d, R, plan, yes ? S.d[yes] : null); }
+    if (!S.d[d]) { const yes = Object.keys(S.d).filter(k => k < d && D - day0(k) <= 2.2 * 864e5 && usRecLive(S.d[k])).sort().pop(); S.d[d] = R; made++;
+      if (old) R.nm = ls.get('trackName:' + R.id, ''); else { ls.set('walkMode:' + R.id, 'travel'); if (devTz()) ls.set('walkTz:' + R.id, devTz()); usRecJoin(S, d, R, plan, yes ? S.d[yes] : null); } }
     for (const x of g.l) spot(R.id, x);
     ls.set('usRec', S); ch++; }
   if (!ch) return 0; ls.set('usRec', S);
-  for (const R of Object.values(S.d)) if (!R.ar && alive(R) && navigator.onLine) await usRecName(R);
+  for (const R of Object.values(S.d)) if (!R.ar && usRecLive(R) && navigator.onLine) await usRecName(R);
   dispatchEvent(new Event('track-changed')); try { syncPush(); } catch {}
   if (made || Date.now() - US_RS > 10 * 60000) { US_RS = Date.now(); try { if (cloudUser) cloudSync(true); } catch {} }
   if (made && !quiet) toast("'여행 중'에서 지나온 곳을 MPD 기록으로 남겼어요");
@@ -16994,7 +17010,7 @@ async function usKeep() { if (GV || LAB_QUIET || qs.get('us') || document.hidden
   for (const o of L) if (!usLive(o) || (o.off && o.pend)) await usOne(o.c, o.off && o.pend ? null : false).catch(() => {});   // 끝난 날이 지난 링크: 날짜가 미뤄졌으면 이어 가고, 아니면 서버에서 지움
   if (Date.now() - US_AT < 55000) return; if (await usMay() || (!IN_NATIVE && !US_DENY && L.some(o => o.mk && !o.off))) await usSend(); }   // 판 -699 링크를 만든 사람은 MPD를 열면 바로(아이폰은 날마다 한 번 물을 수 있음, 거절하면 그날은 안 물음)
 if (!GV && !LAB_QUIET) { setTimeout(async () => { const home = !location.search || (qs.get('my') && !qs.get('t')), n = await usRecSync(home); if (!n || !home) return;   // 판 -701 예전 판에서 남은 자리도 기록으로(목록을 보고 있고 아직 안 만졌으면 바로 보이게)
-    const m = "'여행 중'에서 지나온 곳을 MPD 기록으로 남겼어요"; if (MD_TOUCHED || document.hidden || document.querySelector('.sheet-bg')) return toast(m); try { sessionStorage.setItem('mdToast', m); } catch {} location.reload(); }, 900);
+    const m = "'여행 중'에서 지나온 곳을 MPD 기록으로 남겼어요"; if (MD_TOUCHED || document.hidden || document.querySelector('.sheet-bg')) return toast(m); try { sessionStorage.setItem('mdToast', m); } catch {} await bigDone(); location.reload(); }, 900);
   setTimeout(() => usKeep().catch(() => {}), 1500); setInterval(() => usKeep().catch(() => {}), 60000); document.addEventListener('visibilitychange', () => { if (!document.hidden) usKeep().catch(() => {}); }); }
 // 보내기: k 'inv' 처음 부르기 · 'ask' 지금 어디야?
 function usMsg(o, k) { const u = usUrl(o.c), f = o.k === 'f', nm = o.nm || String(ls.get('nick', '') || '').trim();
@@ -17105,13 +17121,13 @@ function usMap(c) {
   locB.innerHTML = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="2.2" fill="currentColor"/><path d="M12 2v3.5M12 18.5V22M2 12h3.5M18.5 12H22"/></svg>';
   // 좋은 곳 하트: 누르면 지금 자리가 바로 남고(이 휴대폰에만), 원하면 짧은 메모
   const likB = el('button', { type: 'button', class: 'us-ic us-lik', 'aria-label': '여기 좋아요', onclick: async () => { if (likB.disabled) return; likB.disabled = true;
-    try { const m = mine(), g = on() && m && loc(m) && Date.now() - m.at < 60000 ? { lat: m.lat, lng: m.lng } : await near(true); if (!alive()) return; const L0 = usLikes(), was = L0.find(x => Date.now() - x.ts < 10 * 60000 && dist(x.la, x.ln, g.lat, g.lng) < 30), x = was || { id: rid(8), la: +g.lat.toFixed(6), ln: +g.lng.toFixed(6), ts: Date.now(), m: '' };
+    try { const m = mine(), g = on() && m && loc(m) && Date.now() - m.at < 60000 ? { lat: m.lat, lng: m.lng } : await near(true); if (!alive()) return; const L0 = usLikes(), was = L0.find(x => Date.now() - x.ts < 10 * 60000 && dist(x.la, x.ln, g.lat, g.lng) < 30), x = was || { id: rid(8), la: +g.lat.toFixed(6), ln: +g.lng.toFixed(6), ts: Date.now(), d: usKey(Date.now()), m: '' };
       if (!was && !ls.set('usLikes', [...L0, x].slice(-500))) return; usRecSync(true); pins(); likSheet(x.id); }
     catch (e) { if (e && e.code === 1) usPermHelp(() => likB.click()); else toast('위치를 찾지 못했어요. 하늘이 보이는 곳에서 다시 눌러 주세요'); } finally { likB.disabled = false; } } });
   likB.append(cSvg('heart', 24));
   function likSheet(id) { const x = usLikes().find(y => y.id === id); if (!x) return; const t = el('input', { type: 'text', id: 'us-memo', maxlength: 60, value: x.m || '', placeholder: '짧은 메모 (안 써도 돼요)', 'aria-label': '짧은 메모' }), save = () => { ls.set('usLikes', usLikes().map(y => y.id === id ? { ...y, m: t.value.trim() } : y)); usRecSync(true); S.remove(); pins(); };
     t.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) save(); };
-    const S = labSheet('좋은 곳으로 남겼어요', el('p', { class: 'sub', style: 'margin:0', text: `${usKeyTxt(usKey(x.ts))} ${new Date(x.ts).toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' })} · 여행 기록에 남아요` }), el('div', { class: 'us-f' }, t), el('button', { class: 'btn primary full', type: 'button', text: '저장', onclick: save }), el('button', { class: 'btn line full', type: 'button', text: '지우기', onclick: () => { ls.set('usLikes', usLikes().filter(y => y.id !== id)); usRecSync(true); S.remove(); pins(); } })); }
+    const S = labSheet('좋은 곳으로 남겼어요', el('p', { class: 'sub', style: 'margin:0', text: `${usKeyTxt(usKey(x.ts))} ${new Date(x.ts).toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' })} · 여행 기록에 남고 나만 보여요` }), el('div', { class: 'us-f' }, t), el('button', { class: 'btn primary full', type: 'button', text: '저장', onclick: save }), el('button', { class: 'btn line full', type: 'button', text: '지우기', onclick: () => { ls.set('usLikes', usLikes().filter(y => y.id !== id)); usRecSync(true); S.remove(); pins(); } })); }
   app.replaceChildren(mapEl, el('div', { class: 'us-top' }, usBack(), el('b', { class: 'us-ttl', text: me().v && (me().who || [])[0] ? `${me().who[0]}님은 여행 중` : '여행 중' }), more), locB, me().v ? '' : likB, sheet);
   const alive = () => !dead && mapEl.isConnected, loc = x => Number.isFinite(x.lat) && !x.off, old = x => Date.now() - x.at > 5 * 60000;
   const mine = () => (L || []).find(x => x.id === (me() || {}).me), others = () => (L || []).filter(x => x.id !== (me() || {}).me).sort((a, b) => (loc(b) - loc(a)) || b.at - a.at);
@@ -24935,8 +24951,8 @@ function wsView(S) {
 //   모든 기록은 어느 한 탭에 꼭 들어가고 전체 = 그걸 합친 것 · 여행에 묶인 날은 여행 카드 한 장, 산행·러닝 탭엔 그날만 따로도
 // 판 -701 빈 화면엔 왜 비었는지(사용자 '왜 기록이 없다고 나오지? 자동기록아냐?' — 크롬으로 연 MPD라 앱 기록이 안 보였음). '여행 중' 위치가 남아 있으면 언제 기록이 되는지 먼저
 function emptyWhy() {
-  const n = (ls.get('usPath', []) || []).length, on = usAll().some(o => !o.v && !o.off && usLive(o)), web = !IN_NATIVE && !cloudAcct();
-  const a = n ? `아직 기록이 없어요. '여행 중'에서 지나온 곳 ${n}곳이 남아 있고, 여행지에서 500m 넘게 움직이면 저절로 기록이 돼요.` : on ? "아직 기록이 없어요. '여행 중'에서 위치를 켜 둔 동안 MPD를 열면 지나온 곳이 저절로 기록이 돼요." : web ? '이 화면에는 아직 기록이 없어요.' : '';
+  const n = usRecWait(), web = !IN_NATIVE && !cloudAcct();
+  const a = n ? `아직 기록이 없어요. '여행 중'에서 지나온 곳 ${n}곳은 남아 있어요.` : web ? '이 화면에는 아직 기록이 없어요.' : '';
   const b = web ? (IS_ANDROID_WEB ? 'MPD 앱에 있는 기록은 아래에서 같은 계정으로 로그인하면 보여요. 자동 기록은 MPD 앱에서만 돼요.' : '다른 곳에 있는 기록은 아래에서 같은 계정으로 로그인하면 보여요.') : '';
   return [a, b].filter(Boolean).join('\n\n') || '아직 저장한 기록이 없어요. 기록을 시작하거나, 사진첩의 지난 여행으로 채워 보세요.'; }
 function myGroups(list, live) {
@@ -25203,7 +25219,7 @@ function viewMyList(opt) {
     tabs.replaceChildren(...GRP.map(([g, nm]) => { const b = tab(g, g === 'run' && byG.run.length ? runName(byG.run) : nm); if (on === g) { b.className = 'on'; b.setAttribute('aria-pressed', 'true'); } return b; }));   // 기록이 없는 탭도 숨기지 않아요
     { const lsRow = lsFlip.parentElement; if (lsRow) lsRow.style.setProperty('display', dk && mode !== 'all' ? 'none' : '', 'important'); lsFlip.hidden = mode !== 'all' || !list.length; lsFlip.replaceChildren(cSvg(calOn ? 'list' : 'cal', 18), calOn ? '목록' : '달력'); }
     const back = (g, nm) => el('button', { class: 'ml-back', type: 'button', text: `‹ ${nm}`, onclick: () => { mode = g; ls.set('myView', g); draw(); } });
-    body.replaceChildren(...(!list.length && mode === 'all' ? [el('div', { class: 'card sub center', style: 'white-space:pre-line;word-break:keep-all', text: emptyWhy() }), (b => { b.classList.add('mm-pf'); return b; })(linkEl(pfLabel(), pfOpen)), el('button', { class: 'btn line full', type: 'button', onclick: cRecordSheet }, '+ 기록하기')]   // 판 -670 빈 화면이 아니게
+    body.replaceChildren(...(!list.length && mode === 'all' ? [el('div', { class: 'card sub center', style: 'white-space:pre-line;word-break:keep-all', text: emptyWhy() }), usRecWait() ? el('button', { class: 'btn primary full', type: 'button', text: '지나온 곳을 기록으로 남기기', onclick: async e => { e.currentTarget.disabled = true; if (await usRecSync(true, true)) { await bigDone(); toastLater('지나온 곳을 기록으로 남겼어요'); location.reload(); } else failSheet('기록으로 남기기', '저장하지 못했어요', ['잠시 뒤 다시 눌러 주세요']); } }) : null, (b => { b.classList.add('mm-pf'); return b; })(linkEl(pfLabel(), pfOpen)), el('button', { class: 'btn line full', type: 'button', onclick: cRecordSheet }, '+ 기록하기')].filter(Boolean)   // 판 -670 빈 화면이 아니게
       : mode === 'world' ? [back('trip', '여행'), ...wsView(WS())] : mode === 'peaks' ? [back('hike', '산행'), ...peaksView(() => { if (mode === 'peaks') draw(); })] : mode === 'food' ? [back('life', '일상'), ...foodView()] : mode === 'all' ? allView()
       : mode === 'hike' ? hikeView() : mode === 'run' ? runView() : mode === 'life' ? lifeView() : tripView()).filter(Boolean));
   }
