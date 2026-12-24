@@ -17,6 +17,7 @@ async function open(native, V) {
     if (/leaflet\.min\.(js|css)/.test(u)) return r.fulfill({ path: path.join(LF, /\.js/.test(u) ? 'leaflet.js' : 'leaflet.css'), headers: h });
     if (/mqtt|kakao/.test(u) && /\.js/.test(u)) return r.fulfill({ body: /mqtt/.test(u) ? 'window.mqtt={connect:()=>({on(){},once(){},subscribe(){},unsubscribe(){},publish(){},end(){}})}' : '', contentType: 'text/javascript', headers: h });
     if (/identitytoolkit|securetoken/.test(u)) return r.fulfill({ json: { idToken: 'a.e30.b', refreshToken: 'r', localId: 'u1', expiresIn: '3600', id_token: 'a.e30.b', refresh_token: 'r', user_id: 'u1' }, headers: h });
+    if (/tile\.googleapis/.test(u)) { if (/createSession/.test(u)) return r.fulfill({ json: { session: 's1', expiry: String(Math.floor(Date.now() / 1000) + 9e5) }, headers: h }); if (/viewport/.test(u)) return r.fulfill({ json: { copyright: 'Map data ©Google' }, headers: h }); return r.fulfill({ body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAHggJ/PchI7wAAAABJRU5ErkJggg==', 'base64'), contentType: 'image/png', headers: h }); }
     if (/mpd-ai/.test(u)) { AI.push(1); return r.fulfill({ json: {}, headers: h }); }
     if (/firestore/.test(u) && /rooms\/gv/.test(decodeURIComponent(u))) { const k = decodeURIComponent(new URL(u).pathname).split('/documents/')[1], m = q.method(); puts.push([m, u]);
       if (m === 'OPTIONS') return r.fulfill({ body: '', headers: h }); if (m === 'PATCH') { DB[k] = JSON.parse(q.postData()).fields; return r.fulfill({ json: { fields: {} }, headers: h }); }
@@ -63,6 +64,10 @@ try {
   await pg.evaluate(() => window.__gw.forEach(w => w[1] && w[1]({ code: 1 }))); await pg.waitForTimeout(800);
   const p1 = await pg.evaluate(async () => { const b = document.querySelector('.tr-sw'); const t = b && b.innerText; b && b.click(); await new Promise(z => setTimeout(z, 200)); const f = document.querySelector('.save-fail'), x = f && f.innerText; f && f.remove(); return { t, x }; });
   ok('권한이 꺼지면 켜짐이라고 하지 않고 까닭을 말함', /못 보내고/.test(p1.t || '') && /권한이 꺼져/.test(p1.x || ''), p1);
+  { const G = () => pg.evaluate(() => ({ g: document.querySelectorAll('.mapbox .g-logo').length, t: [...document.querySelectorAll('.mapbox img.leaflet-tile')].filter(i => /tile\.googleapis/.test(i.src)).length, go: document.querySelectorAll('.g-go').length })), g1 = await G();
+    await pg.context().setOffline(true); await pg.waitForTimeout(800); const g2 = await G(); await pg.context().setOffline(false); await pg.waitForTimeout(1800); const g3 = await G();
+    ok('기록 지도는 구글 지도, 끊기면 저장된 지도, 돌아오면 다시 구글', g1.g === 1 && g1.t > 0 && g2.g === 0 && g2.t === 0 && g3.g === 1 && g3.t > 0 && g3.go === 1, [g1, g2, g3]);
+    const href = await pg.evaluate(() => { const a = document.querySelector('.g-go'); a.dispatchEvent(new Event('pointerdown')); return a.href; }); ok('가게 찾기는 보던 자리를 구글 지도로', /google\.com\/maps\/@33\.\d+,126\.\d+,17z/.test(href), href); }
   // 가족에게: 미리 골라 둠 → 한 장 빼고 보내기 → 뺀 사진·새 사진은 안 올라감
   await pg.evaluate(() => { localStorage.removeItem('tripScan'); __T.famSend('w_now', '제주 1일차'); }); await pg.waitForSelector('.td-ph.pick'); await pg.waitForTimeout(400); await shot(pg, 'today-family');
   const s0 = await pg.evaluate(() => [...document.querySelectorAll('.td-ph.pick button')].map(b => b.classList.contains('on')));
