@@ -5,7 +5,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.join(HERE
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.webmanifest': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg' };
 const srv = http.createServer((q, r) => { const f = path.join(ROOT, decodeURIComponent(q.url.split('?')[0]).replace(/\/$/, '/index.html')); if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); return r.end(); }
   r.writeHead(200, { 'content-type': MIME[path.extname(f)] || 'application/octet-stream' });
-  if (f.endsWith(path.sep + 'index.html')) { const h = fs.readFileSync(f, 'utf8'), i = h.lastIndexOf('</script>'); return r.end(h.slice(0, i) + '\n;window.__T={usWhen,usKeep,usAll,usTill,usMsg,ls,usFamPhoto,trackAdd,guestDrop,guestLive,usFamCut,usGap,usForget,whereGo,planGo,usList,trRoom};\n' + h.slice(i)); } fs.createReadStream(f).pipe(r); });
+  if (f.endsWith(path.sep + 'index.html')) { const h = fs.readFileSync(f, 'utf8'), i = h.lastIndexOf('</script>'); return r.end(h.slice(0, i) + '\n;window.__T={usWhen,usKeep,usAll,usTill,usMsg,ls,usFamPhoto,trackAdd,guestDrop,guestLive,usFamCut,usGap,usForget,whereGo,planGo,usList,trRoom,usGet,usSet,fsPut,roomSeal};\n' + h.slice(i)); } fs.createReadStream(f).pipe(r); });
 await new Promise(r => srv.listen(0, '127.0.0.1', r)); const BASE = `http://127.0.0.1:${srv.address().port}/`;
 let bad = 0; const ok = (n, c, m) => { console.log(`${c ? '✅' : '❌'} ${n}${c ? '' : ' — ' + JSON.stringify(m)}`); if (!c) bad++; };
 const br = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {}), DB = {}; let NET = 1;
@@ -156,6 +156,22 @@ try { for (const k of Object.keys(DB)) delete DB[k]; NET = 1;
   // 링크가 끝난 뒤(날짜 지남)에는 여러 번 올려도 그 뒤 길이 안 실림
   const ex = await F.evaluate(() => { const k = ['usRooms', 'usFam', 'usTrail'], keep = k.map(x => __T.ls.get(x, null)), n = Date.now(), R = __T.ls.get('usRooms', []); R[0].till = n - 1000; __T.ls.set('usRooms', R); const a = __T.usFamCut('w_x1', { at: n + 5000 })(n); __T.usForget(R[0].c); const b = __T.usFamCut('w_x1', { at: n + 5000 }), out = [a, b(n), b(n + 6000), b(n - 9e7)]; k.forEach((x, i) => __T.ls.set(x, keep[i])); return out; }); ok('끝난 뒤의 길은 사진과 길 보기에도 안 실림', ex.join() === 'true,true,true,false', ex);
   await F.evaluate(() => __T.ls.set('walkNow', null));
+  // 판 -703 끝나는 날: 메뉴엔 없고, 전날부터 만든 사람에게만 한 줄 → 누르면 일주일 더(서버까지)
+  { await F.locator('[aria-label="더 보기"]').click(); await F.waitForTimeout(300); const mt = await F.locator('.tx-menu').innerText(); ok('메뉴에 언제까지 없음', !/언제까지/.test(mt) && await F.locator('[aria-label="모두 끝내기"]').isVisible(), mt); await F.mouse.click(195, 60); await F.waitForTimeout(300);
+    ok('끝나는 날이 멀면 줄 없음', !/꺼져요/.test(await F.locator('.us-foot').innerText()), await T(F));
+    const day = n => F.evaluate(n => { const d = new Date(); d.setDate(d.getDate() + n); return d.setHours(23, 59, 0, 0); }, n), mine = () => F.evaluate(() => __T.usAll()[0].till), t0 = await mine();
+    const put = t => F.evaluate(async t => { const o = __T.usAll()[0], R = await __T.trRoom(o.c), h = await __T.usGet(R); await __T.fsPut(`rooms/${R.rid}/um/h`, JSON.stringify(await __T.roomSeal(R.key, { ...h, till: t }))); __T.usSet(o.c, { till: t }); }, t);
+    for (const [n, w] of [[2, null], [1, '내일 밤 위치 공유가 꺼져요'], [0, '오늘 밤 위치 공유가 꺼져요']]) { await put(await day(n)); await F.reload(); await F.waitForFunction(() => window.__T); await F.waitForTimeout(3500); const f = await F.locator('.us-foot').innerText(); ok(`${n}일 남음: ${w || '줄 없음'}`, w ? f.includes(w) : !/꺼져요/.test(f), f); if (n === 1) { await shot(F, 'us-ends'); await go(G, G.url()); await G.waitForTimeout(2500); ok('받은 사람에겐 안 보임', !/꺼져요/.test(await T(G)), await T(G)); } }
+    NET = 0; await tap(F, '계속 켜 두기'); await F.waitForTimeout(6000); ok('인터넷이 없으면 안 바뀌고 알림', await mine() === await day(0) && await F.locator('.save-fail').count() > 0, await T(F)); NET = 1; await F.locator('.save-fail button').last().click(); await F.waitForTimeout(500);
+    await tap(F, '계속 켜 두기'); await F.waitForTimeout(1500); const sv = await F.evaluate(async () => (await __T.usGet(await __T.trRoom(__T.usAll()[0].c))).till); ok('누르면 일주일 더, 서버에도', await mine() === await day(7) && sv === await day(7) && !/꺼져요/.test(await F.locator('.us-foot').innerText()), [await mine(), sv, await T(F)]);
+    // 해외: 밤이 아니면 여기 시각으로 · 위치를 꺼 둬도 보임 · 다른 휴대폰에서 끝낸 링크는 안 되살림(마지막에 서버 것을 되돌림)
+    await put(await F.evaluate(() => { const d = new Date(); d.setDate(d.getDate() + 1); return d.setHours(9, 59, 0, 0); })); await F.reload(); await F.waitForFunction(() => window.__T); await F.waitForTimeout(3500); ok('해외에선 여기 시각', /내일 오전 9:59에 위치 공유가 꺼져요/.test(await T(F)), await T(F));
+    await F.evaluate(() => { const o = __T.usAll()[0]; __T.usSet(o.c, { off: 1, want: 0 }); }); await F.reload(); await F.waitForFunction(() => window.__T); await F.waitForTimeout(3500); await shot(F, 'us-ends-off'); ok('위치를 꺼 둬도 꺼지는 날은 보임', /숨겼어요/.test(await T(F)) && /위치 공유가 꺼져요/.test(await T(F)), await T(F));
+    await F.evaluate(() => { const o = __T.usAll()[0]; __T.usSet(o.c, { off: 0, want: 1 }); });
+    const kp = await F.evaluate(() => ['usRooms', 'usFam', 'usTrail'].map(k => [k, __T.ls.get(k, null)])), sv0 = { ...DB }, oc = kp[0][1][0].c;
+    await F.evaluate(async () => { const o = __T.usAll()[0], R = await __T.trRoom(o.c); await __T.fsPut(`rooms/${R.rid}/um/h`, JSON.stringify(await __T.roomSeal(R.key, { v: 1, end: 1, at: Date.now() }))); }); await tap(F, '계속 켜 두기'); await F.waitForTimeout(2500);
+    const eh = await F.evaluate(async c => __T.usGet(await __T.trRoom(c)), oc); ok('다른 휴대폰에서 끝낸 링크는 되살아나지 않음', eh.end === 1 && /위치 보기가 끝났어요/.test(await T(F)), [eh, await T(F)]);
+    for (const k of Object.keys(DB)) delete DB[k]; Object.assign(DB, sv0); await F.evaluate(a => a.forEach(([k, v]) => __T.ls.set(k, v)), kp); await put(t0); await F.goto(fl); await F.reload(); await F.waitForFunction(() => window.__T); await F.waitForTimeout(3500); }
   // 하트와 짧은 메모
   await F.locator('.us-lik').click(); await F.waitForSelector('#us-memo'); await F.fill('#us-memo', '노을'); await shot(F, 'heart'); await tap(F, '저장'); await F.waitForTimeout(400); await shot(F, 'heart-map'); const lk = await F.evaluate(() => __T.ls.get('usLikes', [])); ok('하트와 메모', lk.length === 1 && lk[0].m === '노을' && await F.locator('.us-hp').count() === 1, lk); ok('하트는 서버로 안 감', !JSON.stringify(DB).includes('노을'), '');
   // 멤버와 안 섞임 · 기록 지우면 사진도 · 끝내기
@@ -181,7 +197,7 @@ try { for (const k of Object.keys(DB)) delete DB[k]; NET = 1;
   await go(K, BASE + '?us=1'); await tap(K, '아이콘 없이 지금 하기'); await shot(K, 'us-login'); await tap(K, '카카오로 로그인'); await K.waitForTimeout(800); await shot(K, 'us-loggedin'); ok('카톡으로 로그인하면 이름이 저절로', /지호님/.test(await T(K)) && await K.locator('.us-pick').count() === 2 && !/카카오로 로그인/.test(await T(K)), await T(K)); await tap(K, '가족과 위치 공유'); await K.waitForSelector('.us-sheet'); ok('이름을 안 쓰고 바로 만들어짐', (await K.evaluate(() => __T.usAll()[0])).nm === '지호', '');
   for (const [n, p] of [['F', F], ['G', G], ['H', H], ['N', N], ['K', K]]) ok('화면 오류 없음 ' + n, !p.errs.length, p.errs);
 } catch (e) { ok('가족 끝까지 돎', false, String(e).slice(0, 700)); for (const c of br.contexts()) for (const p of c.pages()) await shot(p, 'fam-fail' + Math.random().toString(36).slice(2, 5)).catch(() => {}); }
-// ---- 판 -703 점검에서 나온 것 ----
+// ---- 판 -704 점검에서 나온 것 ----
 const E = async (n, f) => { for (const c of br.contexts()) await c.close(); for (const k of Object.keys(DB)) delete DB[k]; NET = 1; try { await f(); for (const c of br.contexts()) for (const p of c.pages()) if (p.errs && p.errs.length) ok('화면 오류 없음 ' + n, false, p.errs); } catch (e) { ok(n + ' 끝까지 돎', false, String(e).slice(0, 500)); } };
 const mk = async (pg, k) => { await go(pg, BASE + '?us=1&to=' + k); await pg.waitForSelector('.us-sheet'); await pg.waitForTimeout(3000); const o = await pg.evaluate(() => __T.usAll()[0]); return [o, BASE + '?us=1#k=' + o.c]; };
 const srvL = (pg, c, col) => pg.evaluate(async ([c, col]) => __T.usList(await __T.trRoom(c), col), [c, col]);
