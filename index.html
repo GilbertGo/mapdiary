@@ -8122,7 +8122,8 @@ async function acctGate() {
     else { try { await u.getIdToken(); ACCT_HOLD = ''; } catch (e) { if (ACCT_HOLD === 'dead') return false; throw e; } } }
   else { const L = await acctLinkOf(u); if (L) { const w = await acctAdopt(u, L); if (!w || !go(w)) return false; } }
   if (cloudUser._u && ACCT_HOLD === 'dead') return false; const was = ls.get('cloudUid', ''), me = cloudUser.uid;
-  if (was && was !== me && !(ls.get('acctSep', {}) || {})[me] && pastTrips({ old: 1 }).length) { ACCT_HOLD = 'ask'; if (Date.now() - (ls.get('acctAskAt', 0) || 0) > 864e5 && !['us', 'album', 'v'].some(k => qs.get(k))) acctAsk(); return false; }   // 저절로는 하루 한 번(카드의 '정하기'는 늘)
+  if (was && was !== me && !(ls.get('acctSep', {}) || {})[me] && pastTrips({ old: 1 }).length && (await acctPairs()).some(x => x.uid === was)) { ls.set('cloudUid', me); ls.set('cloudPh', {}); }   // 이어 둔 쪽으로 맞춰 오던 휴대폰(잇자마자 화면이 닫힌 때)
+  else if (was && was !== me && !(ls.get('acctSep', {}) || {})[me] && pastTrips({ old: 1 }).length) { ACCT_HOLD = 'ask'; if (Date.now() - (ls.get('acctAskAt', 0) || 0) > 864e5 && !['us', 'album', 'v'].some(k => qs.get(k))) acctAsk(); return false; }   // 저절로는 하루 한 번(카드의 '정하기'는 늘)
   ACCT_HOLD = ''; if (ls.get('cloudPrev', null)) ls.set('cloudPrev', null);
   try { ls.set('cloudLinks', (await acctPairs(1)).map(o => ({ via: o.via === 'kakao' ? 'kakao' : '', name: o.name || '' }))); } catch (e) { if (ACCT_HOLD === 'dead') return false; throw e; }
   return !!cloudUser && cloudUser.uid === me;
@@ -8213,7 +8214,7 @@ async function acctJoin(v, sure) {   // sure: 묻는 창에서 이미 '네'
     // 다 옮겨진 것을 확인한 뒤에만 이음
     say('이어 두는 중…'); const at = Date.now(), put = o => ({ uid: o.uid, rt: o.w.refreshToken || o.rt, via: o.via, name: o.name, at });
     await cPut('x/links', JSON.stringify([put(sub)]), main.w); if (R.vids.length) await cPut('x/gave', JSON.stringify({ to: main.uid, p: R.vids }), sub.w); try { await cPut('x/link', JSON.stringify(put(main)), sub.w); } catch (e) { try { await cfetch('x/links', { method: 'DELETE' }, main.w); } catch {} throw e; }
-    const chk = await acctLinkOf(sub.w); if (!chk || chk.uid !== main.uid) throw new Error('이어 둔 표시가 저장되지 않았어요');
+    const chk = await acctLinkOf(sub.w); if (!chk || chk.uid !== main.uid) throw new Error('이어 둔 표시가 저장되지 않았어요'); ls.set('acctBack', null);
     const c = { uid: main.uid, rt: main.w.refreshToken || main.rt, name: main.name, via: main.via, email: main.email, at };
     if (IN_NATIVE) { ls.set('cloudRt', c); cloudUser = nativeUser(c); }
     else if (main.uid === me.uid) { ls.set('cloudLink', null); cloudUser = me; }
@@ -8245,6 +8246,7 @@ async function acctMerge(A, B, main, sub, say) {
   say(`${acctVia(away.via)} 쪽 기록을 받는 중…`);
   let one = {}; { const s = await cGet('x/one', away.w); try { one = JSON.parse(s || '{}') || {}; } catch { throw new Error(`${acctVia(away.via)} 쪽 목록을 읽지 못했어요`); } }
   phGoneTsAdd(one.phGoneTs); phGoneAdd([], one.phGone); if (one.recGone && typeof one.recGone === 'object' && !Array.isArray(one.recGone)) ls.set('recGone', { ...one.recGone, ...goneAll() });
+  const junk = new Set(), hRec = new Map((await cList('recs', home.w)).map(r => { let d = {}; try { d = JSON.parse(r.d) || {}; } catch {} return [r.id, new Set(d.ph || [])]; })), aDoc = new Set((await cList('ph', away.w, 't')).map(x => x.id));
   const aR = await cList('recs', away.w), aPh = new Map(aR.map(r => { let d = {}; try { d = JSON.parse(r.d) || {}; } catch {} return [r.id, new Set(d.ph || [])]; })), old = [], need = new Map(); let diff = 0, k = 0;
   for (const r of aR) { k++; if (k % 5 === 1) say(`${acctVia(away.via)} 쪽 기록을 받는 중… ${k}/${aR.length}`);
     if (isGone(r.id)) continue; let d; try { d = JSON.parse(r.d); } catch { continue; } if (!d || !d.ls || typeof d.ls !== 'object') continue;
@@ -8253,8 +8255,8 @@ async function acctMerge(A, B, main, sub, say) {
     else if (core(mine) !== core(his)) { diff++; const win = r.t > (hT.get(r.id) || 0); old.push({ id: r.id, ls: win ? mine : his }); if (win) recApply(r.id, d); }
     if (localStorage.getItem('track:' + r.id) == null && his['track:']) throw new Error('휴대폰 저장 칸이 모자라요');
     const ids = (Array.isArray(d.ph) ? d.ph : []).filter(pid => !phIsGone(pid)), have = new Set((await photoImgs(r.id)).map(p => p.id)), miss = ids.filter(pid => !have.has(pid)), moved = await phElsewhere(miss, r.id), real = [];
-    for (const pid of ids) { if (have.has(pid)) { real.push(pid); continue; } if (moved.has(pid)) { const c = await phGet(pid), at = aPh.get(c.t); if (!at || at.has(pid) || r.t <= (hT.get(c.t) || 0)) continue; await photoPut({ ...c, t: r.id }); real.push(pid); continue; }   // 다른 쪽에서 나중에 다른 기록으로 옮긴 사진
-      const s = await cGet('ph/' + pid, away.w); if (!s) continue; let ph; try { ph = JSON.parse(s); } catch { continue; } if (!/^data:image\//.test(ph.blob || '')) continue;
+    for (const pid of ids) { if (have.has(pid)) { real.push(pid); continue; } if (moved.has(pid)) { const c = await phGet(pid), at = aPh.get(c.t); if (!isGone(c.t) && (!at || at.has(pid) || r.t <= (hT.get(c.t) || 0))) continue; await photoPut({ ...c, t: r.id }); real.push(pid); continue; }   // 다른 쪽에서 나중에 다른 기록으로 옮긴 사진
+      const s = await cGet('ph/' + pid, away.w); if (!s) { junk.add(pid); continue; } let ph; try { ph = JSON.parse(s); } catch { junk.add(pid); continue; } if (!/^data:image\//.test(ph.blob || '')) { junk.add(pid); continue; }
       await photoPut(await cPhRec(pid, r.id, ph)); if (!await phGet(pid)) throw new Error('사진을 이 휴대폰에 저장하지 못했어요'); real.push(pid); }
     need.set(r.id, real); }
   if (old.length) await trSet('acctMerge:' + Date.now(), old);   // 진 쪽 글·길은 이 휴대폰에 남겨 둠
@@ -8271,6 +8273,9 @@ async function acctMerge(A, B, main, sub, say) {
   const check = async () => { const rec = new Map((await cList('recs', main.w)).map(r => { let d = {}; try { d = JSON.parse(r.d) || {}; } catch {} return [r.id, new Set(d.ph || [])]; })), ph = new Set((await cList('ph', main.w, 't')).map(x => x.id)), bad = [], up = [];
     for (const id of hT.keys()) if (!isGone(id) && !rec.has(id)) bad.push(id);
     for (const [id, L] of need) { if (isGone(id)) continue; if (!rec.has(id)) { bad.push(id); continue; } const mv = await phElsewhere(L.filter(p => !rec.get(id).has(p)), id); for (const p of L) { if (phIsGone(p)) continue; if (!rec.get(id).has(p) && !mv.has(p)) bad.push(p); } }
+    // 양쪽 서버에 있던 사진이 하나도 빠짐없이 살아 있는 기록 어딘가에 들어 있나(옮긴 사진이 지운 기록과 함께 사라지지 않게)
+    const live = new Set(); for (const [id, L] of rec) if (!isGone(id)) L.forEach(p => live.add(p));
+    for (const [M, D] of [[hRec, hPh], [aPh, aDoc]]) for (const [id, L] of M) if (!isGone(id)) for (const p of L) if (D.has(p) && !phIsGone(p) && !junk.has(p) && !live.has(p)) bad.push(p);
     for (const L of rec.values()) for (const p of L) if (!ph.has(p) && !phIsGone(p)) up.push(p);
     return { rec, ph, bad, up }; };
   let C = await check();
