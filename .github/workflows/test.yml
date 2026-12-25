@@ -9,6 +9,14 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    # 판 -708: 한 줄로 돌리면 60분을 넘겨 다 통과하고도 끊겼음 → 셋으로 나눠 동시에. 새 시험 파일은 아래와 tests/package.json 둘 다에 더할 것(빠지면 '빠진 시험 없나'가 막음)
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { part: main, files: "run.mjs" }
+          - { part: us, files: "us.mjs us-rec.mjs" }
+          - { part: rest, files: "route-play.mjs photo-place.mjs old-guess.mjs trip-delete.mjs cover-rule.mjs atlas.mjs kind-tag.mjs today.mjs iphone.mjs" }
     timeout-minutes: 60   # 판 -689: 다 통과하고도 45분에 걸려 취소로 찍혔음(판 -680에 45분, -614에 30분)
     steps:
       - uses: actions/checkout@v4
@@ -19,10 +27,14 @@ jobs:
         run: npm i --no-audit --no-fund && npx playwright install --with-deps chromium
       - name: 시험 돌리기
         working-directory: tests
-        run: npm test
+        run: for f in ${{ matrix.files }}; do echo "== $f"; node "$f" || exit 1; done
+      - name: 빠진 시험 없나
+        if: matrix.part == 'rest'
+        run: |
+          for f in $(grep -oE '[a-z-]+\.mjs' tests/package.json); do grep -qE "files: .*[\" ]$f[\" ]" .github/workflows/test.yml || { echo "$f 가 test.yml에 없어요"; exit 1; }; done
       # 판 -689: 추억 지도는 실제 지도 그림을 받은 모습도 남겨요(시험 결과엔 안 침 — 바깥 지도가 느릴 수 있어서)
       - name: 추억 지도 실제 지도 그림
-        if: always() && github.event_name == 'pull_request'   # 그림은 한 번만
+        if: always() && matrix.part == 'rest' && github.event_name == 'pull_request'   # 그림은 한 번만
         timeout-minutes: 6
         continue-on-error: true
         working-directory: tests
@@ -32,4 +44,4 @@ jobs:
       - name: 화면 그림 남기기
         if: always()
         uses: actions/upload-artifact@v4
-        with: { name: shots, path: tests/shots, if-no-files-found: ignore }
+        with: { name: 'shots-${{ matrix.part }}', path: tests/shots, if-no-files-found: ignore }
