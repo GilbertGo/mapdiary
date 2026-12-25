@@ -8,11 +8,11 @@ const srv = http.createServer((q, r) => { const f = path.join(ROOT, decodeURICom
   if (f.endsWith(path.sep + 'index.html')) { const h = fs.readFileSync(f, 'utf8'), i = h.lastIndexOf('</script>'); return r.end(h.slice(0, i) + '\n;window.__T={usWhen,usKeep,usAll,usTill,usMsg,ls,usFamPhoto,trackAdd,guestDrop,guestLive,usFamCut,usGap,usForget,whereGo,planGo,usList,trRoom,usGet,usSet,fsPut,roomSeal,usEnd,usEndDays,usKey,usLine};\n' + h.slice(i)); } fs.createReadStream(f).pipe(r); });
 await new Promise(r => srv.listen(0, '127.0.0.1', r)); const BASE = `http://127.0.0.1:${srv.address().port}/`;
 let bad = 0; const ok = (n, c, m) => { console.log(`${c ? '✅' : '❌'} ${n}${c ? '' : ' — ' + JSON.stringify(m)}`); if (!c) bad++; };
-const br = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {}), DB = {}; let NET = 1;
+const br = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {}), DB = {}, GS = [], YT = []; let NET = 1;
 const IOS = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1', KK = IOS.replace('Safari/604.1', 'KAKAOTALK 25.1.0');
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAHggJ/PchI7wAAAABJRU5ErkJggg==', 'base64');
 const STUB = () => { const A = { currentUser: null }; window.__mdAuthStub = { auth: A, onChange(f) { f(A.currentUser); }, signIn: async () => { A.currentUser = { uid: 'u9', displayName: '지호', providerData: [{ providerId: 'oidc.kakao' }], getIdToken: async () => 'a' }; }, signOut: async () => {} }; };
-const IN = { cloudOn: true, cloudName: '카카오 계정', cloudVia: 'kakao' };   // 로그인해 둔 휴대폰
+const IN = { cloudOn: true, cloudName: '카카오 계정', cloudVia: 'kakao', gTileSessY: { s: 's-yellow', exp: Date.now() + 9e8 } };   // 로그인해 둔 휴대폰
 async function phone(ua, ll, ls = {}) { const out = ls.out; ls = out ? {} : { ...IN, ...ls };   // out = 로그인 안 한 휴대폰 · ll null = 위치 허용 안 함
   const cx = await br.newContext({ viewport: { width: 390, height: 700 }, deviceScaleFactor: 2, locale: 'ko-KR', timezoneId: 'Europe/Paris', hasTouch: true, isMobile: true, serviceWorkers: 'block', userAgent: ua }), puts = [];
   await cx.route(u => !u.href.startsWith(BASE), async r => { const q = r.request(), u = decodeURIComponent(q.url()), m = q.method(), h = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
@@ -20,6 +20,7 @@ async function phone(ua, ll, ls = {}) { const out = ls.out; ls = out ? {} : { ..
     if (/mqtt|kakao/.test(u) && /\.js/.test(u)) return r.fulfill({ body: /mqtt/.test(u) ? 'window.mqtt={connect:()=>({on(){},once(){},subscribe(){},unsubscribe(){},publish(){},end(){}})}' : 'window.__kk=[];window.Kakao={isInitialized:()=>true,init(){},Share:{sendDefault:o=>{window.__kk.push(o)}}}', contentType: 'text/javascript', headers: h });
     if (!NET) return r.abort();
     if (/identitytoolkit|securetoken/.test(u)) return r.fulfill({ json: { idToken: 'a', refreshToken: 'r', localId: 'u1', expiresIn: '3600', id_token: 'a', refresh_token: 'r', user_id: 'u1' }, headers: h });
+    if (/createSession/.test(u) && m === 'POST') GS.push(q.postData()); if (/2dtiles/.test(u) && !/session=s1&/.test(u)) YT.push(u);
     if (/tile\.googleapis/.test(u)) return /createSession/.test(u) ? r.fulfill({ json: { session: 's1', expiry: String(Math.floor(Date.now() / 1000) + 9e5) }, headers: h }) : /viewport/.test(u) ? r.fulfill({ json: { copyright: 'Map data ©Google' }, headers: h }) : r.fulfill({ body: PNG, contentType: 'image/png', headers: h });
     if (/firestore/.test(u) && /\/rooms\//.test(u)) { const k = new URL(q.url()).pathname.split('/documents/')[1]; if (m === 'OPTIONS') return r.fulfill({ body: '', headers: h }); puts.push([m, k]);
       if (/mpderr/.test(k)) return r.fulfill({ json: {}, headers: h });
@@ -307,4 +308,6 @@ await E('아이콘 · 아이폰', async () => {
   const I = await phone(IOS, [48.86, 2.33]); await I.addInitScript(() => { Object.defineProperty(navigator, 'standalone', { value: true }); }); await go(I, ic); ok('아이콘에서 처음 열면 그 여행으로', /여행 이어서 보기/.test(await T(I)) && await I.inputValue('#us-nm') === '서연', await T(I)); await tap(I, '내 위치 켜고 보기'); await I.waitForTimeout(2500); await more(I); ok('아이콘으로 연 화면엔 아이콘 추가 없음', !/아이콘 추가/.test(await T(I)), await T(I));
   await I.goto(BASE + 'manifest-loc.webmanifest'); await go(I, ic); await I.waitForTimeout(2000); ok('다음에도 바로 지도', await I.locator('.us-map').count() === 1 && I.url().includes(o.c), I.url());
   await I.evaluate(c => __T.usForget(c), o.c); await I.goto(BASE + 'manifest-loc.webmanifest'); await go(I, ic); await I.waitForTimeout(2000); ok('끝난 여행은 되살리지 않고 처음 지도', await I.locator('.us-pick').count() === 2 && !(await I.evaluate(() => __T.usAll().length)), await T(I)); });
+// 판 -712 사용자 '원래 구글색 그대로 둬'
+ok('지도는 원래 구글 색(색을 입히지 않음)', GS.length > 0 && GS.every(x => !/styles/.test(x)) && !YT.length, [GS[0], YT[0]]);
 await br.close(); srv.close(); process.exit(bad ? 1 : 0);
