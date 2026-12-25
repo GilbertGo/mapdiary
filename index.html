@@ -7320,7 +7320,7 @@ function profileHead(done) {
     el('div', { class: 'pf-st' }, ...[[n, '기록'], [yr, '올해'], [pl, '여행 계획']].map(([v, k]) => el('div', {}, el('b', { text: String(v) }), el('span', { text: k })))),
     el('button', { class: 'pf-ed', type: 'button', text: '프로필 편집', onclick: () => profileEdit(done) }));
 }
-function profileEdit(done, pick, us) {   // us = 여행 중에서 보이는 이름(그 이름을 고침, MPD 이름은 비었을 때만 채움)
+function profileEdit(done, pick, us) {   // us = 여행 중에서 보이는 이름(그 이름만 고침, MPD 이름은 그대로)
   let photo = ls.get('myPhoto', '');
   const av = el('span'), drawAv = () => { const a = profileAv(88); if (photo) { a.style.backgroundImage = `url("${photo}")`; a.textContent = ''; } else { a.style.backgroundImage = ''; a.textContent = (nm.value.trim() || '나').slice(0, 1); } av.replaceChildren(a); };
   const inp = el('input', { type: 'file', accept: 'image/*', style: 'display:none', onchange: async () => { const f = inp.files && inp.files[0]; if (!f) return;
@@ -7334,7 +7334,7 @@ function profileEdit(done, pick, us) {   // us = 여행 중에서 보이는 이�
       el('div', { style: 'display:flex;gap:14px' }, el('button', { class: 'pf-lnk', type: 'button', text: '사진 고르기', onclick: () => inp.click() }), el('button', { class: 'pf-lnk', type: 'button', text: '사진 빼기', onclick: () => { photo = ''; drawAv(); } }))),
     el('div', { class: 'pf-lb', text: '이름' }), nm, el('div', { class: 'pf-lb', text: '한 줄 소개' }), bio, inp,
     el('button', { class: 'btn primary full', style: 'margin-top:12px', text: '저장', onclick: () => {
-      { const v = nm.value.trim(); if (!us) ls.set('nick', v.slice(0, 20)); else { if (v && v !== us) usNmSet(v); if (!ls.get('nick', '')) ls.set('nick', (v || us).slice(0, 20)); } } ls.set('myBio', bio.value.trim().slice(0, 40)); ls.set('myPhoto', photo || ''); ls.set('myAt', Date.now());
+      { const v = nm.value.trim(); if (!us) ls.set('nick', v.slice(0, 20)); else if (v && v !== us) usNmSet(v); } ls.set('myBio', bio.value.trim().slice(0, 40)); ls.set('myPhoto', photo || ''); ls.set('myAt', Date.now());
       try { if (cloudUser) cloudSync(true); } catch {}
       (sb && sb.remove ? sb : document.querySelector('.sheet-bg:last-of-type'))?.remove(); toast('프로필을 저장했어요'); done && done(); } }));
   if (pick) setTimeout(() => inp.click(), 50);
@@ -7777,14 +7777,14 @@ function cloudWho(u) { if (!u) return ''; const kk = isKk(u);
 // 카카오 닉네임(사용자 '이 게 내 카카오 계정 아닌데?'): 카카오는 닉네임을 nickname으로 줘서 Firebase의 displayName(name)엔 안 들어옴 → 로그인할 때 받은 것이나 로그인 표 안의 것을 계정 번호와 같이 이 기기에만 기억
 function isKk(u) { return (u.providerData || []).some(x => /kakao/.test(x.providerId || '')) || u.via === 'kakao'; }
 function kkNick(uid) { const k = ls.get('cloudNick', null); return k && uid && k.u === uid ? k.n : ''; }
-function kkSave(uid, p) { const n = [...String(p && (p.nickname || p.name) || '').trim()].slice(0, 20).join(''), was = ls.get('cloudNick', null) || {}, same = was.u === uid, pic = kkPicUrl(p && p.picture) || (same && was.p) || ''; if (!uid || !n || (same && was.n === n && (was.p || '') === pic)) return;
-  ls.set('cloudNick', { u: uid, n, ...(pic ? { p: pic } : {}) }); kkPic();
+function kkSave(uid, p) { const n = [...String(p && (p.nickname || p.name) || '').trim()].slice(0, 20).join(''), was = ls.get('cloudNick', null) || {}, same = was.u === uid, pic = p && p.picture ? kkPicUrl(p.picture) : (same && was.p) || ''; if (!uid || !n || (same && was.n === n && (was.p || '') === pic)) return;
+  ls.set('cloudNick', { u: uid, n, ...(pic ? { p: pic, ...(same && was.p === pic && was.ok ? { ok: 1 } : {}) } : {}) }); kkPic();
   if (cloudUser && cloudUser.uid === uid) { ls.set('cloudName', cloudWho(cloudUser)); document.dispatchEvent(new Event('md-cloud')); } }
 // 판 -715 카카오 프로필 사진(사용자 자기 카카오 프로필 캡처 — 여행 중 화면엔 예전 이름 첫 글자만 나왔음): 카카오 그림 창고는 fetch·canvas를 막아(CORS) 줄여 담지 못하고 주소로만 보여 줌. 카카오 기본 그림은 안 씀, 열리는지 본 뒤에만 씀(카카오에서 사진을 바꾸면 예전 주소가 안 열림)
 function kkPicUrl(u) { const m = /^https?:\/\/([a-z0-9-]+\.kakaocdn\.net\/[^\s"'<>()\\]{1,400})$/i.exec(String(u || '')); return m && !/default_profile/i.test(m[1]) ? 'https://' + m[1] : ''; }
 var KK_PIC = '', KK_OK = '';
 function kkPic() { const p = (ls.get('cloudNick', null) || {}).p; if (!p || KK_OK === p || KK_PIC === p) return; KK_PIC = p; const im = new Image(); im.referrerPolicy = 'no-referrer';
-  im.onload = () => { KK_PIC = ''; if ((ls.get('cloudNick', null) || {}).p !== p) return; KK_OK = p; document.dispatchEvent(new Event('md-cloud')); }; im.onerror = () => { setTimeout(() => { if (KK_PIC === p) KK_PIC = ''; }, 60000); }; im.src = p; }
+  im.onload = () => { KK_PIC = ''; if ((ls.get('cloudNick', null) || {}).p !== p) return; KK_OK = p; const k = ls.get('cloudNick', null); if (!k.ok) ls.set('cloudNick', { ...k, ok: 1 }); document.dispatchEvent(new Event('md-cloud')); }; im.onerror = () => { const k = ls.get('cloudNick', null); if (navigator.onLine && k && k.p === p && k.ok) { const { ok, ...z } = k; ls.set('cloudNick', z); } setTimeout(() => { if (KK_PIC === p) KK_PIC = ''; }, 60000); }; im.src = p; }
 document.addEventListener('md-cloud', () => { kkPic(); });
 var KK_TRY = '';
 document.addEventListener('md-cloud', async () => { const u = cloudUser; if (!u || !u.uid || !isKk(u) || kkNick(u.uid) || KK_TRY === u.uid) return; KK_TRY = u.uid;   // 예전에 로그인해 둔 휴대폰도 다시 로그인하지 않고
@@ -17030,7 +17030,7 @@ function usOne(c, pos) { return usSeq(c, async () => { let o = usFind(c); if (!o
   const n = usFind(c); if (!n) return fsDel(mine);   // 그새 다른 탭에서 나감
   usPut(Object.assign(n, n.off ? (o.off ? { pend: 0 } : {}) : { want: 0 }, pos && !n.off ? { sent: 1 } : {}));
   if (pos && !n.off && n.mk && h.k === 'f') await usTrailUp(R, n);
-  { const z = await usGet(R); if (usOver(z)) await bye(z); else if (n.mk && z.by === n.me && z.nm !== n.nm) await fsPut(`rooms/${R.rid}/um/h`, JSON.stringify(await roomSeal(R.key, { ...z, nm: n.nm }))); } }); }   // 링크를 받은 사람의 첫 화면(머리글)에도 지금 이름으로
+  { const z = await usGet(R); if (usOver(z)) await bye(z); } }); }
 // 내 위치 보여 주기·숨기기(사용자 '앱 안에서 내위치 보여주기. 숨기기 가능하게 해'): 지도 아래 판과 메뉴 화면에 늘 보이는 스위치
 function usShow(c, on, all) { const o = usFind(c); if (!o || !!o.off === !on) return; usSet(c, { al: !on && all ? 1 : 0 }); usSet(c, on ? { off: 0, want: 1, pend: 0, offAt: 0, gap: usGapMix(o.gap, o.offAt ? [[o.offAt, Date.now()]] : []) } : { off: 1, want: 0, pend: 1, sent: 0, offAt: Date.now() }); }
 function usSw(on, sub, f) { return el('button', { type: 'button', class: 'us-sw', role: 'switch', 'aria-checked': on ? 'true' : 'false', onclick: f }, el('span', {}, el('b', { text: '내 위치 보여 주기' }), el('small', { text: sub })), el('i', { class: 'tx-sw' + (on ? ' on' : ''), 'aria-hidden': 'true' })); }
@@ -17157,11 +17157,18 @@ function usWho() { const c = ls.get('cloudRt', null) || {}, n = String((cloudUse
 // 판 -715 여행 중에 쓰는 내 이름(사용자 '왜 내가 꼬야?' → 카카오 프로필 캡처 → '해'): 여행 중 화면에서 직접 바꾼 이름(ls usNick, 그 계정만) → 카카오 이름 → MPD 이름. MPD 이름(nick)은 안 바꿈
 function usKkNm() { const a = cloudAcct(); if (!a || a.via !== '카카오') return ''; const k = ls.get('cloudNick', null), n = cloudUser ? '' : String((k && k.n) || '').trim(); return n ? [...n].slice(0, 12).join('').slice(0, 12).replace(/[\uD800-\uDBFF]$/, '').trim() : usWho(); }
 function usUid() { return (cloudUser && cloudUser.uid) || (ls.get('cloudRt', null) || {}).uid || (ls.get('cloudNick', null) || {}).u || ''; }
-function usNm() { const m = ls.get('usNick', null), u = usUid(); return (m && u && m.u === u && m.n) || usKkNm() || String(ls.get('nick', '') || '').trim() || usWho(); }
-function usNmSet(n) { n = String(n || '').trim().slice(0, 12); if (!n) return; const u = usUid(); if (u && usKkNm()) ls.set('usNick', { u, n }); else ls.set('nick', n); }
+function usClip(v) { return String(v || '').trim().slice(0, 12).trim(); }
+function usNm() { const m = ls.get('usNick', null), u = usUid(); return usClip((m && u && m.u === u && m.n) || usKkNm() || String(ls.get('nick', '') || '').trim() || usWho()); }
+function usNmSet(n) { n = usClip(n); if (!n) return; const u = usUid(); if (u && usKkNm()) ls.set('usNick', { u, n }); else ls.set('nick', n); }
 // 이미 켜 둔 여행도 새 이름으로. 그 여행에서만 따로 정한 이름(nmo)·MPD 이름과 다른 이름은 그대로
-function usNmFix() { const old = String(ls.get('nick', '') || '').trim().slice(0, 12), n = usNm().slice(0, 12); if (!old || !n || old === n || !usKkNm()) return; for (const o of usAll()) if (!o.v && !o.nmo && o.nm === old) usSet(o.c, { nm: n }); }
-function usPic() { return ls.get('myPhoto', '') || (KK_OK && cloudAcct() && (ls.get('cloudNick', null) || {}).p === KK_OK ? KK_OK : ''); }   // 직접 넣은 사진이 먼저, 없으면 카카오 사진
+function usRen(c, nm, x) { const o = usSet(c, { nm, nq: 1, ...(x || {}) }); usNmPush(c).catch(() => {}); return o; }
+function usNmFix() { const old = String(ls.get('nick', '') || '').trim(), n = usNm(); if (old && n && usKkNm()) for (const o of usAll()) if (!o.v && !o.nmo && o.nm !== n && (o.nm === old || o.nm === usClip(old))) usSet(o.c, { nm: n, nq: 1 }); for (const o of usAll()) if (o.nq && !o.v) usNmPush(o.c).catch(() => {}); }
+// 바뀐 이름(nq)만 서버에: 숨긴 여행 · 위치가 막힌 휴대폰도. 위치와 그 시각은 그대로. 만든 사람이면 링크 머리글도 — 바뀐 그때 한 번만(두 기기가 서로 덮어쓰지 않게)
+function usNmPush(c) { return usSeq(c, async () => { const o = usFind(c); if (!o || o.v || !o.nq) return; const nm = o.nm, R = await trRoom(c), h = await usGet(R); if (usOver(h)) return; const k = `rooms/${R.rid}/ul/${o.me}`, x = await fsGet(k, 1); if (x === undefined) throw new Error('net');
+  if (x) { const w = await roomOpen(R.key, JSON.parse(x)); if (w && w.nm !== nm) { await fsPut(k, JSON.stringify(await roomSeal(R.key, { ...w, nm }))); if (!usFind(c)) return fsDel(k); } }
+  if (o.mk && h.by === o.me && h.nm !== nm) { const z = await usGet(R); if (usOver(z)) return; await fsPut(`rooms/${R.rid}/um/h`, JSON.stringify(await roomSeal(R.key, { ...z, nm }))); }
+  const n = usFind(c); if (n && n.nm === nm) usSet(c, { nq: 0 }); }); }
+function usPic() { const m = ls.get('myPhoto', ''), a = cloudAcct(), k = ls.get('cloudNick', null) || {}; return m || (a && a.via === '카카오' && k.ok && k.p && k.u === usUid() ? k.p : ''); }   // 직접 넣은 사진이 먼저, 없으면 지금 계정의 카카오 사진
 // 아이폰: 카톡·Safari·홈 화면 아이콘은 저장 칸과 로그인이 따로 → 만드는 사람은 아이콘부터 두고 그 안에서 시작(사용자 '내가 보낸 카톡방을 계속 와야 되는 거야?' → 아이콘 → '그렇게 해볼까?')
 function usIcon(c, as) { const li = (n, ...k) => el('li', {}, el('b', { text: n }), el('span', {}, ...k));
   if (c && !IN_KAKAO) { document.querySelector('link[rel=manifest]')?.remove(); history.replaceState(history.state, '', `./?us=1&app=loc#k=${c}${as || ''}&ic=1`); ovHash = location.hash; }
@@ -17173,7 +17180,7 @@ function usIcon(c, as) { const li = (n, ...k) => el('li', {}, el('b', { text: n 
 // 판 -714 켜 둔 여행 목록(사용자 '내가 멤버 공유한 여행이 있고. 별개로 다른 여행을 공유받은 게 있으면 어떻게 나오나?' → '네'): 내가 만든 여행도 공유받은 여행과 똑같이 한 줄씩, 내 것 먼저. 예전엔 내 여행은 '멤버 초대'를 눌러야만 열렸음
 function usRows(L) { const n = o => !o.mk ? 2 : o.k === 'f' ? 1 : 0, A = [...L].sort((a, b) => n(a) - n(b)); if (!A.length) return null;
   return el('div', { class: 'us-rooms' }, ...A.map(o => { const w = o.mk && o.k === 'f' ? '가족' : usNames(o), k = o.mk ? '내가 만든 여행' : '공유받은 여행'; return el('a', { href: './?us=1#k=' + o.c }, el('span', {}, el('b', { text: w || k }), el('small', { text: w ? k : o.mk ? '아직 아무도 안 들어왔어요' : '' })), el('i', { text: '›', 'aria-hidden': 'true' })); })); }
-function usHome(skip) {
+function usHome(skip) { usNmFix();
   if (IS_APP || usLoc()) ls.set('usIconOk', 1); if (IS_IOS && !IS_APP && skip !== true && !cloudAcct() && !qs.get('to') && !usAll().some(usLive)) return usIcon();
   const L = usAll().filter(usLive), nm = usNameIn(usNm() || (L.find(o => o.nm) || {}).nm), till = usTill(), of = k => L.find(o => o.mk && (o.k || 'm') === k), to = qs.get('to'); let busy = false;
   const pick = async (k, b, rep) => { const open = c => { const u = './?us=1#k=' + c; rep ? location.replace(u) : location.href = u; }; if (of(k)) return open(of(k).c); if (busy) return;
@@ -17193,7 +17200,7 @@ function usHome(skip) {
   if (!inn) { if (US_OFF) { US_OFF(); US_OFF = null; } US_HUB = null; usPend(); return usBox(el('div', { class: 'us-hd' }, usBack(true)), usStart(el('p', { text: US_WHAT })), usKk(), more); }   // 판 -707 켜 둔 링크 목록은 로그인한 뒤에만(사용자 '이거 지워!!!!')
   // 메뉴 화면. 내 얼굴과 이름을 누르면 프로필 편집(나 화면과 같은 창). 이름을 모르면 적는 칸부터
   const nk0 = nm.value.trim(); nm.onchange = () => usNmSet(nm.value);
-  const who = nk0 ? el('button', { type: 'button', class: 'us-who', 'aria-label': `${nk0}, 사진과 이름 바꾸기`, onclick: () => { profileEdit(() => { const n = usNm().slice(0, 12); if (n && n !== nk0) for (const o of usAll()) if (!o.v && o.nm === nk0) usSet(o.c, { nm: n }); usSend().catch(() => {}); usHome(true); }, false, nk0); } }, usMyAv(44), el('span', {}, el('b', { text: nk0 }), el('small', { text: usAcct() }))) : el('label', { class: 'us-f' }, el('span', { text: '내 이름' }), nm);
+  const who = nk0 ? el('button', { type: 'button', class: 'us-who', 'aria-label': `${nk0}, 사진과 이름 바꾸기`, onclick: () => { profileEdit(() => { const n = usNm().slice(0, 12); if (n && n !== nk0) for (const o of usAll()) if (!o.v && o.nm === nk0) usRen(o.c, n); usSend().catch(() => {}); usHome(true); }, false, nk0); } }, usMyAv(44), el('span', {}, el('b', { text: nk0 }), el('small', { text: usAcct() }))) : el('label', { class: 'us-f' }, el('span', { text: '내 이름' }), nm);
   const M = L.filter(o => !o.v), shown = M.some(o => !o.off), sw = M.length ? usSw(shown, shown ? M.some(o => o.off) ? `${M.filter(o => o.off).map(o => o.k === 'f' ? '가족' : '멤버').filter((x, i, A) => A.indexOf(x) === i).join(', ')}에게는 숨겼어요` : '링크를 받은 사람에게 보여요' : usHid(M.some(o => o.pend), M.some(o => o.k === 'f' && o.mk)), async e => { const b = e.currentTarget; if (b.disabled) return; b.disabled = true; { const A = !shown && M.some(o => o.al) ? M.filter(o => o.al) : M; for (const o of A) usShow(o.c, !shown, true); }
     if (shown) { const X = await Promise.allSettled(M.map(o => usOne(o.c, null))); if (X.some(x => x.status === 'rejected')) failSheet(...US_HIDE_ERR); }
     else { if (US_BUSY) await US_BUSY.catch(() => {}); await usSend(true).catch(() => null); if (US_ERR === 'perm') usPermHelp(() => usSend(true)); else if (US_ERR) toast('위치를 찾는 중이에요. 찾으면 저절로 보여요'); }
@@ -17212,7 +17219,7 @@ async function usOut() { const M = usAll().filter(o => usLive(o) && !o.v && !o.o
 function usAcct() { const a = cloudAcct() || {}, v = a.via || '카카오'; return a.name && a.name !== v + ' 계정' ? `${v} · ${a.name}` : `${v} 계정`; }
 document.addEventListener('md-cloud', () => { if (!document.querySelector('.us-top.us-hub') || !cloudAcct()) return; const s = document.querySelector('.us-who small'), i = document.querySelector('.us-hub #us-nm'), n = usNm().slice(0, 12); usNmFix(); if (s) { const f = document.querySelector('.us-who .pf-av'), g = usMyAv(44); if (f && f.style.backgroundImage !== g.style.backgroundImage) { f.replaceWith(g); if (US_HUB) US_HUB.kick(); } }
   if (s && n && s.previousSibling.textContent !== n) usHome(true); else if (s) s.textContent = usAcct(); else if (i && !i.value && document.activeElement !== i && usWho()) usHome(true); });
-function usMyAv(n) { const a = profileAv(n), d = usPic(); if (d) { a.style.backgroundImage = `url("${d}")`; a.textContent = ''; } else a.textContent = [...(usNm() || '나')][0]; return a; }
+function usMyAv(n) { const a = profileAv(n), g = cloudAcct(), d = usPic() || (g && g.via === '구글' && cloudUser && /^https:[^"\\]+$/.test(cloudUser.photoURL || '') ? cloudUser.photoURL : ''); if (d) { a.style.backgroundImage = `url("${d}")`; a.textContent = ''; } else a.textContent = [...(usNm() || '나')][0]; return a; }
 // 지도부터 나오는 첫 화면: 내 자리와, 켜 둔 링크의 사람들 얼굴. 얼굴이나 이름을 누르면 그 지도로
 var US_HUB = null;
 function usHub(top, body) { top = top.filter(Boolean); body = body.filter(Boolean); if (US_HUB && US_HUB.top.isConnected) { US_HUB.top.replaceChildren(...top); US_HUB.sheet.replaceChildren(...body); return US_HUB.kick(); }
@@ -17277,9 +17284,9 @@ async function usJoin(c, as, q) {
       el('button', { class: 'btn primary full big', type: 'button', text: '네, 내 위치 보여 주기', onclick: () => usOwn(c, h) }), el('button', { class: 'btn line full', type: 'button', text: '아니요, 보기만', onclick: see }),
       el('p', { class: 'us-s', text: `${h.nm}님의 지금 위치와 다닌 길이 이 링크를 받은 가족에게 보여요.` })); }
   const nm = usNameIn((as && as.nm) || usNm());
-  const enter = (me, n) => { go.disabled = true; US_FRESH = c; usPut({ c, me, nm: n, want: 1, t0: Date.now(), mk: h.by === me ? 1 : 0, till: h.till || 0, who: L.filter(x => x.id !== me).map(x => x.nm) }); if (usFind(c)) viewUs(); };
-  const go = el('button', { class: 'btn primary full big', type: 'button', text: '내 위치 켜고 보기', onclick: () => { if (as && /^[a-z0-9]{8}$/i.test(as.me)) return enter(as.me, nm.value.trim() || '일행');
-    let n = nm.value.trim() || '일행', k = 2; const b = n; while (L.some(x => x.nm === n)) n = `${b} ${k++}`; if (nm.value.trim() && !ls.get('nick', '') && nm.value.trim() !== usWho()) ls.set('nick', nm.value.trim()); enter(rid(8), n); } });
+  const enter = (me, n, own) => { go.disabled = true; US_FRESH = c; usPut({ c, me, nm: n, ...(own ? { nmo: 1 } : {}), want: 1, t0: Date.now(), mk: h.by === me ? 1 : 0, till: h.till || 0, who: L.filter(x => x.id !== me).map(x => x.nm) }); if (usFind(c)) viewUs(); };
+  const go = el('button', { class: 'btn primary full big', type: 'button', text: '내 위치 켜고 보기', onclick: () => { if (as && /^[a-z0-9]{8}$/i.test(as.me)) return enter(as.me, nm.value.trim() || '일행', nm.value.trim() !== usNm());
+    let n = nm.value.trim() || '일행', k = 2; const b = n; while (L.some(x => x.nm === n)) n = `${b} ${k++}`; if (nm.value.trim() && !ls.get('nick', '') && nm.value.trim() !== usWho()) ls.set('nick', nm.value.trim()); enter(rid(8), n, b !== usNm()); } });   // 직접 적은 이름은 카카오 이름으로 안 바꿈(점검자)
   const back = L.length && !as ? el('div', { class: 'us-was' }, el('button', { type: 'button', text: '전에 들어온 적이 있어요', onclick: e => e.currentTarget.parentNode.replaceChildren(el('span', { text: '내 이름을 누르세요' }),
     el('div', {}, ...L.map(x => el('button', { type: 'button', text: x.nm + (x.id === h.by ? ' (링크 만든 사람)' : ''), onclick: () => enter(x.id, x.nm) })))) })) : null;
   usBox(usMk(), el('h1', { text: as ? '여행 이어서 보기' : `${h.nm || '일행'}님과 서로 위치 보기` }), el('p', { text: '지도에서 서로 어디 있는지 보여요.' }),
@@ -17434,11 +17441,11 @@ function usMap(c) { if (!IS_APP && usAddWant(false)) setTimeout(() => { if (usCo
     try { await usOne(c, null); sig = ''; paint(); poll(); } catch { failSheet(...US_HIDE_ERR); } }
   function menu() { const o = me(); if (!o) return; const add = () => IS_APP ? null : b('홈 화면에 아이콘 추가', () => usAdd(me())), bg = el('div', { class: 'sheet-bg', onclick: e => { if (e.target === bg) bg.remove(); } }), b = (t, fn, v) => el('button', { type: 'button', onclick: () => { bg.remove(); fn(); } }, t, v ? el('span', { style: 'color:#5B6673', text: v }) : null);
     if (o.v) { bg.append(el('div', { class: 'sheet', role: 'dialog', 'aria-label': '더 보기' }, el('div', { class: 'tx-menu' }, b('다른 가족에게도 보내기', () => labSheet('링크 보내기', ...usInvite(o))),
-      b('내 위치도 보여 주기', async () => { const v = await askText('내 위치도 보여 주기', '내 이름', ls.get('nick', ''), '예: 엄마', '이 링크를 받은 사람 지도에 내 위치가 보여요.', 12); if (!v || !me()) return; usSet(c, { v: 0, me: rid(8), nm: v, want: 1 }); sig = ''; await send(true); poll(); }),
+      b('내 위치도 보여 주기', async () => { const v = await askText('내 위치도 보여 주기', '내 이름', usNm(), '예: 엄마', '이 링크를 받은 사람 지도에 내 위치가 보여요.', 12); if (!v || !me()) return; usSet(c, { v: 0, me: rid(8), nm: v, ...(v.trim() !== usNm() ? { nmo: 1 } : {}), want: 1 }); sig = ''; await send(true); poll(); }),
       h ? b(`${h.nm}님 본인이에요`, () => labSheet(`${h.nm}님이세요?`, el('p', { class: 'sub', style: 'margin:0', text: '이 휴대폰의 위치가 가족에게 보여요.' }), el('button', { class: 'btn primary full', type: 'button', text: '네, 내 위치 보여 주기', onclick: e => { e.currentTarget.closest('.sheet-bg').remove(); usOwn(c, h); } }))) : null, add()))); document.body.append(bg); return; }
     bg.append(el('div', { class: 'sheet', role: 'dialog', 'aria-label': '더 보기' }, el('div', { class: 'tx-menu' }, ...[
       b(o.k === 'f' ? '다른 가족에게도 보내기' : '멤버 초대', () => labSheet('링크 보내기', ...usInvite(o))),
-      b('내 이름 바꾸기', async () => { const v = await askText('내 이름 바꾸기', '이름', o.nm, '예: 민석', '', 12); if (!v) return; if (!usSet(c, { nm: v, nmo: 1 })) return; if (me().off) await usOne(c, null).catch(() => {}); else await send(); poll(); }),
+      b('내 이름 바꾸기', async () => { const v = await askText('내 이름 바꾸기', '이름', o.nm, '예: 민석', '', 12); if (!v) return; if (!usRen(c, v, { nmo: 1 })) return; if (me().off) await usOne(c, null).catch(() => {}); else await send(); poll(); }),
       b(o.k === 'f' ? '멤버 초대' : '가족과 위치 공유', () => { location.href = './?us=1&to=' + (o.k === 'f' ? 'm' : 'f'); }), add(),
       o.ow ? b(`${o.nm}님이 아니에요`, async () => { const T = ls.get('usTrail', null), Q = R || await trRoom(c); usPut({ c, v: 1, k: 'f', till: o.till || 0, who: [o.nm] }); ls.set('usTrail', null);
         try { await usSeq(c, async () => { await fsDel(`rooms/${Q.rid}/ul/${o.me}`); if (T) for (const x of await usList(Q, 'ut')) if (x.id.endsWith('_' + T.id)) await fsDel(`rooms/${Q.rid}/ut/${x.id}`); }); toastLater('보기만 하는 화면으로 바꿨어요'); location.reload(); } catch { usPut(o); if (T) ls.set('usTrail', T); failSheet('보기만 하기', '인터넷이 끊겨 서버의 위치를 못 지웠어요', ['인터넷이 되는 곳에서 다시 눌러 주세요']); } }) : null].filter(Boolean)))); document.body.append(bg); }
