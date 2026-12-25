@@ -17,8 +17,8 @@ const trk = k => JSON.stringify(Array.from({ length: 8 }, (_, i) => [36 + k * .0
 const h32 = t => { let h = 2166136261; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); };
 const rec = (k, name, ph = []) => { const L = { 'track:': trk(k), 'trackName:': JSON.stringify(name), 'walkMode:': '"walk"' }; return { ls: L, ph, sig: h32(JSON.stringify(L) + '|' + ph.join(',')), kv: ['track:', 'trackName:', 'walkMode:'] }; };
 const pic = (t, k, m) => ({ t, ts: T0 + k * 864e5 + 60000, lat: 36, lng: 127, m, thumb: JPG, blob: JPG });
-async function phone(W, { uid, native, state, via }) {   // uid = 지금 크롬에 로그인된 번호
-  const c = await b.newContext({ viewport: { width: 390, height: 844 }, timezoneId: 'Asia/Seoul', locale: 'ko-KR', serviceWorkers: 'block' });
+async function phone(W, { uid, native, state, pc }) {   // uid = 지금 크롬에 로그인된 번호
+  const c = await b.newContext({ viewport: { width: 390, height: 844 }, timezoneId: 'Asia/Seoul', locale: 'ko-KR', serviceWorkers: 'block', ...(pc ? {} : { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1' }) });
   await c.route('**/*', async r => { const q = r.request(), u = q.url();
     if (/^http:\/\/127[^?]*\/(\?|$)/.test(u)) return r.fulfill({ body: HTML, contentType: 'text/html' }); if (u.startsWith(BASE)) return r.continue();
     if (/leaflet\.min\.js|leaflet\.js/.test(u)) return r.fulfill({ path: path.join(LF, 'leaflet.js'), contentType: 'text/javascript', headers: H }); if (/leaflet.*\.css/.test(u)) return r.fulfill({ path: path.join(LF, 'leaflet.css'), contentType: 'text/css', headers: H });
@@ -65,7 +65,7 @@ const WANT = { a: { n: '카카오만', ph: ['pa'] }, b: { n: '구글 나중', ph
   ok('본 계정에 양쪽 기록과 사진이 모두, 지운 것은 없음', same(C, WANT) && ['pa', 'pb', 'pb2', 'pd'].every(x => W.db.has(`users/${main}/ph/${x}`)) && !W.db.has(`users/${main}/ph/pgone`), { main, C });
   ok('계획도 모두(비슷한 두 계획은 따로)', (L => L.map(x => x.name).sort().join() === '오사카 1안,오사카 2안,제주')(get(W, `${main}/x/one`).plans), get(W, `${main}/x/one`).plans);
   ok('동영상 주소도 본 계정에', W.db.has(`users/${main}/vid/v1`) && (get(W, `${main}/x/vidx`) || {}).v1 === 'd', '');
-  ok('다른 쪽 칸에 본 계정 표시', (get(W, `${sub}/x/link`) || {}).uid === main, ''); if (sub === G) ok('다른 쪽 자료는 그대로', JSON.stringify([...W.db].filter(([k]) => k.startsWith(`users/${G}/`) && !k.endsWith('/link'))) === g0, '');
+  ok('다른 쪽 칸에 본 계정 표시', (get(W, `${sub}/x/link`) || {}).uid === main, ''); if (sub === G) ok('다른 쪽 자료는 그대로', JSON.stringify([...W.db].filter(([k]) => k.startsWith(`users/${G}/`) && !k.endsWith('/link') && !k.endsWith('/gave'))) === g0, '');
   ok('남의 칸은 안 건드림', !W.no.length, W.no); ok('오류 없음', !p.errs.length, p.errs); await tap(p, '확인'); await p.waitForFunction(() => window.__T); await settle(p); ok('카드에 이어져 있다고', /둘 다 이어져 있어요/.test(await p.evaluate(() => document.querySelector('.cl-card').innerText)), '');
   for (const [nm, u] of [['구글', G], ['카카오', K]]) { const q = await phone(W, { uid: u }); await settle(q); const m = await mine(q); m.d && (m.d.ph = m.d.ph.filter(x => x !== 'v1')); ok(`새 휴대폰에서 ${nm}로 로그인해도 같은 기록·같은 계정`, same(m, WANT) && await q.evaluate(() => __T.user().uid) === main && !/같은 분/.test(await sheet(q)), { m, u: await q.evaluate(() => __T.user().uid) }); await q.context().close(); }
   // 새 휴대폰(구글)에서 고치면 본 계정에
@@ -99,7 +99,7 @@ const WANT = { a: { n: '카카오만', ph: ['pa'] }, b: { n: '구글 나중', ph
   const m = await mine(old); ok('예전부터 구글로 쓰던 휴대폰: 안 고친 기록은 새 것으로, 여기서 고친 것은 살림', m.c.n === '본 계정에서 고침' && m.d.n === '옛 휴대폰에서 고침' && !!m.a && cloud(W, main).d.n === '옛 휴대폰에서 고침' && !/같은 분/.test(await sheet(old)), { m, C: cloud(W, main) });
   const sub = main === K ? G : K, a = await phone(W, { uid: '', native: 1, state: { cloudRt: { rt: 'rt:' + sub, uid: sub, name: 'x', via: sub === K ? 'kakao' : '' } } }); await a.waitForTimeout(1500); await settle(a); const am = await mine(a); ok('앱도 다른 쪽 로그인이면 본 계정으로', await a.evaluate(() => (__T.ls.get('cloudRt', {}) || {}).uid) === main && Object.keys(am).length === 4, { am, e: a.errs });
   // 계정 지우기는 이어 둔 쪽 자료까지
-  await p.evaluate(() => __T.acctDel()); ok('계정 지우기는 이어 둔 쪽 자료까지 비움', ![...W.db.keys()].some(k => k.startsWith('users/')), [...W.db.keys()].slice(0, 5)); await Promise.all([old, p, a].map(x => x.context().close())); }
+  await p.evaluate(() => __T.acctDel()); ok('계정 지우기는 이어 둔 쪽 자료와 동영상 파일까지 비움', W.vdel >= 1 && ![...W.db.keys()].some(k => k.startsWith('users/')), [...W.db.keys()].slice(0, 5)); await Promise.all([old, p, a].map(x => x.context().close())); }
 
 { // ⑦ 본 계정 로그인이 못 쓰게 됨: 다른 쪽으로 몰래 맞추지 않고 다시 잇기
   const W = world(); seedBoth(W); put(W, `${G}/x/link`, { uid: K, rt: 'rt:' + K, via: 'kakao', name: '바다', at: 1 }); put(W, `${K}/x/links`, [{ uid: G, rt: 'rt:' + G, via: '', name: '하늘', at: 1 }]); W.dead.add('rt:' + K); const n = W.puts.length, p = await phone(W, { uid: G }); await p.waitForTimeout(3000); await settle(p);
@@ -107,4 +107,27 @@ const WANT = { a: { n: '카카오만', ph: ['pa'] }, b: { n: '구글 나중', ph
 
 { // ⑧ 새 휴대폰에서 빈 계정으로 들어온 사람에게 알려 줌
   const W = world(); put(W, `${K}/recs/a`, rec(1, '카카오만', ['pa'])); put(W, `${K}/ph/pa`, pic('a', 1)); const p = await phone(W, { uid: G }); await settle(p); ok('기록이 안 보이면 이어 오라고', /기록이 안 보이나요/.test(await p.evaluate(() => document.querySelector('.cl-card').innerText)), await p.evaluate(() => document.querySelector('.cl-card').innerText)); await tap(p, '카카오로 쓰던 기록 이어 오기'); await end(p); ok('빈 쪽이면 더 묻지 않고 바로', (get(W, `${G}/x/link`) || {}).uid === K && !!(await mine(p)).a, await sheet(p)); await p.context().close(); }
+// ----- 점검자가 찾은 경우 -----
+const join = async (p, k = '구글') => { await tap(p, `${k}도 이어서 하나로 쓰기`); await p.waitForFunction(() => /두 쪽 기록을 합칠까요/.test(document.body.innerText)); await tap(p, '합치기'); await end(p); }, card = p => p.evaluate(() => document.querySelector('.cl-card').innerText);
+{ // ⑨ 쓰던 휴대폰에서 본 계정이 풀림: 다른 쪽에 한 글자도 안 올림 · 카드는 한 말만 · 그 계정이 없어졌으면 풀고 쓰기 / 새 계정과 다시 잇기
+  const W = world(); seedBoth(W); put(W, `${G}/x/link`, { uid: K, rt: 'rt:' + K, via: 'kakao', name: '바다', at: 1 }); put(W, `${K}/x/links`, [{ uid: G, rt: 'rt:' + G, via: '', name: '하늘', at: 1 }]); const p = await phone(W, { uid: G, state: { cloudNick: { u: K, n: '바다' } } }); await settle(p); ok('이어 둔 상태로 시작', await p.evaluate(() => __T.user().uid) === K, '');
+  W.dead.add('rt:' + K); const n = W.puts.length; await p.reload(); await p.waitForFunction(() => window.__T); await p.waitForTimeout(3000); await p.evaluate(async () => { localStorage.setItem('trackName:a', '"고침"'); await __T.cloudSync(false); }); await settle(p); const t = await card(p);
+  ok('풀리면 아무 데도 안 올리고 카드도 풀렸다고만', W.puts.length === n && /풀렸어요/.test(t) && !/둘 다 이어져/.test(t) && /카카오 다시 잇기/.test(t) && /잇기를 풀고 구글만 쓰기/.test(t), { t, x: W.puts.slice(n) });
+  await tap(p, '잇기를 풀고 구글만 쓰기'); await p.waitForFunction(() => /같은 분이세요|합쳐요/.test(document.body.innerText), null, { timeout: 15000 }).catch(() => {}); ok('풀면 구글 계정으로 쓸 수 있음', await p.evaluate(() => __T.user().uid) === G && !W.db.has(`users/${G}/x/link`), await card(p)); await p.context().close();
+  // 카카오를 새로 가입(번호가 새것) → 다시 잇기
+  const V = world(); put(V, `${G}/recs/d`, rec(4, '구글만', [])); put(V, `${G}/x/link`, { uid: 'uOld', rt: 'rt:uOld', via: 'kakao', name: '', at: 1 }); V.dead.add('rt:uOld'); const q = await phone(V, { uid: G }); await q.waitForTimeout(3000); await settle(q); await tap(q, '카카오 다시 잇기'); await end(q); ok('없어진 계정에 묶여 있어도 새 계정과 이어짐', (get(V, `${G}/x/link`) || {}).uid === K && !!cloud(V, K).d, await sheet(q)); await q.context().close(); }
+{ // ⑩ 사진 하나가 한 번 안 올라가면 다음에 다시, 그동안 다 됐다고 안 함
+  const W = world(); let k = 0; W.fail = (m, p) => m === 'PATCH' && p.endsWith('/ph/pz') && k++ < 1; const p = await phone(W, { uid: K }); await settle(p);
+  await p.evaluate(async ([t, j]) => { localStorage.setItem('track:z', t); localStorage.setItem('trackName:z', '"새 기록"'); localStorage.setItem('walkMode:z', '"walk"'); await __T.photoPut({ id: 'pz', t: 'z', ts: JSON.parse(t)[1][2], lat: 36, lng: 127, thumb: j, blob: await (await fetch(j)).blob() }); await __T.cloudSync(true, 1); }, [trk(6), JPG]); ok('안 올라간 사진이 있으면 다 됐다고 안 함', !W.db.has(`users/${K}/ph/pz`) && !/다 맞췄어요/.test(await card(p)), await card(p));
+  await p.evaluate(() => __T.cloudSync(true)); await settle(p); ok('다음 맞추기에 다시 올라감', W.db.has(`users/${K}/ph/pz`) && /다 맞췄어요/.test(await card(p)), await card(p)); await p.context().close(); }
+{ // ⑪ 끊고 구글 계정을 지워도 카카오가 쓰는 동영상 파일은 남음
+  const W = world(); seedBoth(W); const p = await phone(W, { uid: K }); await settle(p); await join(p); await tap(p, '확인'); await p.waitForFunction(() => window.__T); await settle(p); await tap(p, '끊기'); await p.waitForTimeout(200); await tap(p, '끊기'); await p.waitForTimeout(1500); W.vdel = 0; const q = await phone(W, { uid: G }); await settle(q); await q.evaluate(() => __T.acctDel()); ok('끊은 뒤 구글 계정을 지워도 카카오 쪽 동영상 파일은 안 지움', !W.vdel && ![...W.db.keys()].some(k => k.startsWith(`users/${G}/`)) && W.db.has(`users/${K}/vid/v1`), { v: W.vdel });
+  await Promise.all([p, q].map(x => x.context().close())); }
+{ // ⑫ 구글로 쓰던 휴대폰에서 올리다 실패해도 평소 맞추기는 그대로 · 진행 창을 뒤로로 닫아도 다시 보임 · 잇는 중엔 로그아웃 안 됨
+  const W = world(); seedBoth(W); const p = await phone(W, { uid: G }); await settle(p); W.fail = (m, x) => m === 'PATCH' && x === `users/${K}/recs/d`; await join(p, '카카오'); ok('실패를 알림', /안 됐어요/.test(await sheet(p)), await sheet(p)); await tap(p, '알겠어요'); W.fail = null; await p.evaluate(async () => { localStorage.setItem('trackName:d', '"평소처럼 고침"'); __T.ls.set('cloudAt', 0); await __T.cloudSync(true); }); await settle(p); ok('실패 뒤에도 평소 맞추기가 됨', cloud(W, G).d.n === '평소처럼 고침' && !await p.evaluate(() => __T.hold()), cloud(W, G).d); await p.context().close(); }
+{ // ⑬ 다른 쪽에서 나중에 다른 기록으로 옮긴 사진은 옮긴 자리에
+  const W = world(); put(W, `${K}/recs/a`, rec(1, '하나', ['pa'])); put(W, `${K}/ph/pa`, pic('a', 1)); put(W, `${G}/recs/a`, rec(1, '하나', [])); put(W, `${G}/recs/x`, rec(7, '옮긴 곳', ['pa'])); put(W, `${G}/ph/pa`, pic('a', 1)); const p = await phone(W, { uid: K }); await settle(p); await join(p); const C = cloud(W, K); ok('옮긴 사진은 옮긴 기록에', /하나로 이었어요/.test(await sheet(p)) && C.x.ph.join() === 'pa' && !C.a.ph.length, { C, s: await sheet(p) }); await p.context().close(); }
+{ // ⑭ 컴퓨터엔 로그아웃 뒤 로그인을 안 남김 · 카카오→다른 카카오는 잇기를 권하지 않음 · 늘 쓰던 로그인은 아무 것도 안 물음
+  const W = world(); seedBoth(W); const p = await phone(W, { uid: G, pc: 1 }); await settle(p); await tap(p, '로그아웃'); await p.waitForTimeout(400); ok('컴퓨터엔 안 남김', await p.evaluate(() => !__T.ls.get('cloudPrev', null)), ''); await tap(p, 'G 구글로 로그인'); await settle(p); ok('같은 계정으로 다시 들어오면 안 물음', !/같은 분/.test(await sheet(p)) && /다 맞췄어요/.test(await card(p)), await sheet(p)); await p.context().close();
+  const V = world(); seedBoth(V); const q = await phone(V, { uid: K, state: { cloudUid: '"uKakao2"', cloudUidVia: '"kakao"', 'track:zz': trk(9), 'trackName:zz': '"앞사람"', 'walkMode:zz': '"walk"' } }); await q.waitForFunction(() => /다른 카카오 계정/.test(document.body.innerText), null, { timeout: 15000 }); ok('다른 카카오 계정이면 그렇게 말하고 안 올림', !cloud(V, K).zz && !/구글/.test(await sheet(q)), await sheet(q)); await q.context().close(); }
 await b.close(); srv.close(); console.log(bad ? `❌ ${bad}개 실패` : '모두 통과'); process.exit(bad ? 1 : 0);
