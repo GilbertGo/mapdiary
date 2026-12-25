@@ -8,11 +8,11 @@ const srv = http.createServer((q, r) => { const f = path.join(ROOT, decodeURICom
   if (f.endsWith(path.sep + 'index.html')) { const h = fs.readFileSync(f, 'utf8'), i = h.lastIndexOf('</script>'); return r.end(h.slice(0, i) + '\n;window.__T={usWhen,usKeep,usAll,usTill,usMsg,ls,usFamPhoto,trackAdd,guestDrop,guestLive,usFamCut,usGap,usForget,whereGo,planGo,usList,trRoom,usGet,usSet,fsPut,roomSeal,usEnd,usEndDays,usKey,usLine};\n' + h.slice(i)); } fs.createReadStream(f).pipe(r); });
 await new Promise(r => srv.listen(0, '127.0.0.1', r)); const BASE = `http://127.0.0.1:${srv.address().port}/`;
 let bad = 0; const ok = (n, c, m) => { console.log(`${c ? '✅' : '❌'} ${n}${c ? '' : ' — ' + JSON.stringify(m)}`); if (!c) bad++; };
-const br = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {}), DB = {}, GS = []; let NET = 1;
+const br = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {}), DB = {}, GS = [], YT = []; let NET = 1;
 const IOS = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1', KK = IOS.replace('Safari/604.1', 'KAKAOTALK 25.1.0');
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAHggJ/PchI7wAAAABJRU5ErkJggg==', 'base64');
 const STUB = () => { const A = { currentUser: null }; window.__mdAuthStub = { auth: A, onChange(f) { f(A.currentUser); }, signIn: async () => { A.currentUser = { uid: 'u9', displayName: '지호', providerData: [{ providerId: 'oidc.kakao' }], getIdToken: async () => 'a' }; }, signOut: async () => {} }; };
-const IN = { cloudOn: true, cloudName: '카카오 계정', cloudVia: 'kakao' };   // 로그인해 둔 휴대폰
+const IN = { cloudOn: true, cloudName: '카카오 계정', cloudVia: 'kakao', gTileSessY: { s: 's-yellow', exp: Date.now() + 9e8 } };   // 로그인해 둔 휴대폰
 async function phone(ua, ll, ls = {}) { const out = ls.out; ls = out ? {} : { ...IN, ...ls };   // out = 로그인 안 한 휴대폰 · ll null = 위치 허용 안 함
   const cx = await br.newContext({ viewport: { width: 390, height: 700 }, deviceScaleFactor: 2, locale: 'ko-KR', timezoneId: 'Europe/Paris', hasTouch: true, isMobile: true, serviceWorkers: 'block', userAgent: ua }), puts = [];
   await cx.route(u => !u.href.startsWith(BASE), async r => { const q = r.request(), u = decodeURIComponent(q.url()), m = q.method(), h = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
@@ -20,7 +20,7 @@ async function phone(ua, ll, ls = {}) { const out = ls.out; ls = out ? {} : { ..
     if (/mqtt|kakao/.test(u) && /\.js/.test(u)) return r.fulfill({ body: /mqtt/.test(u) ? 'window.mqtt={connect:()=>({on(){},once(){},subscribe(){},unsubscribe(){},publish(){},end(){}})}' : 'window.__kk=[];window.Kakao={isInitialized:()=>true,init(){},Share:{sendDefault:o=>{window.__kk.push(o)}}}', contentType: 'text/javascript', headers: h });
     if (!NET) return r.abort();
     if (/identitytoolkit|securetoken/.test(u)) return r.fulfill({ json: { idToken: 'a', refreshToken: 'r', localId: 'u1', expiresIn: '3600', id_token: 'a', refresh_token: 'r', user_id: 'u1' }, headers: h });
-    if (/createSession/.test(u) && m === 'POST') GS.push(q.postData());
+    if (/createSession/.test(u) && m === 'POST') GS.push(q.postData()); if (/2dtiles/.test(u) && !/session=s1&/.test(u)) YT.push(u);
     if (/tile\.googleapis/.test(u)) return /createSession/.test(u) ? r.fulfill({ json: { session: 's1', expiry: String(Math.floor(Date.now() / 1000) + 9e5) }, headers: h }) : /viewport/.test(u) ? r.fulfill({ json: { copyright: 'Map data ©Google' }, headers: h }) : r.fulfill({ body: PNG, contentType: 'image/png', headers: h });
     if (/firestore/.test(u) && /\/rooms\//.test(u)) { const k = new URL(q.url()).pathname.split('/documents/')[1]; if (m === 'OPTIONS') return r.fulfill({ body: '', headers: h }); puts.push([m, k]);
       if (/mpderr/.test(k)) return r.fulfill({ json: {}, headers: h });
@@ -268,5 +268,5 @@ await E('모두 한곳', async () => { const A = await phone(IOS, P0, { nick: '�
 await E('네 명', async () => { const A = await phone(IOS, P0, { nick: '민석' }), [o, l] = await mk(A, 'm'); let i = 0; for (const n of ['김서연', '박지호', '이하은']) { const B = await phone(IOS, [48.8606 + i * .004, 2.3376 - i * .01]); await join(B, l, n); if (!i) { await B.waitForTimeout(6000); await B.locator('[aria-label="만날 곳"]').click(); await tap(B, '여기로 정하기'); await B.locator('[aria-label="대화"]').click(); await B.fill('#us-say', '카페에서 기다릴게 천천히 와도 돼'); await B.locator('.sheet-bg').last().getByText('보내기', { exact: true }).click(); } i++; }
   await A.setViewportSize({ width: 360, height: 650 }); await A.waitForTimeout(9000); await shot(A, 'us-four'); const v = await A.evaluate(() => { const t = document.querySelector('.us-top').getBoundingClientRect().bottom, s = document.querySelector('.us-sheet').getBoundingClientRect().top; return [...document.querySelectorAll('.us-man')].map(e => { const r = e.getBoundingClientRect(); return [Math.round(r.top - t), Math.round(s - r.bottom)]; }); }); ok('멀리서 겹쳐 보여도 떨어진 사람은 같이 있는 것으로 안 묶음 · 밀린 얼굴은 줄로 이음', await A.locator('.us-grp').count() === 0, ''); ok('낮은 화면에 네 명이어도 얼굴이 맨 위 카드와 판 사이에', v.length === 3 && v.every(x => x[0] >= -2 && x[1] >= -2), v); });
 // 판 -710 사용자 '원래 구글색 그대로 둬'
-ok('지도는 원래 구글 색(색을 입히지 않음)', GS.length > 0 && GS.every(x => !/styles/.test(x)), GS[0]);
+ok('지도는 원래 구글 색(색을 입히지 않음)', GS.length > 0 && GS.every(x => !/styles/.test(x)) && !YT.length, [GS[0], YT[0]]);
 await br.close(); srv.close(); process.exit(bad ? 1 : 0);
