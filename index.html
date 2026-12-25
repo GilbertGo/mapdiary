@@ -5633,9 +5633,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.12.25-711';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.12.25-712';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "MPD 여행 중 지도를 원래 구글 지도 색으로 되돌렸어요 · 여행 중 지도에서도 홈 화면에 아이콘을 추가할 수 있어요. 카카오톡으로 열어 쓰던 여행도 브라우저로 같이 가요 · MPD 여행 중 지도에서 참여 중 목록을 접어 두었어요. 누르면 펼쳐져요 · 같이 있는 사람은 지도에서 얼굴이 한자리에 나란히 보여요. 거리는 바로 옆으로 나와요 · MPD 여행 중 로그인 화면에서 켜 둔 링크 목록을 뺐어요. 지도 아래 두 버튼은 이름만 남겼어요. 카카오톡 보내기를 맨 위 줄로 올렸어요 · MPD 여행 중은 로그인하면 바로 지도가 나와요. 멤버 초대와 가족과 위치 공유는 지도 아래에 있어요 · 지도 맨 위에 내 이름과 로그아웃이 보여요. 로그아웃하면 내 위치도 숨겨요 · 대화는 멤버끼리만 보여요 · MPD 여행 중 로그인 화면이 노란색으로 바뀌었어요 · 홈 화면에 아이콘 추가는 아이콘으로 열면 안 보여요";
+const UI_NOTES = "MPD 여행 중 지도를 원래 구글 지도 색으로 되돌렸어요 · 외국에서 가까운 일행에게 길찾기를 누르면 구글 지도에 걷는 길이 먼저 나와요";
 // 판 -531: 쓰는 사람에게 띄울 큰 변화 한 줄(새 기능·화면이 크게 바뀜일 때만). 비우면 새 판 창을 안 띄움 — 작은 고침·개발 이야기는 여기 쓰지 말 것
 const UI_BIG = '';
 window.MPD_VER = UI_VER;
@@ -12032,9 +12032,10 @@ function planGo(x) {   // 길찾기: 중국은 네이버지도가 안 돼서 가
 }
 // 판 -700 (사용자 '길찾기 누르니 네이버지도가 열리네' → '구글로 열리게 해'): 사람 위치 길찾기는 우리나라에서도 구글 지도(중국만 가오더). 계획 장소 길찾기는 planGo 그대로
 //   우리나라 구글 지도는 아직 걷기 · 자동차 길이 없어(2026-12) 버스 · 지하철로 열어요 — 구글이 걷기를 열면 'transit'만 빼면 됨
-function whereGo(x) {
+//   판 -711 (사용자 '처음부터 걷는 길이 나오게' → '네'): 외국에서 나와 5km 안이면 걷는 길부터(구글은 자동차를 먼저 보여 줬음). 더 멀거나 내 자리를 모르면(집에서 보는 가족) 구글이 고르게. d = 나와의 거리(m)
+function whereGo(x, d) {
   if (!Number.isFinite(x.lat) || cnMain(x.lat, x.lng)) return planGo(x);   // cnMain = 중국 본토만(planInChina는 큰 네모라 홍콩 · 타이베이 · 오키나와가 들어감)
-  window.open(gDirUrl(null, x, famKr(x.lat, x.lng) ? 'transit' : ''), '_blank', 'noopener');
+  window.open(gDirUrl(null, x, famKr(x.lat, x.lng) ? 'transit' : d != null && d <= 5000 ? 'walking' : ''), '_blank', 'noopener');
 }
 // 판 -568: 구글 지도 길찾기 주소 하나로 — a가 없으면 출발 = 지금 위치(구글이 알아서), 구글 장소 번호(gid)가 있으면 좌표 대신 가게 이름 + 장소 번호(구글 지도에 그 가게가 바로 떠요)
 function gDirUrl(a, b, tm) {
@@ -16131,7 +16132,7 @@ async function viewTripRoom(code, title, planId) {
   }
   let locList = null, locFit = 0;   // 판 -695 목록도 지도와 같이 새로(예전엔 처음 열 때 글 그대로 멈춰 있었음), 지도는 처음 한 번만 맞춤
   function locDraw() { if (!locList) return; const mineL = S.tl.find(x => x.by === me && !x.off && Number.isFinite(x.lat)), L1 = trLocOne(S.tl.filter(x => Number.isFinite(x.lat) || x.off));
-    locList.replaceChildren(...(L1.length ? L1.sort((a, b) => (a.off ? 1 : 0) - (b.off ? 1 : 0) || b.at - a.at).map(x => trLocRow(x, mineL ? [mineL.lat, mineL.lng] : null, me, () => { if (map) { locFit = 1; map.setView([x.lat, x.lng], Math.max(15, map.getZoom())); } })) : [el('div', { class: 'dt', style: 'padding:12px 0', text: '아직 위치를 켠 사람이 없어요' })])); }
+    locList.replaceChildren(...(L1.length ? L1.sort((a, b) => (a.off ? 1 : 0) - (b.off ? 1 : 0) || b.at - a.at).map(x => trLocRow(x, mineL ? [mineL.lat, mineL.lng, mineL.at] : null, me, () => { if (map) { locFit = 1; map.setView([x.lat, x.lng], Math.max(15, map.getZoom())); } })) : [el('div', { class: 'dt', style: 'padding:12px 0', text: '아직 위치를 켠 사람이 없어요' })])); }
   function drawPins() {
     locDraw(); if (!map || !mlay) return; mlay.clearLayers(); const pts = [];
     for (const x of trLocOne(S.tl.filter(x => !x.off && Number.isFinite(x.lat)))) { const old = trLocOld(x); pts.push([x.lat, x.lng]);
@@ -16774,7 +16775,7 @@ function todayWire(o) {
     const x = by && P1.find(q => q.by === by); if (!x) { if (who) { who = null; mark(); card.remove(); if (!main.isConnected) sheet.append(main); drawMen(); setTimeout(setPeek, 0); } return; }
     const first = who !== by; who = by; if (open) setOpen(false); if (first) mark(); const od = trLocOld(x), d = far(x), V = permIsV(plan);
     card.replaceChildren(el('div', { class: 'tx-card' }, el('span', { class: 'tx-av', style: `background:${trCol(x.by)}`, text: name(x).trim().slice(0, 1) }), el('div', {}, el('h2', { text: name(x) }), el('div', { class: 'sub', text: od ? `${trHm(x.at)}에 있던 곳 (${trAgo(x.at)})` : [d && `나와 ${d}`, x.acc > 200 ? '대략 위치' : '', trAgo(x.at) + ' 위치'].filter(Boolean).join(' · ') }))),
-      el('div', { class: 'tx-two' + (V ? ' one' : '') }, el('button', { type: 'button', class: 'p', text: '길찾기', onclick: () => whereGo({ lat: x.lat, lng: x.lng, n: `${name(x)} 위치` }) }), V ? null : el('a', { href: room(), onclick: () => ls.set('tripTab', 'chat'), text: '일행 채팅' })));
+      el('div', { class: 'tx-two' + (V ? ' one' : '') }, el('button', { type: 'button', class: 'p', text: '길찾기', onclick: () => { const f = from(); whereGo({ lat: x.lat, lng: x.lng, n: `${name(x)} 위치` }, f ? dist(f[0], f[1], x.lat, x.lng) : null); } }), V ? null : el('a', { href: room(), onclick: () => ls.set('tripTab', 'chat'), text: '일행 채팅' })));
     if (main.isConnected) { main.remove(); sheet.append(card); }
     if (first && !keep) { auto = false; o.hand && o.hand(); drawMen(); setTimeout(() => { setPeek(); const f = from(); box([[x.lat, x.lng]].concat(f ? [f] : []), [80, 130], [90, peek() + 60], 17); }, 0); }
   }
@@ -16853,7 +16854,7 @@ function trLocRow(x, from, me, on) {
   const tx = x.off ? '위치 공유 꺼짐' : old ? `${trHm(x.at)}에 있던 곳 (${trAgo(x.at)})` : `${far != null ? `나와 ${fmtDist(far)} · ` : ''}${x.acc > 200 ? '대략 위치 · ' : ''}${trAgo(x.at)}`;
   return el('div', { class: 'tl-row' },
     el('button', { type: 'button', class: 'tl-who', disabled: x.off ? true : null, onclick: () => on && on() }, trDot(x.by, x.nm), el('span', {}, el('b', { text: (x.nm || '일행') + (mine ? ' (나)' : '') }), el('small', { text: tx }))),
-    mine || x.off ? null : el('button', { type: 'button', class: 'tl-go', text: '길찾기', onclick: () => whereGo({ lat: x.lat, lng: x.lng, n: `${x.nm || '일행'} 위치` }) }));
+    mine || x.off ? null : el('button', { type: 'button', class: 'tl-go', text: '길찾기', onclick: () => whereGo({ lat: x.lat, lng: x.lng, n: `${x.nm || '일행'} 위치` }, from && from[2] && trLocOld({ at: from[2] }) ? null : far) }));
 }
 // ---------- 📍 판 -698 서로 위치 보기 (사용자 '둘이 서로 궁금할 때 켜보면 되잖아' · '가족과도 그런거지' → '해봐') ----------
 // 링크 하나로: 여행 계획 없이(로그인은 보내는 사람도 받는 사람도 함, 판 -705), 링크를 받은 사람끼리 지도에서 서로 보여요. 같은 링크를 받은 사람끼리만(친구 따로, 가족 따로).
@@ -17343,7 +17344,7 @@ function usMap(c) { if (!IS_APP && usAddWant(false)) setTimeout(() => { if (usCo
       window.L.marker([x.lat, x.lng], { zIndexOffset: 600, icon: window.L.divIcon({ className: '', iconSize: [0, 0], html: el('div', {}, ...dot, lab) }) }).on('click', () => pickOne(x)).addTo(lay); } }
   // 만날 곳: 지도를 움직여 가운데 핀에 맞추고 정함
   function goRow(m) { const Z = meet(), far = q => m ? fmtDist(dist(m.lat, m.lng, q.lat, q.lng)) : '', k = pk ? '' : JSON.stringify([Z, Z && far(Z)]); if (goEl.dataset.k === k) return; goEl.dataset.k = k;
-    const row = (q, t, d) => el('div', { class: 'us-row' }, el('button', { type: 'button', class: 'us-w', onclick: () => go(q) }, goIc(), el('span', {}, el('b', { text: t }), el('small', { text: [far(q) && (m && dist(m.lat, m.lng, q.lat, q.lng) <= US_BY ? '바로 여기예요' : `나와 ${far(q)}`), d].filter(Boolean).join(' · ') }))), el('button', { type: 'button', class: 'us-b', text: '길찾기', onclick: () => whereGo({ lat: q.lat, lng: q.lng, n: t }) }));
+    const row = (q, t, d) => el('div', { class: 'us-row' }, el('button', { type: 'button', class: 'us-w', onclick: () => go(q) }, goIc(), el('span', {}, el('b', { text: t }), el('small', { text: [far(q) && (m && dist(m.lat, m.lng, q.lat, q.lng) <= US_BY ? '바로 여기예요' : `나와 ${far(q)}`), d].filter(Boolean).join(' · ') }))), el('button', { type: 'button', class: 'us-b', text: '길찾기', onclick: () => { const f = mine(); whereGo({ lat: q.lat, lng: q.lng, n: t }, f && loc(f) && !old(f) ? dist(f.lat, f.lng, q.lat, q.lng) : null); } }));
     goEl.replaceChildren(...(pk ? [] : [Z ? row(Z, '만날 곳', Z.by === me().me ? '내가 정했어요' : `${String(Z.nm || '멤버').slice(0, 12)}님이 정했어요`) : null].filter(Boolean))); }
   function goPick() { if (pk || !me()) return; touched = true; const G = meet(), y = () => (sheet.offsetHeight - 60) / 2, put = q => { const z = Math.max(map.getZoom(), 15); map.setView(map.unproject(map.project([q.lat, q.lng], z).add([0, y()]), z), z, { animate: false }); };
     const cross = el('i', { class: 'us-gp us-cross' }); cross.innerHTML = MP; const done = () => { pk = null; cross.remove(); bar.remove(); sheet.classList.remove('us-pk'); btns.hidden = false; pins(); touched = false; fit = ''; frame(); };
@@ -17374,7 +17375,7 @@ function usMap(c) { if (!IS_APP && usAddWant(false)) setTimeout(() => { if (usCo
     fdB.hidden = !strip; fdN.textContent = `참여 중 (${all.length}명)`; fold(unf);
     { const q = sheet.querySelector(':scope>.us-icl'); if (q) q.remove(); if (strip && icl(o, O)) fdB.after(iclEl(o)); }   // 접어 둔 줄 오른쪽에(판이 안 높아지게)
     rows.replaceChildren(...(strip ? [el('div', { class: 'us-ps' }, ...all.map(a => face(...a)))] : []), ...(cur1 ? [cur1] : []).map(x => el('div', { class: 'us-row' }, el('button', { type: 'button', class: 'us-w', disabled: loc(x) ? null : true, onclick: () => go(x) }, usAv(x.id, x.nm, x.ph), el('span', {}, el('b', { text: x.nm }), el('small', { text: say(x) }))),
-      loc(x) && !old(x) ? el('button', { type: 'button', class: 'us-b', text: '길찾기', onclick: () => whereGo({ lat: x.lat, lng: x.lng, n: `${x.nm} 위치` }) }) : el('button', { type: 'button', class: 'us-b ask', text: '어디야?', 'aria-label': `${x.nm}에게 지금 어디야? 보내기`, onclick: () => usAsk(o) }))));
+      loc(x) && !old(x) ? el('button', { type: 'button', class: 'us-b', text: '길찾기', onclick: () => { const f = mine(); whereGo({ lat: x.lat, lng: x.lng, n: `${x.nm} 위치` }, f && loc(f) && !old(f) ? dist(f.lat, f.lng, x.lat, x.lng) : null); } }) : el('button', { type: 'button', class: 'us-b ask', text: '어디야?', 'aria-label': `${x.nm}에게 지금 어디야? 보내기`, onclick: () => usAsk(o) }))));
     if (o.mk && o.k === 'f' && !O.length && m) rows.replaceChildren(el('div', { class: 'us-row' }, el('button', { type: 'button', class: 'us-w', disabled: loc(m) ? null : true, onclick: () => go(m) }, usAv(m.id, m.nm, m.ph), el('span', {}, el('b', { text: '가족에게 보이는 내 위치' }), el('small', { text: say(m) })))));
     const bar = (t, b, f) => el('div', { class: 'us-warn', role: 'status' }, el('span', { text: t }), b ? el('button', { type: 'button', text: b, onclick: f }) : null);
     foot.replaceChildren(...[
@@ -18672,7 +18673,7 @@ var PG = { ok: null }, GF_PH = new Map();
 var G_CAP_TILL = new Date(2026, 11, 14).getTime(), G_CAP_HI = 300;
 function gCapDay(n) { return Date.now() < G_CAP_TILL ? G_CAP_HI : n; }
 function gfDay() { return gCapDay(60); }
-async function gTileSess() {   // 어느 화면이든 구글 원래 색(판 -711 사용자 '원래 구글색 그대로 둬' — 'MPD 여행 중' 지도에 색을 입히지 말 것)
+async function gTileSess() {   // 어느 화면이든 구글 원래 색(판 -712 사용자 '원래 구글색 그대로 둬' — 'MPD 여행 중' 지도에 색을 입히지 말 것)
   const c = ls.get('gTileSess', null); if (c && c.s && c.exp > Date.now() + 864e5) return c.s;
   const r = await fetchT(`https://tile.googleapis.com/v1/createSession?key=${GPL_KEY}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mapType: 'roadmap', language: 'ko-KR', region: 'KR', scale: 'scaleFactor2x', highDpi: true }) }, 10000);
   if (!r.ok) throw new Error(await gErrWhy(r));
