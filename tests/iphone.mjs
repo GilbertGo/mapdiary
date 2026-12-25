@@ -22,7 +22,7 @@ try {
   await pg.clock.install({ time: new Date('2025-05-10T21:00:00+02:00') });
   await pg.goto(BASE); await pg.waitForTimeout(3500); await shot('ios-first');
   await tap('지난 사진에서 여행 찾기'); await pg.waitForTimeout(1500); await choose(/^a/, /사진 고르기/); await pg.waitForTimeout(5000); await shot('ios-found');
-  await tap('누르면 기록으로 만들어요'); await pg.waitForURL(/my=1&t=/, { timeout: 60000 }); await pg.waitForTimeout(4000); await shot('ios-day1');
+  await tap('누르면 만들어서 보여 드려요'); await pg.waitForURL(/my=1&t=/, { timeout: 60000 }); await pg.waitForTimeout(4000); await shot('ios-day1');
   const A1 = await L('albums'); ok('첫날 저녁: 고른 사진 4장으로 여행이 만들어짐', A1 && A1.length === 1 && A1[0].days.length === 1, A1);
   await pg.evaluate(() => { const A = JSON.parse(localStorage.getItem('albums')); A[0].name = '예시 여행'; localStorage.setItem('albums', JSON.stringify(A)); });
   await pg.clock.setSystemTime(new Date('2025-05-11T21:00:00+02:00')); await pg.goto(BASE); await pg.waitForTimeout(4000); await past(); await shot('ios-past'); ok('다음 날 저녁: 이어지는 여행 이름이 미리 채워짐', await pg.inputValue('#pt-n') === '예시 여행', await pg.inputValue('#pt-n'));
