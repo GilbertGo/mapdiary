@@ -8088,12 +8088,14 @@ const acctKind = u => isKk(u) ? 'kakao' : 'google';
 const acctIs = L => !!(L && typeof L === 'object' && typeof L.uid === 'string' && L.uid && typeof L.rt === 'string' && L.rt);
 async function acctLinkOf(u) { let L = null; const s = await cGet('x/link', u); try { L = JSON.parse(s || 'null'); } catch {} return acctIs(L) && L.uid !== u.uid ? L : null; }
 async function acctLinks(u) { const s = await cGet('x/links', u); let a = []; try { a = JSON.parse(s || '[]'); } catch {} return Array.isArray(a) ? a.filter(acctIs) : []; }
+// 서로 가리킬 때만 이어진 것(x/links만 남은 반쪽 표시를 믿고 다른 쪽 자료를 지우거나 '이어져 있어요'라고 하지 않게). 다른 쪽 표가 풀려 못 보면 keep일 때만 넣음
+async function acctPairs(keep) { const me = cloudUser.uid, out = []; for (const o of await acctLinks()) { let dead = 0; const w = tokenUser({ ...o }, { dead: () => { dead = 1; } }); try { const L = await acctLinkOf(w); if (L && L.uid === me) out.push({ ...o, w }); } catch (e) { if (!dead) throw e; if (keep) out.push(o); } } return out; }
 async function acctGave(u) { try { const g = JSON.parse(await cGet('x/gave', u) || 'null'); return new Set(g && Array.isArray(g.p) ? g.p : []); } catch { return new Set(); } }
-async function acctOwner(id) { const o = (await acctLinks()).find(x => x.uid === id); return o ? tokenUser({ ...o }) : null; }
-function acctLinkUser(L, from) { const c = { ...L }, w = tokenUser(c, { save: x => { const n = ls.get('cloudLink', null); if (n && n.uid === x.uid) ls.set('cloudLink', { ...n, rt: x.rt }); }, dead: () => { if (ACCT_HOLD === 'dead') return; ACCT_HOLD = 'dead'; document.dispatchEvent(new Event('md-cloud')); } }); w._u = from; return w; }   // 풀려도 cloudUser를 다른 쪽으로 바꾸지 않음(바꾸면 돌고 있던 맞추기가 다른 쪽에 올림) — 이 표로는 아무것도 못 읽고 못 쓰니 멈춤
+async function acctOwner(id) { const o = (await acctPairs()).find(x => x.uid === id); return o ? o.w : null; }
+function acctLinkUser(L, from) { const c = { ...L }, w = tokenUser(c, { save: x => { const n = ls.get('cloudLink', null); if (n && n.uid === x.uid) ls.set('cloudLink', { ...n, rt: x.rt }); }, dead: () => { if (ACCT_HOLD === 'dead') return; ACCT_HOLD = 'dead'; document.dispatchEvent(new Event('md-cloud')); } }); w._u = from; w._at = +L.at || 0; return w; }   // 풀려도 cloudUser를 다른 쪽으로 바꾸지 않음(바꾸면 돌고 있던 맞추기가 다른 쪽에 올림) — 이 표로는 아무것도 못 읽고 못 쓰니 멈춤
 // 이어 둔 본 계정으로 들어감. 이 휴대폰이 다른 쪽(u)과 맞춰 두었던 표시는 이어 써요: 여기서 안 고친 기록은 본 계정 것을 받고, 고친 것만 올림
 async function acctAdopt(u, L) {
-  const c = { uid: L.uid, rt: L.rt, name: L.name || '', via: L.via === 'kakao' ? 'kakao' : '', email: L.email || '' }; let gone = 0;
+  const c = { uid: L.uid, rt: L.rt, name: L.name || '', via: L.via === 'kakao' ? 'kakao' : '', email: L.email || '', at: +L.at || 0 }; let gone = 0;
   const probe = tokenUser(c, { dead: () => { gone = 1; } }); try { await probe.getIdToken(); } catch (e) { if (gone) { ACCT_HOLD = 'dead'; return null; } throw e; }
   if (ls.get('cloudUid', '') === u.uid) {   // 예전 판 앱이 이은 뒤에도 다른 쪽에 올린 기록은 이 휴대폰 것이 이기게
     const late = (await cList('recs', u, 't')).filter(x => x.t > (+L.at || 0)).map(x => x.id), sg = { ...(ls.get('cloudSig', null) || {}) }; late.forEach(id => delete sg[id]);
@@ -8111,17 +8113,18 @@ async function acctEnter(u) {   // 로그인하자마자: 이어 둔 쪽이면 �
 }
 // 맞추기 전에: 이어 둔 쪽인지, 다른 사람(다른 로그인) 기록이 있는 휴대폰인지. false면 이번엔 안 맞춤
 async function acctGate() {
+  { const k = ls.get('acctBack', null); if (k && typeof k === 'object') { for (const x of Object.keys(k)) ls.set(x, k[x]); ls.set('acctBack', null); } }   // 합치는 도중 화면이 닫혔음
   const u = cloudUser;
   const go = w => { if (cloudUser !== u) return false; cloudUser = w; ls.set('cloudName', cloudWho(w)); ls.set('cloudVia', acctKind(w)); document.dispatchEvent(new Event('md-cloud')); return true; };
   if (u._u) { const L = await acctLinkOf(u._u);
     if (!L) { ls.set('cloudLink', null); ls.set('cloudLinks', null); ACCT_HOLD = ''; if (!go(u._u)) return false; }   // 다른 기기에서 끊음
-    else if (L.uid !== u.uid || L.rt !== u.refreshToken) { const w = await acctAdopt(u._u, L); if (!w || !go(w)) return false; }   // 다른 기기에서 다시 이음
-    else { try { await u.getIdToken(); } catch (e) { if (ACCT_HOLD === 'dead') return false; throw e; } } }
+    else if (L.uid !== u.uid || (+L.at || 0) !== (u._at || 0)) { const w = await acctAdopt(u._u, L); if (!w || !go(w)) return false; }   // 다른 기기에서 다시 이음
+    else { try { await u.getIdToken(); ACCT_HOLD = ''; } catch (e) { if (ACCT_HOLD === 'dead') return false; throw e; } } }
   else { const L = await acctLinkOf(u); if (L) { const w = await acctAdopt(u, L); if (!w || !go(w)) return false; } }
   if (cloudUser._u && ACCT_HOLD === 'dead') return false; const was = ls.get('cloudUid', ''), me = cloudUser.uid;
   if (was && was !== me && !(ls.get('acctSep', {}) || {})[me] && pastTrips({ old: 1 }).length) { ACCT_HOLD = 'ask'; if (Date.now() - (ls.get('acctAskAt', 0) || 0) > 864e5 && !['us', 'album', 'v'].some(k => qs.get(k))) acctAsk(); return false; }   // 저절로는 하루 한 번(카드의 '정하기'는 늘)
   ACCT_HOLD = ''; if (ls.get('cloudPrev', null)) ls.set('cloudPrev', null);
-  try { ls.set('cloudLinks', (await acctLinks()).map(o => ({ via: o.via === 'kakao' ? 'kakao' : '', name: o.name || '' }))); } catch (e) { if (ACCT_HOLD === 'dead') return false; throw e; }
+  try { ls.set('cloudLinks', (await acctPairs(1)).map(o => ({ via: o.via === 'kakao' ? 'kakao' : '', name: o.name || '' }))); } catch (e) { if (ACCT_HOLD === 'dead') return false; throw e; }
   return !!cloudUser && cloudUser.uid === me;
 }
 function acctSheet(title, kids, label) { const sb = el('div', { class: 'sheet-bg acct-sheet', style: 'z-index:4900' }); sb.append(el('div', { class: 'sheet', role: 'dialog', 'aria-label': label || title }, el('h2', { text: title }), ...kids.filter(Boolean))); document.querySelectorAll('.toast').forEach(t => t.remove()); document.body.append(sb); return sb; }
@@ -8148,13 +8151,13 @@ const k2 = () => acctKind((cloudUser && cloudUser._u) || cloudUser || {}), deadK
 async function acctUndo() {   // 본 계정에 더는 들어갈 수 없을 때(그 계정을 지웠거나 새로 가입): 표시를 지우고 지금 로그인으로
   const me = cloudUser && (cloudUser._u || cloudUser); if (!me || ACCT_RUN) return;
   try { await cfetch('x/link', { method: 'DELETE' }, me); } catch { return failSheet('잇기를 풀지 못했어요', '인터넷이 끊겼거나 서버가 답하지 않았어요', ['인터넷이 되는 곳에서 다시 눌러 주세요']); }
-  ls.set('cloudLink', null); ls.set('cloudLinks', null); ls.set('acctAskAt', 0); ACCT_HOLD = ''; cloudUser = me; ls.set('cloudName', cloudWho(me)); ls.set('cloudVia', acctKind(me)); document.dispatchEvent(new Event('md-cloud')); cloudSync(false);
+  ls.set('cloudLink', null); ls.set('cloudLinks', null); ls.set('acctSep', { ...(ls.get('acctSep', {}) || {}), [me.uid]: 1 }); ACCT_HOLD = ''; cloudUser = me; ls.set('cloudName', cloudWho(me)); ls.set('cloudVia', acctKind(me)); document.dispatchEvent(new Event('md-cloud')); cloudSync(false);
 }
 function acctRow(last) {   // 로그인 카드 안 한 줄
   if (!IN_NATIVE && fbReady && fbReady.prep2) fbReady.prep2();   // 누른 바로 그때 창이 열리게 미리
   const k = acctKind(cloudUser), o = k === 'kakao' ? 'google' : 'kakao', L = ls.get('cloudLinks', null) || [];
   if (ACCT_HOLD === 'ask') return el('button', { class: 'btn primary full', type: 'button', text: '정하기', onclick: acctAsk });
-  if (ACCT_HOLD === 'dead') return el('div', { class: 'stack acct-row', style: 'gap:6px' }, o === 'google' && IN_KAKAO ? null : acctBtn('primary', `${acctVia(deadK())} 다시 잇기`, deadK()), el('button', { class: 'btn line full', type: 'button', text: `잇기를 풀고 ${acctVia(k2())}만 쓰기`, onclick: acctUndo }));
+  if (ACCT_HOLD === 'dead') return el('div', { class: 'stack acct-row', style: 'gap:6px' }, o === 'google' && IN_KAKAO ? null : acctBtn('primary', `${acctVia(deadK())} 다시 잇기`, deadK()), el('button', { class: 'btn line full', type: 'button', text: `잇기를 풀고 ${acctVia(k2())}만 쓰기`, onclick: acctUndo }), el('div', { class: 'sub', text: `풀면 이 휴대폰에 있는 기록이 ${acctVia(k2())} 쪽에 올라가요.` }));
   if (L.length) return el('div', { class: 'sub acct-on', style: 'display:flex;gap:10px;align-items:center;flex-wrap:wrap' }, el('span', { text: `카카오·구글 둘 다 이어져 있어요 · 어느 쪽으로 로그인해도 같아요` }), el('button', { class: 'link', type: 'button', style: 'font-size:13px;color:var(--muted);padding:2px 0', text: '끊기', onclick: acctCut }));
   if (o === 'google' && IN_KAKAO) return null;
   const none = last && last.ok && !last.n;
@@ -8209,13 +8212,13 @@ async function acctJoin(v, sure) {   // sure: 묻는 창에서 이미 '네'
     const R = await acctMerge(A, B, main, sub, say); 
     // 다 옮겨진 것을 확인한 뒤에만 이음
     say('이어 두는 중…'); const at = Date.now(), put = o => ({ uid: o.uid, rt: o.w.refreshToken || o.rt, via: o.via, name: o.name, at });
-    await cPut('x/links', JSON.stringify([put(sub)]), main.w); if (R.vids.length) await cPut('x/gave', JSON.stringify({ to: main.uid, p: R.vids }), sub.w); await cPut('x/link', JSON.stringify(put(main)), sub.w);
+    await cPut('x/links', JSON.stringify([put(sub)]), main.w); if (R.vids.length) await cPut('x/gave', JSON.stringify({ to: main.uid, p: R.vids }), sub.w); try { await cPut('x/link', JSON.stringify(put(main)), sub.w); } catch (e) { try { await cfetch('x/links', { method: 'DELETE' }, main.w); } catch {} throw e; }
     const chk = await acctLinkOf(sub.w); if (!chk || chk.uid !== main.uid) throw new Error('이어 둔 표시가 저장되지 않았어요');
-    const c = { uid: main.uid, rt: main.w.refreshToken || main.rt, name: main.name, via: main.via, email: main.email };
+    const c = { uid: main.uid, rt: main.w.refreshToken || main.rt, name: main.name, via: main.via, email: main.email, at };
     if (IN_NATIVE) { ls.set('cloudRt', c); cloudUser = nativeUser(c); }
     else if (main.uid === me.uid) { ls.set('cloudLink', null); cloudUser = me; }
     else { ls.set('cloudLink', { f: me.uid, ...c }); cloudUser = acctLinkUser(c, me); }
-    ls.set('cloudName', cloudWho(cloudUser)); ls.set('cloudVia', acctKind(cloudUser)); ls.set('cloudLinks', [{ via: sub.via, name: sub.name }]); ls.set('cloudPrev', null); ACCT_HOLD = ''; ACCT_BACK = null;
+    ls.set('cloudName', cloudWho(cloudUser)); ls.set('cloudVia', acctKind(cloudUser)); ls.set('cloudLinks', [{ via: sub.via, name: sub.name }]); ls.set('cloudPrev', null); ACCT_HOLD = ''; ACCT_BACK = null; ls.set('acctBack', null);
     try { window.mpdErr && window.mpdErr(`🔗 두 로그인 이음 · 기록 ${A.t.size}+${B.t.size}→${R.n} · 다르게 고친 ${R.diff} · 여행 방 ${R.rooms}`); } catch {}
     done();
     const ok = acctSheet('하나로 이었어요', [el('p', { style: 'margin:0', text: `이제 카카오로 로그인해도, 구글로 로그인해도 같은 기록 ${R.n}개가 보여요.` }),
@@ -8223,7 +8226,7 @@ async function acctJoin(v, sure) {   // sure: 묻는 창에서 이미 '네'
       R.rooms ? el('p', { class: 'sub', style: 'margin:0', text: `다른 쪽 로그인으로 만든 여행 방 ${R.rooms}개는 일행으로 들어가 있어서, 그 방 사람들의 권한은 여기서 못 바꿔요.` }) : null,
       el('p', { class: 'sub', style: 'margin:0', text: '다른 휴대폰과 컴퓨터는 MPD를 다시 열면 저절로 맞춰져요.' }),
       el('button', { class: 'btn primary full', type: 'button', text: '확인', onclick: () => { ok.remove(); location.reload(); } })]);
-  } catch (e) { cloudUser = curU; if (ACCT_BACK) for (const [k, v] of Object.entries(ACCT_BACK)) ls.set(k, v); ACCT_BACK = null; done(); const w0 = String(e && e.message || e), w = /quota/i.test(w0) ? '휴대폰 저장 칸이 모자라요' : /^cloud \d/.test(w0) ? '서버가 잠깐 답하지 않았어요' : w0, net = /끊김|시간 초과|fetch|network/i.test(w);
+  } catch (e) { cloudUser = curU; if (ACCT_BACK) for (const [k, v] of Object.entries(ACCT_BACK)) ls.set(k, v); ACCT_BACK = null; ls.set('acctBack', null); done(); const w0 = String(e && e.message || e), w = /quota/i.test(w0) ? '휴대폰 저장 칸이 모자라요' : /^cloud \d/.test(w0) ? '서버가 잠깐 답하지 않았어요' : w0, net = /끊김|시간 초과|fetch|network/i.test(w);
     failSheet(ACCT_WHAT, `${net ? '인터넷이 끊겼어요' : w.slice(0, 120)} · ${ACCT_KEEP}`, e && e.fix || ['와이파이처럼 인터넷이 잘 되는 곳에서 다시 눌러 주세요', '예전에 옮긴 것은 빼고 남은 것부터 이어서 해요']); }
 }
 // 두 쪽 자료를 이 휴대폰에 모은 뒤 본 계정에 올리고, 서버에서 다시 읽어 빠진 것이 없는지 봐요. 다른 쪽(sub) 자료는 지우지도 고치지도 않음
@@ -8235,7 +8238,7 @@ async function acctMerge(A, B, main, sub, say) {
   const AUTO = new Set(['walkTz:', 'walkWx:', 'walkWhere:']), core = o => JSON.stringify(MD_KEYS.filter(x => !AUTO.has(x)).map(x => typeof o[x] === 'string' ? o[x] : null)), parts = L => new Map(L.map(r => { let d = {}; try { d = JSON.parse(r.d) || {}; } catch {} return [r.id, { t: r.t, c: core(d.ls || {}) }]; }));
   const h0 = parts(await cList('recs', home.w));
   await run(home, `${acctVia(home.via)} 쪽을 맞추는 중…`);
-  ACCT_BACK = Object.fromEntries(['cloudUid', 'cloudUidVia', 'cloudSig', 'cloudPh', 'cloudPhBad'].map(k => [k, ls.get(k, null)]));   // 중간에 멈추면 이 휴대폰은 맞춰 오던 쪽 그대로(안 그러면 평소 맞추기가 '같은 분이세요?'에 걸림)
+  ls.set('acctBack', null); ACCT_BACK = Object.fromEntries(['cloudUid', 'cloudUidVia', 'cloudSig', 'cloudPh', 'cloudPhBad'].map(k => [k, ls.get(k, null)])); ls.set('acctBack', ACCT_BACK);   // 중간에 멈추면(화면이 닫혀도) 이 휴대폰은 맞춰 오던 쪽 그대로(안 그러면 평소 맞추기가 '같은 분이세요?'에 걸림)
   const hPh = new Set((await cList('ph', home.w, 't')).map(x => x.id));
   const hT = new Map(); for (const [id, x] of parts(await cList('recs', home.w))) { const o = h0.get(id); hT.set(id, o && o.c === x.c ? o.t : x.t); }
   // ② 다른 쪽(away)을 받아 합침: 지운 표시 먼저
@@ -8250,7 +8253,7 @@ async function acctMerge(A, B, main, sub, say) {
     else if (core(mine) !== core(his)) { diff++; const win = r.t > (hT.get(r.id) || 0); old.push({ id: r.id, ls: win ? mine : his }); if (win) recApply(r.id, d); }
     if (localStorage.getItem('track:' + r.id) == null && his['track:']) throw new Error('휴대폰 저장 칸이 모자라요');
     const ids = (Array.isArray(d.ph) ? d.ph : []).filter(pid => !phIsGone(pid)), have = new Set((await photoImgs(r.id)).map(p => p.id)), miss = ids.filter(pid => !have.has(pid)), moved = await phElsewhere(miss, r.id), real = [];
-    for (const pid of ids) { if (have.has(pid)) { real.push(pid); continue; } if (moved.has(pid)) { const c = await phGet(pid), at = aPh.get(c.t); if ((at && at.has(pid)) || r.t <= (hT.get(c.t) || 0)) continue; await photoPut({ ...c, t: r.id }); real.push(pid); continue; }   // 다른 쪽에서 나중에 다른 기록으로 옮긴 사진
+    for (const pid of ids) { if (have.has(pid)) { real.push(pid); continue; } if (moved.has(pid)) { const c = await phGet(pid), at = aPh.get(c.t); if (!at || at.has(pid) || r.t <= (hT.get(c.t) || 0)) continue; await photoPut({ ...c, t: r.id }); real.push(pid); continue; }   // 다른 쪽에서 나중에 다른 기록으로 옮긴 사진
       const s = await cGet('ph/' + pid, away.w); if (!s) continue; let ph; try { ph = JSON.parse(s); } catch { continue; } if (!/^data:image\//.test(ph.blob || '')) continue;
       await photoPut(await cPhRec(pid, r.id, ph)); if (!await phGet(pid)) throw new Error('사진을 이 휴대폰에 저장하지 못했어요'); real.push(pid); }
     need.set(r.id, real); }
@@ -8475,7 +8478,7 @@ async function acctDelSheet() {
   const no = el('button', { class: 'btn line full', type: 'button', text: '그만두기', onclick: () => sb.remove() });
   sb.append(el('div', { class: 'sheet', role: 'alertdialog', 'aria-label': '계정과 클라우드 자료 지우기' },
     el('h2', { text: '계정과 클라우드 자료 지우기' }),
-    el('p', { style: 'margin:0', text: `${via} 로그인(${cloudWho(cloudUser)})으로 클라우드에 올린 기록·사진·동영상·여행 계획이 모두 지워지고, 로그인 계정도 없어져요. 되돌릴 수 없어요.` }),
+    el('p', { style: 'margin:0', text: `${via} 로그인(${cloudWho(cloudUser)})으로 클라우드에 올린 기록·사진·동영상·여행 계획이 모두 지워지고, 로그인 계정도 없어져요.${(ls.get('cloudLinks', null) || []).length ? ' 이어 둔 다른 쪽 로그인에 있던 자료도 같이 지워져요.' : ''} 되돌릴 수 없어요.` }),
     el('p', { class: 'sub', style: 'margin:0', text: '이 휴대폰에 있는 기록·사진은 그대로 남아요. 보낸 링크·여행 방·가족 앨범에 올린 것은 따로 남아요(링크는 그 기록을 지우면 같이 지워져요, 나머지는 메일로 지워 드려요).' }),
     msg, go, no));
   document.body.append(sb);
@@ -8508,7 +8511,7 @@ async function acctDel(prog) {
   const busy0 = cloudBusy; cloudBusy = true;   // 지우는 동안 맞추기가 다시 올리지 않게
   try {
     // 판 -717 이어 둔 다른 로그인(구글↔카카오)에 남은 자료도 같이. 그 계정 자체는 오래된 로그인이라 못 지울 수 있어요(자료는 비움)
-    for (const o of await acctLinks()) { const w = tokenUser({ ...o }); try { await w.getIdToken(); } catch (e) { if (/expired/.test(String(e.message))) continue; throw e; }
+    for (const { w } of await acctPairs()) {
       await acctWipe(w, say, 1); try { await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:delete?key=${FS_KEY}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ idToken: await w.getIdToken() }) }); } catch {} }
     await acctWipe(cloudUser, say);
     // 3) 로그인 계정
@@ -8521,7 +8524,7 @@ async function acctDel(prog) {
     // 4) 이 기기: 로그아웃(기록은 그대로) — 다 못 지웠어도 로그아웃해서 지운 자료가 다시 올라가지 않게
     cloudBusy = busy0;
     try { if (!IN_NATIVE) { const F = fbReady || await fbAuth(); await F.signOut(); } } catch {}
-    for (const k of ['cloudSig', 'cloudLast', 'cloudUid', 'cloudAt', 'cloudFullAt', 'cloudName', 'cloudRt', 'cloudNick', 'usNick', 'cloudLink', 'cloudLinks', 'cloudPrev', 'acctSep', 'cloudUidVia', 'cloudPhBad', 'acctAskAt']) ls.set(k, null); KK_TRY = '';
+    for (const k of ['cloudSig', 'cloudLast', 'cloudUid', 'cloudAt', 'cloudFullAt', 'cloudName', 'cloudRt', 'cloudNick', 'usNick', 'cloudLink', 'cloudLinks', 'cloudPrev', 'acctSep', 'cloudUidVia', 'cloudPhBad', 'acctAskAt', 'acctBack']) ls.set(k, null); KK_TRY = '';
     ls.set('cloudPh', {}); ls.set('cloudVid', {}); ls.set('cloudOn', false); cloudUser = null;
   }
 }
