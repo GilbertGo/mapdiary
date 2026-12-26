@@ -2019,17 +2019,18 @@ var BOOT = window.__mdBoot || { t0: Date.now() }; BOOT.m0 = Date.now(); BOOT.st 
 // 예전엔 큰 저장소가 4초 안에 안 열리면 길 없이 열었어요 → 그 사이 새로 적힌 길이 다음에 켤 때 버려지고 화면엔 길이 없었음. 이제 기다리고(12초 넘으면 '오래 걸려요' 안내),
 //   두 번 연달아 멈춘 뒤 다시 열 때만(BOOT.skip) 예전처럼 4초만 기다려요
 const BIG_WAIT = !window.__mdBoot || BOOT.skip;
+var BIG_MS = 4000; try { BIG_MS = +sessionStorage.getItem('mdBigMs') || 4000; } catch {}   // '다시 열기'를 누르면 느린 저장소를 더 오래(30초) 기다림
 var BIG_RX = /^(track|trackOrig):/, BIG = new Map(); var LS_O = null, BIG_ERR = '', BIG_NEW = 0, bigLast = Promise.resolve();   // bigLast: 마지막 쓰기가 끝나면(화면을 옮기기 전에 기다려요)
-// 판 -718 길 둘을 이음: 나중에 적힌 것(b)이 앞의 것(a) 처음부터 갖고 있으면 b 그대로, 뒤쪽만 있으면 a의 앞부분 + b. 못 읽으면 null(아무것도 안 지움)
-function trkJoin(a, b) { try { const A = JSON.parse(a || '[]'), B = JSON.parse(b || '[]'); if (!Array.isArray(A) || !Array.isArray(B)) return null; if (!B.length) return a; if (!A.length || !(B[0][2] > A[0][2])) return b; const f = B[0][2]; return JSON.stringify(A.filter(p => p[2] < f).concat(B)); } catch { return null; } }
+// 판 -718 길 둘을 이음: 나중에 적힌 것(b)이 있는 시간은 b, 그 앞뒤는 a. 못 읽으면 null(아무것도 안 지움)
+function trkJoin(a, b) { try { const A = JSON.parse(a || '[]'), B = JSON.parse(b || '[]'); if (!Array.isArray(A) || !Array.isArray(B)) return null; if (!B.length) return a; if (!A.length) return b; const f = B[0][2], z = B[B.length - 1][2], H = A.filter(p => p[2] < f), T = A.filter(p => p[2] > z); return H.length || T.length ? JSON.stringify(H.concat(B, T)) : b; } catch { return null; } }
 var BIG_KEYS = null;   // 정말 저장된 이름들(다시 읽어서)
 function bigDone() { return Promise.race([bigLast, new Promise(z => setTimeout(z, 4000))]); }
 await (async () => {
   if (typeof indexedDB === 'undefined' || typeof Storage === 'undefined') return;
   // 판 -718: 한 번 못 열었다고 '기록 없음'으로 두지 않음(사용자 휴대폰에서 기록 359개가 있는데 예시 화면이 떴음) — 세 번까지 다시, 그래도 안 되면 BIG_ERR(recOff가 알림·맞추기와 저절로 만들기를 멈춤)
   let db = null; for (let n = 0; n < (BIG_WAIT ? 1 : 3) && !db; n++) { if (n) await new Promise(r => setTimeout(r, 300 * n));
-    try { const d1 = await new Promise((res, rej) => { const r = indexedDB.open('mpdBig', 1); r.onupgradeneeded = () => { r.result.createObjectStore('kv'); BIG_NEW = 1; }; r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error || new Error('open')); if (BIG_WAIT) setTimeout(() => rej(new Error('idb timeout')), 4000); });
-      await new Promise((res, rej) => { const tx = d1.transaction('kv'), st = tx.objectStore('kv'), qk = st.getAllKeys(), qv = st.getAll(), no = e => rej(qv.error || qk.error || tx.error || new Error('read')); qv.onsuccess = () => { if (qk.result.length !== qv.result.length) return no(); qk.result.forEach((k, i) => BIG.set(k, qv.result[i])); res(); }; qv.onerror = qk.onerror = tx.onabort = no; if (BIG_WAIT) setTimeout(() => rej(new Error('idb read timeout')), 6000); });
+    try { const d1 = await new Promise((res, rej) => { const r = indexedDB.open('mpdBig', 1); r.onupgradeneeded = () => { r.result.createObjectStore('kv'); BIG_NEW = 1; }; r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error || new Error('open')); if (BIG_WAIT) setTimeout(() => rej(new Error('idb timeout')), BIG_MS); });
+      await new Promise((res, rej) => { const tx = d1.transaction('kv'), st = tx.objectStore('kv'), qk = st.getAllKeys(), qv = st.getAll(), no = e => rej(qv.error || qk.error || tx.error || new Error('read')); qv.onsuccess = () => { if (qk.result.length !== qv.result.length) return no(); qk.result.forEach((k, i) => BIG.set(k, qv.result[i])); res(); }; qv.onerror = qk.onerror = tx.onabort = no; if (BIG_WAIT) setTimeout(() => rej(new Error('idb read timeout')), BIG_MS + 2000); });
       db = d1; BIG_ERR = ''; } catch (e) { BIG.clear(); BIG_ERR = String(e && (e.name || '') + ' ' + (e.message || '') || e).slice(0, 80) || 'fail'; } }
   if (!db) { try { window.mpdErr && window.mpdErr('🗄 큰 저장소 못 읽음: ' + BIG_ERR); } catch {} return; }
   const P = Storage.prototype, o = { get: P.getItem, set: P.setItem, del: P.removeItem, key: P.key, len: Object.getOwnPropertyDescriptor(P, 'length').get };
@@ -21452,11 +21453,11 @@ function openPastTrips() {
 // 있어야 할 기록: 맞춘 적이 있는 것(cloudSig) + 이름이 있는 것. 이름은 위치가 오기 전에 먼저 적히니, 전에 길이 있었던 휴대폰(recHad)이거나 셋 넘게 없을 때만 셈. 지금 기록 중인 것은 뺌
 function recKnown() { const sig = Object.keys(ls.get('cloudSig', null) || {}), nm = new Set(), n = LS_O ? LS_O.len() : localStorage.length, live = ls.get('walkNow', null), G = goneAll(), cg = new Set(ls.get('cloudGone', []) || []), ok = id => id && id !== live && !cg.has(id) && !Object.prototype.hasOwnProperty.call(G, id);
   for (let i = 0; i < n; i++) { const k = LS_O ? LS_O.key(i) : localStorage.key(i); if (k && k.startsWith('trackName:')) nm.add(k.slice(10)); }
-  const S = new Set(sig.filter(ok)), N = [...nm].filter(id => ok(id) && !S.has(id)), no = N.filter(id => localStorage.getItem('track:' + id) == null); if ((ls.get('recHad', 0) || 0) > 0 || no.length > 2) N.forEach(id => S.add(id)); else N.filter(id => !no.includes(id)).forEach(id => S.add(id)); return [...S]; }
+  const S = new Set(sig.filter(ok)), N = [...nm].filter(id => ok(id) && !S.has(id)), no = N.filter(id => localStorage.getItem('track:' + id) == null); const had = ls.get('recHad', 0) || 0, have = [...S].filter(id => localStorage.getItem('track:' + id) != null).length + N.length - no.length, gone = had ? have * 2 < had : !have && no.length > 2, NO = new Set(no); N.forEach(id => { if (gone || !NO.has(id)) S.add(id); }); return [...S]; }   // 전에 있던 길의 절반 넘게 없어졌을 때만 이름뿐인 것도 셈
 function recOff() {
   if (GV || LAB_QUIET) return ''; if (recOff.now != null) return recOff.now;
   let v = ''; try { const K = recKnown(), miss = K.filter(id => localStorage.getItem('track:' + id) == null); recOff.n = miss.length;
-    { const id = ls.get('walkNow', null); if (id && !BIG_ERR && localStorage.getItem('track:' + id) == null && (ls.get('cloudSig', null) || {})[id]) ls.set('recPart', [...new Set([...(ls.get('recPart', []) || []), id])]); }   // 이어서 기록하던 기록의 앞부분이 비었음 → 맞추기가 서버의 앞부분과 이은 뒤에만 올림
+    { const id = ls.get('walkNow', null); if (id && localStorage.getItem('track:' + id) == null && (ls.get('cloudSig', null) || {})[id]) ls.set('recPart', [...new Set([...(ls.get('recPart', []) || []), id])]); }   // 이어서 기록하던 기록의 앞부분이 비었음 → 맞추기가 서버의 앞부분과 이은 뒤에만 올림
     if (BIG_ERR) v = miss.length ? 'err' : ''; else if (miss.length && miss.length * 2 > K.length && miss.length > (ls.get('recOffOk', 0) || 0)) v = 'lost';
     if (!BIG_ERR) { if (ls.get('bigErrs', null)) ls.set('bigErrs', null); if (!v && K.length - miss.length !== ls.get('recHad', 0)) ls.set('recHad', K.length - miss.length); }
     else if (v) { const E = ls.get('bigErrs', null) || { n: 0, t: Date.now() }; ls.set('bigErrs', { n: E.n + 1, t: E.t }); } } catch {}
@@ -21467,14 +21468,14 @@ function recOff() {
 // 길이 없는 기록을 서버 것으로: 마지막으로 맞춘 뒤 서버가 안 바뀌었으면 길과 여기 없는 칸만 채움(아직 안 올린 이름·메모는 이 휴대폰 것 그대로)
 function recFill(id, d, sig) { const mine = MD_KEYS.some(k => k !== 'track:' && localStorage.getItem(k + id) != null); if (!mine || d.sig !== sig[id]) return recApply(id, d); for (const k of MD_KEYS) if (typeof d.ls[k] === 'string' && localStorage.getItem(k + id) == null) localStorage.setItem(k + id, d.ls[k]); }
 function viewRecOff() {
-  const err = recOff() === 'err', again = () => location.reload(); let tm = 0;
+  const err = recOff() === 'err', again = () => { if (/timeout/.test(BIG_ERR)) try { sessionStorage.setItem('mdBigMs', '30000'); } catch {} location.reload(); }; let tm = 0;
   if (err) { let n = 0; try { n = +sessionStorage.getItem('mdBigRe') || 0; sessionStorage.setItem('mdBigRe', String(n + 1)); } catch { n = 9; } if (/timeout/.test(BIG_ERR)) { try { sessionStorage.setItem('mdBootStuck', '1'); } catch {} } else if (n < 2) tm = setTimeout(again, 1200); }   // 두 번까지는 저절로 다시 열어 봄(저장소가 멈춰 답이 없으면 저절로는 안 열고, 다시 열 때 오래 안 기다리게)
   document.documentElement.classList.remove('gl-dk');
   const msg = el('p', { style: 'margin:0', role: 'status' }), box = el('div', { class: 'stack', style: 'gap:10px' });
   const go = (t, f, c) => el('button', { class: `btn ${c || 'primary'} full`, type: 'button', text: t, onclick: f }), skip = () => { if (!err) { ls.set('recOffOk', recOff.n); recOff.now = ''; } recOff.skip = 1; clearTimeout(tm); route(); };   // 'err'은 화면만 넘어가고 맞추기·저절로 만들기는 계속 멈춤
   let tried = 0;
   const draw = () => { if (!msg.isConnected && tried) return; const acct = cloudAcct();
-    if (err) { msg.textContent = '휴대폰에 저장된 기록을 잠깐 읽지 못했어요. 지워진 것이 아니에요.'; const E = ls.get('bigErrs', null) || {}, far = acct && E.n >= 5 && Date.now() - E.t > 36e5;   // 한 시간 넘게 다섯 번 안 열리면
+    if (err) { msg.textContent = '휴대폰에 저장된 기록을 잠깐 읽지 못했어요. 지워진 것이 아니에요.'; const E = ls.get('bigErrs', null) || {}, far = acct && !/timeout/.test(BIG_ERR) && E.n >= 5 && Date.now() - E.t > 36e5;   // 한 시간 넘게 다섯 번 안 열리면
       box.replaceChildren(...[go('다시 열기', again), go('기록 없이 먼저 쓰기', skip, 'line'), far ? el('p', { class: 'sub', style: 'margin:0', text: `계속 안 열리면 저장소를 새로 만들고 ${acct.via} 로그인에 모아 둔 기록을 다시 받을 수 있어요. 아직 모으지 못한 기록은 사라질 수 있어요.` }) : null, far ? go('새로 만들고 다시 받기', () => { const q = indexedDB.deleteDatabase('mpdBig'), z = () => location.reload(); q.onsuccess = q.onerror = z; q.onblocked = () => failSheet('저장소를 새로 만들지 못했어요', 'MPD가 다른 창에도 열려 있어요', ['다른 MPD 창을 닫고 다시 눌러 주세요']); }, 'line') : null].filter(Boolean)); return; }
     if (acct && cloudBusy) { msg.textContent = `이 휴대폰에서 기록 ${recOff.n}개를 읽지 못해서 ${acct.via} 로그인에 모아 둔 것을 다시 받고 있어요. 화면을 켠 채 잠시만 기다려 주세요.`; box.replaceChildren(el('p', { class: 'sub center cl-prog', style: 'margin:0', text: cloudProg || '받는 중…' })); tried = 1; return; }
     msg.textContent = acct ? `이 휴대폰에서 기록 ${recOff.n}개를 읽지 못했어요. ${acct.via} 로그인에 모아 둔 기록에서 다시 받을 수 있어요.` : `이 휴대폰에서 기록 ${recOff.n}개를 읽지 못했어요. 로그인해 둔 적이 있으면 로그인해서 다시 받을 수 있어요.`;
