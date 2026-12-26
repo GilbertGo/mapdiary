@@ -7906,7 +7906,7 @@ async function cloudVids(local, live) {
         thumb: /^data:image\//.test(m.th || '') ? m.th : '', ...(m.gs ? { gs: 1 } : {}), ...(m.mv ? { mv: 1 } : {}), ...(m.star ? { star: 1 } : {}), ...(m.cam ? { cam: 1 } : {}), ...(m.fav ? { fav: 1 } : {}), ...(m.rcv ? { rcv: 1 } : {}), ...(m.old ? { old: 1 } : {}), ...(m.o0 && typeof m.o0 === 'object' ? { o0: m.o0 } : {}), ...(m.tq ? { tq: String(m.tq).slice(0, 20) } : {}), ...(m.nt ? { nt: 1 } : {}), ...(m.by ? { by: String(m.by).slice(0, 30) } : {}), ...(+m.ots ? { ots: +m.ots } : {}), m: typeof m.m === 'string' ? m.m.slice(0, 80) : undefined });
       sent[pid] = String(m.p); if (!have) R.down++; mineV.delete(pid); } catch {}
   }
-  if (R.down) ls.set('phTwinDue', 1); if (await phTwins()) { for (const id of [...mineV.keys()]) if (phIsGone(id)) mineV.delete(id); for (const id of [...mineV.keys()]) { const x = await phGet(id); if (x) mineV.set(id, x); } }   // 판 -720
+  if (R.down && ls.get('recBack', null)) ls.set('phTwinDue', 1); if (await phTwins()) { for (const id of [...mineV.keys()]) if (phIsGone(id)) mineV.delete(id); for (const id of [...mineV.keys()]) { const x = await phGet(id); if (x) mineV.set(id, x); } }   // 판 -720
   // 올리기: 파일을 가진 기기만. 이미 올린 것(sent)은 다시 올리지 않고 목록만 맞춰요(다른 날로 옮김·목록에서 빠짐·문서 쓰기 실패)
   const net = gvVidNet() && navigator.onLine;
   for (const [pid, r] of mineV) {
@@ -7947,20 +7947,24 @@ function phBackHas(days) { const B = ls.get('phBack', null); if (!B || !Array.is
   return [].concat(days).some(d => S.has(d) || (String(d).startsWith('album_') && (albumGet(d)?.days || []).some(x => S.has(x)))); }
 // 판 -720 (휴대폰 5시 캡처: 되받을 목록을 만들기 전에 여행을 열어 사진이 0장으로 보이고 사진 넣기 창이 열렸음): 올렸던 사진의 절반 넘게가 이 휴대폰에 없으면 목록을 만들기 전에 먼저 '받는 중'으로(t '*' = 모든 기록, pre = 목록 아직)
 var PB_MORE = [];
-async function phBackPre() { if (GV || LAB_QUIET || !ls.get('cloudOn', false) || ls.get('phBack', null)) return; const P = Object.keys(ls.get('cloudPh', null) || {}); if (P.length < 60) return; let H; try { H = await phKeys(); } catch { return; } const n = P.filter(i => !H.has(i) && !phIsGone(i)).length; if (n < 60 || n < P.length / 2 || ls.get('phBack', null)) return;
+async function phBackPre() { if (GV || LAB_QUIET || !ls.get('cloudOn', false) || ls.get('phBack', null) || Date.now() - (ls.get('phPreOk', 0) || 0) < 864e5) return; const P = Object.keys(ls.get('cloudPh', null) || {}), NO = ls.get('phNone', null) || {}; if (P.length < 60) return; let H; try { H = await phKeys(); } catch { return; } const n = P.filter(i => !H.has(i) && !NO[i] && !phIsGone(i)).length; if (n < 60 || n < P.length / 2 || ls.get('phBack', null)) return;
   ls.set('phBack', { u: ls.get('cloudUid', ''), n, left: n, t: ['*'], at: Date.now(), pre: 1 }); document.dispatchEvent(new Event('ph-back')); }
-// 판 -720 같은 사진 두 장 정리: 되받는 사이 사진첩에서 또 넣은 것. 같은 여행 안에서 사진첩 시각이 1000분의 1초까지 같은 것만(동영상은 길이도), 큰 사진·별표·메모는 남는 쪽으로 옮긴 뒤 하나를 뺌. 시각 묘비는 안 남김
-async function phTwins() { if (GV || !ls.get('phTwinDue', 0) || phBackHas() || phTwins.on) return 0; phTwins.on = 1; let n = 0;
-  try { const db = await photoDb(), al = {}, M = new Map(), S = ls.get('cloudPh', null) || {}, V = ls.get('cloudVid', null) || {}, cov = phCovers(); albumsLoad().forEach(a => (a.days || []).forEach(d => { al[d] = al[d] || a.id; }));
-    await new Promise((res, rej) => { const q = db.transaction('photos').objectStore('photos').openCursor(); q.onsuccess = () => { const c = q.result; if (!c) return res(); const p = c.value, t = +p.ots || +p.ts; if (t > 0 && (p.v || t % 1000) && !p.old && !p.rcv) { const k = (al[p.t] || p.t) + '|' + (p.v ? 'v' : 'p') + t; if (!M.has(k)) M.set(k, []); M.get(k).push({ id: p.id, v: p.v ? 1 : 0, sm: p.sm ? 1 : 0, vs: p._vs ? 1 : 0, dur: +p.dur || 0, star: p.star ? 1 : 0, m: p.m ? 1 : 0 }); } c.continue(); }; q.onerror = () => rej(q.error); });
-    const sc = x => (x.sm || x.vs ? 16 : 0) + (S[x.id] || V[x.id] ? 8 : 0) + (cov.has(String(x.id)) ? 4 : 0) + (x.star ? 2 : 0) + (x.m ? 1 : 0);
-    for (const L of M.values()) { if (L.length < 2) continue; L.sort((a, b) => sc(b) - sc(a)); const K0 = L[0];
-      for (const D0 of L.slice(1)) { if (K0.v && !(K0.dur > 0 && Math.abs(K0.dur - D0.dur) < .2)) continue; const K = await phGet(K0.id), D = await phGet(D0.id); if (!K || !D) continue; const N = Object.assign({}, K); let ch = 0;
-        if (D.blob && !D.sm && (!K.blob || K.sm)) { N.blob = D.blob; delete N.sm; delete N.sid; delete N.su; ch = 1; } if (!K.star && D.star) { N.star = 1; ch = 1; } if (!K.m && D.m) { N.m = D.m; ch = 1; } if ((K.lat == null || K.gs) && D.lat != null && !D.gs) { N.lat = D.lat; N.lng = D.lng; delete N.gs; ch = 1; }
-        if (ch) await photoPut(N); gsCoverMove(D, K.id); phGoneAdd([D.id]); await photoDel(D.id, true); n++; } }
+// 판 -720 같은 사진 두 장 정리: 되받는 사이 사진첩에서 또 넣은 것. 같은 여행 안에서 사진첩 시각이 1000분의 1초까지 같은 것만(동영상은 파일 크기·길이까지 같을 때만)
+//   🛑 저장소가 비었던 휴대폰에서만 돎(phTwinDue는 recBack·pre 때만) — 두 기기가 저마다 고르면 서로 다른 쪽을 지워 둘 다 사라짐(점검자가 재현). 지우기 바로 전에 서버의 지운 표시를 새로 읽고, 남는 사진이 서버나 이 휴대폰에 큰 것으로 있는지 확인한 뒤에만
+async function phTwins() { if (GV || !ls.get('phTwinDue', 0) || phBackHas() || phTwins.on || !cloudUser || !navigator.onLine) return 0; phTwins.on = 1; let n = 0;
+  try { const db = await photoDb(), al = {}, M = new Map(), S = ls.get('cloudPh', null) || {}, V = ls.get('cloudVid', null) || {}; albumsLoad().forEach(a => (a.days || []).forEach(d => { al[d] = al[d] || a.id; }));
+    await new Promise((res, rej) => { const q = db.transaction('photos').objectStore('photos').openCursor(); q.onsuccess = () => { const c = q.result; if (!c) return res(); const p = c.value, t = +p.ots || +p.ts, z = p.v ? (p.blob && p.blob.size) || +p.z || 0 : 0; if (t > 0 && (p.v ? z : t % 1000) && !p.old && !p.rcv && !phIsGone(p.id)) { const k = (al[p.t] || p.t) + '|' + (p.v ? `v${z}|${Math.round(+p.dur || 0)}|` : 'p') + t; if (!M.has(k)) M.set(k, []); M.get(k).push({ id: String(p.id), sm: p.sm || p._vs ? 1 : 0, up: S[p.id] || V[p.id] ? 1 : 0 }); } c.continue(); }; q.onerror = () => rej(q.error); });
+    const G = [...M.values()].filter(L => L.length > 1); if (G.length) { let one = null; try { one = JSON.parse(await cGet('x/one') || '{}'); } catch { return 0; } const far = (one && one.phGone) || {};
+      for (const L of G) { if (L.some(x => far[x.id])) continue; L.sort((a, b) => b.sm - a.sm || b.up - a.up || (a.id < b.id ? -1 : 1));
+        for (const D0 of L.slice(1)) { const K = await phGet(L[0].id), D = await phGet(D0.id); if (!K || !D || phIsGone(K.id)) continue; const N = Object.assign({}, K); let ch = 0;
+          if (D.blob && !D.sm && (!K.blob || K.sm)) { N.blob = D.blob; delete N.sm; delete N.sid; delete N.su; ch = 1; } if (!K.star && D.star) { N.star = 1; ch = 2; } if (!K.m && D.m) { N.m = D.m; ch = 2; } if ((K.lat == null || K.gs) && D.lat != null && !D.gs) { N.lat = D.lat; N.lng = D.lng; delete N.gs; ch = 2; }
+          if (!N.blob || N.sm) continue; await photoPut(N); const back = await phGet(K.id); if (!back || !back.blob || back.sm) continue;   // 남는 쪽이 큰 사진으로 저장된 것을 보고 나서
+          if (!K.v && ch === 2) await cPhPut(K.id, N.t, N, await blobUrl(N.blob));   // 옮긴 별표·메모·자리는 서버에도(다른 기기에서도 보이게)
+          gsCoverMove(D, K.id); for (const x of [D.t, al[D.t]]) if (x) { const q = ls.get('sumPh:' + x, null); if (Array.isArray(q) && q.some(i => String(i) === String(D.id))) ls.set('sumPh:' + x, q.map(i => String(i) === String(D.id) ? K.id : i)); if (String(ls.get('sumTop:' + x, null)) === String(D.id)) ls.set('sumTop:' + x, K.id); }
+          phGoneAdd([D.id]); await photoDel(D.id, true); n++; } } }
     ls.set('phTwinDue', 0); if (n) { dispatchEvent(new Event('photo-changed')); try { window.mpdErr && window.mpdErr(`📷 같은 사진 ${n}장을 한 장으로 정리`); } catch {} } } catch (e) { try { window.mpdErr && window.mpdErr('📷 같은 사진 정리 못 함: ' + String(e && e.message || e).slice(0, 80)); } catch {} } finally { phTwins.on = 0; } return n; }
 if (!GV && !LAB_QUIET) { if (ls.get('recBack', null) && !ls.get('phTwin720', 0)) { ls.set('phTwin720', 1); ls.set('phTwinDue', 1); } setTimeout(phBackPre); setTimeout(() => { const B = ls.get('phBack', null); if (B && B.pre && !cloudUser && navigator.onLine) { ls.set('phBack', null); document.dispatchEvent(new Event('ph-back')); } }, 45000); }   // 로그인이 끊긴 휴대폰은 '받는 중'으로 붙잡지 않음
-async function phBackAdd(Q) { ls.set('phTwinDue', 1); if (PB_RUN) { PB_MORE.push(...Q); return; }
+async function phBackAdd(Q) { if (ls.get('recBack', null) || (ls.get('phBack', null) || {}).pre) ls.set('phTwinDue', 1); if (PB_RUN) { PB_MORE.push(...Q); return; }
   const have = await phKeys(), M = new Map(); for (const q of [...(await trGet('phBackQ') || []), ...Q]) if (!M.has(String(q[0])) && !have.has(String(q[0]))) M.set(String(q[0]), q);
   const L = [...M.values()], B = ls.get('phBack', null) || {}; if (!L.length) return; await trSet('phBackQ', L); ls.set('phBack', { u: cloudUser.uid, n: Math.max(L.length, B.pre ? 0 : +B.n || 0), left: L.length, t: [...new Set(L.map(q => q[1]))], at: Date.now() }); document.dispatchEvent(new Event('ph-back')); }
 function phBackLater(ms) { clearTimeout(PB_T); PB_T = setTimeout(phBackGo, ms); }
@@ -7976,7 +7980,7 @@ async function phBackGo() {
     const cur = qs.get('t'), CD = new Set(cur ? [cur, ...((albumGet(cur) || {}).days || [])] : []), T1 = {}, TT = q => T1[q[1]] != null ? T1[q[1]] : (T1[q[1]] = (trackLoad(q[1])[0] || [])[2] || 0), A = Q.filter(q => !q[2]).sort((a, b) => (CD.has(b[1]) - CD.has(a[1])) || TT(b) - TT(a)); let nCur = A.filter(q => CD.has(q[1])).length;   // 보고 있는 여행 먼저, 그다음 최근 것부터
     for (let i = 0; i < A.length && same(); i += 100) { const L = A.slice(i, i + 100), H = await cPhHeads(L.map(q => q[0])), out = new Set(), ok = [];
       for (const q of L) { const h = H.get(String(q[0])); if (h === null) { no(q[0]); out.add(q); continue; } if (!h) { q[2] = 1; continue; } let p = null; try { p = JSON.parse(h); } catch {} if (!p || !/^data:image\//.test(p.thumb || '')) { q[2] = 1; continue; }
-        await store(Object.assign(phFrom(p, q[0], q[1]), { blob: dataBlob(p.thumb), sm: 1, sid: String(q[0]), su: me })); C.s++; ok.push(q[0]); out.add(q); }
+        let tb = null; try { tb = dataBlob(p.thumb); } catch { q[2] = 1; continue; } await store(Object.assign(phFrom(p, q[0], q[1]), { blob: tb, sm: 1, sid: String(q[0]), su: me })); C.s++; ok.push(q[0]); out.add(q); }
       if (ok.length) ls.set('phStub', 1); sent(ok); Q = Q.filter(q => !out.has(q)); await save(); if (nCur && i + 100 >= nCur) { nCur = 0; dispatchEvent(new Event('photo-changed')); } }
     if (C.s) dispatchEvent(new Event('photo-changed'));
     if (cloudBusy && Q.length) { await save(); again = 4000; return; }   // 통째로 받는 일은 맞추기가 끝난 뒤
@@ -8018,7 +8022,7 @@ async function phHeads() {
         try { if (h === '') { await cfetch(`ph/${id}?updateMask.fieldPaths=h&currentDocument.exists=true`, { method: 'PATCH', body: JSON.stringify({ fields: { h: { stringValue: JSON.stringify(Object.assign({ t: r.t }, phMeta(r))) } } }) }); up++; } else if (h === null) { await cPhPut(id, r.t, r, await blobUrl(r.blob)); big++; } D.m[id] = 1; } catch {} } };
       await Promise.all([one(), one(), one(), one(), one(), one()]); await trSet('phHd', D); }
   } catch {} finally { phHeads.on = 0; } if (up || big) try { window.mpdErr && window.mpdErr(`📷 작은 사진 올림 ${up} · 서버에 없던 사진 올림 ${big}`); } catch {} }
-if (!GV && !LAB_QUIET) { document.addEventListener('md-cloud', () => { if (!cloudUser) return; const B = ls.get('phBack', null); if (B && !B.pre) return phBackLater(300); if (cloudBusy) return; if (B) return; phTwins(); if (!phHeads.t) phHeads.t = setTimeout(() => { phHeads.t = 0; phHeads(); phCoverBig(); }, 15000); }); addEventListener('online', () => phBackLater(1500)); setInterval(() => { if (!document.hidden && !PB_RUN && ls.get('phBack', null)) { if (ls.get('phBack').pre) cloudSync(true); else phBackGo(); } }, 60000); }
+if (!GV && !LAB_QUIET) { document.addEventListener('md-cloud', () => { if (!cloudUser) return; const B = ls.get('phBack', null); if (B && !B.pre) return phBackLater(300); if (cloudBusy) return; if (B) return; phTwins(); if (!phHeads.t) phHeads.t = setTimeout(() => { phHeads.t = 0; phHeads(); phCoverBig(); }, 15000); }); addEventListener('online', () => phBackLater(1500)); setInterval(() => { if (!document.hidden && !PB_RUN && ls.get('phBack', null)) { if (!ls.get('phBack').pre) phBackGo(); else if (Date.now() - PB_NEXT > 0) { PB_NEXT = Date.now() + 6e5; cloudSync(true); } } }, 60000); }
 function phBackLine() { if (GV) return null; const tx = el('span', {}), go = el('button', { type: 'button', class: 'a', text: '지금 받기', onclick: () => { PB_ANY = 1; phBackGo(); draw(); } }), row = el('div', { 'data-phback': '1' }, tx, go);
   const draw = () => { const B = ls.get('phBack', null); const on = !!(B && B.left); row.style.display = on ? '' : 'none'; row.className = on ? 'js-line' : ''; if (on) row.setAttribute('role', 'status'); else row.removeAttribute('role'); if (!on) { tx.textContent = ''; return; }   // 보일 때만 안내 줄(빈 줄이 맨 위 안내로 잡히지 않게)
     const w = B.wait && !PB_ANY && navigator.onLine; go.style.display = w ? '' : 'none';
@@ -8076,11 +8080,13 @@ async function cloudSync(quiet) {
       try { const d0 = await cGet(`recs/${id}`); if (d0 != null) remote.set(id, { id, d: d0 }); else inCloud0.delete(id); } catch {} }
     const cSig = Object.assign({}, idxS || {});   // 다 맞춘 뒤 올릴 새 목차
     const local = new Set(); pastTrips({ old: 1 }).forEach(x => { if (!x.album) local.add(x.t); else (albumGet(x.t)?.days || []).forEach(d => local.add(d)); });
-    if (!full) for (const id of local) { if (remote.has(id) || !inCloud0.has(id) || id === live || phBackHas(id)) continue;   // 되받는 중인 기록은 다 받은 뒤에 견줌(켤 때마다 수백 개를 다시 읽지 않게) · 여기서 바뀐 기록(사진을 잃은 것 포함)은 클라우드 것도 읽어 견줘요(판 -412 되살리기)
+    const PBS = new Set();   // 이번 맞추기에서 서버 것과 안 견준 기록(그새 다 받아도 이번엔 올리지 않음)
+    if (!full) for (const id of local) { if (remote.has(id) || !inCloud0.has(id) || id === live) continue; if (phBackHas(id)) { PBS.add(id); continue; }   // 되받는 중인 기록은 다 받은 뒤에 견줌(켤 때마다 수백 개를 다시 읽지 않게) · 여기서 바뀐 기록(사진을 잃은 것 포함)은 클라우드 것도 읽어 견줘요(판 -412 되살리기)
       const s1 = recSig(recPack(id), (await photoImgs(id)).map(p => p.id).sort()); if (s1 === sig[id]) continue;
       try { const d0 = await cGet(`recs/${id}`); if (d0 != null) remote.set(id, { id, d: d0 }); } catch {} }
     if (preB && !lostN) { const H = await phKeys(), L = []; for (const [id, r] of remote) { if (id === live || isGone(id)) continue; let d; try { d = JSON.parse(r.d); } catch { continue; } for (const pid of Array.isArray(d && d.ph) ? d.ph : []) if (!H.has(String(pid)) && !phIsGone(pid)) L.push([pid, id]); }
-      if (L.length) { await phBackAdd(L); phBackLater(50); } if ((ls.get('phBack', null) || {}).pre) ls.set('phBack', null); document.dispatchEvent(new Event('ph-back')); }   // 판 -720 없는 사진 목록부터 만들고 바로 받기 시작
+      if (L.length) { await phBackAdd(L); phBackLater(50); } if ((ls.get('phBack', null) || {}).pre) { ls.set('phBack', null); ls.set('phPreOk', Date.now()); }   // 되받을 것이 없었으면 하루 동안 다시 안 봄
+      document.dispatchEvent(new Event('ph-back')); }   // 판 -720 없는 사진 목록부터 만들고 바로 받기 시작
     // 1) 가져오기: 클라우드에만 있거나, 여기선 안 고쳤는데 클라우드가 바뀐 것
     // 판 -718 휴대폰 안 기록이 통째로 비었으면: 길·이름부터 모두 되살리고 화면을 새로 연 뒤, 사진은 이어지는 맞추기가 받음
     if (lostN) { ls.set('recBack', { d: day9, n: (R9.d === day9 ? R9.n : 0) + 1 }); let q = 0; const got = [], PQ0 = [];
@@ -8123,7 +8129,7 @@ async function cloudSync(quiet) {
     let n = 0; const total = local.size;
     for (const id of local) {
       n++; cloudProgSet(`맞추는 중… ${n}/${total}${phUp ? ` · 사진 ${phUp}장` : ''}`);
-      if (id === live || phBackHas(id)) continue; if (OLDF[id]) { let d0 = null; try { d0 = await cGet(`recs/${id}`); if (d0 != null) recOldFix(id, JSON.parse(d0), OLDF[id], sig[id]); } catch { bad++; why = why || '되찾은 기록을 서버와 아직 못 견줬어요'; continue; } if (d0 != null) { delete OLDF[id]; ls.set('recOld', OLDF); inCloud0.add(id); continue; } }   // 서버에 정말 없는지 하나씩 확인한 뒤에만 올림
+      if (id === live || PBS.has(id) || phBackHas(id)) continue; if (OLDF[id]) { let d0 = null; try { d0 = await cGet(`recs/${id}`); if (d0 != null) recOldFix(id, JSON.parse(d0), OLDF[id], sig[id]); } catch { bad++; why = why || '되찾은 기록을 서버와 아직 못 견줬어요'; continue; } if (d0 != null) { delete OLDF[id]; ls.set('recOld', OLDF); inCloud0.add(id); continue; } }   // 서버에 정말 없는지 하나씩 확인한 뒤에만 올림
       if (part.has(id)) { bad++; why = why || '앞부분을 아직 못 받은 기록이 있어요'; continue; }
       const phs = await photoImgs(id), phIds = phs.map(p => p.id).sort(), pack = recPack(id), s = recSig(pack, phIds);   // 동영상은 여기 말고 cloudVids가 따로(판 -540, 파일 창고)
       if (sig[id] === s && inCloud0.has(id)) continue;
@@ -22841,7 +22847,7 @@ async function mixUndoDo() {
 function mixOutHit(x) { const T = [+x.ts, +x.ots || 0].filter(t => t > 0); return (ls.get('mixOut', []) || []).some(o => [o[0], o[1]].some(h => h > 0 && T.some(t => Math.abs(h - t) < 3000))); }
 async function tripPhotoPick(days, done) {
   if (!window.mdNativePhotos) return false;
-  days = phPickDays(days); await phBackPre(); if (phBackHas(days)) { phBackSay(); return true; }
+  days = phPickDays(days); if (cloudUser) await phBackPre(); if (phBackHas(days)) { phBackSay(); return true; }
   toast('여행 동안 찍은 사진을 찾는 중이에요…');
   let r; try { r = await phPickList(days); } catch { toast('사진을 볼 수 있게 허락해 주세요 (설정 → 애플리케이션 → 권한 → 사진)'); return true; }
   const pre = await phEdge(days).catch(() => null); const pre0 = pre;
