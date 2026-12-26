@@ -7976,17 +7976,18 @@ async function phBackGo() {
   if (C.s || C.b || C.no) try { window.mpdErr && window.mpdErr(`📷 사진 되받기: 작은 것 ${C.s} · 통째 ${C.b} · 서버에 없음 ${C.no} · 남음 ${Q.length}`); } catch {}
   if (again) phBackLater(again); if (!Q.length) phCoverBig();
 }
-async function phStubs() { const L = []; const db = await photoDb(); await new Promise(res => { const q = db.transaction('photos').objectStore('photos').openCursor(); q.onsuccess = () => { const c = q.result; if (!c) return res(); if (c.value.sm) L.push(c.value); c.continue(); }; q.onerror = res; }); return L; }
+async function phStubs() { const L = []; const db = await photoDb(); await new Promise(res => { const q = db.transaction('photos').objectStore('photos').openCursor(); q.onsuccess = () => { const c = q.result; if (!c) return res(); if (c.value.sm && (!c.value.su || !cloudUser || c.value.su === cloudUser.uid)) L.push(c.value); c.continue(); }; q.onerror = res; }); return L; }   // 다른 계정에서 받은 작은 사진은 빼요
 async function phSids() { const S = new Set(); if (!ls.get('phStub', 0)) return S; try { const db = await photoDb(); await new Promise(res => { const q = db.transaction('photos').objectStore('photos').openCursor(); q.onsuccess = () => { const c = q.result; if (!c) return res(); if (c.value.sm && c.value.sid && c.value.sid !== String(c.value.id)) S.add(c.value.sid); c.continue(); }; q.onerror = res; }); const kd = await trDb(); await new Promise(res => { const q = kd.transaction('kv').objectStore('kv').openCursor(); q.onsuccess = () => { const c = q.result; if (!c) return res(); if (/^(dayDel|gsUndo):/.test(String(c.key))) [...((c.value || {}).ph || []), ...((c.value || {}).gone || [])].forEach(p => { if (p && p.sm && p.sid) S.add(p.sid); }); c.continue(); }; q.onerror = res; }); } catch {} return S; }   // 새 번호로 옮긴 작은 사진이 아직 기대고 있는 서버 사진(지우지 않게)
 function phCovers() { const S = new Set(); for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (!k) continue; if (k.startsWith('walkCover:')) { const v = ls.get(k, null); if (v && v !== 'none') S.add(String(v)); } else if (k.startsWith('coverAuto:')) { const v = ls.get(k, null); if (v && v.id) S.add(String(v.id)); } } return S; }
 async function phCoverBig() { if (GV || !ls.get('phStub', 0) || !gvVidNet() || phCoverBig.on) return; phCoverBig.on = 1; let n = 0; try { const L = []; for (const id of phCovers()) { const p = await phGet(id); if (p && p.sm) L.push(p); } if (L.length) { await phFull(L); n = L.filter(p => !p.sm).length; } } catch {} phCoverBig.on = 0; if (n) dispatchEvent(new Event('photo-changed')); }   // 목록·첫 화면 카드는 대표 사진을 크게 쓰니까 이것만 미리
 // 큰 사진 받기: 목록의 sm 사진을 서버에서 받아 저장하고 그 자리에서 바꿔요(받은 것만 sm이 풀림). 돌려주는 것은 같은 목록
-var PHB = new Map(), PHB_RUN = new Map();
-function phBig(p) { const id = String(p.id); if (PHB_RUN.has(id)) return PHB_RUN.get(id); const J = (async () => { const r0 = await phGet(p.id); if (r0 && !r0.sm && r0.blob) return r0.blob; if (!cloudUser && ls.get('cloudOn', false)) for (let i = 0; i < 20 && !cloudUser; i++) await new Promise(z => setTimeout(z, 300)); if (!cloudUser || (p.su && p.su !== cloudUser.uid)) return null;   // 다른 계정에서 받은 작은 사진은 그 계정으로 로그인했을 때만
-    let d = null; try { d = JSON.parse(await cGet(`ph/${p.sid || p.id}`)); } catch {} if (!d || !/^data:image\//.test(d.blob || '')) return null; const b = dataBlob(d.blob), r = await phGet(p.id);
-    if (r && r.sm) { const n = Object.assign({}, r, { blob: b }); delete n.sm; delete n.sid; delete n.su; await photoPut(n); } PHB.set(id, URL.createObjectURL(b)); dispatchEvent(new CustomEvent('ph-big', { detail: id })); return b; })().catch(() => null).finally(() => PHB_RUN.delete(id)); PHB_RUN.set(id, J); return J; }
-async function phFull(L) { const N = (L || []).filter(p => p && p.sm && !p.v); let i = 0; if (N.length && navigator.onLine) await Promise.all([0, 1, 2, 3, 4].map(async () => { while (i < N.length) { const p = N[i++], b = await phBig(p); if (b) { p.blob = b; delete p.sm; delete p.sid; delete p.su; } } })); return L; }
-function phView(L) { if (gvVidNet()) return phFull(L); const M = new Map(L.filter(p => p.sm && !p.v).map(p => [String(p.id), p])); if (!M.size) return; let h = 0; const see = () => { const N = []; document.querySelectorAll('img[data-pid]').forEach(x => { const p = M.get(x.dataset.pid); if (!p) return; const b = x.getBoundingClientRect(); if (b.width && b.bottom > -100 && b.top < innerHeight + 200) { N.push(p); M.delete(x.dataset.pid); } }); if (N.length) phFull(N); if (!M.size) removeEventListener('scroll', on, true); }, on = () => { clearTimeout(h); h = setTimeout(see, 200); };
+var PHB = new Map(), PHB_RUN = new Map(), PHB_NO = new Set();   // PHB_NO: 서버에도 큰 사진이 없다고 확인한 것
+function phBig(p, quiet) { const id = String(p.id); if (PHB_RUN.has(id)) return PHB_RUN.get(id); const J = (async () => { const r0 = await phGet(p.id); if (r0 && !r0.sm && r0.blob) return r0.blob; if (!cloudUser && ls.get('cloudOn', false)) for (let i = 0; i < 20 && !cloudUser; i++) await new Promise(z => setTimeout(z, 300)); if (!cloudUser || (p.su && p.su !== cloudUser.uid)) return null;   // 다른 계정에서 받은 작은 사진은 그 계정으로 로그인했을 때만
+    let d = null; const s0 = await cGet(`ph/${p.sid || p.id}`); try { d = JSON.parse(s0); } catch {} if (!d || !/^data:image\//.test(d.blob || '')) PHB_NO.add(id); if (!d || !/^data:image\//.test(d.blob || '')) return null; const b = dataBlob(d.blob), r = await phGet(p.id);
+    if (r && r.sm) { const n = Object.assign({}, r, { blob: b }); delete n.sm; delete n.sid; delete n.su; await photoPut(n); } if (!quiet) { PHB.set(id, URL.createObjectURL(b)); dispatchEvent(new CustomEvent('ph-big', { detail: id })); } return b; })().catch(() => null).finally(() => PHB_RUN.delete(id)); PHB_RUN.set(id, J); return J; }
+async function phFull(L, quiet) { const N = (L || []).filter(p => p && p.sm && !p.v); let i = 0; if (N.length && navigator.onLine) await Promise.all([0, 1, 2, 3, 4].map(async () => { while (i < N.length) { const p = N[i++], b = await phBig(p, quiet); if (b) { p.blob = b; delete p.sm; delete p.sid; delete p.su; } } })); return L; }
+function phView(L) { if (phView.off) phView.off(); if (gvVidNet()) return phFull(L); const M = new Map(L.filter(p => p.sm && !p.v).map(p => [String(p.id), p])); if (!M.size) return; let h = 0; const see = () => { const N = []; document.querySelectorAll('img[data-pid]').forEach(x => { const p = M.get(x.dataset.pid); if (!p) return; const b = x.getBoundingClientRect(); if (b.width && b.bottom > -100 && b.top < innerHeight + 200) N.push(p); }); if (N.length) phFull(N).then(() => N.forEach(p => { if (!p.sm) M.delete(String(p.id)); })); if (!M.size && phView.off) phView.off(); }, on = () => { clearTimeout(h); h = setTimeout(see, 200); };
+  phView.off = () => { removeEventListener('scroll', on, true); phView.off = null; M.clear(); };
   addEventListener('scroll', on, { passive: true, capture: true }); [800, 2500].forEach(t => setTimeout(see, t)); }   // 와이파이가 아니면 화면에 보이는 것만
 addEventListener('ph-big', e => { const u = PHB.get(e.detail), q = CSS.escape(e.detail); if (!u) return; document.querySelectorAll(`img[data-pid="${q}"]`).forEach(x => { if (x.src !== u) x.src = u; }); document.querySelectorAll(`[data-pbg="${q}"]`).forEach(x => { x.style.backgroundImage = `url('${u}')`; }); });
 // 서버에 작은 것(h)이 없는 예전 사진에 h를 붙여 둠(사진을 통째로 가진 기기가, 와이파이에서, 뒤에서). 서버에 아예 없는 사진은 다시 올림
@@ -8003,6 +8004,8 @@ function phBackLine() { if (GV) return null; const tx = el('span', {}), go = el(
   const draw = () => { const B = ls.get('phBack', null); row.style.display = B && B.left ? '' : 'none'; if (!B) return; const w = B.wait && !PB_ANY && navigator.onLine; go.style.display = w ? '' : 'none';
     tx.textContent = !navigator.onLine ? `인터넷이 되면 사진 ${B.left.toLocaleString()}장을 이어서 받아요` : w ? `와이파이에 연결되면 사진 ${B.left.toLocaleString()}장을 이어서 받아요` : `사진을 다시 받는 중 · ${Math.max(0, B.n - B.left).toLocaleString()} / ${B.n.toLocaleString()}장`; }; draw();
   const h = () => { if (!row.isConnected && h.s) return document.removeEventListener('ph-back', h); if (row.isConnected) h.s = 1; draw(); }; document.addEventListener('ph-back', h); return row; }
+// 파일에서 되찾은 기록이 서버에도 있을 때: 서버가 마지막 맞춤 뒤 그대로면 길만 서버 것(안 올린 이름·메모는 이 휴대폰 것), 바뀌었으면 서버 것 통째로
+function recOldFix(id, d, how, sg) { let a = 0, b = 0; try { a = JSON.parse(d.ls['track:']).length; b = trackLoad(id).length; } catch {} if (d.sig !== sg) return recApply(id, d); if (how === 's' && b >= a) return; if (typeof d.ls['track:'] === 'string') localStorage.setItem('track:' + id, d.ls['track:']); for (const k of MD_KEYS) if (typeof d.ls[k] === 'string' && localStorage.getItem(k + id) == null) localStorage.setItem(k + id, d.ls[k]); }
 async function cloudSync(quiet) {
   if (GV) return;   // 받은 여행을 보는 중엔 클라우드 맞추기 안 함(받은 기록이 내 클라우드에 섞이지 않게)
   if (!cloudUser || cloudBusy) return;
@@ -8015,7 +8018,7 @@ async function cloudSync(quiet) {
   // 로그아웃하면 cloudSig가 null로 남아서(2026-10-21 앱에서 'Cannot read properties of null') {}로. 다른 계정(구글↔카카오)으로 바뀌면 처음부터 맞춰요
   const same = ls.get('cloudUid', null) === cloudUser.uid;
   const live = ls.get('walkNow', null), sig = (same && ls.get('cloudSig', null)) || {}, phSent = (same && ls.get('cloudPh', null)) || {};
-  ls.set('cloudUid', cloudUser.uid);
+  ls.set('cloudUid', cloudUser.uid); if (!same) ls.set('cloudPh', {});
   try {
     // 지운 기록은 클라우드에서도 지워요
     const gone = ls.get('cloudGone', []);
@@ -8079,7 +8082,7 @@ async function cloudSync(quiet) {
       let d; try { d = JSON.parse(r.d); } catch { continue; }
       if (!d || typeof d.ls !== 'object') continue;
       if (d.sig) cSig[id] = d.sig;
-      if (OLDF[id] && local.has(id)) { let a = 0, b = 0; try { a = JSON.parse(d.ls['track:']).length; b = trackLoad(id).length; } catch {} if (!(OLDF[id] === 's' && d.sig === sig[id] && b >= a)) recApply(id, d); delete OLDF[id]; }   // 앱 전용 파일이 이 휴대폰의 마지막 모습이고 서버가 그대로일 때만 휴대폰 것
+      if (OLDF[id] && local.has(id)) { recOldFix(id, d, OLDF[id], sig[id]); delete OLDF[id]; ls.set('recOld', OLDF); }   // 앱 전용 파일이 이 휴대폰의 마지막 모습이고 서버가 그대로일 때만 휴대폰 것
       const has = local.has(id), mine = has ? recSig(recPack(id), (await photoImgs(id)).map(p => p.id).sort()) : null;
       // 판 -412 (사용자 '여기있던 사진들 다 어디 갔어?' — 휴대폰에서 사진이 안 보임): 이 휴대폰에 없는 사진(지운 표시 없음)이 클라우드에 있으면
       //   기록이 여기서 고쳐졌어도 사진은 먼저 받아 와요. 예전엔 건너뛰고 올리기 쪽에서 빈 사진 목록으로 클라우드를 덮을 수 있었음
@@ -8098,7 +8101,8 @@ async function cloudSync(quiet) {
     let n = 0; const total = local.size;
     for (const id of local) {
       n++; cloudProgSet(`맞추는 중… ${n}/${total}${phUp ? ` · 사진 ${phUp}장` : ''}`);
-      if (id === live || phBackHas(id) || (OLDF[id] && inCloud0.has(id))) continue; if (part.has(id)) { bad++; why = why || '앞부분을 아직 못 받은 기록이 있어요'; continue; }
+      if (id === live || phBackHas(id)) continue; if (OLDF[id]) { let d0 = null; try { d0 = await cGet(`recs/${id}`); if (d0 != null) recOldFix(id, JSON.parse(d0), OLDF[id], sig[id]); } catch { bad++; why = why || '되찾은 기록을 서버와 아직 못 견줬어요'; continue; } if (d0 != null) { delete OLDF[id]; ls.set('recOld', OLDF); inCloud0.add(id); continue; } }   // 서버에 정말 없는지 하나씩 확인한 뒤에만 올림
+      if (part.has(id)) { bad++; why = why || '앞부분을 아직 못 받은 기록이 있어요'; continue; }
       const phs = await photoImgs(id), phIds = phs.map(p => p.id).sort(), pack = recPack(id), s = recSig(pack, phIds);   // 동영상은 여기 말고 cloudVids가 따로(판 -540, 파일 창고)
       if (sig[id] === s && inCloud0.has(id)) continue;
       if (!pack['track:']) continue;
@@ -8111,10 +8115,10 @@ async function cloudSync(quiet) {
           await cPhPut(ph.id, id, ph, await blobUrl(ph.blob)); phSent[ph.id] = 1; phUp++; } catch {} }
       if (half) { bad++; why = why || '큰 사진을 아직 못 받은 기록이 있어요'; continue; }
       // 기록 하나가 안 올라가도(너무 크거나 잠깐 끊김) 나머지는 계속해요
-      try { await cPut(`recs/${id}`, JSON.stringify({ ls: pack, ph: phIds, sig: s, kv: MD_KEYS })); sig[id] = s; cSig[id] = s; inCloud0.add(id); up++; } catch (e) { bad++; why = why || String(e && e.message || e); }
+      try { await cPut(`recs/${id}`, JSON.stringify({ ls: pack, ph: phIds, sig: s, kv: MD_KEYS })); sig[id] = s; cSig[id] = s; inCloud0.add(id); up++; if (OLDF[id]) { delete OLDF[id]; ls.set('recOld', OLDF); } } catch (e) { bad++; why = why || String(e && e.message || e); }
       ls.set('cloudSig', sig); ls.set('cloudPh', phSent);
     }
-    for (const id of Object.keys(OLDF)) if (!inCloud0.has(id) || sig[id]) delete OLDF[id]; ls.set('recOld', OLDF); CLOUD_IDS = { u: cloudUser.uid, s: new Set(inCloud0) };
+    for (const id of Object.keys(OLDF)) if (isGone(id)) delete OLDF[id]; ls.set('recOld', OLDF); CLOUD_IDS = { u: cloudUser.uid, s: new Set(inCloud0) };
     // 목차: 클라우드에 있는 기록만, 지운 것 빼고. 바뀌었을 때만 써요
     { for (const id of Object.keys(cSig)) if (!inCloud0.has(id) || isGone(id)) delete cSig[id];
       if (full) for (const id of [...inCloud0]) if (!cSig[id] && sig[id]) cSig[id] = sig[id];
@@ -8360,7 +8364,7 @@ const DEV_MAIL = 'seongsikgo69@gmail.com';   // 개인정보 처리방침의 개
 async function acctDel(prog) {
   const uid = cloudUser.uid, say = t => { try { prog && prog(t); } catch {} };
   // 판 -719 큰 사진이 서버에만 있으면 먼저 이 휴대폰에 다 받은 뒤에만("이 휴대폰 사진은 그대로 남아요"를 지키려고)
-  { const no = n => { const e = new Error(`이 휴대폰에 아직 못 받은 사진이 ${n}장 있어서 아무것도 지우지 않았어요`); e.keep = 1; throw e; }; if (phBackHas()) no((ls.get('phBack', null) || {}).left || 1); const L = await phStubs(); for (let i = 0; i < L.length; i += 20) { say(`큰 사진을 휴대폰에 받는 중 ${i}/${L.length}`); await phFull(L.slice(i, i + 20)); } const left = (await phStubs()).length; if (left) no(left); }
+  { const no = n => { const e = new Error(`이 휴대폰에 아직 못 받은 사진이 ${n}장 있어서 아무것도 지우지 않았어요`); e.keep = 1; throw e; }; if (phBackHas()) no((ls.get('phBack', null) || {}).left || 1); const L = await phStubs(); for (let i = 0; i < L.length; i += 20) { say(`큰 사진을 휴대폰에 받는 중 ${i}/${L.length}`); const C = L.slice(i, i + 20); await phFull(C, true); C.forEach(p => { p.blob = null; }); } const S9 = await phStubs(), left = S9.filter(p => !PHB_NO.has(String(p.id))).length; if (left) no(left); if (S9.length && !confirm(`사진 ${S9.length}장은 서버에도 큰 사진이 없어서 이 휴대폰에 작은 그림만 남아요. 그래도 지울까요?`)) { const e = new Error('그만두셔서 아무것도 지우지 않았어요'); e.keep = 1; throw e; } }
   const busy0 = cloudBusy; cloudBusy = true;   // 지우는 동안 맞추기가 다시 올리지 않게
   try {
     const listAll = async col => { const out = []; let tok = '';
@@ -21692,6 +21696,7 @@ function bkWatch() {   // 백업이 끝까지 안 되고 있으면 사흘째부�
   if (!IN_NATIVE || GV || !window.mdNativeBackup || ls.get('walkNow', null) || recOff() || phBackHas() || !pastTrips({ old: 1 }).length) return;
   if (ls.get('bkOk', 0) && Date.now() - ls.get('lastAutoBackup', 0) < 10 * 864e5) return ls.set('bkBad', null); const B = ls.get('bkBad', null); if (!B) return ls.set('bkBad', { t: Date.now(), s: 0 });
   if (Date.now() - B.t < 3 * 864e5 || Date.now() - (B.s || 0) < 7 * 864e5) return; ls.set('bkBad', { t: B.t, s: Date.now() });
+  if (ls.get('cloudOn', false)) return failSheet('저절로 백업을 아직 끝내지 못했어요', '서버와 맞추기가 끝나지 않아서 백업 파일도 못 만들고 있어요. 기록은 이 휴대폰에 그대로 있어요', ['내 MPD 맨 아래 로그인 칸에서 ‘지금 맞추기’를 눌러 주세요', '그래도 안 되면 알려 주세요(오류 기록은 저절로 보내요)']);
   failSheet('저절로 백업을 아직 끝내지 못했어요', '사진이 많거나 휴대폰 저장 공간이 모자라면 백업이 중간에 멈출 수 있어요. 기록은 이 휴대폰에 그대로 있어요', ['카카오나 구글로 로그인하면 기록과 사진을 서버에도 모아 둬요 (나 → 로그인)', '휴대폰 저장 공간이 넉넉한지 확인해 주세요']);
 }
 // ---------- 🗄 길을 앱 전용 파일에도 한 벌 (판 -719: 큰 저장소가 통째로 비워진 일) ----------
@@ -21699,7 +21704,7 @@ function bkWatch() {   // 백업이 끝까지 안 되고 있으면 사흘째부�
 async function safeSave() { if (!IN_NATIVE || GV || LAB_QUIET || recOff() || safeSave.on) return; const FS = updPlug().FS; if (!FS || !FS.writeFile) return; safeSave.on = 1;
   const O = p => ({ path: 'mpdSafe/' + p, directory: 'DATA' }), put = async (name, J) => { await FS.writeFile({ ...O(name + '.tmp'), data: J, encoding: 'utf8', recursive: true }); if (+(await FS.stat(O(name + '.tmp'))).size < J.length) throw new Error('덜 써짐'); await FS.deleteFile(O(name)).catch(() => {}); await FS.rename({ from: O(name + '.tmp').path, to: O(name).path, directory: 'DATA', toDirectory: 'DATA' }); };
   try { const live = ls.get('walkNow', null); if (live) { const J = JSON.stringify({ app: 'mapdiary', at: Date.now(), ls: Object.fromEntries(Object.entries(recPack(live)).map(([k, v]) => [k + live, v])) }), h = String((localStorage.getItem('track:' + live) || '').length); if (h !== '0' && safeSave.h !== live + h) { await put('live.json', J); safeSave.h = live + h; } }
-    if (recLostNew().length > 3 || Object.keys(ls.get('recOld', null) || {}).length) return;   // 되찾을 것이 남아 있으면 덮지 않음
+    if (recLostNew().length > 3) return;   // 되찾을 것이 남아 있으면 덮지 않음
     const ids = backupIds(); if (live) ids.delete(live); const B = backupLs(ids), J = JSON.stringify({ app: 'mapdiary', ls: B }), h = hash32(J), P = ls.get('safeRec', null); if (!ids.size || (P && P.h === h)) return;
     if (!P || ids.size < P.n * .8) { if (await FS.stat(O('rec.json')).then(() => true, () => false)) await FS.deleteFile(O('rec-keep.json')).catch(() => {}); await FS.rename({ from: O('rec.json').path, to: O('rec-keep.json').path, directory: 'DATA', toDirectory: 'DATA' }).catch(() => {}); }
     await put('rec.json', J); ls.set('safeRec', { h, n: ids.size, at: Date.now() }); if (!live) await FS.deleteFile(O('live.json')).catch(() => {});
@@ -21709,12 +21714,12 @@ function recLostNew() { const T = ls.get('recSeek', null) || {}; return recLost(
 function recLost() { const G = goneAll(), cg = new Set(ls.get('cloudGone', []) || []), live = ls.get('walkNow', null), S = new Set(Object.keys(ls.get('cloudSig', null) || {})), n = LS_O ? LS_O.len() : localStorage.length; for (let i = 0; i < n; i++) { const k = LS_O ? LS_O.key(i) : localStorage.key(i); if (k && k.startsWith('trackName:')) S.add(k.slice(10)); }
   return [...S].filter(id => id && !id.startsWith('album_') && id !== live && !cg.has(id) && !Object.prototype.hasOwnProperty.call(G, id) && localStorage.getItem('track:' + id) == null); }
 // 서버에도 없는 기록을 앱 전용 파일 → 내 파일의 백업(만들다 만 것도 길은 맨 앞에 다 있음)에서 찾아 없는 것만 채움
-async function recFromFiles() { if (!IN_NATIVE || GV || LAB_QUIET || recFromFiles.on || cloudBusy || recOff() === 'err') return 0; const on = !!ls.get('cloudOn', false), inC = on && CLOUD_IDS ? CLOUD_IDS.s : null; if (on && !inC && !(recOff() === 'lost' && !navigator.onLine)) return 0;   // 로그인했으면 맞추기가 서버에 없다고 확인한 것만(비워졌는데 인터넷도 없을 때만 먼저 채우고, 서버와 만나면 서버 것이 이김)
+async function recFromFiles() { if (!IN_NATIVE || GV || LAB_QUIET || recFromFiles.on || cloudBusy || recOff() === 'err') return 0; const on = !!ls.get('cloudOn', false), inC = on && CLOUD_IDS ? CLOUD_IDS.s : null; if (on && !inC && !(recOff() === 'lost' && (!navigator.onLine || performance.now() > 30000))) return 0;   // 로그인했으면 맞추기가 서버에 없다고 확인한 것만(비워졌는데 인터넷도 없을 때만 먼저 채우고, 서버와 만나면 서버 것이 이김)
   const TR = ls.get('recSeek', null) || {}, want = new Set(recLost().filter(id => !(TR[id] > Date.now() - 7 * 864e5) && !(inC && inC.has(id)))), FS = updPlug().FS; if (!want.size || !FS || !FS.readFile) return 0; recFromFiles.on = 1; const got = [], from = {}; let read = 0, bigF = 0;
   try { const F = ['live.json', 'rec.json', 'rec-keep.json', 'rec.json.tmp'].map(p => ({ path: 'mpdSafe/' + p, directory: 'DATA', nm: '앱 파일' }));
-    try { const { files } = await FS.readdir({ path: 'MapDiary', directory: 'DOCUMENTS' }), L = files.map(f => typeof f === 'string' ? { name: f } : f).map(f => ({ f, m: /^MapDiary_(?:auto)?backup_(?:lite_)?(\d{8})\.json(\.part)?$/.exec(f.name) })).filter(x => x.m).sort((a, b) => a.m[1] < b.m[1] ? 1 : a.m[1] > b.m[1] ? -1 : 0); for (const { f } of L.slice(0, 14)) F.push({ path: 'MapDiary/' + f.name, directory: 'DOCUMENTS', size: +f.size || 0, nm: f.name }); } catch {}
+    try { const { files } = await FS.readdir({ path: 'MapDiary', directory: 'DOCUMENTS' }), L = files.map(f => typeof f === 'string' ? { name: f } : f).map(f => ({ f, m: /^(?:MapDiary|MDRun|MDGolf)_(?:auto)?backup_(?:lite_)?(\d{8})\.json(\.part)?$/.exec(f.name) })).filter(x => x.m).sort((a, b) => a.m[1] < b.m[1] ? 1 : a.m[1] > b.m[1] ? -1 : 0); for (const { f } of L.slice(0, 14)) F.push({ path: 'MapDiary/' + f.name, directory: 'DOCUMENTS', size: +f.size || 0, nm: f.name }); } catch {}
     const best = new Map(), OLD = ls.get('recOld', null) || {}, put = () => { for (const [id, o] of best) { if (!want.has(id) || isGone(id) || localStorage.getItem('track:' + id) != null) continue; OLD[id] = o.app ? 's' : 'b'; ls.set('recOld', OLD); for (const k of MD_KEYS) if (typeof o.ls[k + id] === 'string' && localStorage.getItem(k + id) == null) localStorage.setItem(k + id, o.ls[k + id]); want.delete(id); got.push(id); from[o.nm] = (from[o.nm] || 0) + 1; } best.clear(); };
-    for (const f of F) { if (f.directory === 'DOCUMENTS') put(); if (!want.size) break; try { let z = f.size; if (!z) z = +(await FS.stat({ path: f.path, directory: f.directory })).size; if (!z) continue; if (z > 60 * 1048576) { bigF++; continue; } const { data } = await FS.readFile({ path: f.path, directory: f.directory, encoding: 'utf8' }); const s = String(data), i = s.indexOf(',"photos":['), o = JSON.parse(i > 0 ? s.slice(0, i) + '}' : s); read++; if (!o || !o.ls) continue;
+    for (const f of F) { if (f.directory === 'DOCUMENTS' || /keep|tmp/.test(f.path)) put(); if (!want.size) break; try { let z = f.size; if (!z) z = +(await FS.stat({ path: f.path, directory: f.directory })).size; if (!z) continue; if (z > 60 * 1048576) { bigF++; continue; } const { data } = await FS.readFile({ path: f.path, directory: f.directory, encoding: 'utf8' }); const s = String(data), i = s.indexOf(',"photos":['), o = JSON.parse(i > 0 ? s.slice(0, i) + '}' : s); read++; if (!o || !o.ls) continue;
         for (const id of want) { let tr = null; try { tr = JSON.parse(o.ls['track:' + id]); } catch {} if (!Array.isArray(tr) || !tr.length) continue; const e = +tr[tr.length - 1][2] || 0, w = best.get(id); if (!w || e > w.e || (e === w.e && tr.length > w.n)) best.set(id, { e, n: tr.length, ls: o.ls, nm: f.nm, app: f.directory === 'DATA' }); } } catch {} await new Promise(z => setTimeout(z, 50)); }
     put();
     want.forEach(id => { TR[id] = Date.now(); }); ls.set('recSeek', TR);
@@ -23252,13 +23257,13 @@ async function gsGoneDo(L, key, all) {
   const lk = gsGoneDo.on || (gsGoneDo.on = new Set()); if (lk.has(key)) return 0; lk.add(key);
   try {
   const U = (await trGet('gsUndo:' + key)) || {}, recs = [], had = new Set((U.gone || []).map(o => String(o.id))); for (const p of L) { const o = await phGet(p.id); if (o && !had.has(String(o.id))) recs.push(o); }
-  await phFull(recs); for (let i = recs.length; i--;) if (recs[i].sm) recs.splice(i, 1);   // 판 -719 큰 사진을 못 받았으면 이번엔 안 뺌
+  const skip9 = new Set(); await phFull(recs); for (let i = recs.length; i--;) if (recs[i].sm && !PHB_NO.has(String(recs[i].id))) skip9.add(recs.splice(i, 1)[0].id);   // 판 -719 큰 사진을 못 받았으면 이번엔 안 뺌
   if (!recs.length) return 0;
   U.gone = (U.gone || []).concat(recs); U.goneAt = Date.now(); delete U.goneSeen;   // 판 -575 (점검자 1): 뺀 사진은 모두 남겨요(잘라 내면 되돌릴 수 없는 사진이 생김)
   if (!(await trSetOk('gsUndo:' + key, U))) {   // 판 -575 되돌릴 사진을 못 남기면 빼지 않아요
     failSheet('사진첩에서 지운 사진·동영상을 MPD에서 빼지 않았어요', '되돌리기에 쓸 모습을 휴대폰에 저장하지 못했어요(저장 칸이 가득 찼을 수 있어요)', ['휴대폰 저장 공간을 비운 뒤 여행을 다시 열어 주세요', '그래도 안 되면 알려 주세요(오류 기록은 저절로 보내요)']); return -1; }
   let n = 0; for (const o of recs) try { await photoDel(o.id); n++; } catch {}
-  const no = ls.get('gsNo:' + key, []) || []; ls.set('gsNo:' + key, [...no, ...(all || L).map(p => p.id)].slice(-2000));
+  const no = ls.get('gsNo:' + key, []) || []; ls.set('gsNo:' + key, [...no, ...(all || L).map(p => p.id).filter(id => !skip9.has(id))].slice(-2000));
   dispatchEvent(new Event('photo-changed'));
   if (n < recs.length) failSheet('사진첩에서 지운 것을 다 빼지 못했어요', `${recs.length}개 중 ${recs.length - n}개를 못 뺐어요`, ['사진을 크게 열어 🗑로 빼 주세요', '그래도 안 되면 알려 주세요(오류 기록은 저절로 보내요)']);
   return n;
@@ -23533,7 +23538,7 @@ async function backupWrite(prog) {
     await FS.writeFile({ path, data: head, directory: dir, encoding: enc, recursive: true });
     let buf = '';
     for (let i = 0; i < all.length; i++) {
-      if (all[i].sm) await phFull([all[i]]); if (all[i].sm) half++; const b = await backupPh(all[i]); if (!b) { big++; continue; } if (b.skip) continue;
+      const w9 = all[i].sm; if (w9) await phFull([all[i]], true); if (all[i].sm) half++; const b = await backupPh(all[i]); if (w9) all[i] = 0; if (!b) { big++; continue; } if (b.skip) continue;
       buf += (put ? ',' : '') + JSON.stringify(b); put++;
       if (buf.length > 4e6) { await FS.appendFile({ path, data: buf, directory: dir, encoding: enc }); buf = ''; }
       prog && prog(i + 1, all.length);
@@ -23547,7 +23552,7 @@ async function backupWrite(prog) {
   }
   const parts = [head];   // 웹: 한 덩어리 글자 대신 사진마다 조각으로 모아 파일 하나로
   for (let i = 0; i < all.length; i++) {
-    if (all[i].sm) await phFull([all[i]]); if (all[i].sm) half++; const b = await backupPh(all[i]); if (!b) { big++; continue; } if (b.skip) continue;
+    const w9 = all[i].sm; if (w9) await phFull([all[i]], true); if (all[i].sm) half++; const b = await backupPh(all[i]); if (w9) all[i] = 0; if (!b) { big++; continue; } if (b.skip) continue;
     parts.push((put ? ',' : '') + JSON.stringify(b)); put++; prog && prog(i + 1, all.length);
   }
   parts.push(']}');
@@ -23555,7 +23560,7 @@ async function backupWrite(prog) {
   return { n, put, big, half, name, size: file.size, file };
 }
 async function backupSave() {
-  if (backupSave.busy) return; if (phBackHas()) return failSheet('백업하기는 잠시 뒤에', '서버에서 사진을 다시 받는 중이라 지금 만들면 사진이 빠져요', ['와이파이에서 MPD를 켜 두고 기다려 주세요', '다 받으면 다시 눌러 주세요']); backupSave.busy = true;
+  if (backupSave.busy) return; if (phBackHas()) return failSheet('백업하기는 잠시 뒤에', '서버에서 사진을 다시 받는 중이라 지금 만들면 사진이 빠져요', ['와이파이에서 MPD를 켜 두거나, 내 MPD 맨 위 ‘지금 받기’를 눌러 주세요', '다 받으면 다시 눌러 주세요']); backupSave.busy = true;
   toast('백업 파일을 만드는 중이에요…', false, 60000);
   let r;
   try { r = await backupWrite((i, n) => { if (i % 10 === 0 || i === n) toast(`백업 파일을 만드는 중이에요… 사진 ${i}/${n}`, false, 60000); }); }
@@ -25738,7 +25743,7 @@ function viewMyList(opt) {
 // ---------- MPD 수정하기: 모드, 출발·도착 이름, 사진 더하기, 경로 앞뒤 자르기 ----------
 // 판 -415 C: 사진 넣는 곳은 기록 사진 줄 끝 '+' 하나. 앱이면 여행 사진 고르기, 아니면 사진·동영상 파일 고르기
 function phAddOpen(days) {
-  if (phBackHas(days)) return failSheet('사진 넣기는 잠시 뒤에', '이 여행의 사진을 서버에서 다시 받는 중이에요. 지금 넣으면 같은 사진이 두 번 들어갈 수 있어요', ['와이파이에서 MPD를 켜 두고 기다려 주세요', '다 받으면 다시 눌러 주세요']);
+  if (phBackHas(days)) return failSheet('사진 넣기는 잠시 뒤에', '이 여행의 사진을 서버에서 다시 받는 중이에요. 지금 넣으면 같은 사진이 두 번 들어갈 수 있어요', ['와이파이에서 MPD를 켜 두거나, 내 MPD 맨 위 ‘지금 받기’를 눌러 주세요', '다 받으면 다시 눌러 주세요']);
   if (window.mdNativePhotos) return tripPhotoPick(days);
   const inp = el('input', { type: 'file', accept: 'image/*,video/*', multiple: true, style: 'display:none', onchange: async () => { const fs = [...inp.files]; inp.remove(); if (!fs.length) return;
     const r = await photoAddFiles(days, fs, (i, n) => toast(`넣는 중… ${i}/${n}`)); if (r.recs.some(q => q.lat == null)) reviewPhotos(r.recs); } });
@@ -26714,7 +26719,7 @@ async function dayDelAsk(aid, ids, nm) {
   return dayDelDo(aid, ids, nm);
 }
 async function dayDelDo(aid, ids, nm) {
-  { const L = []; for (const id of ids) L.push(...await photoList(id)); await phFull(L); if (phBackHas(ids) || L.some(p => p.sm)) { failSheet(`${nm}을(를) 지우지 않았어요`, '되돌리기에 쓸 큰 사진을 서버에서 아직 다 못 받았어요. 아무것도 바뀌지 않았어요', ['인터넷이 되는 곳에서 잠시 뒤 다시 해 주세요', '그래도 안 되면 알려 주세요(오류 기록은 저절로 보내요)']); return null; } }   // 판 -719 작은 그림만 남기면 되돌려도 큰 사진이 없음
+  { const L = []; for (const id of ids) L.push(...await photoList(id)); await phFull(L); if (phBackHas(ids) || L.some(p => p.sm && !PHB_NO.has(String(p.id)))) { failSheet(`${nm}을(를) 지우지 않았어요`, '되돌리기에 쓸 큰 사진을 서버에서 아직 다 못 받았어요. 아무것도 바뀌지 않았어요', ['인터넷이 되는 곳에서 잠시 뒤 다시 해 주세요', '그래도 안 되면 알려 주세요(오류 기록은 저절로 보내요)']); return null; } }   // 판 -719 작은 그림만 남기면 되돌려도 큰 사진이 없음
   const a = albumGet(aid); ids = ids.filter(id => a && a.days.includes(id)); if (!ids.length || ids.length >= a.days.length || dayDelDo.on) return null;
   if (ids.includes(ls.get('walkNow', null))) return null;
   dayDelDo.on = true;
