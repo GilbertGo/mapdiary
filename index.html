@@ -2019,12 +2019,16 @@ var BOOT = window.__mdBoot || { t0: Date.now() }; BOOT.m0 = Date.now(); BOOT.st 
 // 예전엔 큰 저장소가 4초 안에 안 열리면 길 없이 열었어요 → 그 사이 새로 적힌 길이 다음에 켤 때 버려지고 화면엔 길이 없었음. 이제 기다리고(12초 넘으면 '오래 걸려요' 안내),
 //   두 번 연달아 멈춘 뒤 다시 열 때만(BOOT.skip) 예전처럼 4초만 기다려요
 const BIG_WAIT = !window.__mdBoot || BOOT.skip;
-var BIG_RX = /^(track|trackOrig):/, BIG = new Map(); var LS_O = null, bigLast = Promise.resolve();   // bigLast: 마지막 쓰기가 끝나면(화면을 옮기기 전에 기다려요)
+var BIG_RX = /^(track|trackOrig):/, BIG = new Map(); var LS_O = null, BIG_ERR = '', BIG_NEW = 0, bigLast = Promise.resolve();   // bigLast: 마지막 쓰기가 끝나면(화면을 옮기기 전에 기다려요)
 function bigDone() { return Promise.race([bigLast, new Promise(z => setTimeout(z, 4000))]); }
 await (async () => {
   if (typeof indexedDB === 'undefined' || typeof Storage === 'undefined') return;
-  let db; try { db = await new Promise((res, rej) => { const r = indexedDB.open('mpdBig', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); if (BIG_WAIT) setTimeout(() => rej(new Error('idb timeout')), 4000); }); } catch { return; }
-  try { await new Promise((res, rej) => { const st = db.transaction('kv').objectStore('kv'), qk = st.getAllKeys(), qv = st.getAll(); qv.onsuccess = () => { qk.result.forEach((k, i) => BIG.set(k, qv.result[i])); res(); }; qv.onerror = rej; if (BIG_WAIT) setTimeout(() => rej(new Error('idb read timeout')), 6000); }); } catch { BIG.clear(); return; }
+  // 판 -718: 한 번 못 열었다고 '기록 없음'으로 두지 않음(사용자 휴대폰에서 기록 359개가 있는데 예시 화면이 떴음) — 세 번까지 다시, 그래도 안 되면 BIG_ERR(recOff가 알림·맞추기와 저절로 만들기를 멈춤)
+  let db = null; for (let n = 0; n < 3 && !db; n++) { if (n) await new Promise(r => setTimeout(r, 300 * n));
+    try { const d1 = await new Promise((res, rej) => { const r = indexedDB.open('mpdBig', 1); r.onupgradeneeded = () => { r.result.createObjectStore('kv'); BIG_NEW = 1; }; r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error || new Error('open')); if (BIG_WAIT) setTimeout(() => rej(new Error('idb timeout')), 4000); });
+      await new Promise((res, rej) => { const tx = d1.transaction('kv'), st = tx.objectStore('kv'), qk = st.getAllKeys(), qv = st.getAll(), no = e => rej(qv.error || qk.error || tx.error || new Error('read')); qv.onsuccess = () => { if (qk.result.length !== qv.result.length) return no(); qk.result.forEach((k, i) => BIG.set(k, qv.result[i])); res(); }; qv.onerror = qk.onerror = tx.onabort = no; if (BIG_WAIT) setTimeout(() => rej(new Error('idb read timeout')), 6000); });
+      db = d1; BIG_ERR = ''; } catch (e) { BIG.clear(); BIG_ERR = String(e && (e.name || '') + ' ' + (e.message || '') || e).slice(0, 80) || 'fail'; } }
+  if (!db) { try { window.mpdErr && window.mpdErr('🗄 큰 저장소 못 읽음: ' + BIG_ERR); } catch {} return; }
   const P = Storage.prototype, o = { get: P.getItem, set: P.setItem, del: P.removeItem, key: P.key, len: Object.getOwnPropertyDescriptor(P, 'length').get };
   LS_O = { get: k => o.get.call(localStorage, k), key: i => o.key.call(localStorage, i), len: () => o.len.call(localStorage) };
   // 예전 localStorage에 남은 길 → 큰 저장소로 옮김(다 써진 다음에만 작은 칸에서 지움)
@@ -5633,9 +5637,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 // 🛰 자동 기록(아래 '자동 기록' 칸): MPD 전체 앱(안드로이드, MD_APP.mode 빈칸)만. 여기 두는 까닭: route()가 스크립트 중간에 돌아 첫 화면이 먼저 그려져서(TDZ)
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2026.12.26-715';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2026.12.26-718';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "MPD 여행 중에는 카카오 이름이 나와요 · MPD 여행 중 첫 지도 아래에 내가 만든 여행과 공유받은 여행이 한 줄씩 보여요 · MPD 여행 중 지도 맨 위에 지금 로그인된 카카오 닉네임이 보여요 · MPD 여행 중 지도를 원래 구글 지도 색으로 되돌렸어요 · 외국에서 가까운 일행에게 길찾기를 누르면 구글 지도에 걷는 길이 먼저 나와요";
+const UI_NOTES = "기록을 잠깐 못 읽어도 빈 화면 대신 알려 주고 모아 둔 기록에서 저절로 다시 받아요 · MPD 여행 중에는 카카오 이름이 나와요 · MPD 여행 중 첫 지도 아래에 내가 만든 여행과 공유받은 여행이 한 줄씩 보여요 · MPD 여행 중 지도 맨 위에 지금 로그인된 카카오 닉네임이 보여요 · MPD 여행 중 지도를 원래 구글 지도 색으로 되돌렸어요 · 외국에서 가까운 일행에게 길찾기를 누르면 구글 지도에 걷는 길이 먼저 나와요";
 // 판 -531: 쓰는 사람에게 띄울 큰 변화 한 줄(새 기능·화면이 크게 바뀜일 때만). 비우면 새 판 창을 안 띄움 — 작은 고침·개발 이야기는 여기 쓰지 말 것
 const UI_BIG = '';
 window.MPD_VER = UI_VER;
@@ -7129,11 +7133,13 @@ function route() {
   if (qs.get('room')) return viewRoom();
   if (qs.get('map')) return setTimeout(viewStoryMap);   // 나의 이야기 지도 (C안 디자인, 2026-11-08)
   if (qs.get('find')) return setTimeout(viewDiscover);   // 발견 (C안 디자인, 2026-11-08)
+  if (qs.get('my') && recOff() && !recOff.skip) return setTimeout(viewRecOff);   // 🗄 판 -718 기록을 못 읽었으면 빈 목록·예시 대신
   if (qs.get('my')) return qs.get('t') ? viewMyOne(qs.get('t')) : viewMyList();
   if (qs.get('s')) return viewShareLink();
   if (qs.get('brag')) return viewBragLink();
   if (qs.get('fm')) return viewFoodLink();
   if (window.MD_APP && window.MD_APP.mode) return location.replace(location.pathname + '?walk=1&mode=' + window.MD_APP.mode);   // MPD Run·파크골프 앱의 '처음'은 그 앱 시작 화면(2026-10-21 사용자 '독립된 달리기에서 메인으로 오네')
+  if (recOff() && !recOff.skip) return setTimeout(viewRecOff);
   return viewLanding();
 }
 
@@ -7911,6 +7917,8 @@ async function cloudVids(local, live) {
 async function cloudSync(quiet) {
   if (GV) return;   // 받은 여행을 보는 중엔 클라우드 맞추기 안 함(받은 기록이 내 클라우드에 섞이지 않게)
   if (!cloudUser || cloudBusy) return;
+  if (recOff() === 'err') { ls.set('cloudLast', { at: Date.now(), ok: 0, why: '이 휴대폰에 저장된 기록을 아직 못 읽었어요' }); document.dispatchEvent(new Event('md-cloud')); return; }   // 빈 것으로 알고 맞추지 않음
+  const lostN = recOff() === 'lost';
   cloudProgSet('맞추는 중… 목록 받는 중');
   cloudBusy = true; let up = 0, down = 0, phUp = 0, phDown = 0, bad = 0, why = '', dcGot = 0, tmTook = 0; let stage = '시작', oneLen = 0;   // 판 -328: 어디서 왜 못 맞췄는지 오류 기록에(개발 쪽이 읽게)
   document.dispatchEvent(new Event('md-cloud'));   // 카드를 '⏳ 맞추는 중'으로 바로 다시 그려요(2026-10-21 앱 켜자마자 저절로 맞추는 중인데 카드는 '아직 안 맞춤'이라 단추가 반응 없어 보였음)
@@ -7946,10 +7954,11 @@ async function cloudSync(quiet) {
     stage = '기록 목록';
     let idx = null; try { const s0 = await cGet('x/idx'); idx = s0 ? JSON.parse(s0) : null; } catch {}
     const idxS = idx && idx.s && typeof idx.s === 'object' ? idx.s : null;
-    const full = !idxS || !quiet || Date.now() - (ls.get('cloudFullAt', 0) || 0) > 864e5;
+    const full = !idxS || lostN || !quiet || Date.now() - (ls.get('cloudFullAt', 0) || 0) > 864e5;
     const remote = new Map(), inCloud0 = new Set(full ? [] : Object.keys(idxS));
     if (full) (await cList('recs')).forEach(x => { remote.set(x.id, x); inCloud0.add(x.id); });
-    else for (const id of Object.keys(idxS)) { if (idxS[id] === sig[id] || id === live || isGone(id)) continue;
+    else for (const id of Object.keys(idxS)) { if ((idxS[id] === sig[id] && localStorage.getItem('track:' + id) != null) || id === live || isGone(id)) continue;   // 판 -718 '받았음' 표시만 있고 길이 없으면 다시 받음(예전엔 ✓라 하고 안 받았음)
+     
       try { const d0 = await cGet(`recs/${id}`); if (d0 != null) remote.set(id, { id, d: d0 }); else inCloud0.delete(id); } catch {} }
     const cSig = Object.assign({}, idxS || {});   // 다 맞춘 뒤 올릴 새 목차
     const local = new Set(); pastTrips({ old: 1 }).forEach(x => { if (!x.album) local.add(x.t); else (albumGet(x.t)?.days || []).forEach(d => local.add(d)); });
@@ -7957,6 +7966,9 @@ async function cloudSync(quiet) {
       const s1 = recSig(recPack(id), (await photoImgs(id)).map(p => p.id).sort()); if (s1 === sig[id]) continue;
       try { const d0 = await cGet(`recs/${id}`); if (d0 != null) remote.set(id, { id, d: d0 }); } catch {} }
     // 1) 가져오기: 클라우드에만 있거나, 여기선 안 고쳤는데 클라우드가 바뀐 것
+    // 판 -718 휴대폰 안 기록이 통째로 비었으면: 길·이름부터 모두 되살리고 화면을 새로 연 뒤, 사진은 이어지는 맞추기가 받음
+    if (lostN) { let q = 0; for (const [id, r] of remote) { if (id === live || isGone(id) || localStorage.getItem('track:' + id) != null) continue; let d; try { d = JSON.parse(r.d); } catch { continue; } if (!d || !d.ls || typeof d.ls !== 'object' || !d.ls['track:']) continue; recApply(id, d); delete sig[id]; q++; if (q % 20 === 0) { cloudProgSet(`기록을 다시 받는 중… ${q}/${remote.size}`); await new Promise(z => setTimeout(z)); } }
+      if (q) { ls.set('cloudSig', sig); await bigLast; try { window.mpdErr && window.mpdErr(`🗄 빈 기록 ${q}개를 클라우드에서 되살림`); } catch {} cloudBusy = false; cloudProgSet(''); recOff.now = null; document.dispatchEvent(new Event('md-recs')); if (!document.querySelector('.rec-off')) cloudSync(true); return; } }
     let k = 0;
     for (const [id, r] of remote) {
       k++; if (k % 3 === 1) cloudProgSet(`맞추는 중… 받아 보는 중 ${k}/${remote.size}`);
@@ -7968,6 +7980,7 @@ async function cloudSync(quiet) {
       // 판 -412 (사용자 '여기있던 사진들 다 어디 갔어?' — 휴대폰에서 사진이 안 보임): 이 휴대폰에 없는 사진(지운 표시 없음)이 클라우드에 있으면
       //   기록이 여기서 고쳐졌어도 사진은 먼저 받아 와요. 예전엔 건너뛰고 올리기 쪽에서 빈 사진 목록으로 클라우드를 덮을 수 있었음
       const havePh = new Set((await photoImgs(id)).map(p => p.id)), lost0 = has ? (Array.isArray(d.ph) ? d.ph : []).filter(pid => !havePh.has(pid) && !phIsGone(pid)) : [], mvd = await phElsewhere(lost0, id), lost = lost0.filter(pid => !mvd.has(pid));   // 판 -633 다른 기록으로 옮긴 사진(옛날 사진)은 잃은 사진이 아니에요
+      if (has && mine === d.sig && sig[id] !== mine && !lost.length) { sig[id] = mine; for (const pid of Array.isArray(d.ph) ? d.ph : []) if (havePh.has(pid)) phSent[pid] = 1; }   // 이미 똑같은 기록은 다시 올리지 않음
       if (has && (mine === d.sig || sig[id] !== mine) && !lost.length) continue;   // 같거나, 여기서 고친 게 있으면 올리기 쪽에서
       if (!lost.length || !has) recApply(id, d);   // 사진만 잃은 기록은 길·이름은 이 휴대폰 것 그대로
       for (const pid of Array.isArray(d.ph) ? d.ph : []) {
@@ -16922,7 +16935,7 @@ function usPathAdd(c) { if (ls.get('walkNow', null) || (c.accuracy || 0) > 200) 
 //   안 만드는 날: 자동 기록이 켜진 앱 · 그날 다른 여행 기록이 있음 · 500m도 안 움직임 · 끝낸 여행
 var US_RB = null, US_RS = 0, US_RG = '', US_RT = 0;
 function usRecId(id) { return /^walk_us/.test(id); }
-function usRecSync(quiet, go) { if (US_RB) return go ? US_RB.then(() => usRecSync(quiet, go)) : US_RB;
+function usRecSync(quiet, go) { if (recOff()) return Promise.resolve(0); if (US_RB) return go ? US_RB.then(() => usRecSync(quiet, go)) : US_RB;
   const run = () => usRecSync1(quiet, go), L = navigator.locks;   // 두 창이 같이 돌지 않게
   US_RB = (L && L.request ? L.request('mpdUsRec', run) : run()).catch(e => { US_RG = ''; try { window.mpdErr && window.mpdErr('여행 중 기록: ' + String(e && e.message || e).slice(0, 80)); } catch {} return 0; }).finally(() => { US_RB = null; }); return US_RB; }
 function usRecLive(R) { return !!R && !isGone(R.id) && localStorage.getItem('track:' + R.id) != null; }
@@ -21418,6 +21431,34 @@ function openPastTrips() {
     el('button', { class: 'btn line small', text: '닫기', onclick: () => bg.remove() })));
   document.body.append(bg);
 }
+// ---------- 🗄 기록을 못 읽은 때 (판 -718, 사용자 '고객에게 이런 일 발생하면, 큰 문제다' — 기록이 있는데 '여행을 다녀오면 이렇게 남아요' 예시가 떴음) ----------
+// 'err' = 큰 저장소를 못 엶 · 'lost' = 열렸는데 있어야 할 기록의 절반 넘게 길이 없음(휴대폰이 저장소를 비움) · '' = 괜찮음
+// 🛑 이때는 빈 화면·예시를 보이지 말고, 기록이 없는 줄 알고 저절로 만들거나(여행 찾기·날 되살리기)·맞추거나·백업을 덮지 말 것
+function recKnown() { const S = new Set(Object.keys(ls.get('cloudSig', null) || {})), n = LS_O ? LS_O.len() : localStorage.length; for (let i = 0; i < n; i++) { const k = LS_O ? LS_O.key(i) : localStorage.key(i); if (k && k.startsWith('trackName:')) S.add(k.slice(10)); } const cg = new Set(ls.get('cloudGone', []) || []); return [...S].filter(id => id && !isGone(id) && !cg.has(id)); }
+function recOff() {
+  if (GV || LAB_QUIET) return ''; if (recOff.now != null) return recOff.now;
+  let v = ''; try { const K = recKnown(), miss = K.filter(id => localStorage.getItem('track:' + id) == null); recOff.n = miss.length;
+    if (BIG_ERR) v = K.length ? 'err' : ''; else if (miss.length && miss.length * 2 > K.length && miss.length > (ls.get('recOffOk', 0) || 0)) v = 'lost'; } catch {}
+  if (!v) try { sessionStorage.removeItem('mdBigRe'); } catch {}
+  if (v) try { window.mpdErr && window.mpdErr(`🗄 기록 ${recOff.n}개 안 보임 · ${v} · ${BIG_NEW ? '저장소가 새로 만들어짐' : BIG_ERR || '저장소에 길 ' + BIG.size + '개'}`); } catch {}
+  return recOff.now = v;
+}
+function viewRecOff() {
+  const err = recOff() === 'err', again = () => { try { sessionStorage.removeItem('mdBootStuck'); } catch {} location.reload(); };
+  if (err) { let n = 0; try { n = +sessionStorage.getItem('mdBigRe') || 0; sessionStorage.setItem('mdBigRe', String(n + 1)); } catch { n = 9; } if (n < 2) setTimeout(again, 1200); }   // 두 번까지는 저절로 다시 열어 봄
+  document.documentElement.classList.remove('gl-dk');
+  const msg = el('p', { style: 'margin:0', role: 'status' }), box = el('div', { class: 'stack', style: 'gap:10px' });
+  const go = (t, f, c) => el('button', { class: `btn ${c || 'primary'} full`, type: 'button', text: t, onclick: f }), skip = () => { if (!err) { ls.set('recOffOk', recOff.n); recOff.now = ''; } recOff.skip = 1; route(); };   // 'err'은 화면만 넘어가고 맞추기·저절로 만들기는 계속 멈춤
+  let tried = 0;
+  const draw = () => { if (!msg.isConnected && tried) return; const acct = cloudAcct();
+    if (err) { msg.textContent = '휴대폰에 저장된 기록을 잠깐 읽지 못했어요. 지워진 것이 아니에요.'; box.replaceChildren(go('다시 열기', again), go('기록 없이 먼저 쓰기', skip, 'line')); return; }
+    if (acct && cloudBusy) { msg.textContent = `이 휴대폰에서 기록 ${recOff.n}개를 읽지 못해서 ${acct.via} 로그인에 모아 둔 것을 다시 받고 있어요. 화면을 켠 채 잠시만 기다려 주세요.`; box.replaceChildren(el('p', { class: 'sub center cl-prog', style: 'margin:0', text: cloudProg || '받는 중…' })); tried = 1; return; }
+    msg.textContent = acct ? `이 휴대폰에서 기록 ${recOff.n}개를 읽지 못했어요. ${acct.via} 로그인에 모아 둔 기록에서 다시 받을 수 있어요.` : `이 휴대폰에서 기록 ${recOff.n}개를 읽지 못했어요. 로그인해 둔 적이 있으면 로그인해서 다시 받을 수 있어요.`;
+    const L = ls.get('cloudLast', null) || {};
+    box.replaceChildren(...[acct && tried && !L.ok ? el('p', { class: 'sub', style: 'margin:0;color:var(--alert-ink)', text: `아직 받지 못했어요: ${L.why || '인터넷을 확인해 주세요'}` }) : null, acct ? go('다시 받기', () => { tried = 1; cloudSync(false); }) : cloudCard(), go('다시 열기', again, 'line'), go('남은 기록만으로 쓰기', skip, 'line')].filter(Boolean)); };
+  app.replaceChildren(el('div', { class: 'card stack rec-off', style: 'gap:14px;margin-top:18vh' }, el('h2', { style: 'margin:0', text: err ? '기록을 불러오는 중이에요' : '기록을 다시 가져올게요' }), msg, box)); draw();
+  document.addEventListener('md-cloud', draw); document.addEventListener('md-recs', () => location.reload(), { once: true });
+}
 // ---------- 내 MPD 보기: 이 휴대폰에 저장한 기록을 모아 보고, 하나씩 지도·사진으로 봐요 ----------
 function mdLine(x) {   // 목록 한 줄의 작은 글: 모드 · 날짜 · 거리 · 시간
   const M = modeOfT(x.t), tr = trackLoad(x.t), st = trackStats(tr, M.car), d = new Date(x.info.startAt);
@@ -21504,7 +21545,7 @@ async function backupMake() {
   return { data, n: pastTrips({ old: 1 }).filter(x => !x.album).length };
 }
 // 저절로 백업 (안드로이드 앱만): 7일마다 '내 파일 > Documents > MapDiary'에 백업 파일을 만들어요. 사진이 많아도 되게 한 장씩 이어 써요
-async function autoBackup() {
+async function autoBackup() { if (recOff()) return 0;
   const B = window.mdNativeBackup; if (!B || ls.get('walkNow', null)) return;
   if (Date.now() - Math.max(ls.get('lastBackup', 0), ls.get('lastAutoBackup', 0)) < 7 * 864e5) return;
   const n = pastTrips({ old: 1 }).filter(x => !x.album).length; if (!n) return;
@@ -23972,7 +24013,7 @@ function tripFar(S) {   // 날마다 집에서 가장 먼 위치(tripFind와 같
 // 판 -439: 이미 사진으로 만든 여행(빠진 날이 있을 수 있음)은 앱을 켤 때 한 번 그 앞뒤 날을 다시 보고 빠진 날을 채워요(묻지 않음, 지운 날·사진은 안 살아남)
 // 판 -677 (사용자 전체 탭 캡처 '제주여행도 당일이 아닌데'): 2026-11-30~12-03에 휴대폰 작은 저장 칸이 가득 차, 사진으로 만든 여행의 어떤 날은 사진만 남고 길·이름이 저장되지 않았음
 //   (3박 4일이 하루로 보이고 다른 기기엔 그 날이 아예 안 감) → 여행 묶음엔 있는데 길이 없는 날(지운 날 아님)을 이 휴대폰에 남은 그날 사진으로 다시 만들어요. 사진·있던 날은 안 건드림
-async function dayHeal() {
+async function dayHeal() { if (recOff()) return 0;
   const busy = () => !!(tripSugMake.busy || ptOpen.busy || ls.get('walkNow', null) || ls.get('ptJob', null));
   if (GV || !LS_O || dayHeal.on || busy() || navigator.onLine === false) return 0; dayHeal.on = 1; let sum = 0, off = false; const said = [];   // 큰 저장소를 못 연 때(!LS_O)는 멀쩡한 길도 없어 보이니 손대지 않아요
   try { for (const a0 of albumsLoad().filter(a => a.src === 'photos')) { if (off || busy()) break; const miss = (a0.days || []).filter(d => !isGone(d) && !trackLoad(d).length); if (!miss.length) continue;
@@ -24015,7 +24056,7 @@ async function dayHeal() {
     try { await bigDone(); } catch {} dispatchEvent(new Event('photo-changed')); try { syncPush(); } catch {} }
   return sum;
 }
-async function ptFixDays() {
+async function ptFixDays() { if (recOff()) return 0;
   const G = window.mdNativePhotos, S = await tsLoad(); if (!G || !G.range || !S || ptFixDays.on) return; ptFixDays.on = 1;
   try { const far = tripFar(S);
     const sug = (ls.get('tripSugGone', []) || []).map(k => String(k).split('~')).filter(k => k.length === 2);   // 찾은 여행 카드로 만든 것만(날짜를 손으로 고른 여행은 그대로)
@@ -24096,7 +24137,7 @@ function tripSugMake(s, nm, card, getItems, resume, quiet) {   // 판 -653 quiet
       prog(/perm|권한|denied/i.test(String(e && e.message || '')) ? '사진을 볼 수 있게 허락해 주세요 (설정 → 애플리케이션 → MPD → 권한 → 사진)' : '만들다 문제가 생겼어요. 카드를 한 번 더 누르면 이어서 만들어요. (' + String(e && (e.message || e)).slice(0, 60) + ')'); setTimeout(() => sb.remove(), 3500); }
   })();
 }
-function ptJobResume() {   // 판 -440: 끊긴 '찾은 여행 만들기'를 이어서
+function ptJobResume() { if (recOff()) return;   // 판 -440: 끊긴 '찾은 여행 만들기'를 이어서
   const J0 = ls.get('ptJob', null); if (J0 && J0.q && J0.s && J0.s.daily) { ls.set('ptJob', null); try { window.mpdErr && window.mpdErr('그날 이야기 저절로 만들기 멈춤(판 669)'); } catch {} return; }   // 판 -669 저절로 만들던 그날 이야기는 이어 하지 않아요
   const J = J0; if (!J || !J.s || !window.mdNativePhotos || !window.mdNativePhotos.range || tripSugMake.busy || ptOpen.busy) return;   // 판 -647 점검자: 사용자가 그새 직접 눌러 도는 중이면 셈하지 않음
   // 판 -647 점검자: 그만둘 땐 숨겼던 카드를 되살려 다시 누를 수 있게
@@ -24135,7 +24176,7 @@ async function tripPaper(s) {   // 고루 8장을 작게 보고 2/3 넘게 서�
       try { const b = await Promise.race([galSmall(x.uri, 320), new Promise((_, j) => setTimeout(() => j(new Error('t')), 15000))]); if (!(b instanceof Blob)) continue;
         const f = await Promise.race([phFeat({ id: 'ta_' + s.key + '_' + i, blob: b }), new Promise(z => setTimeout(() => z(null), 8000))]); if (!f) continue; seen++; if (f.paper) pp++; } catch {} }
     return seen >= 3 && pp / seen > 0.66; } catch { return false; } }
-async function tripAuto() {
+async function tripAuto() { if (recOff()) return 0;
   const G = window.mdNativePhotos; if (!G || !G.range || tripAuto.on || GV) return; tripAuto.on = 1;
   const nap = ms => new Promise(z => setTimeout(z, ms));
   try {
