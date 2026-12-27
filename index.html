@@ -17213,7 +17213,9 @@ async function usOther(o, k) { if (k === 'inv') usSet(o.c, { inv: 1 }); const m 
   if (navigator.share && !IN_KAKAO) { try { await navigator.share({ text: txt }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
   try { await navigator.clipboard.writeText(txt); toast('보낼 글을 복사했어요. 대화방에 붙여 넣어 주세요'); } catch { prompt('이 글을 복사해 보내 주세요', txt); } }
 // 판 -721 '멤버 초대'·'가족과 위치 공유'를 누르면 바로 카톡 보낼 사람 목록(사용자 '카톡 보내기 리스트가 나와야 되는데 보내기 버튼을 한 번 더 눌러야 되네'). 켜 둔 여행이 없으면 만들고, 보낸 뒤 그 지도로. auto는 주소(&to=)로 열린 것이라 누른 게 아니니 지도만
-async function usInvGo(k, n, auto) { let o = usAll().filter(usLive).find(x => x.mk && (x.k || 'm') === k);
+var US_INVG = {};   // 서버가 늦을 때 두 번 눌러도 여행은 하나만
+function usInvGo(k, n, auto) { return US_INVG[k] || (US_INVG[k] = usInvGo1(k, n, auto).finally(() => { delete US_INVG[k]; })); }
+async function usInvGo1(k, n, auto) { let o = usAll().filter(usLive).find(x => x.mk && (x.k || 'm') === k);
   if (!o) { const x = { c: rid(20), me: rid(8), nm: n, till: usTill(), mk: 1, k, want: 1, at: Date.now() };
     try { const R = await trRoom(x.c); await fsPut(`rooms/${R.rid}/um/h`, JSON.stringify(await roomSeal(R.key, { v: 1, k, nm: n, by: x.me, till: x.till, at: Date.now() }))); }
     catch { failSheet('링크 만들기', '인터넷이 끊겼거나 서버가 답하지 않았어요', ['인터넷이 되는 곳에서 다시 눌러 주세요']); return; }
@@ -17221,7 +17223,8 @@ async function usInvGo(k, n, auto) { let o = usAll().filter(usLive).find(x => x.
   const u = './?us=1#k=' + o.c; if (auto) return location.replace(u);
   // 화면을 새로 열면 카톡 열기가 끊기니, 여행 중 화면에선 # 뒤만 바꾸고 바로 보냄. 다른 화면(기록 중)에선 보내고 돌아왔을 때 지도로
   if (qs.get('us')) { location.hash = 'k=' + o.c; return usInvTo(o); }
-  usInvTo(o); let hid = document.hidden; const go = () => { clearTimeout(t); document.removeEventListener('visibilitychange', v); location.href = u; }, v = () => { if (document.hidden) hid = true; else if (hid) go(); }, t = setTimeout(() => { if (!hid) go(); }, 3000); document.addEventListener('visibilitychange', v); }
+  if (!kakaoOK()) { await usOther(o, 'inv'); location.href = u; return; }
+  const v = () => { if (document.hidden) hid = true; else if (hid) { document.removeEventListener('visibilitychange', v); location.href = u; } }; let hid = false; document.addEventListener('visibilitychange', v); usInvTo(o); }
 function usInvTo(o) { return kakaoOK() ? usKakao(o, 'inv') : usOther(o, 'inv'); }
 function usAsk(o) { return kakaoOK() ? usKakao(o, 'ask') : usOther(o, 'ask'); }
 function usPermHelp(retry) { const ios = IS_IOS && !IN_NATIVE, app = IN_KAKAO ? '카카오톡' : ios ? 'Safari 웹사이트' : '';
@@ -17576,13 +17579,13 @@ function usMap(c) { if (!IS_APP && usAddWant(false)) setTimeout(() => { if (usCo
   async function onoff(on) { if (!me()) return; usShow(c, on); sig = ''; paint(); if (on) return send(true);
     try { await usOne(c, null); sig = ''; paint(); poll(); } catch { failSheet(...US_HIDE_ERR); } }
   function menu() { const o = me(); if (!o) return; const add = () => IS_APP && !usAddOut() ? null : b('홈 화면에 아이콘 추가', () => usAdd(me())), bg = el('div', { class: 'sheet-bg', onclick: e => { if (e.target === bg) bg.remove(); } }), b = (t, fn, v) => el('button', { type: 'button', onclick: () => { bg.remove(); fn(); } }, t, v ? el('span', { style: 'color:#5B6673', text: v }) : null);
-    if (o.v) { bg.append(el('div', { class: 'sheet', role: 'dialog', 'aria-label': '더 보기' }, el('div', { class: 'tx-menu' }, b('다른 가족에게도 보내기', () => usInvTo(o)),
+    if (o.v) { bg.append(el('div', { class: 'sheet', role: 'dialog', 'aria-label': '더 보기' }, el('div', { class: 'tx-menu' }, b('다른 가족에게도 보내기', () => usInvTo(o)), kakaoOK() ? b('다른 앱으로 링크 보내기', () => usOther(o, 'inv')) : null,
       b('내 위치도 보여 주기', async () => { const v = await askText('내 위치도 보여 주기', '내 이름', usNm(), '예: 엄마', '이 링크를 받은 사람 지도에 내 위치가 보여요.', 12); if (!v || !me()) return; usSet(c, { v: 0, me: rid(8), nm: v, ...(v.trim() !== usNm() ? { nmo: 1 } : {}), want: 1 }); sig = ''; await send(true); poll(); }),
       h ? b(`${h.nm}님 본인이에요`, () => labSheet(`${h.nm}님이세요?`, el('p', { class: 'sub', style: 'margin:0', text: '이 휴대폰의 위치가 가족에게 보여요.' }), el('button', { class: 'btn primary full', type: 'button', text: '네, 내 위치 보여 주기', onclick: e => { e.currentTarget.closest('.sheet-bg').remove(); usOwn(c, h); } }))) : null, add()))); document.body.append(bg); return; }
     bg.append(el('div', { class: 'sheet', role: 'dialog', 'aria-label': '더 보기' }, el('div', { class: 'tx-menu' }, ...[
       b(o.k === 'f' ? '다른 가족에게도 보내기' : '멤버 초대', () => usInvTo(o)), kakaoOK() ? b('다른 앱으로 링크 보내기', () => usOther(o, 'inv')) : null,
       b('내 이름 바꾸기', async () => { const v = await askText('내 이름 바꾸기', '이름', o.nm, '예: 민석', '', 12); if (!v) return; if (!usRen(c, v, { nmo: 1 })) return; if (me().off) await usOne(c, null).catch(() => {}); else await send(); poll(); }),
-      b(o.k === 'f' ? '멤버 초대' : '가족과 위치 공유', () => usInvGo(o.k === 'f' ? 'm' : 'f', o.nm)), add(),
+      b(o.k === 'f' ? '멤버 초대' : '가족과 위치 공유', () => { const k = o.k === 'f' ? 'm' : 'f', n = usNm().slice(0, 12); if (cloudAcct() && n) usInvGo(k, n); else location.href = './?us=1&to=' + k; }), add(),
       o.ow ? b(`${o.nm}님이 아니에요`, async () => { const T = ls.get('usTrail', null), Q = R || await trRoom(c); usPut({ c, v: 1, k: 'f', till: o.till || 0, who: [o.nm] }); ls.set('usTrail', null);
         try { await usSeq(c, async () => { await fsDel(`rooms/${Q.rid}/ul/${o.me}`); if (T) for (const x of await usList(Q, 'ut')) if (x.id.endsWith('_' + T.id)) await fsDel(`rooms/${Q.rid}/ut/${x.id}`); }); toastLater('보기만 하는 화면으로 바꿨어요'); location.reload(); } catch { usPut(o); if (T) ls.set('usTrail', T); failSheet('보기만 하기', '인터넷이 끊겨 서버의 위치를 못 지웠어요', ['인터넷이 되는 곳에서 다시 눌러 주세요']); } }) : null].filter(Boolean)))); document.body.append(bg); }
   // 끝나는 날은 앱이 정하고 메뉴에 없음(사용자 '언제까지. 왜 필요하지?' → '그래'): 꺼지기 전날부터 만든 사람에게만 한 줄, 누르면 일주일 더
