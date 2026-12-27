@@ -1,6 +1,6 @@
 // MPD 자동 시험 — GitHub에 올릴 때마다 저절로 돌아요(.github/workflows/test.yml).
 // 컴퓨터에서 돌리기: cd tests && npm i && npx playwright install chromium && npm test
-// 시험은 사고 목록(CLAUDE.md '작업 방식')을 막는 것부터: 화면이 오류 없이 열리는지 · 지운 것이 되살아나지 않는지 · 앱이 계획을 저절로 바꾸지 않는지
+// 시험은 있었던 사고(docs/기능결정.md)를 막는 것부터: 화면이 오류 없이 열리는지 · 지운 것이 되살아나지 않는지 · 앱이 계획을 저절로 바꾸지 않는지
 // 바깥 서버(Firestore·지도·카카오 등)는 모두 막고, Leaflet은 tests/node_modules 것을, MQTT·카카오는 가짜를 씀
 import http from 'node:http';
 import fs from 'node:fs';
@@ -7938,23 +7938,20 @@ await test('외국 가게 창 = 그 나라 말 이름·주소 · 누르면 크�
   noErr(page, '현지어 이름');
 });
 
-// ─── 2026-12-14: 규칙 메모 한 장 (사용자 '해' — 37KB 메모를 한 장으로, 지운 규칙 없이) ───
-await test('규칙 메모 한 장 · 4천 자 안 · 꼭 있을 말 · 예전 규칙은 전체 문서에 그대로 · 규칙마다 한 장 자리', async page => {
-  const rd = f => fs.readFileSync(path.join(ROOT, f), 'utf8').replace(/\r\n/g, '\n');   // 윈도 사본(CRLF)에서도 같게
-  const one = rd('정한것.md'), all = rd('docs/일하는법-전체.md');
-  ok(one.length <= 4000, '정한것.md는 한 장(4천 자)까지예요. 새 규칙은 docs/일하는법-전체.md에 다 적고 한 장엔 몇 낱말만: ' + one.length);
-  const must = ['묻는 건 셋뿐', '질문', '쓰는 사람마다', '실제 자료로 원인', "'된다'", '⚠가 없어질 때까지', '처음 보는 사람 눈', '덜어내기', '되돌릴 수 없는 일만', '사용자가 정한 것만', '맞는 걸 확인한 뒤', '허여멀건', '누를 때만', '되돌리기', 'recMerge', 'photoPut', 'planSave', 'failSheet', '아무것도 안 바꿈', '판 번호만', '경고', '✅ 실제 자료로 확인한 것', '점검자', 'UI_VER', 'debug.keystore', 'hideEnds', 'here-native'];
-  const lost = must.filter(w => !one.includes(w)); ok(!lost.length, '한 장에서 꼭 있어야 할 말이 빠졌어요: ' + lost.join(' / '));
-  for (let i = 1; i <= 10; i++) ok(new RegExp('^' + i + '\\. \\*\\*', 'm').test(one), '한 장 일하는 방식 ' + i + '번이 없어요');
-  ok(/docs\/일하는법-전체\.md/.test(one), '한 장이 전체 문서를 가리켜야 해요');
-  const H = '## 예전 정한것.md 그대로 (2026-12-14 옮김)\n\n', at = all.indexOf(H);
-  ok(at > 0, '전체 문서에 예전 메모 칸이 없어요');
-  const E = '\n<!-- 예전 정한것.md 끝 -->', end = all.indexOf(E, at); ok(end > at, '예전 메모 끝 표시가 없어요(되돌림 줄은 그 뒤 되돌림 기록에)');
-  const old = all.slice(at + H.length, end);
-  ok(crypto.createHash('sha256').update(old).digest('hex') === '3f1ed47ae375bf1f85497ff9f1f91198a5a5892942c9ec3b9f87dd9c5449b11c', '예전 메모 글이 바뀌었어요(토씨 하나 안 바꾸고 옮기기로 했어요)');
-  const key = l => { const m = l.match(/^- \*\*(.+?)\*\*/); return m ? m[1] : l.slice(2, 24); };
-  const tab = all.slice(0, at), miss = old.split('\n').filter(l => l.startsWith('- ')).map(key).filter(k => !tab.includes('| ' + k + ' | '));
-  ok(!miss.length, '한 장 자리가 없는 예전 규칙: ' + miss.join(' / '));
+// ─── 2026-12-27: 규칙은 지침(CLAUDE.md)·방향·점검 셋 + 기능마다 정한 것 (예전 '규칙 메모 한 장' 시험 대신) ───
+await test('규칙 문서 셋 · CLAUDE.md 200줄 아래 · 꼭 있을 말 · 적힌 함수가 코드에 있음 · 기능마다 정한 것이 안 사라짐', async page => {
+  const rd = f => fs.readFileSync(path.join(ROOT, f), 'utf8').replace(/\r\n/g, '\n');
+  const c = rd('CLAUDE.md'), n = c.split('\n').length, src = rd('index.html') + rd('runapp/native.js');
+  ok(n < 200, 'CLAUDE.md는 200줄 아래여야 해요. 기능 이야기는 docs/기능결정.md로: ' + n);
+  const long = c.split('\n').filter(l => l.length > 400); ok(!long.length, 'CLAUDE.md 한 줄이 너무 길어요(400자까지): ' + long.map(l => l.slice(0, 40)).join(' / '));
+  const must = ['물었으면', '멈추라고 했으면', '되돌리기를 넣어라', '직접 확인한 것만', '제대로 해', '제대로 했어?', '경고', 'docs/방향.md', 'docs/점검.md', 'docs/기능결정.md', '점검자', 'UI_VER', 'UI_NOTES', 'recMerge', 'photoPut', 'planSave', 'failSheet', 'recOff', 'debug.keystore', 'hideEnds', 'here-native', 'rooms/mpderr'];
+  const lost = must.filter(w => !c.includes(w)); ok(!lost.length, 'CLAUDE.md에 꼭 있어야 할 말이 빠졌어요: ' + lost.join(' / '));
+  const tab = c.slice(c.indexOf('## 새로 짤 때 꼭 쓰는 함수')), fn = [...tab.matchAll(/`(?:await )?([A-Za-z]\w{3,})/g)].map(m => m[1]), gone = fn.filter(f => !src.includes(f));
+  ok(fn.length > 20 && !gone.length, 'CLAUDE.md 표의 함수가 코드에 없어요(이름이 바뀌었으면 표도): ' + gone.join(' / '));
+  ok(/## 1\. 왜 만드나/.test(rd('docs/방향.md')) && /하지 않기로 한 것/.test(rd('docs/방향.md')), 'docs/방향.md가 비었거나 바뀌었어요');
+  ok((rd('docs/점검.md').match(/^- \[ \]/gm) || []).length >= 30, 'docs/점검.md의 확인할 것이 줄었어요');
+  const d = rd('docs/기능결정.md'), k = (d.match(/^- /gm) || []).length; ok(k >= 240, '기능마다 정한 것이 줄었어요(지우지 말고 고칠 것): ' + k);
+  const dead = [rd('.claude/settings.json'), rd('.claude/hooks/recall.py'), rd('.claude/hooks/warn-rule.py'), rd('.github/workflows/revert.yml')].filter(t => /정한것\.md|일하는법-/.test(t)); ok(!dead.length, '없어진 문서를 읽는 장치가 있어요');
 });
 
 await test('다시 켜지 말 것·바꾸지 말 것 지킴이 (다음 갈 곳·짐작 이름·여행 목록 400·옛 키 목록·집 가리기·서명 열쇠)', async page => {
