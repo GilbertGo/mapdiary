@@ -7951,7 +7951,8 @@ await test('규칙 문서 셋 · CLAUDE.md 200줄 아래 · 꼭 있을 말 · �
   ok(/## 1\. 왜 만드나/.test(rd('docs/방향.md')) && /하지 않기로 한 것/.test(rd('docs/방향.md')), 'docs/방향.md가 비었거나 바뀌었어요');
   ok((rd('docs/점검.md').match(/^- \[ \]/gm) || []).length >= 30, 'docs/점검.md의 확인할 것이 줄었어요');
   const d = rd('docs/기능결정.md'), k = (d.match(/^- /gm) || []).length; ok(k >= 240, '기능마다 정한 것이 줄었어요(지우지 말고 고칠 것): ' + k);
-  const dead = [rd('.claude/settings.json'), rd('.claude/hooks/recall.py'), rd('.claude/hooks/warn-rule.py'), rd('.github/workflows/revert.yml')].filter(t => /정한것\.md|일하는법-/.test(t)); ok(!dead.length, '없어진 문서를 읽는 장치가 있어요');
+  const dead = [rd('.claude/settings.json'), rd('.claude/hooks/recall.py'), rd('.claude/hooks/warn-rule.py')].filter(t => /정한것\.md|일하는법-/.test(t)), rv = rd('.github/workflows/revert.yml'); ok(!dead.length, '없어진 문서를 읽는 장치가 있어요');
+  ok(rv.includes("':(exclude)정한것.md'") && !rv.includes('일하는법-') && />> docs\/기록\.md/.test(rv), '되돌리기: 지운 정한것.md가 예전 판에서 되살아나지 않고, 되돌림 줄은 docs/기록.md에');
 });
 
 await test('다시 켜지 말 것·바꾸지 말 것 지킴이 (다음 갈 곳·짐작 이름·여행 목록 400·옛 키 목록·집 가리기·서명 열쇠)', async page => {

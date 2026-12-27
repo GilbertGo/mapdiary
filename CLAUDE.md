@@ -74,9 +74,9 @@
 6. PR을 만든다. GraphQL이 막혀 있어 `gh api` REST를 쓴다.
 7. 이 작업을 보지 않은 점검자에게 링크를 받는 사람의 화면까지 점검시키고, 결과를 `docs/점검결과/PR-번호.md`에 "점검자가 찾은 것"과 "고친 것"으로 적는다. 점검자 말도 코드와 자료로 확인한 뒤 따른다.
 8. 합치기 바로 전에 새 main에 다시 맞추고, 판 번호를 그때 main 다음 번호로 정한다. `git diff origin/main`으로 다른 작업의 줄을 지우지 않았는지 본다. 합치기는 한 번에 하나씩 한다.
-9. 시험이 모두 초록일 때만 합친다. 합치기까지 네가 한다. 1~2분 뒤 웹에 나온다.
+9. 시험이 모두 초록일 때만 합친다. 화면 글만 바꿨을 때만 예외로, 그 화면 시험을 하고 합친 뒤 전체 시험을 본다. 합치기까지 네가 한다. 1~2분 뒤 웹에 나온다.
 
-빠뜨리면 `.claude/hooks/`의 `check-commit.py`와 `check-merge.py`가 막는다. 정말 필요 없을 때만 커밋 글에 `[규칙예외]`를 쓴다.
+빠뜨리면 `.claude/hooks/`의 `check-commit.py`와 `check-merge.py`가 막는다. 정말 필요 없을 때만 커밋 글에 `[규칙예외]`를, 급한 되돌리기를 합칠 때만 명령에 `[점검예외]`를 쓴다. **클라우드 작업실에서는 이 장치가 돌지 않을 수 있으니 믿지 말고 직접 확인한다.**
 
 ## 되돌리기
 사용자가 "되돌려"라고 하면 [앞 판으로 되돌리기](https://github.com/GilbertGo/mapdiary/actions/workflows/revert.yml)를 돌린다. 판을 비우면 바로 앞 판으로 간다. 웹 화면만 되돌리고 휴대폰의 자료는 건드리지 않는다.
@@ -91,7 +91,7 @@
 ## 바꾸지 않는 것
 - 저장 키 이름. 같은 주소의 다른 앱과 저장소를 함께 쓴다.
 - 주소 `/mapdiary/`, 예전 주소를 넘겨 주는 `/jidoilgi/` 저장소, 백업 파일 이름 `MapDiary_…`, MQTT 주제 `allhere/v1/…`
-- 앱 번호 `mdrun`, `mdgolf`와 서명 `runapp/debug.keystore`. 바꾸면 쓰던 앱 위에 새 앱이 설치되지 않는다.
+- 앱 번호(`runapp/apps.json`의 MPD, `mdrun`, `mdgolf`)와 서명 `runapp/debug.keystore`. 바꾸면 쓰던 앱 위에 새 앱이 설치되지 않는다.
 - 시계 릴리스 설명 글의 "판 0.1.N" 형식
 - `index.html` 주석의 "Map Diary" 글자. 예전 앱이 이 글자를 확인한다.
 - `MD_KEYS_OLD`, `hideEnds`(집 가리기 기본 켬), `NEXT_OFF`와 `PB_GUESS`(꺼 둔 기능)
@@ -99,6 +99,7 @@
 
 ## 구조
 - `index.html` 한 파일에 HTML, CSS, JS가 모두 있다. 라우팅이 스크립트 중간에 돌기 때문에 화면이 쓰는 값과 함수는 `var`와 `function`으로 쓴다. `const`면 오류가 난다.
+- 한 줄로 쓴 코드 가운데에 `//` 주석을 넣으면 뒤 코드가 사라진다. `/* */`를 쓴다. CSS의 `display:grid`나 `flex`는 `hidden`을 이긴다.
 - 저장: localStorage(`ls.get/set`, 키 목록 `MD_KEYS`)와 IndexedDB. `baldojang`은 사진과 동영상, `mpdBig`은 기록 길(`track:`), `mpdTrip`은 여행 방과 계획 사진이다.
 - 서버: Firebase `map-photo-diary`. 쓴 만큼 돈을 낸다. Firestore는 REST로 쓴다. 규칙 파일은 `firestore.rules`와 `storage.rules`이고, 사용자가 콘솔에 붙여 넣는다.
 - 안드로이드 앱 `runapp/`(Capacitor)은 MPD와 MPD Run 둘이다. `native.js`가 위치, 소리, 공유, 저장을 휴대폰 기능으로 바꿔 끼운다. 화면은 설치 없이 저절로 새로 받는다.
@@ -106,11 +107,14 @@
 - 바깥 서비스를 새로 쓰면 `privacy.html`(한국어, 영어)과 시험 "개인정보 처리방침이 실제와 맞음"도 고친다. 사용자 아래 새 자료를 서버에 두면 계정 지우기 `acctDel`에도 넣는다.
 
 ## 자료를 다룰 때
-- 지운 것에는 지운 표시를 남긴다. 사진은 `phGone`과 `phGoneTs`, 기록은 `recGone`, 계획은 `planGone`이다.
+- 지운 것에는 지운 표시를 남기고, 서버에 올라간 사본도 함께 지운다. 사진은 `phGone`과 `phGoneTs`, 기록은 `recGone`, 계획은 `planGone`이다.
 - 바깥에서 자료를 들여오는 길은 기록 `recMerge`, 사진 `photoPut`, 계획 `planSave`를 꼭 지난다. 저장소에 바로 쓰지 않는다. 클라우드 맞추기와 백업 불러오기는 `isGone`을 따로 본다.
 - 기록을 못 읽은 상태에서는 아무것도 저절로 만들지 않는다. 저절로 도는 기능은 `if (recOff()) return`부터 쓴다.
-- 자료를 바꾸기 전에 예전 모습을 먼저 저장한다. 저장하지 못하면 아무것도 바꾸지 않는다.
-- 안 된 일은 `failSheet(안 된 것, 까닭, [할 일])`로 알린다.
+- 받은 링크와 맞추기는 그 대상 하나만 바꾼다. 이름이 비슷한 계획 두 개로 시험한다. 서로 섞여 지워진 적이 있다.
+- 새로 받기에 실패한 결과로 저장해 둔 것을 덮지 않는다.
+- 한 번 보여 준 사진(`homeBgPick`, `planHero:`)은 그대로 둔다. 기억해 둔 값의 판을 올려 모두 다시 고르게 하지 않는다.
+- 자료를 바꾸기 전에 예전 모습을 먼저 저장한다(계획은 `planSnap`). 저장하지 못하면 아무것도 바꾸지 않는다.
+- 안 된 일은 `failSheet(안 된 것, 까닭, [할 일])`로 알린다. 까닭을 모르면 인터넷 탓으로 돌리지 않는다.
 - 화면을 만진 뒤(`MD_TOUCHED`)에는 다시 불러오거나 새 판으로 바꾸지 않는다.
 - localStorage에 큰 목록을 넣지 않는다. 여행 목록 `albums`를 잘라 저장하지 않는다.
 - 받은 링크 화면(`GV`)은 받은 사람의 자료를 읽지도 쓰지도 않는다.
@@ -126,7 +130,7 @@
 | 대표사진 셈 | `coverId`, `coverPrep`에 여행의 사진 전부를 넘긴다 |
 | 여행 결과 카드 나누기 | `tsDayData`를 `tsTidy`로 감싼다 |
 | 기록과 여행 지우기 | `recDelAsk` |
-| 위로 가기 버튼 | `goUp`, `backNav` |
+| 화면 위 ‹ 뒤로 버튼 | `goUp`, `backNav` |
 | 파일 열기 | `fileOpen`, 그림은 `showPhoto` |
 | 새 판 받기와 바꾸기 | `updRun` |
 | 우리나라인지 판단 | `famKr` (`geoidOff` 말고) |
