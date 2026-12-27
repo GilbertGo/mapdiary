@@ -8265,14 +8265,16 @@ function viewAppLogin() {
 }
 // 판 -725 로그인 실패(사용자 캡처 — 인터넷이 되는데 '인터넷을 확인해 주세요', 다시 누르니 됨): 까닭을 모르면 인터넷 탓이라고 하지 않고, 진짜 까닭(로그인 서버가 준 코드)을 오류 기록에 남김. 사람이 스스로 취소한 것은 실패로 안 알림
 function loginFail(e, kk, t0) {
-  const c = String((e && e.code) || ''), m = String((e && e.message) || e || '').replace(/[^\s@]+@[^\s@]+/g, '(메일)').slice(0, 120);
-  try { window.mpdErr && window.mpdErr(`로그인 안 됨: ${kk ? '카카오' : '구글'} · ${c || '코드 없음'} · ${m} · ${Math.round((Date.now() - (t0 || Date.now())) / 1000)}초 · 인터넷 ${navigator.onLine === false ? '끊김' : '됨'}`); } catch {}
-  if (/popup-closed|cancelled-popup|user-cancelled/.test(c)) return;
+  const w = kk ? '카카오' : '구글', c = String((e && e.code) || ''), m = String((e && e.message) || e || '').replace(/https?:\/\/\S+/g, '(주소)').replace(/[^\s@]+@[^\s@]+/g, '(메일)').replace(/[\w.~+/=-]{24,}/g, x => /^auth\/[a-z-]+$/.test(x) ? x : '(값)').slice(0, 160);
+  const quit = /popup-closed|cancelled-popup|user-cancelled/.test(c);
+  try { window.mpdErr && window.mpdErr(`${quit ? '로그인 그만둠' : '로그인 안 됨'}: ${w} · ${c || '코드 없음'} · ${m} · ${Math.round((Date.now() - (t0 || Date.now())) / 1000)}초 · 인터넷 ${navigator.onLine === false ? '끊김' : '됨'}`); } catch {}
+  if (quit) return;
+  if (/^fs \d/.test(m)) return failSheet('MPD 앱에 로그인 넘기기', '로그인은 됐는데 서버가 앱으로 넘기는 것을 받지 못했어요.', ['버튼을 한 번 더 눌러 주세요. 이어서 넘겨요.']);
   const t = loginErr(c, kk); if (!/^로그인하지 못했어요/.test(t) || navigator.onLine === false || /network-request-failed|timeout/.test(c) || (!c && /import|fetch|load/i.test(m))) return toast(t);
-  failSheet(`${kk ? '카카오' : '구글'} 로그인`, '로그인 창과 주고받는 중에 끊겼어요.', ['로그인 버튼을 한 번 더 눌러 주세요.']);
+  failSheet(`${w} 로그인`, '로그인을 끝까지 마치지 못했어요. 인터넷 문제는 아니에요.', ['로그인 버튼을 한 번 더 눌러 주세요.']);
 }
 function loginErr(c, kk) {
-  if (kk && /operation-not-allowed|configuration-not-found|invalid-provider|admin-restricted|invalid-oauth|internal-error/.test(c)) return '카카오 로그인 설정이 아직 끝나지 않았어요';
+  if (kk && /operation-not-allowed|configuration-not-found|invalid-provider|admin-restricted|invalid-oauth/.test(c)) return '카카오 로그인 설정이 아직 끝나지 않았어요';
   return c.includes('operation-not-allowed') ? 'Firebase에서 구글 로그인이 아직 꺼져 있어요' : c.includes('unauthorized-domain') ? 'Firebase 승인된 도메인에 gilbertgo.github.io를 넣어 주세요' : c.includes('popup-blocked') ? '팝업이 막혔어요. 다시 눌러 주세요' : '로그인하지 못했어요. 인터넷을 확인해 주세요';
 }
 async function cloudLogin(kind) {
