@@ -133,6 +133,7 @@
 | 화면 위 ‹ 뒤로 버튼 | `goUp`, `backNav` |
 | 파일 열기 | `fileOpen`, 그림은 `showPhoto` |
 | 새 판 받기와 바꾸기 | `updRun` |
+| 큰 지도 화면의 현지 시간과 내 위치 시간 | `mapClock` |
 | 우리나라인지 판단 | `famKr` (`geoidOff` 말고) |
 | 구글 길찾기 주소 | `gDirUrl` |
 | 여행 중 화면의 내 이름 | `usNm` |
