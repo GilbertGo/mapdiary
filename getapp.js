@@ -26,7 +26,7 @@
     $('msg').textContent = '아이폰은 웹앱으로 써요. 홈 화면에 추가하면 앱처럼 열려요';
     $('dl').textContent = MD ? '지금 바로 열기' : '▶ 지금 바로 열기'; $('dl').href = WEB;
     if (MD) { $('t').textContent = '가입 없이 바로 써요 · 무료'; how(); $('how').querySelector('h3').textContent = '홈 화면에 추가하기'; }
-    $('steps').innerHTML = `<li>Safari 아래쪽 <b>공유 버튼(□↑)</b> → <b>홈 화면에 추가</b> → <b>추가</b></li><li>홈 화면의 <b>${A.name}</b> 아이콘을 눌러 열어요</li><li>처음에 <b>위치</b>는 '앱을 사용하는 동안 허용', <b>동작</b> 센서도 허용해요</li><li>⚠ 아이폰은 화면이 꺼지면 기록이 멈춰요. 화면을 켜 둔 채 <b>화면 잠그기</b>를 눌러 두세요</li>`;
+    $('steps').innerHTML = `<li>Safari <b>공유 버튼(□↑)</b>(안 보이면 <b>⋯</b> 먼저) → <b>홈 화면에 추가</b> → <b>추가</b>('웹 앱으로 열기'가 보이면 켜 둬요)</li><li>홈 화면의 <b>${A.name}</b> 아이콘을 눌러 열어요</li><li>처음에 <b>위치</b>는 '앱을 사용하는 동안 허용', <b>동작</b> 센서도 허용해요</li><li>⚠ 아이폰은 화면이 꺼지면 기록이 멈춰요. 화면을 켜 둔 채 <b>화면 잠그기</b>를 눌러 두세요</li>`;
     return;
   }
   if (!android && MD) { $('dl').textContent = '웹으로 열기'; $('dl').href = WEB; $('t').textContent = '휴대폰에서 이 주소를 열면 앱을 받을 수 있어요'; return; }
