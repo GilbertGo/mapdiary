@@ -50,8 +50,8 @@ try {
   await A.locator('.us-who').click(); await A.waitForTimeout(400); ok('이름을 누르면 사진과 이름 바꾸는 창', /프로필 편집/.test(await T(A)) && await A.locator('.pf-in').first().inputValue() === '민석', await T(A));
   await A.locator('input[type=file]').last().setInputFiles({ name: 'me.png', mimeType: 'image/png', buffer: PNG }); await A.waitForTimeout(600); await tap(A, '저장'); ok('사진을 넣으면 메뉴에 보임', /url/.test(await A.locator('.us-who > :first-child').evaluate(e => getComputedStyle(e).backgroundImage)), await T(A));
   await tap(A, '멤버 초대'); await A.waitForSelector('.us-map'); await A.waitForTimeout(3000); await shot(A, 'us-empty');
-  const o1 = await A.evaluate(() => __T.usAll()[0]), link = BASE + '?us=1#k=' + o1.c; ok('만들면 맨 위에 카카오톡 보내기 · 아래 판은 없음', await A.locator('.us-top .us-snd').isVisible() && !/다른 앱으로 보내기|링크를 보내 주세요/.test(await T(A)) && !(await A.locator('.us-sheet').isVisible()) && await A.locator('.us-ttl').evaluate(e => [...e.children].every(x => x.scrollWidth <= x.clientWidth + 1)), await T(A));
-  await A.locator('.us-snd').click(); await A.waitForTimeout(300); const k1 = await A.evaluate(() => __kk[0]); ok('카톡 카드: 누구인지와 링크', /민석님은 여행 중/.test(k1.content.title) && k1.content.link.mobileWebUrl.endsWith('?us=1#k=' + o1.c), k1);
+  const o1 = await A.evaluate(() => __T.usAll()[0]), link = BASE + '?us=1#k=' + o1.c; ok('만들면 맨 위에 카카오톡 보내기 · 아래엔 아이콘 줄만', await A.locator('.us-top .us-snd').isVisible() && !/다른 앱으로 보내기|링크를 보내 주세요/.test(await T(A)) && (await A.locator('.us-sheet').innerText()).replace(/\s|✕/g, '') === '홈화면에아이콘추가' && await A.locator('.us-ttl').evaluate(e => [...e.children].every(x => x.scrollWidth <= x.clientWidth + 1)), await T(A));
+  ok('멤버 초대를 누르면 바로 카톡 보낼 사람 고르기', await A.evaluate(() => window.__kk.length) === 1, await A.evaluate(() => window.__kk)); await A.locator('.us-snd').click(); await A.waitForTimeout(300); const k1 = await A.evaluate(() => __kk[0]); ok('카톡 카드: 누구인지와 링크', /민석님은 여행 중/.test(k1.content.title) && k1.content.link.mobileWebUrl.endsWith('?us=1#k=' + o1.c), k1);
   ok('서버엔 잠긴 글만(이름·좌표·열쇠 없음)', !/48\.85|민석/.test(JSON.stringify(DB)) && !JSON.stringify(Object.keys(DB)).includes(o1.c) && docs(/\/ul\//).length === 1, Object.keys(DB));
   // 받은 사람도 로그인부터(사용자 '받은 사람도 로그인 해야해')
   const W = await phone(KK, [48.8606, 2.3376], { out: 1 }); await W.addInitScript(STUB); await go(W, link); await shot(W, 'us-gate');
@@ -90,7 +90,7 @@ try {
   const B2 = await phone(IOS, [48.8606, 2.3376]); await go(B2, link); ok('처음 온 사람이 남의 이름을 누르지 않게 접혀 있음', await B2.locator('.us-was button', { hasText: '민석' }).count() === 0, ''); await tap(B2, '전에 들어온 적이 있어요'); ok('전에 들어온 사람은 이름만 누르면 됨', await B2.locator('.us-was button', { hasText: '서연' }).count() === 1, await T(B2)); await B2.locator('.us-was button', { hasText: '서연' }).click(); await B2.waitForTimeout(3000);
   ok('이름을 눌러 들어오면 사람이 늘지 않음', docs(/\/ul\/(?!meet)/).length === 3, docs(/\/ul\/(?!meet)/)); await B2.close();
   // 다른 화면에 있어도 · 첫 화면 한 줄
-  await go(B, BASE); await shot(B, 'us-home'); const n0 = 0, z0 = B.puts.length; B.puts.length = 0; await B.evaluate(() => { const D0 = Date.now; Date.now = () => D0() + 90000; }); await B.waitForTimeout(500); await B.evaluate(() => __T.usKeep()); await B.waitForTimeout(800);
+  await go(B, BASE); await shot(B, 'us-home'); const n0 = 0, z0 = B.puts.length; B.puts.length = 0; await B.evaluate(() => { const D0 = Date.now; Date.now = () => D0() + 90000; }); await B.waitForTimeout(500); await B.evaluate(() => __T.usKeep()); for (let i = 0; i < 40 && !B.puts.some(x => x[0] === 'PATCH' && /\/ul\//.test(x[1])); i++) await B.waitForTimeout(250);   // 시험 컴퓨터가 느리면 0.8초로는 모자랐음
   ok('MPD 다른 화면을 봐도 위치가 감', B.puts.filter(x => x[0] === 'PATCH' && /\/ul\//.test(x[1])).length > n0, n0);
   await go(C, BASE); await C.waitForTimeout(5500); ok('처음 화면에 위치 공유', /위치 공유/.test(await T(C)) || /지금 어디/.test(await T(C)), await T(C)); ok('위치를 허락 안 한 휴대폰은 다른 화면에서 안 물음', await C.evaluate(() => __asked) === 0, '');
   // 끄기
