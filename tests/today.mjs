@@ -28,6 +28,8 @@ async function open(native, V) {
       if (m === 'GET') return DB[k] ? r.fulfill({ json: { fields: DB[k] }, headers: h }) : r.fulfill({ status: 404, json: {}, headers: h }); }
     if (/firestore/.test(u)) { puts.push([q.method(), u]); if (/rooms\/gv/.test(u) || /rooms%2Fgv/.test(u)) return r.fulfill({ json: { fields: {} }, headers: h }); }
     return r.abort(); });
+  /* 자정이 막 지났을 때 돌리면 '오늘' 세 시간이 몇 분으로 눌려 걷기가 차가 돼요 → 새벽 4시 전이면 화면의 시계를 다섯 시간 앞으로 */
+  if (+new Date().toLocaleString('en-GB', { hour: '2-digit', hour12: false, timeZone: 'Asia/Seoul' }) % 24 < 4) await cx.addInitScript(() => { const D = Date, o = 5 * 36e5; window.Date = class extends D { constructor(...a) { if (a.length) super(...a); else super(D.now() + o); } static now() { return D.now() + o; } }; });
   await cx.addInitScript(n => { window.__wk = 0; try { Object.defineProperty(navigator, 'wakeLock', { value: { request: async () => { window.__wk++; if (!n) throw 0; return { addEventListener() {}, release() {} }; } }, configurable: true }); } catch {}
     window.__gw = []; Object.defineProperty(navigator, 'geolocation', { value: { watchPosition(a, b) { window.__gw.push([a, b]); return window.__gw.length; }, clearWatch() {}, getCurrentPosition(a, b) { b && b({ code: 2 }); } }, configurable: true });
     if (n) { window.MD_NATIVE = true; window.MD_APP = { mode: '', name: 'MPD', noti: '다닌 길' }; } }, native);
