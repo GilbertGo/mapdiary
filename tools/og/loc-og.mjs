@@ -8,7 +8,7 @@ const K = 1.95, X = 470, Y = -238, g = t => `<g transform="translate(${X} ${Y}) 
 const [ex, ey] = at(136, 272), [kx, ky] = at(292, 372);
 const tail = (x, y, tx, ty) => { const d = Math.hypot(tx - x, ty - y), nx = -(ty - y) / d * 26, ny = (tx - x) / d * 26; return `<path d="M${x + nx} ${y + ny}L${tx} ${ty}L${x - nx} ${y - ny}Z" fill="#fff"/>`; };
 const face = (x, y, k, bg, f) => `<g transform="translate(${x} ${y}) scale(${k})"><circle r="96" fill="#fff"/><g clip-path="url(#usCp)"><circle r="82" fill="${bg}"/>${f}</g></g>`;
-const say = (x, y, t) => `<g transform="translate(${x} ${y}) scale(2.25)">${P.say(0, 0, 84, t)}</g>`;
+const say = (x, y, t, w = 84) => `<g transform="translate(${x} ${y}) scale(2.25)">${P.say(0, 0, w, t)}</g>`;
 const HX = 1030, HY = 322, HK = 1.95, home = P.home.replace(/transform="translate\([^)]*\)"/, `transform="translate(${HX} ${HY}) scale(${HK})"`);
 const A = [592, 200], B = [838, 184], T = (y, s, w, c, t, o) => `<text x="56" y="${y}" font-size="${s}" font-weight="${w}" fill="${c}" stroke="#DCD3FF" stroke-width="${o}" stroke-linejoin="round" paint-order="stroke">${t}</text>`;
 const tower = `<g transform="translate(${ex - 24} ${ey - 6})">${/<path d="M-2-100h4.*?<\/g>/.exec(fn)[0]}`;
@@ -16,7 +16,7 @@ const svg = `<svg width="1200" height="630" viewBox="0 0 1200 630" font-family="
 <rect width="1200" height="630" fill="#DCD3FF"/>${g(`<g fill="#8ED6F8">${P.ball}</g><path d="${P.land}" fill="#8CCB6B" stroke="#8CCB6B" stroke-width="1.6" stroke-linejoin="round"/>`)}
 <g clip-path="url(#nt)"><rect width="1200" height="630" fill="#1D2A5E"/><g fill="#fff"><circle cx="1010" cy="42" r="4"/><circle cx="1172" cy="140" r="4"/><circle cx="1168" cy="560" r="4"/><circle cx="960" cy="120" r="3"/></g>${g(`<g fill="#2F4590">${P.ball}</g><path d="${P.land}" fill="#4F69BC" stroke="#4F69BC" stroke-width="1.6" stroke-linejoin="round"/>`)}<path d="M1128 30a34 34 0 1 0 28 50 30 30 0 0 1-28-50z" fill="#FFE27A"/></g>${g(kr)}
 <g fill="none" stroke-linecap="round" stroke-dasharray=".1 27"><path id="r" d="M${kx - 14} ${ky + 22}C${kx - 120} ${ky + 120} ${ex + 20} ${ey + 250} ${ex} ${ey}" stroke="#fff" stroke-width="19"/><path d="M${kx - 14} ${ky + 22}C${kx - 120} ${ky + 120} ${ex + 20} ${ey + 250} ${ex} ${ey}" stroke="#8263E9" stroke-width="12"/></g>
-${tower}${tail(...A, ex - 58, ey + 6)}${tail(...B, ex, ey)}${face(...A, .88, '#FF8A75', P.a)}${face(...B, .88, '#8263E9', P.b)}${home}${say(A[0] - 4, 62, '어디야?')}${say(B[0] + 4, 48, '여기야!')}${say(HX, 172, '어디야?')}
-${T(262, 50, 900, '#8263E9', 'MPD', 12)}${T(394, 130, 900, '#211B3A', '여행 중', 20)}${T(466, 40, 700, '#211B3A', '서로 어디 있는지', 14)}${T(518, 40, 700, '#211B3A', '지도로 봐요', 14)}</svg>`;
+${tower}${tail(...A, ex - 58, ey + 6)}${tail(...B, ex, ey)}${face(...A, .88, '#FF8A75', P.a)}${face(...B, .88, '#8263E9', P.b)}${home}${say(A[0] - 4, 62, '맑아!')}${say(B[0] + 4, 48, '봐 봐!')}${say(HX - 12, 172, '거긴 어때?', 102)}
+${T(186, 50, 900, '#8263E9', 'MPD', 12)}${T(312, 128, 900, '#211B3A', 'World', 20)}${T(434, 128, 900, '#211B3A', 'Live', 20)}${T(508, 40, 700, '#211B3A', '세계의 지금을 봐요', 14)}</svg>`;
 const { chromium } = createRequire(R + '/tests/')('playwright'), b = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {}), p = await b.newPage({ viewport: { width: 1200, height: 630 } });
 await p.setContent(`<!doctype html><meta charset=utf-8><style>*{margin:0}body{overflow:hidden}svg{display:block}</style>${svg}`); await p.screenshot({ path: process.argv[2] || R + '/loc/og.png' }); await b.close();
