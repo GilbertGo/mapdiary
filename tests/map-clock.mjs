@@ -5,7 +5,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.join(HERE
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg' };
 const srv = http.createServer((q, r) => { const f = path.join(ROOT, decodeURIComponent(q.url.split('?')[0]).replace(/\/$/, '/index.html')); if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); return r.end(); }
   r.writeHead(200, { 'content-type': MIME[path.extname(f)] || 'application/octet-stream' });
-  if (f.endsWith(path.sep + 'index.html')) { const h = fs.readFileSync(f, 'utf8'), i = h.lastIndexOf('</script>'); return r.end(h.slice(0, i) + '\n;window.__T={ls,tzLL,geoGet,usKeep,usAll,planSave};\n' + h.slice(i)); } fs.createReadStream(f).pipe(r); });
+  if (f.endsWith(path.sep + 'index.html')) { const h = fs.readFileSync(f, 'utf8'), i = h.lastIndexOf('</script>'); return r.end(h.slice(0, i) + '\n;window.usOff__=()=>{ if (US_OFF) { US_OFF(); US_OFF = null; } };window.__T={ls,tzLL,geoGet,usKeep,usAll,planSave};\n' + h.slice(i)); } fs.createReadStream(f).pipe(r); });
 await new Promise(r => srv.listen(0, '127.0.0.1', r)); const BASE = `http://127.0.0.1:${srv.address().port}/`;
 let bad = 0; const ok = (n, c, m) => { console.log(`${c ? '✅' : '❌'} ${n}${c ? '' : ' — ' + JSON.stringify(m)}`); if (!c) bad++; };
 const br = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {}), DB = {}; let TZ_OK = 1, WX_OK = 1;
@@ -104,5 +104,7 @@ try {
   // 시간대 셈
   const z = await A.evaluate(async () => { const D = await __T.geoGet('tz'); return [[37.5, 127], [33.45, 126.55], [43.8, 87.6], [29.1, 110.5], [41.9, 12.5], [51.5, -.12], [-41.3, 174.8], [27.7, 85.3], [48.85, 362.3], [NaN, 1]].map(q => __T.tzLL(D, q[0], q[1])); });
   ok('자리마다 맞는 시간대', JSON.stringify(z) === JSON.stringify(['Asia/Seoul', 'Asia/Seoul', 'Asia/Shanghai', 'Asia/Shanghai', 'Europe/Rome', 'Europe/London', 'Pacific/Auckland', 'Asia/Kathmandu', 'Europe/Paris', '']), z);
+  // 판 -735: 지도를 닫은 뒤 그 지도를 건드리지 않음(키우는 중에 닫기 · 시간 칸이 남아 있을 때)
+  { const X = await phone(KR, 'Asia/Seoul', IN); await go(X, '?us=1&all=1', 3000); await X.mouse.dblclick(195, 300); await X.waitForTimeout(60); await X.evaluate(() => usOff__()); await X.waitForTimeout(6000); ok('지도를 닫은 뒤 화면 오류 없음', !X.errs.length, X.errs); }
 } catch (e) { ok('끝까지 돎', false, String(e && e.stack || e)); }
 await br.close(); srv.close(); process.exit(bad ? 1 : 0);
