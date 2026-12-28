@@ -8069,6 +8069,10 @@ async function recPull(ids, sig, alive, lost) {
   return { got, fail, few }; }
 // 기록을 받다가 끊긴 휴대폰(recGet): 아직 없는 날을 '비어 있는 날'로 보고 저절로 만들지 않게
 function recHalf() { return !!ls.get('recGet', 0) && !!ls.get('cloudOn', false); }
+// 판 -733 '받았음' 표시를 계정마다 따로 보관(두 계정까지): 로그아웃, 계정이 바뀔 때. 자리가 모자라지 않게 원래 것을 먼저 비움
+function ckPut() { const S = ls.get('cloudSig', null), u = ls.get('cloudUid', null), P = ls.get('cloudPh', null) || {}; ls.set('cloudSig', null); ls.set('cloudPh', {}); if (!S || !u) return; const K = ls.get('cloudKeep', null) || {}, o = Object.keys(K).filter(k => k !== u && K[k] && K[k].s).slice(-1); try { localStorage.setItem('cloudKeep', JSON.stringify(Object.fromEntries([...o.map(k => [k, K[k]]), [u, { s: S, p: P }]]))); } catch { try { localStorage.setItem('cloudKeep', JSON.stringify({ [u]: { s: S, p: {} } })); } catch {} } }
+// 덮기 전에 보관한 서버 기록(recSrv:기록 = { at, d, old: [앞의 것 둘까지] }): 지운 기록 것과 석 달 지난 것은 지움
+async function srvTidy() { try { const db = await trDb(), ks = await new Promise(res => { const q = db.transaction('kv').objectStore('kv').getAllKeys(IDBKeyRange.bound('recSrv:', 'recSrv:\uffff')); q.onsuccess = () => res(q.result); q.onerror = () => res([]); }); for (const k of ks) { if (isGone(k.slice(7))) { await trDel(k); continue; } const v = await trGet(k); if (v && Date.now() - v.at > 90 * 864e5) await trDel(k); } } catch {} }
 async function cloudSync(quiet) {
   if (GV) return;   // 받은 여행을 보는 중엔 클라우드 맞추기 안 함(받은 기록이 내 클라우드에 섞이지 않게)
   if (!cloudUser || cloudBusy) return;
@@ -8081,16 +8085,17 @@ async function cloudSync(quiet) {
   // 로그아웃하면 cloudSig가 null로 남아서(2026-10-21 앱에서 'Cannot read properties of null') {}로. 다른 계정(구글↔카카오)으로 바뀌면 처음부터 맞춰요
   const same = ls.get('cloudUid', null) === cloudUser.uid;
   // 판 -733 로그아웃하면 표시가 지워져, 같은 계정으로 다시 로그인했을 때 안 고친 기록도 '여기서 고침'으로 보고 다른 기기에서 고친 새 내용을 옛 내용으로 덮었음 → 로그아웃 때 cloudKeep에 옮겨 두었다가 같은 계정이면 돌려줌
-  const CK = ls.get('cloudKeep', null) || {}, KP = (!same || !ls.get('cloudSig', null)) && CK[cloudUser.uid] || null;   // 계정마다 따로: 구글로 들어갔다가 카카오로 돌아와도
+  const CK0 = ls.get('cloudKeep', null) || {}, KP = (!same || !ls.get('cloudSig', null)) && CK0[cloudUser.uid] || null;   // 계정마다 따로: 구글로 들어갔다가 카카오로 돌아와도
   const live = ls.get('walkNow', null), sig = (KP ? KP.s : same && ls.get('cloudSig', null)) || {}, phSent = (KP ? KP.p : same && ls.get('cloudPh', null)) || {};
-  ls.set('cloudUid', cloudUser.uid); if (!same) { ls.set('phRetry', null); ls.set('cloudSig', null); ls.set('cloudPh', {}); ls.set('recPull', null); ls.set('recGet', null); }
-  if (KP) { ls.set('cloudSig', sig); ls.set('cloudPh', phSent); delete CK[cloudUser.uid]; ls.set('cloudKeep', Object.keys(CK).length ? CK : null); }
-  const RT = (same && ls.get('phRetry', null)) || {};   // 판 -733 못 올라간 사진 { 사진: 1 }: 올라갈 때까지 다음 맞추기마다 다시(예전엔 한 번 실패하면 기록만 '맞췄음'이 되고 사진은 다시 안 올렸음)
+  if (!same) ckPut(); ls.set('cloudUid', cloudUser.uid); if (!same) { ls.set('phRetry', null); ls.set('recPull', null); ls.set('recGet', null); }
+  if (KP) { const CK = ls.get('cloudKeep', null) || {}; delete CK[cloudUser.uid]; ls.set('cloudKeep', Object.keys(CK).length ? CK : null); ls.set('cloudSig', sig); ls.set('cloudPh', phSent); }
+  const RT = (same && ls.get('phRetry', null)) || {};   // 판 -733 못 올라간 사진 { 사진: { n 실패한 수, at 다음에 해 볼 때 } }: 올라갈 때까지 다시(두 번째부터는 10분, 20분 … 여섯 시간까지 쉬었다가)(예전엔 한 번 실패하면 기록만 '맞췄음'이 되고 사진은 다시 안 올렸음)
+  for (const id of Object.keys(RT)) if (phIsGone(id)) delete RT[id]; const due = id => RT[id] && !(+RT[id].at > Date.now());
   const me = cloudUser.uid, isMe = () => !!cloudUser && cloudUser.uid === me, alive = () => { if (!isMe()) throw new Error('로그아웃'); }, keep = () => { alive(); ls.set('cloudSig', sig); ls.set('cloudPh', phSent); ls.set('phRetry', Object.keys(RT).length ? RT : null); };   /* 판 -733 '받았음' 표시는 기다림 뒤에 늘 이걸로 — 그새 로그아웃했으면 되살리지 않고 멈춤 */   // 판 -728 맞추는 도중 로그아웃(또는 다른 계정)이면 그 자리에서 멈춤
   try {
     // 지운 기록은 클라우드에서도 지워요
     const gone = ls.get('cloudGone', []);
-    for (const id of gone) { await cfetch(`recs/${id}`, { method: 'DELETE' }).catch(() => {}); delete sig[id]; await trDel('recSrv:' + id); }
+    for (const id of gone) { await cfetch(`recs/${id}`, { method: 'DELETE' }).catch(() => {}); delete sig[id]; }
     if (gone.length) ls.set('cloudGone', []);
     // 🗑 지운 사진: 다른 기기에서 지운 것까지 모아(x/one의 phGone) 이 휴대폰에서도 지우고, 클라우드 사본(ph/{id})도 지워요
     stage = '모음 받기'; const oneR = await cGet('x/one'); let one = {}; try { one = JSON.parse(oneR || '{}') || {}; } catch {}
@@ -8104,6 +8109,7 @@ async function cloudSync(quiet) {
     ls.set('phGoneCl', pgCl);
     // 🗑 지운 기록도 같은 식으로: 다른 기기에서 지운 것은 여기서도 지우고, 클라우드에서도 지워요(되살아나지 않게)
     if (one.recGone && typeof one.recGone === 'object' && !Array.isArray(one.recGone)) ls.set('recGone', Object.assign({}, one.recGone, goneAll()));
+    await srvTidy();
     { const RG = goneAll(), rgCl = ls.get('recGoneCl', {}) || {};
       for (const id of Object.keys(RG)) {
         if (id === live) continue;
@@ -8185,23 +8191,23 @@ async function cloudSync(quiet) {
       if (id === live || PBS.has(id) || phBackHas(id)) continue; if (OLDF[id]) { let d0 = null; try { d0 = await cGet(`recs/${id}`); if (d0 != null) recOldFix(id, JSON.parse(d0), OLDF[id], sig[id]); } catch { bad++; why = why || '되찾은 기록을 서버와 아직 못 견줬어요'; continue; } if (d0 != null) { delete OLDF[id]; ls.set('recOld', OLDF); inCloud0.add(id); continue; } }   // 서버에 정말 없는지 하나씩 확인한 뒤에만 올림
       if (part.has(id)) { bad++; why = why || '앞부분을 아직 못 받은 기록이 있어요'; continue; }
       const phs = await photoImgs(id), phIds = phs.map(p => p.id).sort(), pack = recPack(id), s = recSig(pack, phIds);   // 동영상은 여기 말고 cloudVids가 따로(판 -540, 파일 창고)
-      const again = phs.some(p => RT[p.id]); if (sig[id] === s && inCloud0.has(id) && !again) continue;
+      const again = phs.some(p => due(p.id)); if (sig[id] === s && inCloud0.has(id) && !again) { const w = phs.filter(p => RT[p.id]).length; if (w) { bad++; why = why || `사진 ${w}장을 아직 못 올렸어요`; } continue; }
       if (!pack['track:']) continue;
       if (inCloud0.has(id) && !remote.has(id)) { try { const d0 = await cGet(`recs/${id}`); if (d0 != null) remote.set(id, { id, d: d0 }); } catch { alive(); bad++; why = why || '서버 기록과 아직 못 견줬어요'; continue; } }   // 판 -728: 서버 것을 못 읽었는데 사진 없는 줄 알고 덮지 않게
       let rPh = []; try { rPh = remote.has(id) ? (JSON.parse(remote.get(id).d).ph || []) : []; } catch {}
       const rMiss = rPh.filter(pid => !phIds.includes(pid) && !phIsGone(pid)), rMv = await phElsewhere(rMiss, id);   // 판 -633 옮긴 사진은 빼고 셈
       if (rMiss.some(pid => !rMv.has(pid))) { bad++; why = why || '사진을 다 받지 못한 기록은 올리지 않았어요(클라우드 사진을 지키려고)'; continue; }   // 판 -412: 사진 목록이 까닭 없이 줄었으면 덮어쓰지 않음
       // 판 -733 서버 것이 내가 아는 모습이 아니면(다른 기기에서도 고쳤거나, 표시가 없어 어느 쪽이 새것인지 모름) 서버 것을 이 휴대폰에 먼저 보관(recSrv:기록)한 뒤에만 덮음. 보관을 못 하면 안 올림
-      if (remote.has(id)) { const R0 = remote.get(id).d; let g0 = ''; try { g0 = JSON.parse(R0).sig || ''; } catch {} if (g0 !== s && g0 !== sig[id]) { let k0 = null; try { await trSet('recSrv:' + id, { at: Date.now(), d: R0 }); k0 = await trGet('recSrv:' + id); } catch {} if (!k0 || k0.d !== R0) { bad++; why = why || '서버 기록을 따로 보관하지 못해 올리지 않았어요'; continue; } try { window.mpdErr && window.mpdErr('🗂 양쪽에서 고친 기록: 서버 것을 휴대폰에 따로 보관하고 이 휴대폰 것을 올림'); } catch {} } }
-      let half = 0, miss = 0; for (const ph of phs) { if (phSent[ph.id] && !RT[ph.id]) continue; alive();
+      if (remote.has(id)) { const R0 = remote.get(id).d; let g0 = ''; try { g0 = JSON.parse(R0).sig || ''; } catch {} if (g0 !== s && g0 !== sig[id]) { const v0 = await trGet('recSrv:' + id), old = v0 && v0.d !== R0 ? [{ at: v0.at, d: v0.d }, ...(v0.old || [])].slice(0, 2) : v0 && v0.old || []; if (!await trSetOk('recSrv:' + id, { at: Date.now(), d: R0, old })) { bad++; why = why || '서버 기록을 따로 보관하지 못해 올리지 않았어요'; continue; } try { window.mpdErr && window.mpdErr('🗂 양쪽에서 고친 기록: 서버 것을 휴대폰에 따로 보관하고 이 휴대폰 것을 올림'); } catch {} } }
+      let half = 0, miss = 0; for (const ph of phs) { if (RT[ph.id] && !due(ph.id)) { miss++; continue; } if (phSent[ph.id] && !RT[ph.id]) continue; alive();
         cloudProgSet(`맞추는 중… ${n}/${total} · 사진 ${phUp + 1}장째`);
         try { if (ph.sm && ph.sid === String(ph.id) && (!ph.su || ph.su === cloudUser.uid)) { phSent[ph.id] = 1; continue; } if (ph.sm) { await phFull([ph]); if (ph.sm) { half = 1; continue; } }   // 판 -719 작은 그림을 큰 사진 자리에 올리지 않게
-          await cPhPut(ph.id, id, ph, await blobUrl(ph.blob)); phSent[ph.id] = 1; delete RT[ph.id]; phUp++; } catch { alive(); RT[ph.id] = 1; delete phSent[ph.id]; miss++; } }
+          await cPhPut(ph.id, id, ph, await blobUrl(ph.blob)); phSent[ph.id] = 1; delete RT[ph.id]; phUp++; } catch { alive(); const q = (RT[ph.id] && +RT[ph.id].n || 0) + 1; RT[ph.id] = { n: q, at: q < 2 ? 0 : Date.now() + Math.min(6 * 36e5, 6e5 * 2 ** (q - 2)) }; delete phSent[ph.id]; miss++; } }
       if (miss) { bad++; why = why || `사진 ${miss}장을 아직 못 올렸어요`; } if (again && sig[id] === s && inCloud0.has(id)) { keep(); continue; }
       if (half) { bad++; why = why || '큰 사진을 아직 못 받은 기록이 있어요'; continue; }
       alive();
       // 기록 하나가 안 올라가도(너무 크거나 잠깐 끊김) 나머지는 계속해요
-      try { await cPut(`recs/${id}`, JSON.stringify({ ls: pack, ph: phIds, sig: s, kv: MD_KEYS })); sig[id] = s; cSig[id] = s; inCloud0.add(id); up++; if (OLDF[id]) { delete OLDF[id]; ls.set('recOld', OLDF); } } catch (e) { bad++; why = why || String(e && e.message || e); }
+      try { await cPut(`recs/${id}`, JSON.stringify({ ls: pack, ph: phIds, sig: s, kv: MD_KEYS })); sig[id] = s; cSig[id] = s; inCloud0.add(id); up++; if (!isMe()) { const K = ls.get('cloudKeep', null); if (K && K[me] && K[me].s) { K[me].s[id] = s; ls.set('cloudKeep', K); } }   /* 올라간 바로 그 순간 로그아웃: 보관해 둔 표시도 새것으로 */ if (OLDF[id]) { delete OLDF[id]; ls.set('recOld', OLDF); } } catch (e) { bad++; why = why || String(e && e.message || e); }
       keep();
     }
     for (const id of Object.keys(OLDF)) if (isGone(id)) delete OLDF[id]; ls.set('recOld', OLDF); CLOUD_IDS = { u: cloudUser.uid, s: new Set(inCloud0) };
@@ -8371,8 +8377,7 @@ function cloudOutOk() { return !(cloudBusy && CLOUD_LEFT > 0) || confirm(`아직
 async function cloudLogout(asked) {   // 로그아웃은 다시 로그인하면 되니 묻지 않아요(기록은 그대로)
   if (asked !== 1 && !cloudOutOk()) return true;
   if (IN_NATIVE) { ls.set('cloudRt', null); ls.set('cloudOn', false); cloudUser = null; } else try { await (await fbAuth()).signOut(); } catch { failSheet('로그아웃', '인터넷이 끊겼거나 로그인 서버가 답하지 않았어요', ['인터넷이 되는 곳에서 다시 눌러 주세요']); return true; } cloudUser = null;   /* 판 -733 로그인 서버가 알려 주기 전에 먼저: 돌던 맞추기가 바로 멈추게 */
-  { const S = ls.get('cloudSig', null), u = ls.get('cloudUid', null); if (S && u) { const K = ls.get('cloudKeep', null) || {}, o = Object.keys(K).filter(k => k !== u && K[k] && K[k].s).slice(-1); ls.set('cloudKeep', Object.fromEntries([...o.map(k => [k, K[k]]), [u, { s: S, p: ls.get('cloudPh', null) || {} }]])); } }
-  ls.set('cloudSig', null); ls.set('cloudPh', {}); ls.set('cloudLast', null); ls.set('cloudName', ''); ls.set('cloudNick', null); KK_TRY = ''; toast('로그아웃했어요'); document.dispatchEvent(new Event('md-cloud')); }
+  ckPut(); ls.set('cloudLast', null); ls.set('cloudName', ''); ls.set('cloudNick', null); KK_TRY = ''; toast('로그아웃했어요'); document.dispatchEvent(new Event('md-cloud')); }
 // 로그인 상태 지켜보기: 로그인돼 있으면 켤 때·돌아올 때(5분마다까지)·기록을 끝낸 뒤 맞춰요
 function cloudWatch() {
   if (cloudWatching) return;   // 카카오톡 안에서도 카카오 로그인은 돼요
@@ -8494,7 +8499,8 @@ async function acctDel(prog) {
     // 4) 이 기기: 로그아웃(기록은 그대로) — 다 못 지웠어도 로그아웃해서 지운 자료가 다시 올라가지 않게
     cloudBusy = busy0;
     try { if (!IN_NATIVE) { const F = fbReady || await fbAuth(); await F.signOut(); } } catch {}
-    for (const k of ['cloudSig', 'cloudKeep', 'phRetry', 'cloudLast', 'cloudUid', 'cloudAt', 'cloudFullAt', 'cloudName', 'cloudRt', 'cloudNick', 'usNick', 'recPull', 'recGet']) ls.set(k, null); KK_TRY = '';
+    { const K = ls.get('cloudKeep', null), u = ls.get('cloudUid', null); if (K) { delete K[u]; ls.set('cloudKeep', Object.keys(K).length ? K : null); } }
+    for (const k of ['cloudSig', 'phRetry', 'cloudLast', 'cloudUid', 'cloudAt', 'cloudFullAt', 'cloudName', 'cloudRt', 'cloudNick', 'usNick', 'recPull', 'recGet']) ls.set(k, null); KK_TRY = '';
     ls.set('cloudPh', {}); ls.set('cloudVid', {}); ls.set('cloudOn', false); cloudUser = null;
   }
 }
@@ -16104,7 +16110,7 @@ function trRoom(code) { trRoom.c = trRoom.c || {}; return trRoom.c[code] || (trR
 function trDb() { return trDb.p || (trDb.p = new Promise((res, rej) => { const r = indexedDB.open('mpdTrip', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); })); }
 async function trGet(k) { try { const db = await trDb(); return await new Promise(res => { const q = db.transaction('kv').objectStore('kv').get(k); q.onsuccess = () => res(q.result); q.onerror = () => res(undefined); }); } catch { return undefined; } }
 async function trDel(k) { try { const db = await trDb(); await new Promise(res => { const t = db.transaction('kv', 'readwrite'); t.objectStore('kv').delete(k); t.oncomplete = res; t.onerror = res; }); } catch {} }
-async function trSet(k, v) { try { const db = await trDb(); await new Promise(res => { const t = db.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, k); t.oncomplete = res; t.onerror = res; }); } catch {} }
+async function trSet(k, v) { try { const db = await trDb(); await new Promise(res => { const t = db.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, k); t.oncomplete = res; t.onerror = res; t.onabort = res; }); } catch {} }
 async function trSetOk(k, v) { try { const db = await trDb(); return await new Promise(res => { const t = db.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, k); t.oncomplete = () => res(true); t.onerror = () => res(false); t.onabort = () => res(false); }); } catch { return false; } }   // 판 -575 저장됐는지 알려 줌
 async function trPut(R, col, id, obj) { await fsPut(`rooms/${R.rid}/${col}/${id}`, JSON.stringify(await roomSeal(R.key, obj))); }
 async function trSince(R, col, t) {   // t 뒤에 바뀐 문서만 (읽기를 아끼려고)
