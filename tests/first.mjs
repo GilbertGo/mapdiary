@@ -1,0 +1,45 @@
+// 판 -758 처음 쓰는 사람 첫 화면(제주 하루 여행)과 '시작하기' 다음 화면 시험 — 휴대폰 크기마다 겹침 없음 · 있던 길 넷 · 뒤로 가기 · 움직임 줄이기 · 그림을 못 받을 때
+//   하나만: ONLY='이름 일부' node first.mjs · 그림은 tests/shots/first-*.png
+import { chromium } from 'playwright';
+import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
+const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.join(HERE, '..'), LF = path.join(HERE, 'node_modules/leaflet/dist');
+const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.css': 'text/css', '.txt': 'text/plain', '.webmanifest': 'application/json' };
+const srv = http.createServer((q, r) => { const p = path.join(ROOT, decodeURIComponent(new URL(q.url, 'http://x').pathname).replace(/\/$/, '/index.html')); fs.readFile(p, (e, b) => { if (e) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': MIME[path.extname(p)] || 'application/octet-stream' }); r.end(b); }); });
+await new Promise(r => srv.listen(0, '127.0.0.1', r)); const BASE = `http://127.0.0.1:${srv.address().port}/`;
+fs.mkdirSync(path.join(HERE, 'shots'), { recursive: true });
+let bad = 0; const ok = (n, v, x) => { console.log((v ? '✅ ' : '❌ ') + n + (v || x === undefined ? '' : ' · ' + JSON.stringify(x))); if (!v) bad++; };
+const b = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
+async function open(o = {}) {
+  const c = await b.newContext({ viewport: { width: o.w || 390, height: o.h || 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: !o.pc, timezoneId: 'Asia/Seoul', locale: 'ko-KR', serviceWorkers: 'block', reducedMotion: o.move ? 'no-preference' : 'reduce' });
+  await c.route('**/*', r => { const u = r.request().url(), H = { 'access-control-allow-origin': '*' }; if (o.noImg && /img\/first-/.test(u)) return r.abort(); if (u.startsWith(BASE)) return r.continue();
+    if (/leaflet(\.min)?\.js/.test(u) && !/maplibre/.test(u)) return r.fulfill({ path: path.join(LF, 'leaflet.js'), contentType: 'text/javascript', headers: H }); if (/leaflet.*\.css/.test(u)) return r.fulfill({ path: path.join(LF, 'leaflet.css'), contentType: 'text/css', headers: H });
+    if (/mqtt/.test(u)) return r.fulfill({ body: 'window.mqtt={connect(){return{on(){},subscribe(){},unsubscribe(){},publish(){},end(){}}}}', contentType: 'text/javascript', headers: H }); return r.abort(); });
+  await c.addInitScript(o => { if (!localStorage.getItem('locIntro')) localStorage.setItem('locIntro', '1'); if (o.rec && !localStorage.getItem('track:walk_a')) { const t = Date.UTC(2026, 4, 3, 1); localStorage.setItem('track:walk_a', JSON.stringify(Array.from({ length: 40 }, (_, i) => [33.4 + i * .001, 126.4 + i * .001, t + i * 3e5, 20, 1]))); localStorage.setItem('walkMode:walk_a', '"travel"'); localStorage.setItem('trackName:walk_a', '"제주 하루"'); } }, { rec: o.rec });
+  const p = await c.newPage(), errs = []; p.on('pageerror', e => errs.push(e.message)); await p.goto(BASE, { waitUntil: 'domcontentloaded' }); if (!o.rec) await p.waitForSelector('.c-first'); await p.waitForTimeout(o.wait || 900); return { c, p, errs };
+}
+const shot = (p, n) => p.screenshot({ path: path.join(HERE, `shots/first-${n}.png`) });
+const test = async (n, fn) => { if (process.env.ONLY && !n.includes(process.env.ONLY)) return; try { await fn(); } catch (e) { ok(n, false, String(e.message).split('\n').slice(0, 3).join(' ')); } };
+const R = p => p.evaluate(() => { const r = s => { const e = document.querySelector(s); if (!e) return null; const q = e.getBoundingClientRect(); return { l: q.left, t: q.top, r: q.right, b: q.bottom, w: q.width, h: q.height }; };
+  return { W: innerWidth, H: innerHeight, sw: document.documentElement.scrollWidth, top: r('.c-first .c-ph-top'), logo: r('.c-first .c-ph-logo'), tag: r('.cf-tag'), av: r('.c-first .c-ph-av'), h1: r('.cf-tx h1'), go: r('.cf-go'), svg: r('.cf-map svg'), cards: [...document.querySelectorAll('.cf-cd')].map(e => { const q = e.getBoundingClientRect(); return { l: q.left, t: q.top, r: q.right, b: q.bottom }; }), road: Math.round((document.querySelector('.cf-rd.a') || { getTotalLength: () => 0 }).getTotalLength()), fog: ['::before', '::after'].map(x => getComputedStyle(document.querySelector('.c-first'), x).content).join(), small: (e => e && e.offsetHeight)(document.querySelector('.c-first .c-ph-logo small')) }; });
+for (const [w, h] of [[320, 568], [360, 640], [360, 780], [390, 844], [412, 915], [600, 960], [820, 1180]]) await test(`크기 ${w}×${h}`, async () => { const { c, p, errs } = await open({ w, h }); const q = await R(p); await shot(p, `${w}x${h}`);
+  ok(`크기 ${w}×${h}: 버튼까지 한 화면에 보임 · 옆으로 안 넘침`, q.go.b <= q.H && q.go.t > q.h1.b && q.sw <= q.W, q);
+  ok(`크기 ${w}×${h}: 사진 셋이 글과 안 겹치고 화면 안에 있음`, q.cards.length === 3 && q.cards.every(k => k.b <= q.h1.t + 2 && k.l >= -2 && k.r <= q.W + 2 && k.t >= q.tag.t + 20), q);
+  ok(`크기 ${w}×${h}: 머리 줄(로고 · 예시 · 나)이 안 겹침`, q.logo.r <= q.tag.l + 1 && q.tag.r <= q.av.l + 1 && q.av.r <= q.W, q); ok(`크기 ${w}×${h}: 길이 그려짐 · 버튼 위에 덮는 것 없음 · 앱 이름이 한 줄`, q.road > 500 && q.fog === 'none,none' && q.small < 20, [q.road, q.fog, q.small]); ok(`크기 ${w}×${h}: 오류 없음`, !errs.length, errs); await c.close(); });
+await test('시작하기', async () => { const { c, p, errs } = await open(); await p.click('.cf-go'); await p.waitForSelector('.cf-pick'); await p.waitForTimeout(400); await shot(p, 'pick');
+  const t = await p.$$eval('.cf-row b', L => L.map(e => e.textContent)); ok('시작하기: 있던 길 넷이 그대로', t.join() === '첫 기록 시작하기,지난 사진에서 여행 찾기,여행 계획 만들기,친구·가족과 위치 공유', t);
+  ok('시작하기: 계획과 위치 공유 주소', (await p.$$eval('a.cf-row', L => L.map(e => e.getAttribute('href')))).join() === './?plan=1,./?us=1#map');
+  await p.goBack(); await p.waitForTimeout(500); ok('시작하기: 휴대폰 뒤로 가기로 첫 화면에 돌아옴', !(await p.$('.cf-pick')) && !!(await p.$('.c-first')));
+  await p.click('.cf-go'); await p.click('.cf-x'); await p.waitForTimeout(500); ok('시작하기: ✕로 닫힘', !(await p.$('.cf-pick')) && !!(await p.$('.c-first')));
+  await p.click('.cf-go'); await p.keyboard.press('Escape'); await p.waitForTimeout(400); ok('시작하기: Esc로 닫힘', !(await p.$('.cf-pick')));
+  await p.click('.cf-go'); await p.click('.cf-row:has-text("첫 기록 시작하기")'); await p.waitForTimeout(600); await shot(p, 'rec'); ok('시작하기: 첫 기록 → 기록 고르는 창', !(await p.$('.cf-pick')) && !!(await p.$('.sheet-bg')), await p.innerText('body').then(s => s.slice(0, 200)));
+  await p.goBack(); await p.waitForTimeout(500); ok('시작하기: 기록 고르는 창에서 뒤로 → 첫 화면', !(await p.$('.sheet-bg')) && !!(await p.$('.c-first')));
+  await p.click('.cf-go'); await p.click('.cf-row:has-text("지난 사진")'); await p.waitForTimeout(600); await shot(p, 'pf'); ok('시작하기: 지난 사진 → 사진 고르는 창', !(await p.$('.cf-pick')) && /사진/.test(await p.innerText('.sheet-bg')));
+  await p.goBack(); await p.waitForTimeout(500); await p.click('.cf-tag'); await p.waitForTimeout(400); await shot(p, 'cred'); const s = await p.innerText('.sheet-bg'); ok('예시 출처: 위성사진 · 사진 셋 · 길', ['NASA', 'Sohyeon Bak', 'Narnars0', 'HiHoHo', 'OpenStreetMap'].every(k => s.includes(k)), s);
+  ok('시작하기: 오류 없음', !errs.length, errs); await c.close(); });
+await test('작은 화면 시작하기', async () => { const { c, p } = await open({ w: 320, h: 568 }); await p.click('.cf-go'); await p.waitForTimeout(400); await shot(p, 'pick-320'); const last = p.locator('.cf-row').last(); await last.scrollIntoViewIfNeeded(); const q = await last.boundingBox(); ok('작은 화면 시작하기: 끝 줄까지 닿음', q.y + q.height <= 569, q); await c.close(); });
+await test('움직임', async () => { const { c, p } = await open({ move: 1, wait: 300 }); const op = () => p.evaluate(() => [...document.querySelectorAll('.cf-cd')].map(e => +getComputedStyle(e).opacity)); const a = await op(); await p.waitForTimeout(6500); const z = await op(); await shot(p, 'end');
+  ok('움직임: 처음엔 사진이 없다가 셋 다 놓임', a.every(v => v < .05) && z.every(v => v === 1), [a, z]); await p.evaluate(() => window.viewMain ? viewMain() : route && route()).catch(() => {}); await c.close(); });
+await test('그림을 못 받음', async () => { const { c, p, errs } = await open({ noImg: 1 }); await shot(p, 'noimg'); ok('그림을 못 받음: 깨진 그림이 안 보임', await p.evaluate(() => getComputedStyle(document.querySelector('.cf-map')).visibility === 'hidden')); await p.click('.cf-go'); ok('그림을 못 받음: 글과 버튼은 그대로 되고 오류 없음', !!(await p.$('.cf-pick')) && !errs.length, errs); await c.close(); });
+await test('컴퓨터', async () => { const { c, p, errs } = await open({ w: 1280, h: 760, pc: 1 }); const q = await R(p); await shot(p, 'pc'); ok('컴퓨터: 버튼까지 한 화면 · 겹침 없음', q.go.b <= q.H && q.cards.every(k => k.b <= q.h1.t + 2) && !errs.length, q); await c.close(); });
+await test('기록이 있는 사람', async () => { const { c, p, errs } = await open({ rec: 1, wait: 2500 }); await shot(p, 'has-rec'); ok('기록이 있는 사람: 첫 화면은 내 MPD 그대로', !(await p.$('.c-first')) && /제주 하루/.test(await p.innerText('body')) && !errs.length, errs); await c.close(); });
+await b.close(); srv.close(); console.log(bad ? `\n실패 ${bad}` : '\n모두 통과'); process.exit(bad ? 1 : 0);
