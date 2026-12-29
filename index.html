@@ -17647,13 +17647,15 @@ function wvBack() { return el('a', { class: 'us-ic', href: './?us=1', 'aria-labe
 function wvMap(at, us) { WV_AT = at || null; WV_IN = true; location.hash = us || cloudAcct() ? 'map' : 'map&v=1'; }   // 로그인 없이 구경하는 큰 지도는 #map&v=1, 위치 공유는 #map
 // 구경은 로그인 없이, 별표 · 떠나는 날 · 위치 공유만 누를 때 로그인(사용자 '네'). 누른 것은 wvWant에 적어 두고, 로그인하면 보던 곳에서 이어서 함(앱은 크롬에 다녀오는 사이 닫힐 수 있음)
 var WV_ASK = null;
-function wvAsk(p, k) { const w = p ? { p: { k: p.k, n: p.n, la: p.la, ln: p.ln }, k, at: Date.now() } : null; ls.set('wvWant', w);
+/* 웹은 그 탭에만(다른 탭이 지우지 않게), 앱은 닫혔다 열려도 남게 */
+function wvW(v) { if (IN_NATIVE) return v === undefined ? ls.get('wvWant', null) : ls.set('wvWant', v); try { if (v === undefined) return JSON.parse(sessionStorage.getItem('wvWant') || 'null'); sessionStorage.setItem('wvWant', JSON.stringify(v)); } catch { return null; } }
+function wvAsk(p, k) { const w = p ? { p: { k: p.k, n: p.n, la: p.la, ln: p.ln }, k, at: Date.now() } : null; wvW(w);
   const bg = WV_ASK = labSheet(k === 's' ? '별표하려면 로그인이 필요해요' : k === 'd' ? '떠나는 날을 넣으려면 로그인이 필요해요' : '로그인', el('p', { class: 'sub', style: 'margin:0', text: k === 's' ? '로그인하면 바로 별표가 켜져요. 다른 휴대폰에서도 보여요.' : k === 'd' ? '로그인하면 바로 날짜를 고를 수 있어요. 다른 휴대폰에서도 보여요.' : '별표한 곳과 떠나는 날을 모아 볼 수 있어요. 다른 휴대폰에서도 보여요.' }), usKk()); bg.classList.add('wlv-ask');
-  const mo = new MutationObserver(() => { if (bg.isConnected) return; mo.disconnect(); if (WV_ASK === bg) WV_ASK = null; if (!cloudAcct()) ls.set('wvWant', null); }); mo.observe(document.body, { childList: true }); }   /* 창을 닫았으면 나중에 로그인해도 저절로 별표하지 않음 */
+  const mo = new MutationObserver(() => { if (bg.isConnected) return; mo.disconnect(); if (WV_ASK === bg) WV_ASK = null; if (!cloudAcct()) wvW(null); }); mo.observe(document.body, { childList: true }); }   /* 창을 닫았으면 나중에 로그인해도 저절로 별표하지 않음 */
 /* 새로 고쳐 창이 없어졌으면 그만둔 것으로 봄. 앱이 크롬에서 로그인하는 중이거나 usKk가 스스로 새로 고친 때만 남김 */
-function wvWant0() { const w = ls.get('wvWant', null); if (!w || cloudAcct()) return; let t = 0; try { t = +sessionStorage.getItem('usRl') || 0; } catch {} if (IN_NATIVE ? ls.get('cloudPend', null) : Date.now() - t < 15000) { if (!IN_NATIVE && qs.get('us') && w.p) setTimeout(() => { wvPlace(w.p); wvAsk(w.p, w.k); }, 0); return; } ls.set('wvWant', null); }
+function wvWant0() { const w = wvW(); if (!w || cloudAcct()) return; let t = 0; try { t = +sessionStorage.getItem('usRl') || 0; } catch {} if (IN_NATIVE ? ls.get('cloudPend', null) : Date.now() - t < 15000) { if (!IN_NATIVE && qs.get('us') && w.p) setTimeout(() => { wvPlace(w.p); wvAsk(w.p, w.k); }, 0); return; } wvW(null); }
 async function wvDone() { if (GV || LAB_QUIET || !cloudUser) return; if (WV_ASK) { const b = WV_ASK; WV_ASK = null; b.remove(); } dispatchEvent(new Event('wl-chg')); { const h = document.querySelector('.us-hubb.look'); if (h) { h.querySelector('p').remove(); h.querySelector('button').textContent = '위치 공유하기'; h.classList.remove('look'); } }
-  const w = ls.get('wvWant', null); if (!w) return; ls.set('wvWant', null); if (!w.p || typeof w.p.n !== 'string' || !(Date.now() - w.at < 15 * 60000)) return;
+  const w = wvW(); if (!w) return; wvW(null); if (!w.p || typeof w.p.n !== 'string' || !(Date.now() - w.at < 15 * 60000)) return;
   /* 이 휴대폰의 별표 칸이 지금 계정 것으로 바뀐 뒤에만(앞 사람 칸에 넣지 않게) */
   const uid = cloudUser.uid, mine = () => !!cloudUser && cloudUser.uid === uid && ls.get('wvUid', null) === uid; wvSync(true); for (let i = 0; i < 100 && !mine(); i++) { await new Promise(r => setTimeout(r, 100)); if (!cloudUser || cloudUser.uid !== uid) return; if (i % 10 === 9) wvSync(true); }
   if (!mine()) return failSheet(w.k === 'd' ? '떠나는 날 넣기' : '별표', '로그인은 됐는데 이 휴대폰에 저장하지 못했어요.', ['한 번 더 눌러 주세요.']);
