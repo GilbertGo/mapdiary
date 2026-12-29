@@ -5822,7 +5822,9 @@ await test('하루 기록이 그새 여행에 묶였으면 뒤로 와도 여행 
   // 다른 곳(사진 넣기 창의 앞뒤 날 더하기)에서 이 기록이 여행에 묶임 → 뒤로 와서 다시 보임
   await page.evaluate(() => { const s = (k, v) => localStorage.setItem(k, JSON.stringify(v)); s('walkAlbum:walk_e1', 'album_e'); s('walkAlbum:walk_e0', 'album_e'); s('albums', [...JSON.parse(localStorage.getItem('albums') || '[]'), { id: 'album_e', name: '시험 하루', mode: 'travel', days: ['walk_e0', 'walk_e1'], at: Date.now(), last: Date.now() }]);
     dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })); });
-  await page.waitForFunction(() => /t=album_e/.test(location.search), null, { timeout: 8000 });
+  await page.waitForFunction(() => /t=album_e/.test(location.search), null, { timeout: 8000 }).catch(async e => {   // 판 749 등에서 가끔 여기서 멈춤: 그때 무엇이 달랐는지 남겨요
+    const st = await page.evaluate(() => ({ url: location.search, wa1: localStorage.getItem('walkAlbum:walk_e1'), wa0: localStorage.getItem('walkAlbum:walk_e0'), albums: (JSON.parse(localStorage.getItem('albums') || '[]') || []).map(x => x.id + ':' + (x.days || []).join('+')), page: !!document.querySelector('.ts-page'), sheet: !!document.querySelector('.sheet-bg') })).catch(x => String(x));
+    throw new Error('여행 화면으로 안 바뀜: ' + JSON.stringify(st) + ' · ' + String(e).split('\n')[0]); });
   await page.waitForFunction(() => document.querySelector('.ts-page'), null, { timeout: 15000 }); await sleep(600);
   const tl = await page.evaluate(async () => { const b = document.querySelectorAll('.sy-nav .t')[0]; if (b) b.click(); await new Promise(z => setTimeout(z, 600)); return (document.querySelector('.ts-tl') || {}).innerText || ''; });
   ok(/1일차/.test(tl) && /2일차/.test(tl) && /5월 9일/.test(tl), '여행 화면엔 더한 날(5월 9일)도 보여요: ' + tl.slice(0, 200));
