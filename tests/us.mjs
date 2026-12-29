@@ -8,7 +8,7 @@ const srv = http.createServer((q, r) => { const f = path.join(ROOT, decodeURICom
   if (f.endsWith(path.sep + 'index.html')) { const h = fs.readFileSync(f, 'utf8'), i = h.lastIndexOf('</script>'); return r.end(h.slice(0, i) + '\n;window.loginFail=loginFail;window.__T={howToInstall,usTzTxt,usTzOk,usWhen,usInvGo,usKeep,usAll,usTill,usMsg,ls,usFamPhoto,trackAdd,guestDrop,guestLive,usFamCut,usGap,usForget,whereGo,planGo,usList,trRoom,usGet,usSet,fsPut,roomSeal,usEnd,usEndDays,usKey,usLine};\n' + h.slice(i)); } fs.createReadStream(f).pipe(r); });
 await new Promise(r => srv.listen(0, '127.0.0.1', r)); const BASE = `http://127.0.0.1:${srv.address().port}/`;
 let bad = 0; const ok = (n, c, m) => { console.log(`${c ? '✅' : '❌'} ${n}${c ? '' : ' — ' + JSON.stringify(m)}`); if (!c) bad++; };
-const br = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {}), DB = {}, GS = [], YT = []; let NET = 1;
+const br = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {}), DB = {}, GS = [], YT = []; let NET = 1, GX = 0;
 const IOS = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1', KK = IOS.replace('Safari/604.1', 'KAKAOTALK 25.1.0');
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAHggJ/PchI7wAAAABJRU5ErkJggg==', 'base64');
 const STUB = () => { const A = { currentUser: null }; window.__mdAuthStub = { auth: A, onChange(f) { f(A.currentUser); }, signIn: async () => { A.currentUser = { uid: 'u9', displayName: '지호', providerData: [{ providerId: 'oidc.kakao' }], getIdToken: async () => 'a' }; }, signOut: async () => {} }; };
@@ -21,6 +21,7 @@ async function phone(ua, ll, ls = {}) { const out = ls.out, tzid = ls.tz || 'Eur
     if (!NET) return r.abort();
     if (/identitytoolkit|securetoken/.test(u)) return r.fulfill({ json: { idToken: 'a', refreshToken: 'r', localId: 'u1', expiresIn: '3600', id_token: 'a', refresh_token: 'r', user_id: 'u1' }, headers: h });
     if (/createSession/.test(u) && m === 'POST') GS.push(q.postData()); if (/2dtiles/.test(u) && !/session=s1&/.test(u)) YT.push(u);
+    if (GX && /tile\.googleapis/.test(u)) return r.fulfill({ status: 503, json: {}, headers: h });
     if (/tile\.googleapis/.test(u)) return /createSession/.test(u) ? r.fulfill({ json: { session: 's1', expiry: String(Math.floor(Date.now() / 1000) + 9e5) }, headers: h }) : /viewport/.test(u) ? r.fulfill({ json: { copyright: 'Map data ©Google' }, headers: h }) : r.fulfill({ body: PNG, contentType: 'image/png', headers: h });
     if (/firestore/.test(u) && /\/rooms\//.test(u)) { const k = new URL(q.url()).pathname.split('/documents/')[1]; if (m === 'OPTIONS') return r.fulfill({ body: '', headers: h }); puts.push([m, k]);
       if (/mpderr/.test(k)) return r.fulfill({ json: {}, headers: h });
@@ -409,6 +410,12 @@ await E('현지 시간', async () => { const P0 = [48.8584, 2.2945], KR = [37.5,
   const X = await phone(AND, [48.9, 2.4], { tz: 'Asia/Seoul' }); await go(X, l1); await X.fill('#us-nm', '하린'); await tap(X, '내 위치 켜고 보기'); await X.waitForTimeout(3500); ok('자리와 안 맞는 내 시계는 내 이름 밑에 안 보임', !(await X.locator('.us-mybb .us-tz').count()) && (await tz(X)).length > 0, await tz(X)); await X.close();
   await go(K, l1); await K.setViewportSize({ width: 360, height: 735 }); await K.waitForTimeout(1500); await shot(K, 'tz-360'); ok('내 시각이 버튼에 안 가림', await K.evaluate(() => { const a = document.querySelector('.us-mybb .us-bb').getBoundingClientRect(); return [...document.querySelectorAll('.us-ib')].filter(e => e.getClientRects().length).every(e => { const b = e.getBoundingClientRect(); return a.right <= b.left + 1 || b.right <= a.left + 1 || a.bottom <= b.top + 1 || b.bottom <= a.top + 1; }); }), '');
   await K.close(); ok('화면 오류 없음', !A.errs.length && !Y.errs.length && !N.errs.length, [A.errs, Y.errs, N.errs]); });
+// 판 -754 (사용자 '구글맵도아니고'): 구글 지도가 잠깐 안 와서 예비 지도가 돼도 저절로 구글로 돌아옴
+await E('구글 지도로 돌아오기', async () => { const G = pg => pg.evaluate(() => [document.querySelectorAll('.us-map .g-logo').length, document.querySelectorAll('.us-map img[src*="tile.googleapis"]').length > 0, document.querySelectorAll('.us-map .leaflet-tile-pane .leaflet-layer').length]), until = async (pg, f) => { let v; for (let i = 0; i < 26; i++) { v = await G(pg); if (f(v)) break; await pg.waitForTimeout(1000); } return v; };
+  const A = await phone(AND, [48.2082, 16.3738], { nick: '민석', gTileSess: { s: 's1', exp: Date.now() + 9e8 } }), [o] = await mk(A, 'm'); GX = 1;
+  try { for (const [nm, u] of [['함께 보는 지도', '?us=1#k=' + o.c], ['처음 지도', '?us=1&all=1']]) { GX = 1; await A.goto(BASE + 'manifest-loc.webmanifest'); await go(A, BASE + u); let v = await until(A, x => x[0] === 0 && !x[1]); ok(nm + ': 구글이 안 오면 예비 지도', v[0] === 0 && !v[1] && v[2] === 1, v);
+    GX = 0; v = await until(A, x => x[0] === 1 && x[1]); await shot(A, 'g-back'); ok(nm + ': 구글이 다시 오면 저절로 구글 지도, 예비 지도는 빠짐 (판 -754)', v[0] === 1 && v[1] && v[2] === 1, v); }
+  } finally { GX = 0; } ok('화면 오류 없음', !A.errs.length, A.errs); });
 // 판 -712 사용자 '원래 구글색 그대로 둬'
 ok('지도는 원래 구글 색(색을 입히지 않음)', GS.length > 0 && GS.every(x => !/styles/.test(x)) && !YT.length, [GS[0], YT[0]]);
 await br.close(); srv.close(); process.exit(bad ? 1 : 0);
