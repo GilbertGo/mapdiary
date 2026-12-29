@@ -38,6 +38,7 @@ const shot = async (pg, n) => { fs.mkdirSync(path.join(HERE, 'shots'), { recursi
 const go = async (pg, u, keep) => { await pg.goto(u); await pg.waitForFunction(() => window.__T); await pg.waitForTimeout(1500); if (!keep) await pg.evaluate(() => { const b = document.querySelector('.us-hubs .us-fold[aria-expanded=false]'); if (b) b.click(); }); }, T = pg => pg.evaluate(() => document.body.innerText), tap = async (pg, t) => { await pg.getByText(t, { exact: true }).locator('visible=true').first().click({ timeout: 6000 }); await pg.waitForTimeout(700); };
 const unf = async pg => { const f = pg.locator('.us-fold[aria-expanded=false]'); if (await f.isVisible()) { await f.click({ position: { x: 24, y: 24 } }); await pg.waitForTimeout(400); } };   // 판 -709: 참여 중 판은 접혀 있음
 const docs = re => Object.keys(DB).filter(k => re.test(k));
+ok('카톡 카드 그림 번호가 링크와 앱에서 같음', (() => { const v = f => (/loc\/og\.png\?v=(\d+)/.exec(fs.readFileSync(path.join(ROOT, f), 'utf8')) || [])[1]; return !!v('loc.html') && v('loc.html') === v('index.html'); })(), '');
 try {
   const A = await phone(IOS, [48.8584, 2.2945], { out: 1 }); await go(A, BASE + '?us=1'); await shot(A, 'us-icon'); ok('아이폰: 아이콘 만드는 순서부터', /홈 화면에 추가/.test(await T(A)) && await A.locator('.us-pick').count() === 0, await T(A)); await tap(A, '나중에 하기'); await shot(A, 'us-start');
   // 사용자 '설명이 되게 헷갈린다' · 'MPD앱인지 모르겠음' · '앱 기능설명 초간단히' · '로그인하고 들어가서, 멤버초대, 가족과 위치공유'
