@@ -416,6 +416,14 @@ await E('구글 지도로 돌아오기', async () => { const G = pg => pg.evalua
   try { for (const [nm, u] of [['함께 보는 지도', '?us=1#k=' + o.c], ['처음 지도', '?us=1&all=1']]) { GX = 1; await A.goto(BASE + 'manifest-loc.webmanifest'); await go(A, BASE + u); let v = await until(A, x => x[0] === 0 && !x[1]); ok(nm + ': 구글이 안 오면 예비 지도', v[0] === 0 && !v[1] && v[2] === 1, v);
     GX = 0; v = await until(A, x => x[0] === 1 && x[1]); await shot(A, 'g-back'); ok(nm + ': 구글이 다시 오면 저절로 구글 지도, 예비 지도는 빠짐 (판 -755)', v[0] === 1 && v[1] && v[2] === 1, v); }
   } finally { GX = 0; } ok('화면 오류 없음', !A.errs.length, A.errs); });
+// 판 -756 (사용자: 위 칸은 구름인데 이름표는 해): 이름표 그림 = 그 사람이 있는 곳의 실제 날씨
+await E('이름표 날씨', async () => { const KR = [37.5, 127.03], A = await phone(AND, [48.2082, 16.3738], { nick: '민석', tz: 'Europe/Vienna' }), [o] = await mk(A, 'm'), K = await phone(AND, KR, { tz: 'Asia/Seoul' }), Q = []; let up = 0;
+  await K.context().route(/open-meteo/, r => { const u = r.request().url(); Q.push(u); if (!up) return r.abort(); const q = new URL(u).searchParams, R = q.get('latitude').split(',').map(a => ({ current: +a > 48 ? { temperature_2m: 10, weather_code: 3, is_day: 1 } : { temperature_2m: -2, weather_code: 0, is_day: 0 } })); return r.fulfill({ json: R.length > 1 ? R : R[0], headers: { 'access-control-allow-origin': '*' } }); });
+  await go(K, BASE + '?us=1#k=' + o.c); await K.fill('#us-nm', '서연'); await tap(K, '내 위치 켜고 보기'); await K.waitForTimeout(3500); const tags = () => K.evaluate(() => [...document.querySelectorAll('.us-map .us-tz')].map(e => [e.dataset.wx, e.innerHTML.includes('#F59F00'), (e.querySelector('svg') || { getAttribute() {} }).getAttribute('aria-label') || '', e.innerText])); let v = await tags();
+  ok('날씨를 모르면 해를 그리지 않고 시각만', v.length >= 2 && v.every(x => !x[1] && !x[2] && /\d:\d\d/.test(x[3])), v); up = 1; await K.evaluate(() => { WX_NEXT = 0; }); for (let i = 0; i < 40; i++) { v = await tags(); if (v.length > 1 && v.every(x => x[2])) break; await K.waitForTimeout(1000); }
+  await shot(K, 'tag-wx'); ok('이름표에 그곳의 실제 날씨: 빈은 흐림, 서울은 맑음', v.some(x => x[0] === '48.2,16.4' && x[2] === '흐림') && v.some(x => x[0] === '37.5,127.0' && x[2] === '맑음') && v.every(x => !x[1]), v);
+  ok('날씨를 물을 때 자리는 10km로 줄임', Q.length > 0 && Q.every(u => [...new URL(u).searchParams.get('latitude').split(','), ...new URL(u).searchParams.get('longitude').split(',')].every(x => /^-?\d+\.\d$/.test(x))), Q[0]); const n = Q.length; await K.waitForTimeout(11000); ok('받은 날씨는 되묻지 않음', Q.length === n, [n, Q.length]);
+  await go(K, BASE + '?us=1&all=1'); await K.waitForTimeout(4000); v = await tags(); await shot(K, 'tag-wx-hub'); ok('처음 지도 이름표도 실제 날씨', v.length >= 2 && v.every(x => x[2] && !x[1]), v); });
 // 판 -712 사용자 '원래 구글색 그대로 둬'
 ok('지도는 원래 구글 색(색을 입히지 않음)', GS.length > 0 && GS.every(x => !/styles/.test(x)) && !YT.length, [GS[0], YT[0]]);
 await br.close(); srv.close(); process.exit(bad ? 1 : 0);
