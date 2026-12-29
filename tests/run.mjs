@@ -909,10 +909,11 @@ await test('기록 길은 큰 저장소(IndexedDB)로 · 작은 칸이 가득 �
     const r = { okSet, real: Object.keys(localStorage).filter(k => k.startsWith('track:')).length, big: (localStorage.getItem('track:walk_big') || '').length > 2500000, fill: n };
     for (let i = 0; i < 6; i++) localStorage.removeItem('zzFill' + i); return r; });
   ok(b.okSet && b.real === 0 && b.big, '작은 칸이 차도 묶음 저장·길은 큰 저장소: ' + JSON.stringify(b));
+  await page.evaluate(() => __T.bigDone());   // 큰 저장소 쓰기는 뒤에서 끝나요. 앱도 화면을 다시 열기 전엔 이걸 기다려요(바로 다시 열면 느린 시험 컴퓨터에선 6백만 자 쓰기가 끊겨 '다시 켜도'가 실패했음, 판 739)
   await page.reload(); await sleep(800);
   const c = await page.evaluate(() => ({ big: (localStorage.getItem('track:walk_big') || '').length > 2500000, mig: !!localStorage.getItem('track:walk_mig') }));
   ok(c.big && c.mig, '다시 켜도 큰 저장소에서 읽어요: ' + JSON.stringify(c));
-  const d = await page.evaluate(async () => { localStorage.removeItem('track:walk_mig'); await new Promise(z => setTimeout(z, 200)); return localStorage.getItem('track:walk_mig'); });
+  const d = await page.evaluate(async () => { localStorage.removeItem('track:walk_mig'); await new Promise(z => setTimeout(z, 200)); await __T.bigDone(); return localStorage.getItem('track:walk_mig'); });
   await page.reload(); await sleep(800);
   const e = await page.evaluate(() => localStorage.getItem('track:walk_mig'));
   ok(d == null && e == null, '지운 길은 큰 저장소에서도 지워져요');
