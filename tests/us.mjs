@@ -410,11 +410,11 @@ await E('현지 시간', async () => { const P0 = [48.8584, 2.2945], KR = [37.5,
   const X = await phone(AND, [48.9, 2.4], { tz: 'Asia/Seoul' }); await go(X, l1); await X.fill('#us-nm', '하린'); await tap(X, '내 위치 켜고 보기'); await X.waitForTimeout(3500); ok('자리와 안 맞는 내 시계는 내 이름 밑에 안 보임', !(await X.locator('.us-mybb .us-tz').count()) && (await tz(X)).length > 0, await tz(X)); await X.close();
   await go(K, l1); await K.setViewportSize({ width: 360, height: 735 }); await K.waitForTimeout(1500); await shot(K, 'tz-360'); ok('내 시각이 버튼에 안 가림', await K.evaluate(() => { const a = document.querySelector('.us-mybb .us-bb').getBoundingClientRect(); return [...document.querySelectorAll('.us-ib')].filter(e => e.getClientRects().length).every(e => { const b = e.getBoundingClientRect(); return a.right <= b.left + 1 || b.right <= a.left + 1 || a.bottom <= b.top + 1 || b.bottom <= a.top + 1; }); }), '');
   await K.close(); ok('화면 오류 없음', !A.errs.length && !Y.errs.length && !N.errs.length, [A.errs, Y.errs, N.errs]); });
-// 판 -754 (사용자 '구글맵도아니고'): 구글 지도가 잠깐 안 와서 예비 지도가 돼도 저절로 구글로 돌아옴
+// 판 -755 (사용자 '구글맵도아니고'): 구글 지도가 잠깐 안 와서 예비 지도가 돼도 저절로 구글로 돌아옴
 await E('구글 지도로 돌아오기', async () => { const G = pg => pg.evaluate(() => [document.querySelectorAll('.us-map .g-logo').length, document.querySelectorAll('.us-map img[src*="tile.googleapis"]').length > 0, document.querySelectorAll('.us-map .leaflet-tile-pane .leaflet-layer').length]), until = async (pg, f) => { let v; for (let i = 0; i < 26; i++) { v = await G(pg); if (f(v)) break; await pg.waitForTimeout(1000); } return v; };
   const A = await phone(AND, [48.2082, 16.3738], { nick: '민석', gTileSess: { s: 's1', exp: Date.now() + 9e8 } }), [o] = await mk(A, 'm'); GX = 1;
   try { for (const [nm, u] of [['함께 보는 지도', '?us=1#k=' + o.c], ['처음 지도', '?us=1&all=1']]) { GX = 1; await A.goto(BASE + 'manifest-loc.webmanifest'); await go(A, BASE + u); let v = await until(A, x => x[0] === 0 && !x[1]); ok(nm + ': 구글이 안 오면 예비 지도', v[0] === 0 && !v[1] && v[2] === 1, v);
-    GX = 0; v = await until(A, x => x[0] === 1 && x[1]); await shot(A, 'g-back'); ok(nm + ': 구글이 다시 오면 저절로 구글 지도, 예비 지도는 빠짐 (판 -754)', v[0] === 1 && v[1] && v[2] === 1, v); }
+    GX = 0; v = await until(A, x => x[0] === 1 && x[1]); await shot(A, 'g-back'); ok(nm + ': 구글이 다시 오면 저절로 구글 지도, 예비 지도는 빠짐 (판 -755)', v[0] === 1 && v[1] && v[2] === 1, v); }
   } finally { GX = 0; } ok('화면 오류 없음', !A.errs.length, A.errs); });
 // 판 -712 사용자 '원래 구글색 그대로 둬'
 ok('지도는 원래 구글 색(색을 입히지 않음)', GS.length > 0 && GS.every(x => !/styles/.test(x)) && !YT.length, [GS[0], YT[0]]);
