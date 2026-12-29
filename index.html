@@ -3117,7 +3117,7 @@ async function photoPut(rec) {
   if (rec && !rec.sm && 'sm' in rec) { delete rec.sm; delete rec.sid; delete rec.su; }
   if (rec && phIsGone(rec.id)) return;   // 지운 사진은 어디서 와도 다시 안 넣어요
   const db = await photoDb();
-  return new Promise((res, rej) => { const tx = db.transaction('photos', 'readwrite'); tx.objectStore('photos').put(rec); tx.oncomplete = res; tx.onerror = () => rej(tx.error); });
+  return new Promise((res, rej) => { const tx = db.transaction('photos', 'readwrite'); tx.objectStore('photos').put(rec); tx.oncomplete = res; const no = e => rej((e.target && e.target.error) || tx.error || new Error('저장 취소')); tx.onerror = no; tx.onabort = no; });   // 판 -757 저장이 취소되면(저장 공간 등) 끝나지 않고 기다리던 것 · 까닭이 비던 것
 }
 // 판 -236 (사용자 '인왕산 사진 지웠는데 또 살아났어'): '그 시간 사진 넣기'(galleryOffer)는 같은 사진을 새 번호로 다시 넣어 번호 묘비에 안 걸렸음
 //   → 지운 사진의 기록·찍은 시각도 남김 phGoneTs = { 사진id: [기록ID, 찍은 시각] } (클라우드·백업으로도 퍼짐)
@@ -8110,6 +8110,7 @@ function recHalf() { return !!ls.get('recGet', 0) && !!ls.get('cloudOn', false);
 function ckPut() { const S = ls.get('cloudSig', null), u = ls.get('cloudUid', null), P = ls.get('cloudPh', null) || {}; ls.set('cloudSig', null); ls.set('cloudPh', {}); if (!S || !u) return; const K = ls.get('cloudKeep', null) || {}, o = Object.keys(K).filter(k => k !== u && K[k] && K[k].s).slice(-1); try { localStorage.setItem('cloudKeep', JSON.stringify(Object.fromEntries([...o.map(k => [k, K[k]]), [u, { s: S, p: P }]]))); } catch { try { localStorage.setItem('cloudKeep', JSON.stringify({ [u]: { s: S, p: {} } })); } catch {} } }
 // 덮기 전에 보관한 서버 기록(recSrv:기록 = { at, d, old: [앞의 것 둘까지] }): 지운 기록 것과 석 달 지난 것은 지움
 async function srvTidy() { try { const db = await trDb(), ks = await new Promise(res => { const q = db.transaction('kv').objectStore('kv').getAllKeys(IDBKeyRange.bound('recSrv:', 'recSrv:\uffff')); q.onsuccess = () => res(q.result); q.onerror = () => res([]); }); for (const k of ks) { if (isGone(k.slice(7))) { await trDel(k); continue; } const v = await trGet(k); if (v && Date.now() - v.at > 90 * 864e5) await trDel(k); } } catch {} }
+var PH_WHY = '';   // 같은 까닭은 켠 동안 한 번만 오류 기록에
 async function cloudSync(quiet) {
   if (GV) return;   // 받은 여행을 보는 중엔 클라우드 맞추기 안 함(받은 기록이 내 클라우드에 섞이지 않게)
   if (!cloudUser || cloudBusy) return;
@@ -8118,7 +8119,7 @@ async function cloudSync(quiet) {
   const R9 = ls.get('recBack', null) || {}, day9 = Math.floor(Date.now() / 864e5), lostN = recOff() === 'lost' && (!quiet || R9.d !== day9 || R9.n < 3);   // 저절로 되살리기는 하루 세 번까지(저장이 안 되면 켤 때마다 모두 다시 읽지 않게)
   if (recOff() === 'lost' && !lostN) { ls.set('cloudLast', { at: Date.now(), ok: 0, why: '이 휴대폰에 기록을 저장하지 못했어요' }); document.dispatchEvent(new Event('md-cloud')); return; }
   cloudProgSet('맞추는 중… 목록 받는 중');
-  cloudBusy = true; let up = 0, down = 0, phUp = 0, phDown = 0, bad = 0, phWait = 0, lostN2 = 0, why = '', dcGot = 0, tmTook = 0; let stage = '시작', oneLen = 0, phWhy = '';   // 판 -328: 어디서 왜 못 맞췄는지 오류 기록에(개발 쪽이 읽게)
+  cloudBusy = true; let up = 0, down = 0, phUp = 0, phDown = 0, bad = 0, phWait = 0, lostN2 = 0, phSkip = 0, why = '', dcGot = 0, tmTook = 0; let stage = '시작', oneLen = 0, phWhy = '';   // 판 -328: 어디서 왜 못 맞췄는지 오류 기록에(개발 쪽이 읽게)
   document.dispatchEvent(new Event('md-cloud'));   // 카드를 '⏳ 맞추는 중'으로 바로 다시 그려요(2026-10-21 앱 켜자마자 저절로 맞추는 중인데 카드는 '아직 안 맞춤'이라 단추가 반응 없어 보였음)
   // 로그아웃하면 cloudSig가 null로 남아서(2026-10-21 앱에서 'Cannot read properties of null') {}로. 다른 계정(구글↔카카오)으로 바뀌면 처음부터 맞춰요
   const same = ls.get('cloudUid', null) === cloudUser.uid;
@@ -8215,14 +8216,14 @@ async function cloudSync(quiet) {
       if (has && mine === d.sig && sig[id] !== mine && !lost.length) { sig[id] = mine; for (const pid of Array.isArray(d.ph) ? d.ph : []) if (havePh.has(pid)) phSent[pid] = 1; }   // 이미 똑같은 기록은 다시 올리지 않음
       if (has && (mine === d.sig || sig[id] !== mine) && !lost.length) continue;   // 같거나, 여기서 고친 게 있으면 올리기 쪽에서
       if (!has) recFill(id, d, sig); else if (!lost.length) recApply(id, d);   // 사진만 잃은 기록은 길·이름은 이 휴대폰 것 그대로
-      for (const pid of Array.isArray(d.ph) ? d.ph : []) if (!havePh.has(pid) && !phIsGone(pid) && !mvd.has(pid) && !(NONE[pid] > Date.now() - 864e5)) PQ.push([pid, id]);
+      for (const pid of Array.isArray(d.ph) ? d.ph : []) if (!havePh.has(pid) && !phIsGone(pid) && !mvd.has(pid)) { if (NONE[pid] > Date.now() - 864e5) phSkip++; else PQ.push([pid, id]); }
       sig[id] = d.sig; local.add(id); down++; if (lost.length) lostN2++;   /* 사진만 덜 온 기록: '받았어요'로 세지 않음(판 -757) */
       keep();   // 받은 것도 하나마다 저장(중간에 앱을 닫아도 이어서)
     }
     // 판 -719 없는 사진: 많으면(60장 넘게) 뒤에서 작은 것부터(phBackGo), 적으면 예전처럼 바로 통째로
-    if (PQ.length > 60 || (PQ.length && ls.get('phBack', null))) await phBackAdd(PQ);
+    if (phSkip) phWhy = `하루 안에 서버에 없다고 본 것 ${phSkip}`; if (PQ.length > 60 || (PQ.length && ls.get('phBack', null))) { phWhy = [phWhy, `뒤에서 받기로 ${PQ.length}`].filter(Boolean).join(' · '); await phBackAdd(PQ); }
     else { const X = {}, no = k => { X[k] = (X[k] || 0) + 1; }; for (const [pid, id] of PQ) try { const s = await cGet(`ph/${pid}`); if (!s) { no('서버에 없음'); continue; } const ph = JSON.parse(s); if (!/^data:image\//.test(ph.blob || '')) { no('그림이 아님'); continue; } await photoPut(Object.assign(phFrom(ph, pid, id), { blob: await (await fetch(ph.blob)).blob() })); phSent[pid] = 1; phDown++; cloudProgSet(`맞추는 중… 사진 받는 중 ${phDown}/${PQ.length}장`); } catch (e) { no(String(e && (e.name === 'Error' ? e.message : e.name) || e).slice(0, 30)); }
-      phWhy = Object.entries(X).map(([k, n]) => `${k} ${n}`).join(' · '); if (phWhy) try { window.mpdErr && window.mpdErr(`📷 사진 ${PQ.length}장 받기: 됨 ${phDown} · ${phWhy} · 기록 ${[...new Set(PQ.map(q => q[1]))].slice(0, 5).join(' ')}`); } catch {} }   // 판 -757 예전엔 못 받아도 까닭 없이 넘어가 같은 기록이 맞출 때마다 되풀이됐음
+      phWhy = [phWhy, ...Object.entries(X).map(([k, n]) => `${k} ${n}`)].filter(Boolean).join(' · '); if (phWhy && PH_WHY !== phWhy) try { PH_WHY = phWhy; window.mpdErr && window.mpdErr(`📷 사진 ${PQ.length}장 받기: 됨 ${phDown} · ${phWhy} · 기록 ${[...new Set(PQ.map(q => q[1]))].slice(0, 5).join(' ')}`); } catch {} }   // 판 -757 예전엔 못 받아도 까닭 없이 넘어가 같은 기록이 맞출 때마다 되풀이됐음
     // 2) 올리기: 여기에만 있거나 여기서 고친 것 (기록 중인 건 끝난 뒤에). 하나 할 때마다 저장해서, 중간에 앱을 닫아도 다음엔 이어서 해요
     let n = 0; const total = local.size;
     for (const id of local) {
@@ -8285,13 +8286,13 @@ async function cloudSync(quiet) {
     try { window.mpdErr && window.mpdErr(`☁ 클라우드 맞추기 못 함 · ${stage} · ${String(e && e.message || e).slice(0, 80)} · 모음 ${Math.round(oneLen / 1024)}KB · 계획 ${planAll().length} · 계정 #${String(cloudUser && cloudUser.uid || '').slice(-4).toUpperCase()}`); } catch {}
     ls.set('cloudLast', { at: Date.now(), ok: 0, why: String(e && e.message || e).slice(0, 60) }); cloudProgSet(''); if (!quiet) toast(`클라우드와 맞추지 못했어요 (${String(e && e.message || e).slice(0, 60)}). '↻ 지금 맞추기'를 다시 눌러 주세요`); document.dispatchEvent(new Event('md-cloud')); return; }
   cloudBusy = false; cloudProgSet('');
-  const msg = [vidDownN ? `동영상 ${vidDownN}개 받음` : '', vidUpN ? `동영상 ${vidUpN}개 올림` : '', down > lostN2 ? `기록 ${down - lostN2}개를 받았어요` : '', dcGot ? '첫 화면 꾸미기를 받았어요' : '', tmTook ? '여행 일행에서 다른 기기와 같은 사람이 됐어요' : '', up ? `기록 ${up}개를 올렸어요` : '', phDown ? `사진 ${phDown}장 받음` : '', phUp ? `사진 ${phUp}장 올림` : '', phWait ? `기록 ${phWait}개는 사진을 아직 받는 중이에요` : '', bad > phWait ? `기록 ${bad - phWait}개는 아직 못 맞췄어요. 저절로 다시 맞춰요` : ''].filter(Boolean).join(' · ');
+  let said = !phWait; try { said = said || !!sessionStorage.getItem('phWaitSaid'); if (phWait && !(quiet && qs.get('us'))) sessionStorage.setItem('phWaitSaid', '1'); } catch {}
+  const msg = [vidDownN ? `동영상 ${vidDownN}개 받음` : '', vidUpN ? `동영상 ${vidUpN}개 올림` : '', down > lostN2 ? `기록 ${down - lostN2}개를 받았어요` : '', dcGot ? '첫 화면 꾸미기를 받았어요' : '', tmTook ? '여행 일행에서 다른 기기와 같은 사람이 됐어요' : '', up ? `기록 ${up}개를 올렸어요` : '', phDown ? `사진 ${phDown}장 받음` : '', phUp ? `사진 ${phUp}장 올림` : '', phWait && (!quiet || !said) ? `기록 ${phWait}개는 사진을 아직 받는 중이에요` : '', bad > phWait ? `기록 ${bad - phWait}개는 아직 못 맞췄어요. 저절로 다시 맞춰요` : ''].filter(Boolean).join(' · ');
   let again = false; try { again = Date.now() - +(sessionStorage.getItem('cloudReload') || 0) < 120000; } catch {}   // 받자마자 또 받는 일이 생겨도 다시 불러오기를 되풀이하지 않게
   if (quiet && qs.get('us')) return document.dispatchEvent(new Event('md-cloud'));   // 판 -757 World Live에선 기록 맞추기 알림을 안 띄움('지금 보기' 단추를 가렸음). 맞추기는 그대로
   const fresh = down > lostN2 || phDown || dcGot || tmTook;   // 정말 새로 온 것이 있을 때만 다시 그림(사진이 아직 안 온 기록만 있으면 켤 때마다 다시 불러오던 것)
   if (fresh && MD_TOUCHED) { toast('☁ ' + msg + ' · 화면을 다시 열면 보여요', 0, 6000); return; }
   if (fresh && !again && (!location.search || qs.get('my'))) { try { sessionStorage.setItem('mdToast', '☁ ' + msg); sessionStorage.setItem('cloudReload', String(Date.now())); } catch {} location.reload(); return; }
-  let said = !phWait; try { said = said || !!sessionStorage.getItem('phWaitSaid'); if (phWait) sessionStorage.setItem('phWaitSaid', '1'); } catch {}
   if (msg && (!quiet || !said)) toast('☁ ' + msg); else if (!quiet) toast('☁ 클라우드와 같아요');
   document.dispatchEvent(new Event('md-cloud'));
 }
