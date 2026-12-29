@@ -1,4 +1,4 @@
-// 판 -757 켜기 시험: 바깥 서버가 모두 답이 없어도 바로 열리는지, 지도와 위치 공유 도구가 안에 들어 있는지. 돌리기: node fast-open.mjs [다른 index.html]
+// 판 -758 켜기 시험: 바깥 서버가 모두 답이 없어도 바로 열리는지, 지도와 위치 공유 도구가 안에 들어 있는지. 돌리기: node fast-open.mjs [다른 index.html]
 import './nomq.mjs';
 import { chromium } from 'playwright';
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
