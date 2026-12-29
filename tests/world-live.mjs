@@ -1,4 +1,4 @@
-// 판 -751 World Live 세계지도 첫 화면 · 그곳 화면
+// 판 -752 World Live 세계지도 첫 화면 · 그곳 화면
 import { chromium } from 'playwright';
 import http from 'http'; import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.join(HERE, '..'), LF = path.join(HERE, 'node_modules/leaflet/dist');
