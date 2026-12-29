@@ -8719,7 +8719,7 @@ await test('켜는 동안 화면은 첫 화면 모양 · 켜면 거둠 (판 -636
   await go3; } finally { HOLD = 0; } noErr(page, '켜는 동안 화면');
   // 판 -670 첫 화면이 내 MPD면 켜는 동안도 내 MPD 모양(여행 칸이면 어둡게)
   await seed(page); await page.evaluate(() => { localStorage.setItem('homeStyle', JSON.stringify('my')); localStorage.setItem('homeMyNew', 'true'); localStorage.setItem('myView', JSON.stringify('trip')); });
-  const go4 = page.goto(BASE); await sleep(700);
+  HOLD = 1500; const go4 = page.goto(BASE); await sleep(700); HOLD = 0;   /* 이미 연 요청에만 걸림 */
   const f = await page.evaluate(() => ({ cls: document.documentElement.className, my: !!document.querySelector('#app .bt-my') }));
   ok(/md-boot-my/.test(f.cls) && /md-boot-dk/.test(f.cls) && f.my, '내 MPD 첫 화면은 켜는 동안도 그 모양: ' + JSON.stringify(f));
   await go4; await sleep(800);
