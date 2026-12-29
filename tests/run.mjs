@@ -2038,6 +2038,7 @@ await test('기록 고르기 · 덜 쓰는 모드는 더보기 안 (판 -306)', 
   await page.evaluate(() => localStorage.removeItem('lastMode'));
   await page.goto(BASE); await sleep(1200);
   const r = await page.evaluate(async () => {
+    const s = [...document.querySelectorAll('button')].find(x => x.textContent.trim() === '시작하기'); if (s) { s.click(); await new Promise(z => setTimeout(z, 700)); }   // 판 -757 처음 여는 화면: '시작하기' → '첫 기록 시작하기'
     const b = [...document.querySelectorAll('a,button')].find(x => /기록하기|기록 시작하기/.test(x.textContent)); if (!b) return { none: 1 }; b.click(); await new Promise(z => setTimeout(z, 300));
     const n0 = [...document.querySelectorAll('.sheet .modes .mode')].map(x => x.textContent.trim());
     document.querySelector('.sheet .modes .mode.more').click();
