@@ -1,5 +1,6 @@
 // 판 -689 추억 지도 첫 화면(viewAtlas, 이슈 973) 시험 — 기간 거르기 · 지도↔카드 · 끝 경우. 바깥 요청은 막고(MAP_NET=1이면 지도만 받음), 여행과 사진은 모두 지어낸 것
 //   하나만: ONLY='이름 일부' node atlas.mjs · 그림은 tests/shots/at-*.png
+import './nomq.mjs';
 import { chromium } from 'playwright';
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.join(HERE, '..'), LF = path.join(HERE, 'node_modules/leaflet/dist'), NET = process.env.MAP_NET === '1';

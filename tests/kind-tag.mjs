@@ -1,5 +1,6 @@
 // 판 -692 내 MPD 카드의 종류 표시 = 사람이 고른 종류 (사용자 '백패킹인데 산행?' · '직접 백패킹으로 수정했는데도 안 바뀜')
 //   실제 화면에서 카드를 꾹 눌러 수정하기 → 백패킹 → 저장까지 해 보고 카드 표시를 봐요
+import './nomq.mjs';
 import { chromium } from 'playwright';
 import http from 'http'; import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.join(HERE, '..'), LF = path.join(HERE, 'node_modules/leaflet/dist');

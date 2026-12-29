@@ -1,4 +1,5 @@
 // 판 -698 서로 위치 보기: 링크 하나로(계획·로그인 없이) 두 휴대폰이 서로 위치를 보는지, 끄기·끝내기·오래된 위치·권한 없음까지
+import './nomq.mjs';
 import { chromium } from 'playwright';
 import http from 'http'; import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.join(HERE, '..'), LF = path.join(HERE, 'node_modules/leaflet/dist');

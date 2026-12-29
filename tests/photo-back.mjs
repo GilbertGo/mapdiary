@@ -1,4 +1,5 @@
 // 판 -719 사진 되받기(작은 것부터·대표 먼저·와이파이·큰 사진은 열 때) · 백업에서 되찾기 · 앱 전용 파일 · 저절로 백업
+import './nomq.mjs';
 import { chromium } from 'playwright';
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.join(HERE, '..'), LF = path.join(HERE, 'node_modules/leaflet/dist');

@@ -1,4 +1,5 @@
 // 판 -685 여행 지우기: 다른 여행도 담은 날은 남기고, 지운 여행은 다른 기기에서도 사라지고 안 되살아남 · 'n일차'는 날짜 차례
+import './nomq.mjs';
 import { chromium } from 'playwright';
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.join(HERE, '..'), LF = path.join(HERE, 'node_modules/leaflet/dist');

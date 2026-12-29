@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import crypto from 'node:crypto';
+import './nomq.mjs';
 import { chromium } from 'playwright';
 import { albumTest } from './album.mjs';
 
@@ -17,6 +18,7 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '
 
 EXPOSE.push('famFromMD', 'famJobRun', 'famOrigServe', 'famTripRead', 'famTripSync', 'setCloud:u=>{cloudUser=u;document.dispatchEvent(new Event("md-cloud"))}');   // 앨범 시험(tests/album.mjs)
 // 저장소를 /mapdiary/ 주소로 띄움 (GitHub Pages와 같은 모양)
+let HOLD = 0;
 const server = http.createServer((req, res) => {
   let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
   if (!p.startsWith('/mapdiary/')) { res.writeHead(404); return res.end(); }
@@ -26,7 +28,9 @@ const server = http.createServer((req, res) => {
   res.writeHead(200, { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' });
   if (p === 'index.html') {   // 화면 코드는 module이라 함수가 밖에서 안 보여서, 시험이 쓸 함수만 window.__T로 꺼냄(저장소 파일은 그대로)
     const h = fs.readFileSync(f, 'utf8'), i = h.lastIndexOf('</script>');
-    return res.end(h.slice(0, i) + '\n;window.__T={' + EXPOSE.join(',') + '};\n' + h.slice(i));
+    const out = h.slice(0, i) + '\n;window.__T={' + EXPOSE.join(',') + '};\n' + h.slice(i);
+    if (HOLD) { const j = out.lastIndexOf('<script type="module">'); res.write(out.slice(0, j)); return setTimeout(() => res.end(out.slice(j)), HOLD); }   // 느린 인터넷: 앱 코드 앞까지만 먼저 오고 나머지는 늦게
+    return res.end(out);
   }
   fs.createReadStream(f).pipe(res);
 });
@@ -8694,8 +8698,8 @@ await test('여행 ⋯ 하루만 지우기 · 지운 마지막 날을 다시 넣
 });
 await test('켜는 동안 화면은 첫 화면 모양 · 켜면 거둠 (판 -636)', async page => {
   await seed(page); await page.evaluate(() => { localStorage.setItem('homeStyle', JSON.stringify('map')); localStorage.setItem('homeMapNew', 'true'); localStorage.setItem('homeMyNew', 'true'); });
-  // 바깥 스크립트(MQTT)를 1.5초 늦게 줘서 켜는 동안 화면을 붙잡아 봄
-  await page.route(/mqtt.*\.js/, async r => { await sleep(1500); r.fulfill({ body: MQTT_STUB, contentType: 'text/javascript' }); });
+  // 앱 코드를 1.5초 늦게 줘서 켜는 동안 화면을 붙잡아 봄
+  HOLD = 1500; try {
   const go = page.goto(BASE); await sleep(700);
   const a = await page.evaluate(() => ({ cls: document.documentElement.className, sheet: !!document.querySelector('#app .bt-sheet'), bg: getComputedStyle(document.body).backgroundImage }));
   ok(/md-boot-home/.test(a.cls) && a.sheet && a.bg === 'none', '켜는 동안 지도 바탕 + 아래 판, 하늘·산 그림 없음: ' + JSON.stringify(a));
@@ -8712,7 +8716,7 @@ await test('켜는 동안 화면은 첫 화면 모양 · 켜면 거둠 (판 -636
   const go3 = page.goto(BASE); await sleep(700);
   const e = await page.evaluate(() => ({ cls: document.documentElement.className, sheet: !!document.querySelector('.bt-sheet') }));
   ok(!/md-boot-home/.test(e.cls) && !e.sheet, '처음 쓰는 사람은 지도 모양 아님: ' + JSON.stringify(e));
-  await go3; noErr(page, '켜는 동안 화면');
+  await go3; } finally { HOLD = 0; } noErr(page, '켜는 동안 화면');
   // 판 -670 첫 화면이 내 MPD면 켜는 동안도 내 MPD 모양(여행 칸이면 어둡게)
   await seed(page); await page.evaluate(() => { localStorage.setItem('homeStyle', JSON.stringify('my')); localStorage.setItem('homeMyNew', 'true'); localStorage.setItem('myView', JSON.stringify('trip')); });
   const go4 = page.goto(BASE); await sleep(700);
@@ -8939,11 +8943,11 @@ await test('같은 때 다른 여행 곳 사진 · 저절로 안 넣음 · 섞�
   noErr(page, '같은 때 다른 여행 곳 사진');
 });
 await test('켜다 멈추면 12초 뒤 오래 걸려요 안내 · 다시 열기 (판 -636)', async page => {
-  await page.route(/mqtt.*\.js/, () => {});   // 바깥 스크립트가 끝내 안 옴 → 앱 코드가 시작을 못 함
-  page.goto(BASE).catch(() => {}); await sleep(13000);
+  HOLD = 20000;   // 앱 코드가 끝내 안 옴
+  page.goto(BASE).catch(() => {}); await sleep(13000); HOLD = 0;
   const a = await page.evaluate(() => ({ t: (document.querySelector('.bt-stuck') || {}).textContent || '', btn: !!document.querySelector('.bt-stuck button'), log: localStorage.getItem('errLog') || '' }));
   ok(/오래 걸려요/.test(a.t) && /인터넷/.test(a.t) && /기록은 그대로/.test(a.t) && a.btn, '안내·까닭·다시 열기: ' + a.t);
-  ok(/켜기 멈춤: code/.test(a.log), '오류 기록에 어디서 멈췄는지: ' + a.log.slice(0, 200));
+  ok(/켜기 멈춤: code\(화면 파일 받는 중\)/.test(a.log), '오류 기록에 어디서 멈췄는지: ' + a.log.slice(0, 200));
 });
 await test('큰 저장소가 늦게 열려도 길을 버리지 않고 기다림 · 느린 켜기는 오류 기록에 (판 -636)', async page => {
   const id = await seed(page); await page.goto(BASE + '?my=1'); await sleep(500);
