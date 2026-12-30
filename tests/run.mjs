@@ -5825,6 +5825,7 @@ await test('하루 화면을 그리는 사이 열림 알림이 와도 여행에 
   await page.addInitScript(() => { const iv = setInterval(() => { if (document.documentElement.classList.contains('ts-on') && !document.querySelector('.ts-page')) { clearInterval(iv); window.__early = 1; dispatchEvent(new PageTransitionEvent('pageshow', { persisted: false })); } }, 0); setTimeout(() => clearInterval(iv), 15000); });
   await page.goto(BASE + '?my=1&t=walk_g1'); await page.waitForFunction(() => document.querySelector('.ts-page'), null, { timeout: 15000 }); await sleep(500);
   const early = await page.evaluate(() => !!window.__early);
+  ok(early, '시험 전제: 화면을 그리는 사이(ts-on은 켜졌고 .ts-page는 아직 없을 때) 열림 알림을 보냈어야 해요');   /* 점검: 못 보낸 실행이 그냥 통과하지 않게 */
   await page.evaluate(() => { const s = (k, v) => localStorage.setItem(k, JSON.stringify(v)); s('walkAlbum:walk_g1', 'album_g'); s('walkAlbum:walk_g0', 'album_g'); s('albums', [...JSON.parse(localStorage.getItem('albums') || '[]'), { id: 'album_g', name: '시험 하루 둘', mode: 'travel', days: ['walk_g0', 'walk_g1'], at: Date.now(), last: Date.now() }]);
     dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })); });
   const moved = await page.waitForFunction(() => /t=album_g/.test(location.search), null, { timeout: 8000 }).then(() => true, () => false);
