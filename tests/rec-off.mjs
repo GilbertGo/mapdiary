@@ -1,4 +1,5 @@
 // 판 -718 기록을 못 읽은 휴대폰: 빈 화면·예시로 보이지 않고, 모아 둔 기록에서 되살리고, 서버를 빈 것으로 덮지 않는지
+import './nomq.mjs';
 import { chromium } from 'playwright';
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.join(HERE, '..'), LF = path.join(HERE, 'node_modules/leaflet/dist');
