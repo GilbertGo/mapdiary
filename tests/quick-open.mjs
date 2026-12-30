@@ -1,4 +1,4 @@
-// 판 -762 저장해 둔 화면으로 바로 열기(sw.js) 시험. 진짜 서비스 워커를 켜고, 화면 파일을 늦게 주는 서버로 봄. 돌리기: node quick-open.mjs
+// 판 -763 저장해 둔 화면으로 바로 열기(sw.js) 시험. 진짜 서비스 워커를 켜고, 화면 파일을 늦게 주는 서버로 봄. 돌리기: node quick-open.mjs
 import './nomq.mjs';
 import { chromium } from 'playwright';
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
