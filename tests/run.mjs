@@ -5820,8 +5820,9 @@ await test('하루짜리 여행·데이트·일상도 요약 한 장 · 운동�
 //   그 뒤로 여행에 묶여도 여행 화면으로 안 바뀌었음(느린 시험 컴퓨터에서 판 749·759 등 가끔 실패)
 await test('하루 화면을 그리는 사이 열림 알림이 와도 여행에 묶이면 여행 화면으로 (판 -764)', async page => {
   await page.goto(BASE + '?my=1'); await sleep(400);
-  await page.evaluate(async () => { const s = (k, v) => localStorage.setItem(k, JSON.stringify(v)), T0 = new Date('2026-05-10T10:00:00+09:00').getTime();
-    for (const [t, d] of [['walk_g1', 0], ['walk_g0', -1]]) { s('track:' + t, [...Array(60)].map((_, i) => [37.3 + i * .0004, 126.6 + i * .0003, T0 + d * 864e5 + i * 6e4, 20, 1])); s('walkMode:' + t, d ? 'travel' : 'daily'); s('trackName:' + t, '시험 하루 둘'); s('walkTz:' + t, 'Asia/Seoul'); } });
+  await page.evaluate(async () => { const s = (k, v) => localStorage.setItem(k, JSON.stringify(v)), T0 = new Date('2026-05-10T10:00:00+09:00').getTime(), c = document.createElement('canvas'); c.width = 80; c.height = 60; const g = c.getContext('2d'); g.fillStyle = '#e0a46f'; g.fillRect(0, 0, 80, 60); const th = c.toDataURL('image/jpeg'), bl = await (await fetch(th)).blob();
+    for (const [t, d] of [['walk_g1', 0], ['walk_g0', -1]]) { s('track:' + t, [...Array(60)].map((_, i) => [37.3 + i * .0004, 126.6 + i * .0003, T0 + d * 864e5 + i * 6e4, 20, 1])); s('walkMode:' + t, d ? 'travel' : 'daily'); s('trackName:' + t, '시험 하루 둘'); s('walkTz:' + t, 'Asia/Seoul');
+      for (const k of [10, 30, 50]) await __T.photoPut({ id: t + k, t, ts: T0 + d * 864e5 + k * 6e4, lat: 37.3 + k * .0004, lng: 126.6 + k * .0003, blob: bl, thumb: th }); } });   // 사진 있는 하루라야 이 결과 화면으로 열려요(점검자)
   await page.addInitScript(() => { const iv = setInterval(() => { if (document.documentElement.classList.contains('ts-on') && !document.querySelector('.ts-page')) { clearInterval(iv); window.__early = 1; dispatchEvent(new PageTransitionEvent('pageshow', { persisted: false })); } }, 0); setTimeout(() => clearInterval(iv), 15000); });
   await page.goto(BASE + '?my=1&t=walk_g1'); await page.waitForFunction(() => document.querySelector('.ts-page'), null, { timeout: 15000 }); await sleep(500);
   const early = await page.evaluate(() => !!window.__early);
