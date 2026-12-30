@@ -5,10 +5,10 @@ const CACHE = 'mapdiary-v3', KEY = new URL('./', self.location).href, HOME = new
 const good = t => t.length > 100000 && /const UI_VER = '[^']+'/.test(t) && /<\/html>\s*$/.test(t);
 const verOf = t => (/const UI_VER = '([^']+)'/.exec(t) || [])[1] || '';
 const at = r => Date.parse(r.headers.get('last-modified') || '') || 0;
-let RUN = null, LAST = 0, NET = null;   // NET: 새 판을 받은 크기와 걸린 때(어디가 느린지 기록용)
+let RUN = null, LAST = 0, NET = null, NOTE = '';   // NET: 새 판을 받은 크기와 걸린 때(어디가 느린지 기록용)
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil((async () => {
-  try { if (await caches.has('mapdiary-v2')) { const o = await (await caches.open('mapdiary-v2')).match(KEY); if (o && !(await saved())) await keep(o); await caches.delete('mapdiary-v2'); } } catch {}
+  try { if (await caches.has('mapdiary-v2')) { const o = await (await caches.open('mapdiary-v2')).match(KEY); if (o) await keep(o);   /* 앞 판으로 되돌렸다 다시 올리면 v3에 되돌린 판이 남아 있음 → keep이 나중에 올라간 쪽을 고름 */ await caches.delete('mapdiary-v2'); } } catch {}
   await self.clients.claim();
 })()));
 async function saved() { try { return await (await caches.open(CACHE)).match(KEY); } catch { return undefined; } }
@@ -17,17 +17,21 @@ async function keep(res) {
   if (!res.ok) return; const t = await res.text(); if (!good(t)) return;
   const old = await saved(); if (old && at(res) && at(res) < at(old)) return;
   const h = { 'content-type': 'text/html; charset=utf-8', 'x-ver': verOf(t) }; for (const k of ['etag', 'last-modified']) if (res.headers.get(k)) h[k] = res.headers.get(k);
-  await (await caches.open(CACHE)).put(KEY, new Response(t, { headers: h }));
+  const c = await caches.open(CACHE), put = () => c.put(KEY, new Response(t, { headers: h }));
+  try { await put(); } catch (e) { await c.delete(KEY); NOTE = '새 판을 저장 못 함: ' + (e && e.name || e); await put(); }   // 저장 공간이 모자라면 예전 것을 지우고 다시. 그래도 안 되면 저장한 것 없이(다음엔 인터넷에서) — 예전 판에 갇히지 않게
 }
 // 바뀌었는지 머리글만 물어보고(1KB도 안 됨) 바뀌었을 때만 통째로 받음
-function check() {
-  if (RUN) return RUN; if (Date.now() - LAST < 20000) return Promise.resolve();
+// 확인을 마쳤으면 true. src: 처음 저장할 때 방금 연 주소(브라우저가 이미 받아 둔 것을 써서 1.6MB를 또 받지 않음)
+function check(src) {
+  if (RUN) return RUN; if (Date.now() - LAST < 20000) return Promise.resolve(true);
   return RUN = (async () => { try {
     const old = await saved(), tag = old && old.headers.get('etag');
-    if (tag) { const h = await fetch(KEY, { method: 'HEAD', cache: 'no-store' }); if (!h.ok) return; if (h.headers.get('etag') === tag || (at(h) && at(h) < at(old))) { LAST = Date.now(); return; } }
-    const t0 = Date.now(); await keep(await fetch(KEY, { cache: 'no-cache' })); LAST = Date.now();
-    try { const E = performance.getEntriesByName(KEY).filter(x => x.encodedBodySize > 1e5 && x.transferSize > 1e5).pop(), v = (await saved()).headers.get('x-ver'); if (E) NET = { v, b: E.encodedBodySize, ms: E.responseEnd - E.startTime || LAST - t0 }; } catch {}
-  } catch {} finally { RUN = null; } })();
+    if (tag) { const h = await fetch(KEY, { method: 'HEAD', cache: 'no-store' }); if (!h.ok) return false; if (h.headers.get('etag') === tag || (at(h) && at(h) < at(old))) { LAST = Date.now(); return true; } }
+    else if (src) { await keep(await fetch(src, { cache: 'force-cache' })); if (await saved()) return true; }
+    const t0 = performance.now(); await keep(await fetch(KEY, { cache: 'no-cache' })); LAST = Date.now();
+    try { const E = performance.getEntriesByName(KEY).filter(x => x.startTime >= t0 && x.encodedBodySize > 1e5 && x.transferSize > 1e5).pop(), v = (await saved()).headers.get('x-ver'); if (E) NET = { v, b: E.encodedBodySize, ms: E.responseEnd - E.startTime }; } catch {}
+    return true;
+  } catch { return false; } finally { RUN = null; } })();
 }
 self.addEventListener('fetch', e => {
   if (e.request.mode !== 'navigate') return; const p = new URL(e.request.url).pathname;
@@ -38,4 +42,7 @@ self.addEventListener('fetch', e => {
   })());
 });
 // 열린 화면이 물어보면: 새 판을 확인하고 저장해 둔 판 번호를 알려 줌
-self.addEventListener('message', e => { if (!e.data || e.data.md !== 'check' || !e.source) return; e.waitUntil(check().then(saved).then(r => { if (r) e.source.postMessage({ md: 'ver', v: r.headers.get('x-ver') || '', net: NET }); })); });
+self.addEventListener('message', e => {
+  if (!e.data || e.data.md !== 'check' || !e.source) return; const u = new URL(e.source.url), app = u.pathname === HOME || u.pathname === HOME + 'index.html';
+  e.waitUntil((async () => { const done = await check(app ? u.origin + u.pathname + u.search : ''), r = await saved(); e.source.postMessage({ md: 'ver', v: done && r ? r.headers.get('x-ver') || '' : '', net: NET, note: NOTE }); NOTE = ''; })());   // 확인하지 못했으면 판 번호를 안 알려 줌(옛 판으로 다시 열지 않게)
+});

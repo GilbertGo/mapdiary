@@ -24066,10 +24066,14 @@ async function uiSpeed(n) {
 function uiSaved(v) {
   if (!v || v === UI_VER || IN_NATIVE || GV || LAB_QUIET || ls.get('walkNow', null)) return; uiLatest = v;
   const usm = qs.get('us') && usCode() && document.querySelector('.us-map'); if (document.hidden || document.querySelector('.sheet-bg')) { uiLatestAt = 0; return; }
-  const key = 'uiWaitSaid:' + v; if (sessionStorage.getItem(key)) return;
-  if (usm || (!MD_TOUCHED && performance.now() < 60000)) { try { sessionStorage.setItem(key, '1'); if (!usm) sessionStorage.setItem('mdToast', `새 판 ${(/-(\d+)/.exec(v) || [])[1] || ''}으로 바꿨어요`); } catch { return; } location.reload(); }
+  const key = 'uiWaitSaid:' + v; if (sessionStorage.getItem(key)) return; const n = (/-(\d+)/.exec(v) || [])[1] || '';
+  const own = [...new URLSearchParams(location.search).keys()].every(k => ['my', 'us', 'app'].includes(k)) && !location.hash.slice(1);   // 저절로 바꾸는 것은 내 화면에서만. 받은 링크, 로그인 화면, # 뒤에 열쇠가 있는 주소는 다시 열면 잃는 것이 있음
+  try { sessionStorage.setItem(key, '1'); } catch { return; }
+  if (usm) return location.reload();
+  if (own && !MD_TOUCHED && performance.now() < 60000) { try { sessionStorage.setItem('mdToast', `새 판 ${n}으로 바꿨어요`); } catch {} return location.reload(); }
+  if (own) toast(`새 화면(판 ${n})을 받아 뒀어요 · 다음에 열 때 바뀌어요`);
 }
-if (navigator.serviceWorker && !IN_NATIVE && !LAB_QUIET) navigator.serviceWorker.addEventListener('message', e => { if (!e.data || e.data.md !== 'ver') return; if (e.data.net) uiSpeed(e.data.net); uiSaved(e.data.v); });
+if (navigator.serviceWorker && !IN_NATIVE && !LAB_QUIET) navigator.serviceWorker.addEventListener('message', e => { if (!e.data || e.data.md !== 'ver') return; if (GV) return; if (e.data.note) try { window.mpdErr && window.mpdErr(e.data.note); } catch {} if (e.data.net) uiSpeed(e.data.net); uiSaved(e.data.v); });
 if (!LAB_QUIET) setTimeout(uiLatestCheck, navigator.serviceWorker && navigator.serviceWorker.controller && !IN_NATIVE ? 1500 : 6000);
 document.addEventListener('visibilitychange', () => { if (LAB_QUIET) return; if (document.visibilityState === 'visible') setTimeout(uiLatestCheck, 2000); });
 if (!IN_NATIVE) { try { const t = sessionStorage.getItem('mdToast'); if (t) { sessionStorage.removeItem('mdToast'); setTimeout(() => toast(t), 600); } } catch {} }   // 다시 그린 뒤 알림 (앱은 native.js가 해요)
