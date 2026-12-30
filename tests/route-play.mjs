@@ -1,4 +1,5 @@
 // 판 -678 걸은 길이 차례로 그려짐(routePlay) 시험 — run.mjs 뒤에 따로 돌아요. 바깥 요청은 막고, 길 점은 지어낸 자리
+import './nomq.mjs';
 import { chromium } from 'playwright';
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.join(HERE, '..'), LF = path.join(HERE, 'node_modules/leaflet/dist');

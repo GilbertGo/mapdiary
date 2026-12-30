@@ -1,4 +1,5 @@
 // 판 -697 아이폰(웹)으로 처음 쓰는 사람: 저녁에 그날 사진을 골라 여행 만들기 → 다음 날 이어 붙이기 → 다시 열어도 그대로
+import './nomq.mjs';
 import { chromium } from 'playwright';
 import http from 'http'; import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.join(HERE, '..'), LF = path.join(HERE, 'node_modules/leaflet/dist'), FX = path.join(HERE, 'fixtures/iphone');

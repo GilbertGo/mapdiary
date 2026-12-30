@@ -1,5 +1,6 @@
 // 판 -757 처음 쓰는 사람 첫 화면(제주 하루 여행)과 '시작하기' 다음 화면 시험 — 휴대폰 크기마다 겹침 없음 · 있던 길 넷 · 뒤로 가기 · 움직임 줄이기 · 그림을 못 받을 때
 //   하나만: ONLY='이름 일부' node first.mjs · 그림은 tests/shots/first-*.png
+import './nomq.mjs';
 import { chromium } from 'playwright';
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.join(HERE, '..'), LF = path.join(HERE, 'node_modules/leaflet/dist');
