@@ -1,4 +1,5 @@
 // 판 -698 서로 위치 보기: 링크 하나로(계획·로그인 없이) 두 휴대폰이 서로 위치를 보는지, 끄기·끝내기·오래된 위치·권한 없음까지
+import './nomq.mjs';
 import { chromium } from 'playwright';
 import http from 'http'; import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.join(HERE, '..'), LF = path.join(HERE, 'node_modules/leaflet/dist');
@@ -403,7 +404,7 @@ await E('현지 시간', async () => { const P0 = [48.8584, 2.2945], KR = [37.5,
   ok('이음선이 이름과 시각을 가로지르지 않음', await A.evaluate(() => { const z = e => +getComputedStyle(e.closest('.leaflet-marker-icon')).zIndex, l = [...document.querySelectorAll('.us-ln')], b = [...document.querySelectorAll('.us-map .us-bb')]; return l.every(x => b.every(y => z(x) < z(y))); }), '');
   await go(K, BASE + '?us=1&all=1'); await K.waitForTimeout(4000); await shot(K, 'tz-hub'); ok('처음 지도에도 시각', (await tz(K)).length >= 2, await tz(K));
   // 부모가 서울이 아닌 곳에(뉴욕) · 자정을 사이에 두면 어제·내일
-  const Y = await phone(AND, [40.7, -74], { tz: 'America/New_York' }); await go(Y, l1); await Y.fill('#us-nm', '지호'); await tap(Y, '내 위치 켜고 보기'); await Y.waitForTimeout(3500); v = await tz(Y); ok('뉴욕에 있으면 뉴욕 시각', v.some(x => x.includes(hm('America/New_York'))), [v, hm('America/New_York')]);
+  const Y = await phone(AND, [40.7, -74], { tz: 'America/New_York' }); await go(Y, l1); await Y.fill('#us-nm', '지호'); const y0 = hm('America/New_York'); await tap(Y, '내 위치 켜고 보기'); await Y.waitForTimeout(3500); v = await tz(Y); ok('뉴욕에 있으면 뉴욕 시각', v.some(x => x.includes(y0) || x.includes(hm('America/New_York'))), [v, y0, hm('America/New_York')]);   /* 그사이 분이 넘어가도(판 761) */
   const f = await A.evaluate(() => { const T = __T, D = Date.now; Date.now = () => Date.UTC(2026, 11, 27, 17, 5); const r = [T.usTzTxt('Asia/Seoul'), T.usTzTxt('Europe/Paris'), T.usTzTxt('Pacific/Honolulu'), T.usTzTxt('없는/곳'), T.usTzOk({ lat: 48.8, lng: 2.3, tz: 'Asia/Seoul' }), T.usTzOk({ lat: 43.4, lng: -8.4, tz: 'Europe/Madrid' }), T.usTzOk({ lat: 39.5, lng: 76, tz: 'Asia/Shanghai' }), T.usTzOk({ lat: -13.8, lng: -171.8, tz: 'Pacific/Apia' }), T.usTzOk({ lat: 1, lng: 1, off: 1, tz: 'Europe/Paris' }), T.usTzOk({ lat: 1, lng: 1 })]; Date.now = D; return r; });
   ok('날이 다르면 내일 · 자리와 안 맞는 시계 · 숨긴 사람 · 모르는 시간대는 안 보임', JSON.stringify(f) === JSON.stringify(['내일 오전 2:05', '오후 6:05', '오전 7:05', '', '', 'Europe/Madrid', 'Asia/Shanghai', 'Pacific/Apia', '', '']), f);
   // 점검자: 내 휴대폰 시계가 자리와 안 맞으면 내 시각도 안 보임 · 버튼에 안 가림 · 넓은 화면
@@ -416,6 +417,14 @@ await E('구글 지도로 돌아오기', async () => { const G = pg => pg.evalua
   try { for (const [nm, u] of [['함께 보는 지도', '?us=1#k=' + o.c], ['처음 지도', '?us=1&all=1']]) { GX = 1; await A.goto(BASE + 'manifest-loc.webmanifest'); await go(A, BASE + u); let v = await until(A, x => x[0] === 0 && !x[1]); ok(nm + ': 구글이 안 오면 예비 지도', v[0] === 0 && !v[1] && v[2] === 1, v);
     GX = 0; v = await until(A, x => x[0] === 1 && x[1]); await shot(A, 'g-back'); ok(nm + ': 구글이 다시 오면 저절로 구글 지도, 예비 지도는 빠짐 (판 -755)', v[0] === 1 && v[1] && v[2] === 1, v); }
   } finally { GX = 0; } ok('화면 오류 없음', !A.errs.length, A.errs); });
+// 판 -756 (사용자: 위 칸은 구름인데 이름표는 해): 이름표 그림 = 그 사람이 있는 곳의 실제 날씨
+await E('이름표 날씨', async () => { const KR = [37.5, 127.03], A = await phone(AND, [48.2082, 16.3738], { nick: '민석', tz: 'Europe/Vienna' }), [o] = await mk(A, 'm'), K = await phone(AND, KR, { tz: 'Asia/Seoul' }), Q = []; let up = 0;
+  await K.context().route(/open-meteo/, r => { const u = r.request().url(); Q.push(u); if (!up) return r.abort(); const q = new URL(u).searchParams, R = q.get('latitude').split(',').map(a => ({ current: +a > 48 ? { temperature_2m: 10, weather_code: 3, is_day: 1 } : { temperature_2m: -2, weather_code: 0, is_day: 0 } })); return r.fulfill({ json: R.length > 1 ? R : R[0], headers: { 'access-control-allow-origin': '*' } }); });
+  await go(K, BASE + '?us=1#k=' + o.c); await K.fill('#us-nm', '서연'); await tap(K, '내 위치 켜고 보기'); await K.waitForTimeout(3500); const tags = () => K.evaluate(() => [...document.querySelectorAll('.us-map .us-tz')].map(e => [e.dataset.wx, e.innerHTML.includes('#F59F00'), (e.querySelector('svg') || { getAttribute() {} }).getAttribute('aria-label') || '', e.innerText])); let v = await tags();
+  ok('날씨를 모르면 해를 그리지 않고 시각만', v.length >= 2 && v.every(x => !x[1] && !x[2] && /\d:\d\d/.test(x[3])), v); up = 1; await K.evaluate(() => { WX_NEXT = 0; }); for (let i = 0; i < 40; i++) { v = await tags(); if (v.length > 1 && v.every(x => x[2])) break; await K.waitForTimeout(1000); }
+  await shot(K, 'tag-wx'); ok('이름표에 그곳의 실제 날씨: 빈은 흐림, 서울은 맑음', v.some(x => x[0] === '48.2,16.4' && x[2] === '흐림') && v.some(x => x[0] === '37.5,127.0' && x[2] === '맑음') && v.every(x => !x[1]), v);
+  ok('날씨를 물을 때 자리는 10km로 줄임', Q.length > 0 && Q.every(u => [...new URL(u).searchParams.get('latitude').split(','), ...new URL(u).searchParams.get('longitude').split(',')].every(x => /^-?\d+\.\d$/.test(x))), Q[0]); const n = Q.length; await K.waitForTimeout(11000); ok('받은 날씨는 되묻지 않음', Q.length === n, [n, Q.length]);
+  await go(K, BASE + '?us=1&all=1'); await K.waitForTimeout(4000); v = await tags(); await shot(K, 'tag-wx-hub'); ok('처음 지도 이름표도 실제 날씨', v.length >= 2 && v.every(x => x[2] && !x[1]), v); });
 // 판 -712 사용자 '원래 구글색 그대로 둬'
 ok('지도는 원래 구글 색(색을 입히지 않음)', GS.length > 0 && GS.every(x => !/styles/.test(x)) && !YT.length, [GS[0], YT[0]]);
 await br.close(); srv.close(); process.exit(bad ? 1 : 0);

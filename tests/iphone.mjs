@@ -1,4 +1,5 @@
 // 판 -697 아이폰(웹)으로 처음 쓰는 사람: 저녁에 그날 사진을 골라 여행 만들기 → 다음 날 이어 붙이기 → 다시 열어도 그대로
+import './nomq.mjs';
 import { chromium } from 'playwright';
 import http from 'http'; import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.join(HERE, '..'), LF = path.join(HERE, 'node_modules/leaflet/dist'), FX = path.join(HERE, 'fixtures/iphone');
@@ -21,7 +22,7 @@ const past = async () => { await tap('+ 기록하기').catch(async () => { await
 try {
   await pg.clock.install({ time: new Date('2025-05-10T21:00:00+02:00') });
   await pg.goto(BASE); await pg.waitForTimeout(3500); await shot('ios-first');
-  await tap('지난 사진에서 여행 찾기'); await pg.waitForTimeout(1500); await choose(/^a/, /사진 고르기/); await pg.waitForTimeout(5000); await shot('ios-found');
+  await tap('시작하기'); await tap('지난 사진에서 여행 찾기'); await pg.waitForTimeout(1500); await choose(/^a/, /사진 고르기/); await pg.waitForTimeout(5000); await shot('ios-found');
   await tap('누르면 기록으로 만들어요'); await pg.waitForURL(/my=1&t=/, { timeout: 60000 }); await pg.waitForTimeout(4000); await shot('ios-day1');
   const A1 = await L('albums'); ok('첫날 저녁: 고른 사진 4장으로 여행이 만들어짐', A1 && A1.length === 1 && A1[0].days.length === 1, A1);
   await pg.evaluate(() => { const A = JSON.parse(localStorage.getItem('albums')); A[0].name = '예시 여행'; localStorage.setItem('albums', JSON.stringify(A)); });
