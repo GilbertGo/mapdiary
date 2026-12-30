@@ -1,4 +1,5 @@
 // 판 -695 기록 중 '오늘' 화면(다닌 길 + 같이 간 사람 위치) · 화면 켜두기 문구 없음 · 위치 못 보낼 때 사실대로 · 가족에게 고른 사진만
+import './nomq.mjs';
 import { chromium } from 'playwright';
 import http from 'http'; import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.join(HERE, '..'), LF = path.join(HERE, 'node_modules/leaflet/dist');

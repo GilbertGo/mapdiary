@@ -1,4 +1,5 @@
 // 판 -727 지도에 현지 시간과 내 위치 시간(사용자 '지도 볼 때, 현지시간과 내위치시간 보여줘' · '나 혼자 볼 때도 궁금해서 그래')
+import './nomq.mjs';
 import { chromium } from 'playwright';
 import http from 'http'; import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.join(HERE, '..'), LF = path.join(HERE, 'node_modules/leaflet/dist');
