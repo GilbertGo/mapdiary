@@ -1,4 +1,4 @@
-// 판 -761 저장해 둔 화면으로 바로 열기(sw.js) 시험. 진짜 서비스 워커를 켜고, 화면 파일을 늦게 주는 서버로 봄. 돌리기: node quick-open.mjs
+// 판 -762 저장해 둔 화면으로 바로 열기(sw.js) 시험. 진짜 서비스 워커를 켜고, 화면 파일을 늦게 주는 서버로 봄. 돌리기: node quick-open.mjs
 import './nomq.mjs';
 import { chromium } from 'playwright';
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
@@ -19,6 +19,7 @@ try {
   const c = await ctx(); let g = await c.newPage(), t; await open(g); await ready(g); ok('처음 열면 화면을 저장해 둠', (await box(g))['mapdiary-v3 /mapdiary/'][0] === V0, await box(g));
   S.slow = 9000; await sleep(20500); S.get = S.head = 0; for (const q of ['', '?us=1', '?my=1']) { [g, t] = await fresh(g, q); ok(`화면 파일이 9초 걸려도 바로 열림 ${q || '첫 화면'} ${t}ms`, t < 5000, t); } await sleep(2500); ok('그대로면 머리글만 물어보고 다시 안 받음', S.get === 0 && S.head >= 1 && S.head <= 2, [S.get, S.head]);
   const V1 = V0.replace(/-\d+/, '-' + (num(V0) + 1)); S.body = as(V1); S.lm = 2; S.slow = 3000; await sleep(20500); [g, t] = await fresh(g); const v = await ver(g); ok('새 판이 있어도 저장해 둔 화면으로 바로 열림', t < 3000 && v === V0, [t, v]); await g.waitForFunction(v => window.MPD_VER === v, V1, { timeout: 15000 }).catch(() => {}); ok('안 만지고 있으면 새 판으로 바뀜', await ver(g) === V1, await ver(g)); await sleep(1200); ok('바뀐 것을 알려 줌', (await g.evaluate(() => document.body.innerText)).includes(`새 판 ${num(V1)}으로 바꿨어요`), '');
+  const nl = () => g.evaluate(() => JSON.parse(localStorage.getItem('errLog') || '[]').map(l => l.m).filter(m => /^새 판 받음 [\d.]+MB [\d.]+초 = [\d.]+Mbit/.test(m))); await till(async () => (await nl()).length > 1, 8000); const N = await nl(); ok('새 판을 받은 빠르기를 판마다 한 번 남김 ' + N[N.length - 1], N.length === 2 && /MB 3\.\d초/.test(N[1]), N);
   const V2 = V0.replace(/-\d+/, '-' + (num(V0) + 2)); S.body = as(V2); S.lm = 3; await sleep(20500); [g] = await fresh(g); await g.mouse.click(200, 5); const mark = await g.evaluate(() => window.__m = 7); ok('쓰는 중에도 뒤에서 새 판을 받아 둠', await waitVer(g, V2), ''); await sleep(2500); ok('쓰는 중이면 화면을 안 바꿈', mark === 7 && await g.evaluate(() => window.__m) === 7 && await ver(g) === V1, await ver(g)); S.slow = 9000; [g, t] = await fresh(g, '?my=1'); ok('다음에 열면 새 판이 바로', await ver(g) === V2 && t < 5000, [await ver(g), t]);
   S.slow = 0; const keep = async (n, body, lm) => { S.body = body; S.lm = lm; await sleep(20500); [g] = await fresh(g); await sleep(3500); ok(n, await ver(g) === V2 && (await box(g))['mapdiary-v3 /mapdiary/'][0] === V2, await box(g)); };
   await keep('받다가 잘린 것은 저장 안 함', as(V1).slice(0, 3e6), 4); await keep('다른 글이 와도 저장 안 함', '<html>점검 중</html>', 5); await keep('먼저 올라간 판을 받아도 안 돌아감', as(V1), 2);
