@@ -1,4 +1,5 @@
 // 판 -682 사진으로 만든 날의 사진 자리: 진짜 위치는 안 옮기고, 잘못 옮겨진 것은 제자리로, 위치 없던 사진은 예전대로 가까운 사진 옆(자리는 지어낸 것)
+import './nomq.mjs';
 import { chromium } from 'playwright';
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.join(HERE, '..'), LF = path.join(HERE, 'node_modules/leaflet/dist');
