@@ -3,7 +3,7 @@ import './nomq.mjs';
 import { chromium } from 'playwright';
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'); let H = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8'), bad = 0;
-{ const k = H.lastIndexOf('</script>'); H = H.slice(0, k) + '\n;window.__X={photoBook,photoPut,phGet,photoList,phFull,filmPhotos,guestLink,guestAuto,ls,aiWhy,aiKeyDead,aiKeyNo,fullCfg,dev:DEV_MAIL,user:u=>{cloudUser=u}};\n' + H.slice(k); }
+{ const k = H.lastIndexOf('</script>'); H = H.slice(0, k) + '\n;window.__X={photoBook,trackModes,modeRuns,photoPut,phGet,photoList,phFull,filmPhotos,guestLink,guestAuto,ls,aiWhy,aiKeyDead,aiKeyNo,fullCfg,dev:DEV_MAIL,user:u=>{cloudUser=u}};\n' + H.slice(k); }
 const ok = (n, c, x) => { console.log((c ? '✅ ' : '❌ ') + n + (c ? '' : ' — ' + JSON.stringify(x).slice(0, 500))); if (!c) bad++; }, sleep = ms => new Promise(r => setTimeout(r, ms));
 const S = { mode: 'slow', big: '', req: 0 };
 const sv = http.createServer((q, r) => { const p = q.url.split('?')[0];
@@ -89,5 +89,16 @@ try {
     sent = null; await shut(); await g.evaluate(() => { __X.ls.set('pbAi', {}); localStorage.removeItem('claudeKey'); __X.user({ uid: 'x', email: 'someone@example.com', getIdToken: async () => 'idt' }); }); await open(g); await sleep(3000); ok('다른 계정은 중계로 안 감', !sent, sent);
     const w = await g.evaluate(() => [[429], [529], [400, 'credit balance is too low'], [0, 'Failed to fetch'], [0, 'Unexpected token \'가\', "{"'], [0, '오늘 이 여행 AI 글 횟수를 다 썼어요 · 내일 다시 돼요']].map(([s, m]) => __X.aiWhy(Object.assign(new Error(m || s + ' {"type":"error"}'), { status: s || undefined }), '시험')));
     ok('다른 까닭도 영어 없이', w.every(x => !/[{}"]|error|Failed|token/.test(x)) && /한도/.test(w[0]) && /바빠요/.test(w[1]) && /금액/.test(w[2]) && /닿지/.test(w[3]) && /읽지/.test(w[4]) && /횟수/.test(w[5]), w); ok('오류 없음(AI)', !g.errs.length, g.errs); await g.context().close(); }
+  // 판 -770 비행기 창밖 사진 사이(56km를 15분)가 '끊긴 곳'이 돼 하늘길이 둘로 끊기던 것 — 찻길처럼 잘못 이은 자리·끊긴 자리·바닷길을 한 비행으로
+  { const g = await trip('fast', 10); const r = await g.evaluate(() => { const t0 = new Date('2025-02-03T10:18:00+09:00').getTime(), T = [], M = 6e4;
+      const leg = (a, b, n, m0, m1, wig) => { for (let i = 0; i <= n; i++) { const k = i / n; T.push([a[0] + (b[0] - a[0]) * k + (wig && i % 2 ? .012 : 0), a[1] + (b[1] - a[1]) * k, t0 + (m0 + (m1 - m0) * k) * M, null, 0]); } };
+      leg([37.46, 126.44], [35.1, 129.1], 400, 0, 117, 1); leg([34.7, 129.5], [33.58, 130.45], 40, 132, 176, 0); const nf = T.length; for (let i = 1; i < 120; i++) T.push([33.58 - i * .0004, 130.45 + i * .0006, t0 + (240 + i) * M, 12, 1]);
+      localStorage.setItem('track:walk_po_a', JSON.stringify(T)); const md = __X.trackModes(T, 15), run = __X.modeRuns(T.map(q => [q[0], q[1]]), md).filter(r => r.k === 'f');
+      // 비행 사이에 땅에서 오래 있었으면(갈아타기) 두 비행 그대로 · 진짜 GPS로 남은 하늘 위 길은 둥근 줄로 안 바꿈
+      const V = [[37.46, 126.44, 0, 10], [35.1, 129.1, 60 * M, 10], [34.95, 129.0, 180 * M, 10], [33.58, 130.45, 215 * M, 10]].map(q => [q[0], q[1], t0 + q[2], q[3]]), G = []; for (let i = 0; i <= 300; i++) G.push([37.4 - i * .012 + Math.sin(i / 40) * .05, 126.4 + i * .012, t0 + i * 12e3, 9000]);
+      return { gap: md[401], one: run.length, arc: run[0] && run[0].pts.length, end: run[0] && run[0].pts[run[0].pts.length - 1][0], nf, two: __X.trackModes(V, 15), gps: __X.modeRuns(G.map(q => [q[0], q[1]]), __X.trackModes(G, 15)).filter(r => r.k === 'f').map(r => r.pts.length) }; });
+    ok('창밖 사진 사이가 끊기지 않고 한 비행', r.gap === 'f' && r.one === 1 && Math.abs(r.end - 33.58) < .01, r); ok('찻길로 잘못 이은 비행은 둥근 하늘길', r.arc < 60, r); ok('갈아탄 비행은 둘 그대로', r.two === 'wfgf' || /^.f[^f]+f$/.test(r.two), r.two); ok('GPS로 남은 하늘 위 길은 그대로', r.gps.length === 1 && r.gps[0] > 250, r.gps);
+    await open(g); await g.evaluate(() => { const k = document.querySelector('.pbw-book'); k.scrollTo({ left: k.clientWidth, behavior: 'instant' }); }); await sleep(3500); if (process.env.SHOT2) await g.screenshot({ path: process.env.SHOT2 });
+    const p = await g.evaluate(() => { const s = document.querySelectorAll('.pbw-book > .pbw-pg')[1]; return { from: s.querySelectorAll('.pbw-fo').length, to: s.querySelectorAll('.pbw-fd').length, txt: s.innerText }; }); ok('여행 전체 길에 비행이 하나', p.from === 1 && p.to === 1, p); ok('하늘길 거리는 두 공항 사이', /하늘길 5[67]\dkm/.test(p.txt), p.txt); ok('오류 없음(하늘길)', !g.errs.length, g.errs); await g.context().close(); }
 } catch (e) { ok('시험이 끝까지 돌아감', false, String(e.stack)); }
 await b.close(); sv.close(); console.log(bad ? `❌ ${bad}개 실패` : '모두 통과'); process.exit(bad ? 1 : 0);
