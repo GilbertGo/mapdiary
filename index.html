@@ -24776,7 +24776,7 @@ async function updNewer(FS, dir, nx) { if (nx && nx === localStorage.getItem('md
 // 주의: updRun 안에서 recUpdate()·updResume()를 await 하면 줄이 막혀요 — 부르기만 할 것
 var UPD_Q = Promise.resolve(), UPD_GONE = false;
 function updRun(f) { const p = UPD_Q.then(() => UPD_GONE ? null : Promise.race([f(), new Promise(r => setTimeout(r, 120000))])); UPD_Q = p.catch(() => {}); return p; }
-async function updSwitch(MA, path) { UPD_GONE = true; try { sessionStorage.setItem('mdSwap', String(Date.now())); } catch {} await MA.setWeb({ path }); }   // 판 -687 바뀐 뒤 화면은 '앞 화면 없음'으로(뒤로가 바꾸기 전 같은 화면으로 안 가게)
+async function updSwitch(MA, path) { UPD_GONE = true; try { sessionStorage.setItem('mdSwap', String(Date.now())); } catch {} try { await MA.setWeb({ path }); } catch (e) { UPD_GONE = false; try { ['mdSwap', 'mdBack', 'mdToast'].forEach(k => sessionStorage.removeItem(k)); } catch {} throw e; } }   // 판 -767 못 바꿨으면 이 화면에서 받기·바꾸기를 이어 가고 '바꿨어요'도 안 뜸 · 판 -687 바뀐 뒤 화면은 '앞 화면 없음'으로(뒤로가 바꾸기 전 같은 화면으로 안 가게)
 async function updPath(FS, dir) { const { uri } = await FS.getUri({ path: dir, directory: 'DATA' }); return decodeURIComponent(uri.replace(/^file:\/\//, '')); }
 async function updClean(FS, keep) { if (UPD_GONE) return;   /* 바꾸기 시작한 뒤 늦게 끝난 일이 그 폴더를 못 지우게 */ try { const { files } = await FS.readdir({ path: 'webn', directory: 'DATA' }); for (const f of files || []) { const n = f.name || f; if (!keep.some(h => h && h.startsWith(n))) await FS.rmdir({ path: 'webn/' + n, directory: 'DATA', recursive: true }).catch(() => {}); } } catch {} }
 // 판 -691 (사용자 '690으로 왜 업데이트안되지?' · '안되는데? 와이파이만 받나?' → 고칠 것 둘 '네' · '첫화면에 1분 기다려야되?'): 새 판(약 1.3MB)을 화면(fetch)이 받아서, 느린 인터넷에선
@@ -24881,22 +24881,23 @@ function updNote() { try { if (UPD_BUSY) return ' · 새 판 확인하는 중…
 var UPD_HID = 0;
 function updResume(force) { return updRun(() => updResume0(force)); }
 // 판 -767 (사용자 포토북 '안되 안되. 안 만들어져' — 고친 판이 올라간 지 3시간 반 뒤 앱을 다시 열어도 예전 판): 다시 열 때 받기 시작하고, 다 받아도 완전히 껐다 켜거나 30분 넘게 안 봐야 바뀌었음
-//   → 받아 둔 새 판은 첫 화면·내 MPD(웹의 uiSaved와 같은 '내 화면')로 갈 때 아직 안 만졌으면 바로, 내 화면에 있다가 1분 넘게 다른 앱을 보고 와도 바꿈. 여행·기록·계획 화면은 예전대로 30분(보던 곳·쓰던 글을 안 잃게)
+//   → 받아 둔 새 판은 첫 화면·내 MPD(웹의 uiSaved와 같은 '내 화면')로 갈 때 아직 안 만졌으면 바로 바꿈. 다시 열 때의 30분은 줄이지 말 것(점검자: 사진 고르기·공유 받기로 1분 넘게 나갔다 오면 고른 사진을 잃음)
 function updOwn() { return [...new URLSearchParams(location.search).keys()].every(k => ['my', 'us', 'app'].includes(k)) && !location.hash.slice(1); }
 function updTyping() { const a = document.activeElement; return !!a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable); }
 function updHome(force) { const nx = localStorage.getItem('mdWebNext'), A = window.MD_APP; if (!A || !nx || nx === A.h || MD_TOUCHED || document.hidden || !updOwn()) return;
-  const k = 'mdUpTry:' + nx.slice(0, 16); try { if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); } catch { return; }   /* 한 판에 한 번만: 바꾸기가 안 먹어도 되풀이해 다시 열지 않게 */
-  return updRun(() => updResume0(force, 1)); }
+  const k = 'mdUpTry:' + nx.slice(0, 16); try { if (sessionStorage.getItem(k)) return; } catch { return; }
+  return updRun(() => updResume0(force, k)); }
 async function updResume0(force, calm) {
   try { if (!(IN_NATIVE || force) || GV || document.querySelector('.sheet-bg')) return; const APP = window.MD_APP, nx = localStorage.getItem('mdWebNext'); if (!APP || !nx || nx === APP.h) return;
     const { FS, MA } = updPlug(); if (!FS || !MA) return;
     const dir = await updHas(FS, nx); if (!dir || !(await updNewer(FS, dir, nx))) { recUpdate(); return; }   // 받아 둔 판이 정말 있고(판 -518 webn/) 지금보다 새 판일 때만(판 -642), 아니면 recUpdate가 바로잡음
-    const path = await updPath(FS, dir); if (calm && (MD_TOUCHED || document.hidden || document.querySelector('.sheet-bg'))) return;   /* 그새 만졌으면 그대로 둠 */
+    const path = await updPath(FS, dir); if (document.hidden || document.querySelector('.sheet-bg') || updTyping() || calm && MD_TOUCHED) return;   /* 확인하는 사이 창이 열렸거나 글을 쓰거나 만졌으면 그대로 둠 */
+    if (calm) try { sessionStorage.setItem(calm, '1'); } catch { return; }   /* 한 판에 한 번만: 바꾸기가 안 먹어도 되풀이해 다시 열지 않게 */
     try { sessionStorage.setItem('mdBack', location.search + location.hash); sessionStorage.setItem('mdToast', '새 판으로 바꿨어요' + (ls.get('walkNow', null) ? ' · 기록은 그대로 이어져요' : '')); } catch {}
     await updSwitch(MA, path);
   } catch (e) { try { window.mpdErr && window.mpdErr('새 판 바꾸기(다시 열 때): ' + (e && e.message || e)); } catch {} }
 }
-if (IN_NATIVE && !LAB_QUIET) document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') UPD_HID = Date.now(); else if (UPD_HID && Date.now() - UPD_HID > (updOwn() && !updTyping() ? 1 : 30) * 60000) { UPD_HID = 0; updResume(); } });
+if (IN_NATIVE && !LAB_QUIET) document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') UPD_HID = Date.now(); else if (UPD_HID && Date.now() - UPD_HID > 30 * 60000) { UPD_HID = 0; updResume(); } });
 if (IN_NATIVE && !LAB_QUIET) setTimeout(updHome, 400);
 if (IN_NATIVE && !LAB_QUIET) { setTimeout(recUpdate, 3000); setInterval(recUpdate, 30 * 60000); let ru = Date.now(); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Date.now() - ru > 3 * 60000) { ru = Date.now(); recUpdate(); } }); }   // 판 -380: 앱으로 돌아올 때도
 // 첫 화면·설정에 보이는 지금 상태
