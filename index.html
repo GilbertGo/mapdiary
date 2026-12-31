@@ -24884,21 +24884,22 @@ function updResume(force) { return updRun(() => updResume0(force)); }
 //   → 받아 둔 새 판은 첫 화면·내 MPD(웹의 uiSaved와 같은 '내 화면')로 갈 때 아직 안 만졌으면 바로 바꿈. 다시 열 때의 30분은 줄이지 말 것(점검자: 사진 고르기·공유 받기로 1분 넘게 나갔다 오면 고른 사진을 잃음)
 function updOwn() { return [...new URLSearchParams(location.search).keys()].every(k => ['my', 'us', 'app'].includes(k)) && !location.hash.slice(1); }
 function updTyping() { const a = document.activeElement; return !!a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable); }
-function updHome(force) { const nx = localStorage.getItem('mdWebNext'), A = window.MD_APP; if (!A || !nx || nx === A.h || MD_TOUCHED || document.hidden || !updOwn()) return;
+function updHome(force) { const nx = localStorage.getItem('mdWebNext'), A = window.MD_APP; if (!A || !nx || nx === A.h || MD_TOUCHED || document.hidden || !updOwn() || document.querySelector('.toast')) return;   /* 알림 글이 떠 있으면 읽게 둠 */
+  try { if (performance.getEntriesByType('navigation')[0].type === 'back_forward') return; } catch {}   /* 뒤로 온 화면은 보던 자리 그대로(판 -687) */
   const k = 'mdUpTry:' + nx.slice(0, 16); try { if (sessionStorage.getItem(k)) return; } catch { return; }
   return updRun(() => updResume0(force, k)); }
 async function updResume0(force, calm) {
   try { if (!(IN_NATIVE || force) || GV || document.querySelector('.sheet-bg')) return; const APP = window.MD_APP, nx = localStorage.getItem('mdWebNext'); if (!APP || !nx || nx === APP.h) return;
     const { FS, MA } = updPlug(); if (!FS || !MA) return;
     const dir = await updHas(FS, nx); if (!dir || !(await updNewer(FS, dir, nx))) { recUpdate(); return; }   // 받아 둔 판이 정말 있고(판 -518 webn/) 지금보다 새 판일 때만(판 -642), 아니면 recUpdate가 바로잡음
-    const path = await updPath(FS, dir); if (document.hidden || document.querySelector('.sheet-bg') || updTyping() || calm && MD_TOUCHED) return;   /* 확인하는 사이 창이 열렸거나 글을 쓰거나 만졌으면 그대로 둠 */
+    const path = await updPath(FS, dir); if (document.hidden || document.querySelector('.sheet-bg') || updTyping() || calm && (MD_TOUCHED || Date.now() - REC_UP_T0 > 1400 && !force)) return;   /* 확인하는 사이 창이 열렸거나 글을 쓰거나 만졌으면 그대로 둠 · 1.5초에 다른 앱에서 공유한 것을 받으니(planShareIn) 늦었으면 다음에 */
     if (calm) try { sessionStorage.setItem(calm, '1'); } catch { return; }   /* 한 판에 한 번만: 바꾸기가 안 먹어도 되풀이해 다시 열지 않게 */
     try { sessionStorage.setItem('mdBack', location.search + location.hash); sessionStorage.setItem('mdToast', '새 판으로 바꿨어요' + (ls.get('walkNow', null) ? ' · 기록은 그대로 이어져요' : '')); } catch {}
     await updSwitch(MA, path);
   } catch (e) { try { window.mpdErr && window.mpdErr('새 판 바꾸기(다시 열 때): ' + (e && e.message || e)); } catch {} }
 }
 if (IN_NATIVE && !LAB_QUIET) document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') UPD_HID = Date.now(); else if (UPD_HID && Date.now() - UPD_HID > 30 * 60000) { UPD_HID = 0; updResume(); } });
-if (IN_NATIVE && !LAB_QUIET) setTimeout(updHome, 400);
+if (IN_NATIVE && !LAB_QUIET) setTimeout(updHome, 900);   // 앞 화면이 남긴 알림(native.js, 0.8초)이 뜬 뒤, 공유 받기(1.5초) 앞
 if (IN_NATIVE && !LAB_QUIET) { setTimeout(recUpdate, 3000); setInterval(recUpdate, 30 * 60000); let ru = Date.now(); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Date.now() - ru > 3 * 60000) { ru = Date.now(); recUpdate(); } }); }   // 판 -380: 앱으로 돌아올 때도
 // 첫 화면·설정에 보이는 지금 상태
 function autoStatus() {
