@@ -20,6 +20,7 @@ on:
 permissions:
   contents: write
   pages: write
+  actions: write   # 되돌린 뒤 '웹 올리기'를 부름(Actions가 올린 것은 다른 일을 저절로 시작시키지 않음)
 
 concurrency:
   group: revert
@@ -67,7 +68,7 @@ jobs:
           # 웹 화면 파일만 (시험·안내·앱 코드·작업 규칙은 그대로) · 되돌림 줄은 docs/기록.md 맨 끝에
           git checkout "$T" -- . \
             ':(exclude).github' ':(exclude).claude' ':(exclude)tests' \
-            ':(exclude)runapp' ':(exclude)watchapp' \
+            ':(exclude)runapp' ':(exclude)watchapp' ':(exclude)tools' \
             ':(exclude)CLAUDE.md' ':(exclude)docs' ':(exclude)정한것.md' ':(exclude)*.md'   # 설명 문서는 되돌리지 않음: 지운 문서가 예전 판에서 되살아나지 않게
           D=$(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M')
           printf '\n- ⏪ **되돌림**(%s, Actions): 판 %s → 판 %s. 그 사이 고친 것은 git 기록에 남아 있음. 다시 올리려면 main에서 새 가지를 따서 고친 뒤 새 판 번호로\n' "$D" "$NOW" "$TV" >> docs/기록.md
@@ -80,7 +81,9 @@ jobs:
         if: ${{ github.event.inputs.dry != 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh api -X POST "repos/${{ github.repository }}/pages/builds" || echo "Pages가 알아서 올려요"
+        run: |
+          gh api -X POST "repos/${{ github.repository }}/pages/builds" >/dev/null 2>&1 || true   # 예전 올리기 방식일 때만 됨
+          gh workflow run pages.yml -R "${{ github.repository }}" --ref main -f plain=true || { echo "::error::되돌린 화면을 웹에 올리지 못했어요. Actions → 'MPD 웹 올리기'를 눌러 주세요"; exit 1; }
 
       - name: 결과
         run: |

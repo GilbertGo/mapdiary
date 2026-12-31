@@ -8,9 +8,12 @@ export const sv = http.createServer((q, r) => { const p = decodeURIComponent(q.u
 await new Promise(r => sv.listen(0, '127.0.0.1', r)); export const BASE = `http://127.0.0.1:${sv.address().port}/mapdiary/`;
 export const browser = await pw.chromium.launch({ ...(process.env.CHROME ? { executablePath: process.env.CHROME } : {}), args: ['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'] });
 export const phone = async () => { const c = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, serviceWorkers: 'block', locale: 'ko-KR', timezoneId: 'Asia/Seoul' });
-  await c.addInitScript(() => { if (!window.mqtt) window.mqtt = { connect() { const c = {}; for (const k of ['on', 'once', 'off', 'subscribe', 'unsubscribe', 'publish', 'end', 'removeListener']) c[k] = () => c; return c; } }; window.WebSocket = function () { this.close = this.send = () => {}; }; });
+  await c.addInitScript(() => { window.__ws = []; window.WebSocket = function (u) { window.__ws.push(u); this.close = this.send = () => {}; }; });
   await c.route(u => !u.href.startsWith(BASE) && !/^(data|blob):/.test(u.href), r => /firestore\.googleapis\.com/.test(r.request().url()) ? S.route(r) : r.abort()); const g = await c.newPage(); g.errs = []; g.on('pageerror', e => g.errs.push(String(e).slice(0, 200))); return g; };
 export const tap = (g, l) => g.evaluate(l => { const L = [...document.querySelectorAll('button,a,[role=button]')], n = x => (x.innerText || x.getAttribute('aria-label') || '').trim(), e = L.find(x => n(x) === l) || L.find(x => n(x).startsWith(l)); if (e) e.click(); return !!e; }, l);
+// 내 사진도 보태기: 사진 한 장 고르기
+export const JPG = Buffer.from('/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAAMCAgICAgMCAgIDAwMDBAYEBAQEBAgGBgUGCQgKCgkICQkKDA8MCgsOCwkJDRENDg8QEBEQCgwSExIQEw8QEBD/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AVN//2Q==', 'base64');
+export const add = async g => { const w = g.waitForEvent('filechooser', { timeout: 4000 }).catch(() => null); await g.evaluate(() => { const e = [...document.querySelectorAll('button')].find(x => x.innerText.includes('내 사진도 보태기')); if (e) e.click(); }); const f = await w; if (f) await f.setFiles({ name: 'a.jpg', mimeType: 'image/jpeg', buffer: JPG }); return !!f; };
 export const done = async code => { await browser.close(); sv.close(); process.exit(code); };
 // 여행 링크 여섯 가지: 사흘 여행, 포토북, 하루, 가족에게 보낸 것, 사진 없음, 동영상
 export async function links(src) {
@@ -21,6 +24,6 @@ export async function links(src) {
     T.ls.set('albums', [{ id: 'album_fa', name: '바다 여행', mode: 'travel', days, at: 1 }]);
     for (let i = 0; i < 21; i++) { const d = i % 7; if (d === 5) continue; const v = pic(i * 30), th = document.createElement('canvas'); th.width = 320; th.height = 240; th.getContext('2d').drawImage(v, 0, 0, 320, 240); await T.photoPut({ id: 'fap' + i, t: all[d], ts: N + d * 864e5 + i * 15e5 / 3, lat: 33.31 + d * .05 + i * .002, lng: 126.41 + i * .003, blob: await new Promise(z => v.toBlob(z, 'image/jpeg', .8)), thumb: th.toDataURL('image/jpeg', .5), ...(i === 20 ? { v: 1, dur: 5 } : {}) }); }
     const cut = u => u.slice(u.indexOf('?v=')), three = cut(await T.guestPut({ t: 'album_fa', ph: 1 })), O = { 사흘: three, 포토북: three.replace('#', '&pb=1#'), 하루: cut(await T.guestPut({ t: 'walk_one', ph: 1 })), 가족: cut(await T.guestPut({ t: 'walk_fam~fam', ph: 1, only: ['fap4', 'fap11', 'fap18'] })).replace('#', '&rv=1#'), 사진없음: cut(await T.guestPut({ t: 'walk_no', ph: 0 })) };
-    await T.guestPut({ t: 'walk_vid', ph: 1 }); const G = T.ls.get('guestLinks', {}); G.walk_vid.vd = { fap20: { vs: 'gv/x', vt: 'video/mp4' } }; T.ls.set('guestLinks', G); O.동영상 = cut(await T.guestPut({ t: 'walk_vid', ph: 1 })); O.없는링크 = '?v=gvnone0000000#k=' + three.split('#k=')[1]; O.첫화면 = ''; O.월드라이브 = '?us=1'; return O; });
+    await T.guestPut({ t: 'walk_vid', ph: 1 }); const G = T.ls.get('guestLinks', {}); G.walk_vid.vd = { fap20: { vs: 'gv/x', vt: 'video/mp4' } }; T.ls.set('guestLinks', G); O.동영상 = cut(await T.guestPut({ t: 'walk_vid', ph: 1 })); O.없는링크 = '?v=gvnone0000000#k=' + three.split('#k=')[1]; return O; });
   if (g.errs.length) console.log('링크 만들 때 오류', g.errs); await g.context().close(); return L;
 }
