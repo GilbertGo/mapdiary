@@ -8563,7 +8563,7 @@ await test('그날 이야기 만들기 · 받은 먼 곳 사진은 같은 날 �
     const L = []; for (let i = 0; i < 8; i++) L.push({ name: 'a' + i + '.jpg', ts: T + i * 9 * M, lat: 37.5, lng: 126.9, f: b }); for (let i = 0; i < 4; i++) L.push({ name: 'k' + i + '.jpg', ts: T + (75 + i * 3) * M, lat: 33.25, lng: 126.43, f: b });
     const go = () => __T.ptMake(L.map(x => ({ ...x })), '8월 2일 서울', ['2026-08-02', '2026-08-02'], () => {}, null, { solo: 1, daily: 1 }); const q = await go(); await go();
     const o = []; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith('track:')) o.push([JSON.parse(localStorage.getItem('trackName:' + k.slice(6))), (await __T.photoList(k.slice(6))).length]); } return { al: !!q.al, err: q.err, o: o.sort((x, y) => y[1] - x[1]) }; });
-  ok(r.al && !r.err && r.o.length === 2 && r.o[0][0] === '8월 2일 서울' && r.o[0][1] === 8 && r.o[1][1] === 4 && /^8월 2일/.test(r.o[1][0]), '내 사진 8장과 받은 4장이 따로, 이어 만들어도 둘뿐: ' + JSON.stringify(r));
+  ok(r.al && !r.err && r.o.length === 2 && r.o[0][0] === '8월 2일 서울' && r.o[0][1] === 8 && r.o[1][1] === 4 && /^(2026년 )?8월 2일/.test(r.o[1][0])   /* 올해가 아니면 이름 앞에 해가 붙어요(dayLabel) */, '내 사진 8장과 받은 4장이 따로, 이어 만들어도 둘뿐: ' + JSON.stringify(r));
 });
 
 // ─── 판 -677 (사용자 전체 탭 캡처 '제주여행도 당일이 아닌데'): 저장 칸이 가득 찼을 때 만든 여행은 사진만 남고 길이 없는 날이 있어 3박 4일이 하루로 보였음 ───
