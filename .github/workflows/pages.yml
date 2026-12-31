@@ -1,0 +1,36 @@
+# 웹에 올리기: 원본(index.html)은 그대로 두고, 받은 여행 링크를 처음 여는 사람이 먼저 보게 순서를 바꾼 화면을 만들어 올림 (tools/web/build.mjs)
+# GitHub 설정 Pages의 올리는 방식이 'GitHub Actions'일 때만 실제로 올라감. 만들지 못하면 원본을 그대로 올림(예전과 같음)
+# 화면이 원본과 같은지는 합치기 전 자동 시험(test.yml의 web)에서 봄. 되돌리기(revert.yml)는 plain으로 불러 원본을 바로 올림
+name: MPD 웹 올리기
+on:
+  push: { branches: [main] }
+  workflow_dispatch:
+    inputs:
+      plain: { description: '순서를 바꾸지 않고 원본을 그대로 올림', type: boolean, default: false }
+permissions: { contents: read, pages: write, id-token: write }
+concurrency: { group: pages, cancel-in-progress: false }
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: { name: github-pages, url: '${{ steps.up.outputs.page_url }}' }
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: 올릴 것 모으기(원본 그대로)
+        run: mkdir /tmp/site && git archive HEAD | tar x -C /tmp/site && rm -rf /tmp/site/.github /tmp/site/.claude && touch /tmp/site/.nojekyll
+      - name: 순서를 바꾼 화면 만들기
+        id: web
+        if: ${{ github.event.inputs.plain != 'true' }}
+        continue-on-error: true
+        timeout-minutes: 3
+        run: (cd tools/web && npm i --no-audit --no-fund --no-package-lock) && node tools/web/build.mjs index.html tools/web/first-list.json /tmp/index.web.html && cp /tmp/index.web.html /tmp/site/index.html
+      - name: 만들지 못했으면 알림
+        if: steps.web.outcome == 'failure'
+        run: echo "::warning::순서를 바꾼 화면을 못 만들어 원본을 그대로 올려요"
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: /tmp/site }
+      - id: up
+        uses: actions/deploy-pages@v4
