@@ -11861,7 +11861,7 @@ function famCapNote(S, p, hasKey, retry) {
   return btn;
 }
 async function famCaptionAuto(S) {   // 앨범을 열면: 댓글이 글귀보다 새로운 사진을 최근 것부터 한 번에 5장까지
-  if (famCapBusy || !ls.get('claudeKey', '')) return; famCapBusy = true;
+  if (famCapBusy || !ls.get('claudeKey', '') || aiKeyDead(trOwnKey())) return; famCapBusy = true;
   try {
     const last = pid => Math.max(0, ...[...S.cm.values()].filter(c => c.pid === pid).map(c => c.t));
     const need = [...S.ph.values()].filter(p => (p.cn || 0) > ((p.q && p.q.n) || 0)).sort((a, b) => last(b.id) - last(a.id)).slice(0, 5);
@@ -15565,10 +15565,10 @@ function planDrawSheet(p, d, done) {
           out.forEach(x => delete x.q);
           const b4dw = planMarkSnap(p); p.it = p.it.filter(x => x.d !== d).concat(out); p.u = Date.now(); planMarkDiff(p, b4dw, 'ai', '그린 길 읽기'); planSave(p);
           bg.remove(); toast('🗺 ' + (j2.say || '그린 길대로 일정을 고쳤어요') + (out.some(x => x.ap) ? ' · ⚠ 위치가 대략인 곳은 위 주황 상자에서 확인해 주세요' : ''), false, 8000); done && done();
-        } catch (e) { go.disabled = false; say('⚠ 못 고쳤어요 · ' + (e && e.message || e)); }
+        } catch (e) { go.disabled = false; say('⚠ 못 고쳤어요 · ' + aiWhy(e, '그린 길로 고치기', trBotKey())); }
       } });
       body.append(go);
-    } catch (e) { say('⚠ 그림을 못 읽었어요 · ' + (/401|auth/i.test(String(e && e.message)) ? 'Claude 열쇠를 확인해 주세요' : (e && e.message || e))); }
+    } catch (e) { say('⚠ 그림을 못 읽었어요 · ' + aiWhy(e, '그린 길 읽기', trBotKey())); }
   };
 }
 async function planGeocode(p, say) {   // 위치를 지도 자료(OSM Nominatim)에서 찾아요 · 1초에 한 번(지도 자료 규칙)
@@ -16287,7 +16287,7 @@ function planImportSheet() {
       location.href = './?plan=1&p=' + encodeURIComponent(p.id);
     } catch (e) {
       const m = String(e && (e.status || e.message) || e);
-      say(m === 'nokey' ? '⚠ AI로 읽으려면 Claude 열쇠가 필요해요 · 나(오른쪽 위 내 사진) → Claude 열쇠' : /401/.test(m) ? '⚠ Claude가 이 열쇠를 받지 않아요 · 새 열쇠를 넣고 다시 눌러 주세요' : '⚠ 읽지 못했어요 · ' + m.slice(0, 80));
+      say(m === 'nokey' ? '⚠ AI로 읽으려면 Claude 열쇠가 필요해요 · 나(오른쪽 위 내 사진) → Claude 열쇠' : /401/.test(m) ? '⚠ Claude가 이 열쇠를 받지 않아요 · 새 열쇠를 넣고 다시 눌러 주세요' : '⚠ 읽지 못했어요 · ' + aiWhy(e, '일정 읽기', trBotKey()));
       if (/401/.test(m)) { aiKeyNo(trBotKey()); talkKeySheet(); }
     }
   };
@@ -16476,13 +16476,13 @@ async function photoStory(t, plan) {   // 판 -276: plan(여행 계획)을 주�
       content.push({ type: 'text', text: `위는 내가 그날 찍은 사진이고, 아래는 앱이 내 기록에서 모은 사실이에요.\n${facts}\n\n이걸로 '사진 이야기' 카드 글을 한국어로 써 주세요.\n- title: 그날을 담은 짧고 감성적인 제목(18자 안팎, 사진에서 보이는 것으로)\n- sub: 장소를 담은 짧은 한 줄(20자 안팎, 위 사실의 장소 이름 그대로)\n- text: 2~3문장, 내가 쓴 것처럼 따뜻하게\n지킬 것: 사진에 보이는 것과 위 사실만. 장소·사람 이름·숫자를 지어내지 말고, 사진 속 사람을 누구라고 단정하지 말 것.\n답은 JSON 하나: {"title":"","sub":"","text":""}` });
       toast(`✨ AI를 써요 · 포토스토리 글 · 사진 ${content.filter(q => q.type === 'image').length}장을 보내요`, true);
       const { default: Anthropic } = await import(TALK_SDK);
-      const res = await new Anthropic({ apiKey: key, dangerouslyAllowBrowser: true }).messages.create({ model: FA_MODEL, max_tokens: 800, messages: [{ role: 'user', content }] });
+      const res = await new Anthropic({ apiKey: key, dangerouslyAllowBrowser: true }).messages.create({ model: FA_MODEL, max_tokens: 800, messages: [{ role: 'user', content }] }); aiKeyUp(key);
       const u = res.usage || {}, log = ls.get('labAiLog', []); log.unshift({ at: Date.now(), kind: '포토스토리 글', inT: u.input_tokens || 0, outT: u.output_tokens || 0 }); ls.set('labAiLog', log.slice(0, 100));
       toast(`✨ AI 사용 끝 · 포토스토리 글 · 입력 ${u.input_tokens || '?'} · 출력 ${u.output_tokens || '?'}`, true);
       const tb = (res.content || []).filter(q => q.type === 'text').map(q => q.text).join(''); const j = JSON.parse((/\{[\s\S]*\}/.exec(tb) || ['{}'])[0]);
       if (j.title) S.title = String(j.title).trim().slice(0, 40); if (j.sub) S.sub = String(j.sub).trim().slice(0, 40); if (j.text) S.text = String(j.text).trim().slice(0, 300); S.ai = true;
       st.textContent = ''; await draw();
-    } catch (e) { st.textContent = 'AI 글 대신 내 기록으로 만들었어요 · ' + aiWhy(e, '포토스토리 글', key); if (!auto && e && e.status === 401) aiKeyFail('AI 글을 못 받았어요'); }
+    } catch (e) { st.textContent = (S.ai ? 'AI가 다시 못 써서 쓰던 글을 그대로 뒀어요 · ' : 'AI 글 대신 내 기록으로 만들었어요 · ') + aiWhy(e, '포토스토리 글', key); if (!auto && bg.isConnected && e && e.status === 401) aiKeyFail('AI 글을 못 받았어요'); }
     busy = false;
   }
   const fname = () => `MapDiary_story_${dTxt.replace(/\./g, '')}.jpg`;
@@ -16978,8 +16978,8 @@ async function photoBookGo(t, plan, opened) {
       const facts = days.map((d, i) => `${i + 1}일째 ${dLab(d.date)}: 다닌 곳(시간 차례) ${[...new Set([...d.names, ...named(d)])].slice(0, 10).join(', ') || '(없음)'}${d.foot ? ` · ${d.did} ${(d.walk / 1000).toFixed(1)}km` : ''}${d.note ? ` · 내 메모: ${d.note.slice(0, 200)}` : ''}${d.pick.some(r => r.m) ? ` · 사진 메모: ${d.pick.map(r => r.m).filter(Boolean).slice(0, 4).join(' / ')}` : ''}`).join('\n');
       content.push({ type: 'text', text: `위는 내가 찍은 사진이고, 아래는 앱이 내 기록에서 모은 사실이에요.\n여행 이름: ${S.title}\n${facts}\n\n포토북에 넣을 글을 한국어로 써 주세요.\n- title: 포토북 표지 제목(16자 안팎, 감성적으로)\n- story: 표지에 넣을 여행 전체 이야기 2~3문장\n- days: 날마다 {title: 그날 제목 14자 안팎, text: 2~3문장 일기처럼 따뜻하게, 날짜·요일로 시작하지 말 것}, 위 날 수만큼\n- end: 마지막 쪽 마무리 한두 문장${wLine}\n- drop: 포토북에서 뺄 사진 번호 목록. 기록·메모용으로 찍은 사진(영수증·계산서·카드 전표·서류·휴대폰이나 컴퓨터 화면·와이파이 안내·안내문이나 표지판 글만 있는 사진·달력·메뉴판만 있는 사진)과 내가 찍지 않은 사진(인터넷에서 받은 그림·광고·AI 그림). 사람이 나오거나 그곳 풍경·음식이 주인공이면 빼지 말 것. 확실한 것만, 없으면 []\n- cover: 표지로 가장 좋은 사진 번호 하나(여럿이 함께 나온 밝은 사진이나 그 여행을 가장 잘 보여 주는 풍경)\n- dayCover: 날마다 그날 첫 쪽에 모아 넣을 사진 번호 3~4개 목록(위 날 수만큼). 그날 간 곳이 서로 다르게: 그날 대표 관광지 풍경을 맨 앞에, 함께 간 사람들이 여럿 나온 단체 사진이 있으면 꼭 하나, 나머지는 다른 곳 풍경. 음식·가게 안·버스·표지판은 다른 사진이 없을 때만\n지킬 것: 사진에 보이는 것과 위 사실만. 장소·사람 이름·숫자를 지어내지 말 것. 거리(km)는 위에 있을 때만 쓰고, 없으면 '걸었다'처럼 이동 방법도 짐작하지 말 것. 사람 수·동작·날씨는 사진에서 분명히 보일 때만. 장소 이름은 위 '다닌 곳'에 있는 것만.\n답은 JSON 하나: {"title":"","story":"","days":[{"title":"","text":""}],"end":"","drop":[],"cover":0,"dayCover":[[]]${needW.length ? ',"what":{"W1":""}' : ''}}` });
       toast(`✨ AI를 써요 · 포토북 글 · 사진 ${nImg}장을 보내요`, true);
-      const res = key ? await (async () => { const { default: Anthropic } = await import(TALK_SDK); return new Anthropic({ apiKey: key, dangerouslyAllowBrowser: true }).messages.create({ model: FA_MODEL, max_tokens: 2200, messages: [{ role: 'user', content }] }); })()
-        : await fullBookAi(t, content);   // 판 -646
+      const res = key ? await (async () => { const { default: Anthropic } = await import(TALK_SDK); return new Anthropic({ apiKey: key, dangerouslyAllowBrowser: true }).messages.create({ model: FA_MODEL, max_tokens: 2200, messages: [{ role: 'user', content }] }); })().then(q => { aiKeyUp(key); return q; }, e => { if (e && e.status === 401 && fullAi(t, plan)) { aiKeyNo(key); return fullBookAi(t, content); } throw e; })
+        : await fullBookAi(t, content);   // 판 -646 · 판 -768 완성판이면 열쇠가 안 될 때 그 자리에서 중계로
       const u = res.usage || {}, log = ls.get('labAiLog', []); log.unshift({ at: Date.now(), kind: '포토북 글', inT: u.input_tokens || 0, outT: u.output_tokens || 0 }); ls.set('labAiLog', log.slice(0, 100));
       toast(`✨ AI 사용 끝 · 포토북 글 · 입력 ${u.input_tokens || '?'} · 출력 ${u.output_tokens || '?'}`, true);
       const tb = (res.content || []).filter(q => q.type === 'text').map(q => q.text).join(''), j = JSON.parse((/\{[\s\S]*\}/.exec(tb) || ['{}'])[0]);
@@ -16996,7 +16996,7 @@ async function photoBookGo(t, plan, opened) {
       if (drop.length || chg) { drop.forEach(r => XS.add(String(r.id))); prep(); await fillNames(false); } mkMos();
       if (drop.length) toast(`기록용으로 보이는 사진 ${drop.length}장(영수증·안내문 등)은 포토북에서 뺐어요 · 사진은 그대로 있어요`);
       S.stale = true; busy(false); prog.textContent = ''; webBuild();
-    } catch (e) { busy(false); const say = 'AI 글 대신 내 기록으로 만들었어요 · ' + aiWhy(e, '포토북 글', key); prog.textContent = say; setTimeout(() => { if (prog.textContent === say) prog.textContent = ''; }, 6000);   /* 판 -768 제목과 사진을 계속 가리지 않게 */
+    } catch (e) { busy(false); const say = (S.ai ? 'AI가 다시 못 써서 쓰던 글을 그대로 뒀어요 · ' : 'AI 글 대신 내 기록으로 만들었어요 · ') + aiWhy(e, '포토북 글', key); if (!book.isConnected) return; prog.textContent = say; setTimeout(() => { if (prog.textContent === say) prog.textContent = ''; }, 6000);   /* 판 -768 제목과 사진을 계속 가리지 않게 */
       if (names) { S.stale = true; webBuild(); } if (!auto && e && e.status === 401) aiKeyFail('AI 글을 못 받았어요'); }
   }
   const fbase = () => `MapDiary_photobook_${range.slice(0, 10).replace(/\./g, '')}`;
@@ -17675,12 +17675,13 @@ async function planPostSheet(p) {
   const aiC = {}; let aiT = 0, aiBusy = 0; const aiSig = () => kind + '|' + picks().map(o => o.k).join(',');
   const aiGo = () => { clearTimeout(aiT); if (!trBotKey() || !sel.length) return; aiT = setTimeout(async () => {
       if (edited || !bg.isConnected) return; const sig = aiSig(); if (aiC[sig]) { setTa(aiC[sig]); return; }
-      if (aiKeyDead(trBotKey())) { aiS.textContent = 'AI 글 대신 앱이 정한 틀로 썼어요 · Claude가 열쇠를 받지 않아요'; return; }
+      if (aiKeyDead(trBotKey())) return aiNoKey();
       if (nBusy) return aiGo(); const my = ++aiBusy; aiS.textContent = '✨ AI가 사진을 보고 글을 쓰는 중…';
       try { const t = await postAiWrite(p, kind, picks()); aiC[sig] = t; if (my === aiBusy && !edited && aiSig() === sig) { setTa(t); aiS.textContent = '✨ AI가 사진과 기록을 보고 쓴 글이에요 · 틀린 곳은 고쳐 주세요'; } }
-      catch (e) { if (my === aiBusy) aiS.textContent = 'AI 글 대신 앱이 정한 틀로 썼어요 · ' + aiWhy(e, '여행 후기 글', trBotKey()); } }, 1800); };
+      catch (e) { if (my === aiBusy) { const w = aiWhy(e, '여행 후기 글', trBotKey()); if (e && e.status === 401) aiNoKey(); else aiS.textContent = 'AI 글 대신 앱이 정한 틀로 썼어요 · ' + w; } } }, 1800); };
   const re = () => { if (edited) return; const c = aiC[aiSig()]; setTa(c || postText(p, kind, L.length, picks())); if (!c) aiGo(); };
   const aiS = el('div', { style: 'font-size:12.5px;color:#D2462A;min-height:0' });
+  const aiNoKey = () => aiS.replaceChildren('AI 글 대신 앱이 정한 틀로 썼어요 · Claude가 열쇠를 받지 않아요 ', el('button', { class: 'btn line small', type: 'button', text: '열쇠 넣기', onclick: async () => { if (await talkKeySheet()) aiGo(); } }));
   ta.addEventListener('input', () => { edited = true; });
   const paintSeg = () => seg.replaceChildren(...[['ig', '인스타그램'], ['bl', '블로그 후기']].map(([k, t]) => { const b = segB(t, k === kind); b.onclick = () => { kind = k; edited = false; ok.textContent = ''; re(); paintSeg(); paintPv(); }; return b; }));
   const paintGrid = () => { st.textContent = L.length ? `${p._r ? '이 기록' : '여행 날짜'}에 찍은 사진 ${L.length}장 · 고른 사진 ${sel.length}장 · 눌러서 넣고 빼요` : p._r ? '이 기록에 사진이 없어요 · ⋯ 수정하기에서 사진을 더해 보세요' : '아직 이 여행 날짜에 찍은 사진이 없어요 · MPD로 찍은 사진, 일행 채팅에 올린 사진' + (window.mdNativePhotos ? ', 휴대폰 사진첩 사진' : '') + '을 가져와요';
@@ -18723,9 +18724,11 @@ function trBotKey() { const o = trOwnKey(); if (o) return o; const s = aiShared(
 //   Claude가 받지 않은 열쇠(401)는 표시해 두고, 저절로 쓰는 AI 글은 그 열쇠로 다시 묻지 않아요(직접 누르면 다시 해 봄 · 새 열쇠를 넣으면 표시가 안 맞아 풀림)
 function aiKeyDead(k) { const o = ls.get('claudeKeyOk', {}) || {}; return !!k && o.ok === 0 && o.h === hash32(k); }
 function aiKeyNo(k) { ls.set('claudeKeyOk', { ok: 0, at: Date.now(), ...(k ? { h: hash32(k) } : {}) }); }
+function aiKeyUp(k) { if (aiKeyDead(k)) ls.set('claudeKeyOk', { ok: 1, at: Date.now(), h: hash32(k) }); }   // 같은 열쇠가 다시 되면 표시를 풂
 function aiWhy(e, where, k) {
   const st = e && e.status, m = String((e && e.message) || e || '');
   try { window.mpdErr && window.mpdErr(`AI 안 됨 · ${where}: ` + m.slice(0, 120)); } catch {}
+  if (m === 'nokey') return 'Claude 열쇠가 없어요';
   if (st === 401) { if (k) aiKeyNo(k); return 'Claude가 열쇠를 받지 않아요'; }
   if (st === 403) return 'Claude 열쇠에 권한이 없어요';
   if (/credit|balance|billing/i.test(m)) return 'Claude 열쇠에 남은 금액이 없어요';
@@ -21216,7 +21219,7 @@ JSON 하나로만 답하세요: {"text":"","qs":[{"q":"","opts":[""],"multi":fal
       // 판 -141 (사용자 캡처: 답이 잘려 JSON 글자가 그대로 보임): 날것 JSON은 절대 안 보여요
       const txt = String(j.text || '').trim() || (qs.length ? '맞춰 짜 드리려고 몇 가지 여쭤볼게요.' : items.length || ch.length ? '이렇게 바꿔 보면 어때요? 아래에서 골라 반영해 주세요.' : '⚠ 답을 제대로 못 받았어요 · 한 번 더 물어봐 주세요');
       hist.push({ r: 'a', x: planTerm(txt) + (cut && items.length ? `\n(답이 길어 ${items.length}곳까지만 받았어요 · 나머지는 '남은 날도 짜 줘'라고 물어봐 주세요)` : ''), items, ch, qs, t: Date.now() }); say('');
-    } catch (e) { const m = String(e && e.message || e); hist.push({ r: 'a', x: '⚠ 답을 못 받았어요 · ' + (/401|auth/i.test(m) ? 'Claude 열쇠를 확인해 주세요' : /fetch|network|Failed/i.test(m) ? '인터넷을 확인해 주세요' : m.slice(0, 80)), t: Date.now() }); say(''); }
+    } catch (e) { const m = String(e && e.message || e); hist.push({ r: 'a', x: '⚠ 답을 못 받았어요 · ' + aiWhy(e, 'AI 묻기', key), t: Date.now() }); say(''); }
     ls.set(HK, hist.slice(-30)); busy = false; paint();
   };
   ta.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } });
@@ -21273,7 +21276,7 @@ function planGuideSheet(p) {
       const u = res.usage || {}, log = ls.get('labAiLog', []); log.unshift({ at: Date.now(), kind: '길 도우미', inT: u.input_tokens || 0, outT: u.output_tokens || 0 }); ls.set('labAiLog', log.slice(0, 100));
       toast(`✨ AI 사용 끝 · 길 도우미 · 입력 ${u.input_tokens || '?'} · 출력 ${u.output_tokens || '?'}`, true);
       const tb = (res.content || []).find(z => z.type === 'text'); hist.push({ r: 'a', x: tb ? tb.text.trim() : '(빈 답)', t: Date.now() }); st.textContent = C.info;
-    } catch (e) { const m = String(e && e.message || e); hist.push({ r: 'a', x: '⚠ 답을 못 받았어요 · ' + (/401|auth/i.test(m) ? 'Claude 열쇠를 확인해 주세요' : /fetch|network|Failed/i.test(m) ? '인터넷이 약해요' : m.slice(0, 80)), t: Date.now() }); st.textContent = ''; }
+    } catch (e) { const m = String(e && e.message || e); hist.push({ r: 'a', x: '⚠ 답을 못 받았어요 · ' + aiWhy(e, '길 안내', key), t: Date.now() }); st.textContent = ''; }
     ls.set(HK, hist.slice(-30)); busy = false; paint();
   };
   ta.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } });
@@ -23978,7 +23981,7 @@ function viewPlanOne(id) {
   planEnWatch(p);   // 판 -204: 영어 초대면 화면 글자를 영어로
   // 판 -206 (사용자 영어 화면 캡처: 장소 이름·메모가 한국어 그대로): 영어 보기에서 영어 이름 없는 곳이 있으면 AI로 한 번 저절로 옮김(이 휴대폰에 쓸 수 있는 열쇠가 있을 때, 세션에 한 번)
   if (planEN(p) && !sessionStorage.getItem('planEnAuto:' + p.id) && (p.it.some(x => x.k !== 'move' && !x.en) || !p.nameEn)) {
-    if (trBotKey()) { sessionStorage.setItem('planEnAuto:' + p.id, '1'); planTranslate(p).then(n => { if (n) { Object.assign(p, planGet(p.id) || {}); drawAll(); toast(`🌐 Translated ${n} places into English`); } }).catch(() => {}); }
+    if (trBotKey() && !aiKeyDead(trBotKey())) { sessionStorage.setItem('planEnAuto:' + p.id, '1'); planTranslate(p).then(n => { if (n) { Object.assign(p, planGet(p.id) || {}); drawAll(); toast(`🌐 Translated ${n} places into English`); } }).catch(() => {}); }
     else if (!sessionStorage.getItem('planEnNo:' + p.id)) { sessionStorage.setItem('planEnNo:' + p.id, '1'); toast('Some place names are still in Korean · they turn English once the trip owner opens this plan', false, 6000); }
   }
   permSync(p).then(S => { if (S) drawHead(); }).catch(() => {});   // 판 -201: 권한 받기 → 맨 위 줄   // 판 -139: 계획 도우미가 일정을 넣은 뒤
@@ -31123,7 +31126,7 @@ async function talkKeySheet() {
 // 열쇠가 맞는지 돈 안 드는 '모델 목록'으로 확인: true 맞음 · false 틀림 · null 모름
 async function claudeKeyCheck(key) {
   try { const { default: Anthropic } = await import(TALK_SDK); await new Anthropic({ apiKey: key, dangerouslyAllowBrowser: true }).models.list({ limit: 1 }); ls.set('claudeKeyOk', { ok: 1, at: Date.now() }); return true; }
-  catch (e) { const bad = e && (e.status === 401 || e.status === 403); if (bad) aiKeyNo(key); return bad ? false : null; }
+  catch (e) { const bad = e && (e.status === 401 || e.status === 403); if (e && e.status === 401) aiKeyNo(key); return bad ? false : null; }
 }
 // =====================================================================
 // 🧪 실험실 · AI 추억 발견 (2026-11-07, Phase 1 실험실 MVP, 개발 가지 lab/memory-p1)
