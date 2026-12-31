@@ -3,7 +3,7 @@ import './nomq.mjs';
 import { chromium } from 'playwright';
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'); let H = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8'), bad = 0;
-{ const k = H.lastIndexOf('</script>'); H = H.slice(0, k) + '\n;window.__X={photoBook,photoPut,phGet,photoList,phFull,filmPhotos,guestLink,guestAuto,ls,aiWhy,aiKeyDead,aiKeyNo,fullCfg,user:u=>{cloudUser=u}};\n' + H.slice(k); }
+{ const k = H.lastIndexOf('</script>'); H = H.slice(0, k) + '\n;window.__X={photoBook,photoPut,phGet,photoList,phFull,filmPhotos,guestLink,guestAuto,ls,aiWhy,aiKeyDead,aiKeyNo,fullCfg,dev:DEV_MAIL,user:u=>{cloudUser=u}};\n' + H.slice(k); }
 const ok = (n, c, x) => { console.log((c ? '✅ ' : '❌ ') + n + (c ? '' : ' — ' + JSON.stringify(x).slice(0, 500))); if (!c) bad++; }, sleep = ms => new Promise(r => setTimeout(r, ms));
 const S = { mode: 'slow', big: '', req: 0 };
 const sv = http.createServer((q, r) => { const p = q.url.split('?')[0];
@@ -65,10 +65,18 @@ try {
     await g.getByRole('button', { name: '열쇠 넣기' }).click(); await g.locator('#at').fill('sk-ant-new', { timeout: 5000 }); mode = 'ok'; await g.locator('#at').press('Enter'); await sleep(1500);
     ok('새 열쇠를 넣으면 표시가 풀림', await g.evaluate(() => !__X.aiKeyDead('sk-ant-new') && __X.ls.get('claudeKeyOk').ok === 1), await g.evaluate(() => __X.ls.get('claudeKeyOk')));
     await shut(); await open(g); ok('새 열쇠로 저절로 AI 글', await wait(() => __X.photoBook._last && __X.photoBook._last.S.title === '새 제목'), n);
+    const n2 = n; await shut(); await open(g); ok('다시 열면 저장해 둔 AI 글을 바로 쓰고 또 안 물음', await wait(() => __X.photoBook._last && __X.photoBook._last.S.title === '새 제목') && n === n2, [n2, n]);
+    await shut(); await g.evaluate(() => __X.ls.set('pbBook:album_po', { title: '내가 고친 제목', th: 1 })); await open(g); ok('내가 고친 제목은 AI가 안 바꿈', await wait(() => __X.photoBook._last && __X.photoBook._last.S.ai) && await g.evaluate(() => __X.photoBook._last.S.title) === '내가 고친 제목', 0);
+    await g.evaluate(() => localStorage.setItem('walkNote:walk_po_a', '"새로 쓴 메모"')); await shut(); const n3 = n; await open(g); await sleep(4000); ok('메모가 바뀌면 새로 물음', n === n3 + 1, [n3, n]);
+    await g.evaluate(() => { localStorage.removeItem('pbBook:album_po'); localStorage.removeItem('walkNote:walk_po_a'); }); await shut(); await open(g); await wait(() => __X.photoBook._last && __X.photoBook._last.S.ai);
     mode = '529'; await press2(); ok('다시 쓰기가 안 되면 쓰던 글을 그대로', await wait(() => /쓰던 글을 그대로/.test(document.querySelector('.pbw-prog').textContent)) && await g.evaluate(() => __X.photoBook._last.S.title) === '새 제목', await say());
     await g.evaluate(() => __X.aiKeyNo('sk-ant-new')); mode = 'ok'; await press2(); ok('같은 열쇠가 다시 되면 표시가 풀림', await wait(() => !__X.aiKeyDead('sk-ant-new')), 0);
     let relay = 0; await g.route(/run\.app\/book/, r => { relay++; r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: '{"content":[{"type":"text","text":"{\\"title\\":\\"중계 제목\\"}"}]}' }); });
-    await shut(); mode = '401'; await g.evaluate(() => { __X.fullCfg(1); __X.ls.set('fullOwn', { album_po: { at: 1, token: 'x' } }); }); await open(g); ok('완성판이면 열쇠가 안 될 때 그 자리에서 중계로', await wait(() => __X.photoBook._last && __X.photoBook._last.S.title === '중계 제목') && relay === 1, relay);
+    await shut(); mode = '401'; await g.evaluate(() => { __X.ls.set('pbAi', {}); __X.fullCfg(1); __X.ls.set('fullOwn', { album_po: { at: 1, token: 'x' } }); }); await open(g); ok('완성판이면 열쇠가 안 될 때 그 자리에서 중계로', await wait(() => __X.photoBook._last && __X.photoBook._last.S.title === '중계 제목') && relay === 1, relay);
+    let sent = null; await g.route(/run\.app\/book/, r => { sent = r.request().postDataJSON(); r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: '{"content":[{"type":"text","text":"{\\"title\\":\\"개발자 제목\\"}"}]}' }); });
+    const n4 = n; await shut(); await g.evaluate(() => { __X.ls.set('pbAi', {}); __X.ls.set('fullOwn', {}); __X.fullCfg(0); __X.user({ uid: 'd', email: __X.dev, getIdToken: async () => 'idt' }); }); await open(g);
+    ok('개발자 계정은 열쇠 대신 MPD 중계로', await wait(() => __X.photoBook._last && __X.photoBook._last.S.title === '개발자 제목') && sent && sent.tok === 'test' && sent.idt === 'idt' && n === n4, [sent && sent.tok, n4, n]);
+    sent = null; await shut(); await g.evaluate(() => { __X.ls.set('pbAi', {}); localStorage.removeItem('claudeKey'); __X.user({ uid: 'x', email: 'someone@example.com', getIdToken: async () => 'idt' }); }); await open(g); await sleep(3000); ok('다른 계정은 중계로 안 감', !sent, sent);
     const w = await g.evaluate(() => [[429], [529], [400, 'credit balance is too low'], [0, 'Failed to fetch'], [0, 'Unexpected token \'가\', "{"'], [0, '오늘 이 여행 AI 글 횟수를 다 썼어요 · 내일 다시 돼요']].map(([s, m]) => __X.aiWhy(Object.assign(new Error(m || s + ' {"type":"error"}'), { status: s || undefined }), '시험')));
     ok('다른 까닭도 영어 없이', w.every(x => !/[{}"]|error|Failed|token/.test(x)) && /한도/.test(w[0]) && /바빠요/.test(w[1]) && /금액/.test(w[2]) && /닿지/.test(w[3]) && /읽지/.test(w[4]) && /횟수/.test(w[5]), w); ok('오류 없음(AI)', !g.errs.length, g.errs); await g.context().close(); }
 } catch (e) { ok('시험이 끝까지 돌아감', false, String(e.stack)); }
