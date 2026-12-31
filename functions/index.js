@@ -43,8 +43,8 @@ async function devOk(idt) {
     return require('crypto').verify('RSA-SHA256', Buffer.from(h + '.' + p), require('crypto').createPublicKey(cert), Buffer.from(sg, 'base64url'));
   } catch { return false; }
 }
-async function bump(kind, d) {
-  const db = fdb, ref = db.doc(`aiCount/${day()}`), [per, all] = LIM[kind];
+async function bump(kind, d, max) {   // max: 이 부름만의 하루 횟수
+  const db = fdb, ref = db.doc(`aiCount/${day()}`), [per0, all] = LIM[kind], per = max || per0;
   return db.runTransaction(async t => { const s = await t.get(ref), o = s.exists ? s.data() : {}, a = o[`${kind}_all`] || 0, m = o[`${kind}_${d}`] || 0;
     if (a >= all) return { ok: false, why: 'day', left: 0 }; if (m >= per) return { ok: false, why: 'limit', left: 0 };
     t.set(ref, { [`${kind}_all`]: a + 1, [`${kind}_${d}`]: m + 1 }, { merge: true }); return { ok: true, left: per - m - 1 }; });
@@ -57,7 +57,7 @@ functions.http('ai', async (req, res) => {
   const path = (req.path || '/').replace(/\/+$/, ''), b = req.body || {};
   if (!DEV.test(String(b.d || ''))) return res.status(400).json({ error: 'bad' });
   const key = (process.env.ANTHROPIC_KEY || '').trim(); if (!key) return res.status(503).json({ error: 'nokey' });
-  let body, kind;
+  let body, kind, max = 0;
   if (path === '/chat') {
     kind = 'chat'; if (!Array.isArray(b.messages) || !b.messages.length) return res.status(400).json({ error: 'bad' });
     body = { model: MODEL, max_tokens: 700, thinking: { type: 'disabled' }, system: String(b.system || '').slice(0, 20000),
@@ -77,12 +77,13 @@ functions.http('ai', async (req, res) => {
     const test = b.tok === 'test';
     if (test ? !(await devOk(b.idt)) : !(await playOk(String(b.tok || ''), String(b.pid || '')))) return res.status(402).json({ error: 'unpaid' });
     const h = require('crypto').createHash('sha256').update(test ? 'test|' + b.d : String(b.tok)).digest('hex').slice(0, 20);   // 시험은 기기마다
-    const tot = await fdb.runTransaction(async t => { const ref = fdb.doc(`aiBook/${h}`), s = await t.get(ref), n = s.exists ? s.data().n || 0 : 0; if (n >= 30) return false; t.set(ref, { n: n + 1 }, { merge: true }); return true; });   // 한 번 산 완성판으로 모두 30번까지
+    const tot = test || await fdb.runTransaction(async t => { const ref = fdb.doc(`aiBook/${h}`), s = await t.get(ref), n = s.exists ? s.data().n || 0 : 0; if (n >= 30) return false; t.set(ref, { n: n + 1 }, { merge: true }); return true; });   // 한 번 산 완성판으로 모두 30번까지 · 시험(개발자)은 하루 20번만 셈(판 -769)
     if (!tot) { res.set('x-left', '0'); return res.status(429).json({ error: 'total' }); }
+    if (test) max = 20;
     b.d = 'b' + h;   // 하루 횟수는 기기가 아니라 구매마다
     body = { model: MODEL, max_tokens: 2200, thinking: { type: 'disabled' }, messages: [{ role: 'user', content: C.map(x => x.type === 'text' ? { type: 'text', text: x.text } : { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: x.source.data } }) }] };
   } else return res.status(404).json({ error: 'not found' });
-  const c = await bump(kind, b.d); if (!c.ok) { res.set('x-left', '0'); return res.status(429).json({ error: c.why }); }
+  const c = await bump(kind, b.d, max); if (!c.ok) { res.set('x-left', '0'); return res.status(429).json({ error: c.why }); }
   const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01' }, body: JSON.stringify(body) });
   res.set('x-left', String(c.left)); res.status(r.status).type('application/json').send(await r.text());
 });
