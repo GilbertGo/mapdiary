@@ -16623,6 +16623,7 @@ async function photoBookGo(t, plan, opened) {
   try { await Promise.race([Promise.all(allPh.map(r => r.rec ? phFeat(r.rec) : null)), new Promise(z => setTimeout(z, 4000))]); } catch {}
   const fOf = r => r && r.rec ? PHR.get(r.rec.id) : null, fSc = f => f ? 0.6 * Math.min(f.sk / 0.12, 1) + 0.4 * f.q : 0;
   const twin = (a, b) => { const fa = fOf(a), fb = fOf(b); return !!(fa && fb && a !== b && phSim(fa, fb) >= 0.8); };
+  const RAW = plan ? [] : allPh.map(r => String(r.rec ? r.rec.id : r.id));   // 판 -769 닮은 사진을 빼기 전 사진 전부(저장한 AI 글이 이 여행 것인지 견줌)
   days.forEach(d => { const K = []; for (const r of d.ph) { const j = K.findIndex(k => Math.abs(k.ts - r.ts) < 10 * 6e4 && twin(k, r));
       if (j < 0) K.push(r); else if (K[j] !== cover && !K[j].m && (r === cover || r.m || fSc(fOf(r)) > fSc(fOf(K[j])))) K[j] = r; }
     d.twin = d.ph.length - K.length; d.ph = K; });
@@ -16962,29 +16963,28 @@ async function photoBookGo(t, plan, opened) {
       sFoot(g, no); await push(c); }
     prog.textContent = ''; busy(false);
   }
-  const idOf = r => String(r.rec ? r.rec.id : r.id), aiCand = () => days.flatMap(d => d.pick.filter(r => !r.v)).slice(0, 90), aiNt = () => hash32(JSON.stringify(days.map(d => [d.date, d.note || '', d.pick.filter(r => r.m).map(r => [idOf(r), r.m])])));
+  const idOf = r => String(r.rec ? r.rec.id : r.id), aiNt = () => hash32(JSON.stringify(days.map(d => [d.date, d.note || '']).concat(allPh.filter(r => r.m).map(r => [idOf(r), r.m]))));
+  const AID = new Set();   // AI가 뺀 사진(아이디) — 다시 써도 이어 가고, 사람이 다시 넣으면 빠짐
   async function aiAgain() {   // 판 -769 저장해 둔 AI 글이 이 책과 맞으면 그대로 씀(열쇠·인터넷 없이도)
-    if (plan || GV) return false; const o = pbAiGet(t, aiCand().map(idOf), aiNt()); if (!o) return false;
-    const M = new Map(allPh.map(r => [idOf(r), r])); try { const q = aiPut(o.j, o.ids.map(x => M.get(x)), []); if (q.drop.length || q.chg) { await fillNames(false); mkMos(); } } catch { return false; }
-    S.stale = true; webBuild(); return true;
+    if (plan || GV) return false; const o = pbAiGet(t, RAW, aiNt()); if (!o) return false;
+    try { await aiPut(o); } catch { return false; }
+    if (!book.isConnected) return true; S.stale = true; webBuild(); return true;
   }
-  function aiPut(j, cand, needW) {   // AI 답을 책에 넣음 → { drop 뺀 사진, chg 표지 바뀜 }(이름 다시 붙이기는 부른 쪽이)
-    const B0 = plan ? {} : ls.get('pbBook:' + t, null) || {}, hand = B0.th || (B0.title && !B0.dt);   /* 내가 고친 제목은 AI가 안 덮음 */
+  async function aiPut(o) {   // AI 글과 고른 사진(아이디)을 책에 넣음 → 새로 뺀 사진 수
+    const j = o.j, M = new Map(allPh.map(r => [idOf(r), r])), B0 = plan ? {} : ls.get('pbBook:' + t, null) || {}, hand = B0.th || (B0.title && !B0.dt);   /* 내가 고친 제목은 AI가 안 덮음 */
     if (j.title && !hand) S.title = String(j.title).trim().slice(0, 40); if (Array.isArray(j.days)) j.days.forEach((s, i) => { if (!days[i] || !s) return; if (typeof s === 'string') days[i].text = s.trim().slice(0, 200); else { if (s.text) days[i].text = String(s.text).trim().slice(0, 200); if (s.title) days[i].title = String(s.title).trim().slice(0, 24); } });
     if (j.story) S.story = String(j.story).trim().slice(0, 240); if (j.end) S.end = String(j.end).trim().slice(0, 160); S.ai = true;
     days.forEach((d, i) => { const s = Array.isArray(j.days) ? j.days[i] : null; d.aiX = true; d.aiT = !!(s && typeof s === 'object' && s.title); });   // 판 -494 AI가 제목을 준 날만 제목을 굳혀요
-    const drop = (Array.isArray(j.drop) ? j.drop : []).map(v => cand[+v - 1]).filter(r => r && r !== cover && !r.m && !(r.rec && r.rec.star));   // 내가 고른 대표·메모·별표 사진은 빼지 않아요
-    const cv = cand[+j.cover - 1];
-    let chg = false; if (src.coverId == null && cv && cv !== cover && !drop.includes(cv)) { cover = cv; chg = true; }
-    if (PB_GUESS && j.what && typeof j.what === 'object') needW.forEach(([g], i) => { const w = String(j.what['W' + (i + 1)] || '').replace(/[^가-힣\s]/g, '').trim().slice(0, 8); if (!w) return;
-      const base = g.n && ADM.test(g.n) ? g.n.replace(/(.{2,})(특별시|광역시|특별자치도|시|군)$/, '$1') : ''; const n = (base ? `${base} ${w}` : w).slice(0, 24);
-      g.n = n; g.src = 'ai'; NM.set(`${g.la.toFixed(4)}_${g.ln.toFixed(4)}`, { n, adm: false, src: 'ai' }); });
-    if (Array.isArray(j.dayCover)) j.dayCover.forEach((L, i) => { if (days[i] && Array.isArray(L)) days[i].mosAI = L.map(v => cand[+v - 1]).filter(r => r && !drop.includes(r)).slice(0, 4); });   // 판 -494 날 첫 쪽 사진 모음
-    if (drop.length || chg) { drop.forEach(r => XS.add(String(r.id))); prep(); } mkMos();
-    return { drop, chg };
+    const drop = o.drop.map(x => M.get(x)).filter(r => r && r !== cover && !r.m && !(r.rec && r.rec.star) && !XS.has(String(r.id)));   // 내가 고른 대표·메모·별표 사진은 빼지 않아요
+    const cv = M.get(o.cv);
+    let chg = false; if (src.coverId == null && cv && cv !== cover && !drop.includes(cv) && !XS.has(String(cv.id))) { cover = cv; chg = true; }
+    if (Array.isArray(o.mc)) o.mc.forEach((L, i) => { if (days[i] && Array.isArray(L)) days[i].mosAI = L.map(x => M.get(x)).filter(r => r && !drop.includes(r) && !XS.has(String(r.id))).slice(0, 4); });   // 판 -494 날 첫 쪽 사진 모음
+    drop.forEach(r => { XS.add(String(r.id)); AID.add(idOf(r)); });
+    if (drop.length || chg) { prep(); await fillNames(false); } mkMos();
+    return drop.length;
   }
   async function aiWrite(auto, names) {   // auto: 열 때 저절로 · names: 새로 찾은 곳 이름이 있음(AI가 안 돼도 이름은 책에 넣음)
-    const k0 = trBotKey(), rl = aiRelay(t, plan), key = (rl && fullTester()) || (aiKeyDead(k0) && (auto || rl)) ? '' : k0; if (!key && !rl) return; prog.textContent = '✨ AI가 사진을 보고 날마다 글을 쓰는 중…'; busy(true);   // 판 -646 열쇠가 없어도 완성판이면 MPD 중계로
+    const k0 = trBotKey(), rl = aiRelay(t, plan), dev = rl && fullTester(), key = aiKeyDead(k0) && (auto || rl) ? '' : k0; if (!key && !rl) return;   // dev: 중계 먼저, 안 되면 살아 있는 열쇠로 prog.textContent = '✨ AI가 사진을 보고 날마다 글을 쓰는 중…'; busy(true);   // 판 -646 열쇠가 없어도 완성판이면 MPD 중계로
     try {
       const content = []; let nImg = 0;
       // 판 -479 (큐슈 포토북: 사진 한 장만 보고 '다섯 사람이 나란히 걸었어요'를 지어냄) · 판 -484 (태안 포토북에 카드 번호가 보이는 영수증·와이파이 안내·달력·인터넷 그림이 들어감):
@@ -16999,15 +16999,19 @@ async function photoBookGo(t, plan, opened) {
       const facts = days.map((d, i) => `${i + 1}일째 ${dLab(d.date)}: 다닌 곳(시간 차례) ${[...new Set([...d.names, ...named(d)])].slice(0, 10).join(', ') || '(없음)'}${d.foot ? ` · ${d.did} ${(d.walk / 1000).toFixed(1)}km` : ''}${d.note ? ` · 내 메모: ${d.note.slice(0, 200)}` : ''}${d.pick.some(r => r.m) ? ` · 사진 메모: ${d.pick.map(r => r.m).filter(Boolean).slice(0, 4).join(' / ')}` : ''}`).join('\n');
       content.push({ type: 'text', text: `위는 내가 찍은 사진이고, 아래는 앱이 내 기록에서 모은 사실이에요.\n여행 이름: ${S.title}\n${facts}\n\n포토북에 넣을 글을 한국어로 써 주세요.\n- title: 포토북 표지 제목(16자 안팎, 감성적으로)\n- story: 표지에 넣을 여행 전체 이야기 2~3문장\n- days: 날마다 {title: 그날 제목 14자 안팎, text: 2~3문장 일기처럼 따뜻하게, 날짜·요일로 시작하지 말 것}, 위 날 수만큼\n- end: 마지막 쪽 마무리 한두 문장${wLine}\n- drop: 포토북에서 뺄 사진 번호 목록. 기록·메모용으로 찍은 사진(영수증·계산서·카드 전표·서류·휴대폰이나 컴퓨터 화면·와이파이 안내·안내문이나 표지판 글만 있는 사진·달력·메뉴판만 있는 사진)과 내가 찍지 않은 사진(인터넷에서 받은 그림·광고·AI 그림). 사람이 나오거나 그곳 풍경·음식이 주인공이면 빼지 말 것. 확실한 것만, 없으면 []\n- cover: 표지로 가장 좋은 사진 번호 하나(여럿이 함께 나온 밝은 사진이나 그 여행을 가장 잘 보여 주는 풍경)\n- dayCover: 날마다 그날 첫 쪽에 모아 넣을 사진 번호 3~4개 목록(위 날 수만큼). 그날 간 곳이 서로 다르게: 그날 대표 관광지 풍경을 맨 앞에, 함께 간 사람들이 여럿 나온 단체 사진이 있으면 꼭 하나, 나머지는 다른 곳 풍경. 음식·가게 안·버스·표지판은 다른 사진이 없을 때만\n지킬 것: 사진에 보이는 것과 위 사실만. 장소·사람 이름·숫자를 지어내지 말 것. 거리(km)는 위에 있을 때만 쓰고, 없으면 '걸었다'처럼 이동 방법도 짐작하지 말 것. 사람 수·동작·날씨는 사진에서 분명히 보일 때만. 장소 이름은 위 '다닌 곳'에 있는 것만.\n답은 JSON 하나: {"title":"","story":"","days":[{"title":"","text":""}],"end":"","drop":[],"cover":0,"dayCover":[[]]${needW.length ? ',"what":{"W1":""}' : ''}}` });
       toast(`✨ AI를 써요 · 포토북 글 · 사진 ${nImg}장을 보내요`, true);
-      const res = key ? await (async () => { const { default: Anthropic } = await import(TALK_SDK); return new Anthropic({ apiKey: key, dangerouslyAllowBrowser: true }).messages.create({ model: FA_MODEL, max_tokens: 2200, messages: [{ role: 'user', content }] }); })().then(q => { aiKeyUp(key); return q; }, e => { if (e && e.status === 401 && rl) { aiKeyNo(key); return fullBookAi(t, content); } throw e; })
-        : await fullBookAi(t, content);   // 판 -646 · 판 -768 완성판이면 열쇠가 안 될 때 그 자리에서 중계로
+      const mine = async () => { const { default: Anthropic } = await import(TALK_SDK); const q = await new Anthropic({ apiKey: key, dangerouslyAllowBrowser: true }).messages.create({ model: FA_MODEL, max_tokens: 2200, messages: [{ role: 'user', content }] }); aiKeyUp(key); return q; }, relay = () => fullBookAi(t, content);   // 판 -646
+      const res = dev ? await relay().catch(async e => { if (!key) throw e; try { return await mine(); } catch (e2) { if (e2 && e2.status === 401) aiKeyNo(key); throw e; } })
+        : key ? await mine().catch(e => { if (e && e.status === 401 && rl) { aiKeyNo(key); return relay(); } throw e; }) : await relay();   // 판 -768 완성판이면 열쇠가 안 될 때 그 자리에서 중계로
       const u = res.usage || {}, log = ls.get('labAiLog', []); log.unshift({ at: Date.now(), kind: '포토북 글', inT: u.input_tokens || 0, outT: u.output_tokens || 0 }); ls.set('labAiLog', log.slice(0, 100));
       toast(`✨ AI 사용 끝 · 포토북 글 · 입력 ${u.input_tokens || '?'} · 출력 ${u.output_tokens || '?'}`, true);
       const tb = (res.content || []).filter(q => q.type === 'text').map(q => q.text).join(''), j = JSON.parse((/\{[\s\S]*\}/.exec(tb) || ['{}'])[0]);
       if (!j.title && !Array.isArray(j.days)) throw new Error('AI 답이 비어 있어요');
-      const ids = cand.map(idOf), nt = aiNt(), { drop, chg } = aiPut(j, cand, needW); if (!plan) pbAiPut(t, j, ids, nt);
-      if (drop.length || chg) { await fillNames(false); mkMos(); }
-      if (drop.length) toast(`기록용으로 보이는 사진 ${drop.length}장(영수증·안내문 등)은 포토북에서 뺐어요 · 사진은 그대로 있어요`);
+      const id = v => { const r = cand[+v - 1]; return r ? idOf(r) : ''; }, o = { j: { title: j.title, story: j.story, end: j.end, days: j.days }, cv: id(j.cover), drop: (Array.isArray(j.drop) ? j.drop : []).map(id).filter(Boolean), mc: Array.isArray(j.dayCover) ? j.dayCover.map(L => Array.isArray(L) ? L.map(id).filter(Boolean) : null) : null, ids: RAW, nt: aiNt() };
+      if (PB_GUESS && j.what && typeof j.what === 'object') needW.forEach(([g], i) => { const w = String(j.what['W' + (i + 1)] || '').replace(/[^가-힣\s]/g, '').trim().slice(0, 8); if (!w) return;
+        const base = g.n && ADM.test(g.n) ? g.n.replace(/(.{2,})(특별시|광역시|특별자치도|시|군)$/, '$1') : ''; const n = (base ? `${base} ${w}` : w).slice(0, 24);
+        g.n = n; g.src = 'ai'; NM.set(`${g.la.toFixed(4)}_${g.ln.toFixed(4)}`, { n, adm: false, src: 'ai' }); });
+      const nDrop = await aiPut(o); if (!plan) pbAiPut(t, { ...o, drop: [...AID] });
+      if (nDrop) toast(`기록용으로 보이는 사진 ${nDrop}장(영수증·안내문 등)은 포토북에서 뺐어요 · 사진은 그대로 있어요`);
       S.stale = true; busy(false); prog.textContent = ''; webBuild();
     } catch (e) { busy(false); const say = (S.ai ? 'AI가 다시 못 써서 쓰던 글을 그대로 뒀어요 · ' : 'AI 글 대신 내 기록으로 만들었어요 · ') + aiWhy(e, '포토북 글', key); if (!book.isConnected) return; prog.textContent = say; setTimeout(() => { if (prog.textContent === say) prog.textContent = ''; }, 6000);   /* 판 -768 제목과 사진을 계속 가리지 않게 */
       if (names) { S.stale = true; webBuild(); } if (!auto && e && e.status === 401) aiKeyFail('AI 글을 못 받았어요'); }
@@ -17069,7 +17073,7 @@ async function photoBookGo(t, plan, opened) {
     const vT = setInterval(() => { if (!sh.isConnected) return clearInterval(vT); vPaint(); }, 3000); vPaint();
     const kPrep = async () => { if (!kb || !cover) return; try { await bigGet([cover]); const bm = await bmOf(cover); if (!bm) return; const s = Math.min(1, 1280 / Math.max(bm.width, bm.height)), c = document.createElement('canvas'); c.width = Math.round(bm.width * s); c.height = Math.round(bm.height * s); c.getContext('2d').drawImage(bm, 0, 0, c.width, c.height);
       const jb = await new Promise(z => c.toBlob(z, 'image/jpeg', .88)); const up = await Kakao.Share.uploadImage({ file: [new File([jb], 'book.jpg', { type: 'image/jpeg' })] }); kimg = up && up.infos && up.infos.original || null; } catch {} };
-    const B = { ...((ls.get('pbBook:' + t, null) || {}).th ? { th: 1 } : {}), title: S.title, story: S.story || '', end: S.end || '', dt: days.map(d => d.aiX || d.aiT ? [d.aiT ? d.title || '' : '', d.text || '', d.aiT ? 1 : 0] : null), mc: days.map(d => (d.mosAI || []).map(r => String(r.rec ? r.rec.id : r.id))), nm: Object.fromEntries([...NM].filter(([, v]) => v && v.n).slice(0, 300).map(([k, v]) => [k, [v.n, v.src || '']])), /* 판 -494 찾아 둔 곳 이름도 같이(받은 사람이 몇 분씩 다시 찾지 않게) */  nv: 3, cv: cover && cover.rec ? String(cover.rec.id) : '', fx: S.fx, cty: ctyUsed() };
+    const B0 = ls.get('pbBook:' + t, null) || {}, B = { ...(B0.th || (B0.title && !B0.dt) ? { th: 1 } : {}), title: S.title, story: S.story || '', end: S.end || '', dt: days.map(d => d.aiX || d.aiT ? [d.aiT ? d.title || '' : '', d.text || '', d.aiT ? 1 : 0] : null), mc: days.map(d => (d.mosAI || []).map(r => String(r.rec ? r.rec.id : r.id))), nm: Object.fromEntries([...NM].filter(([, v]) => v && v.n).slice(0, 300).map(([k, v]) => [k, [v.n, v.src || '']])), /* 판 -494 찾아 둔 곳 이름도 같이(받은 사람이 몇 분씩 다시 찾지 않게) */  nv: 3, cv: cover && cover.rec ? String(cover.rec.id) : '', fx: S.fx, cty: ctyUsed() };
     if (!ls.set('pbBook:' + t, B)) { sh.remove(); return; }
     const old = (ls.get('guestLinks', {}) || {})[t];
     let why = '';
@@ -17090,7 +17094,7 @@ async function photoBookGo(t, plan, opened) {
     const cnt = el('button', { class: 'btn primary full', type: 'button', style: 'margin-top:12px', text: `${L.length - on.size}장 넣기` });
     const m = labSheet('넣을 사진 고르기', el('div', { class: 'sub', style: 'font-size:13px;margin-bottom:10px', text: '누르면 이 포토북에서 빼요(사진은 그대로 있어요)' }),
       el('div', { style: 'display:grid;grid-template-columns:repeat(4,1fr);gap:6px;max-height:60vh;overflow:auto' }, ...L.map(cell)), cnt);
-    cnt.onclick = async () => { if (!ls.set(hideKey, [...on])) return; XS.clear(); on.forEach(k => XS.add(k)); m.remove(); prep(); await fillNames(false); S.stale = true; webBuild(); };
+    cnt.onclick = async () => { if (!ls.set(hideKey, [...on])) return; [...AID].forEach(x => { const r = allPh.find(q => idOf(q) === x); if (r && !on.has(String(r.id))) AID.delete(x); }); { const A = !plan && !GV && (ls.get('pbAi', {}) || {}); if (A && A[t]) { A[t].drop = (A[t].drop || []).filter(x => AID.has(x)); ls.set('pbAi', A); } }   /* 판 -769 사람이 다시 넣은 사진은 AI가 또 안 뺌 */ XS.clear(); on.forEach(k => XS.add(k)); m.remove(); prep(); await fillNames(false); S.stale = true; webBuild(); };
   }
   const more = () => { const m = labSheet('포토북',
       row('PDF로 보내기', () => { m.remove(); send(); }),
@@ -32517,10 +32521,10 @@ function fullVis() { return FULL_ON || fullTester(); }
 function fullAi(t, plan) { return fullVis() && !plan && !GV && !!AI_URL && fullOwn(t); }
 // 판 -769 (사용자 '네'): 개발자 계정의 포토북 AI 글은 여행마다 '시험으로 열기'를 안 눌러도 MPD 중계로(휴대폰 열쇠보다 먼저). 다른 사람은 그대로
 function aiRelay(t, plan) { return fullAi(t, plan) || (fullTester() && !plan && !GV && !!AI_URL); }
-// 판 -769 받은 포토북 AI 글을 휴대폰에 저장(ls pbAi {여행: {at, j 답, ids 보낸 사진 차례, nt 메모}}, 최근 20개) → 다시 열 때 또 묻지 않음. 사진이 열에 하나 넘게 바뀌거나 메모가 바뀌면 새로 물음
+// 판 -769 받은 포토북 AI 글을 휴대폰에 저장(ls pbAi {여행: {at, j 글, ids 여행 사진 전부, drop 뺀 사진, cv 표지, mc 날 첫 쪽 사진, nt 메모}} · 사진은 모두 아이디로, 최근 20개) → 다시 열 때 또 묻지 않음. 사진이 열에 하나 넘게 바뀌거나 메모가 바뀌면 새로 물음
 function pbAiGet(t, ids, nt) { if (GV) return null; const o = (ls.get('pbAi', {}) || {})[t]; if (!o || !o.j || !Array.isArray(o.ids) || o.nt !== nt) return null;
   const A = new Set(o.ids), n = ids.filter(x => A.has(x)).length; return n && n >= Math.max(ids.length, o.ids.length) * .9 ? o : null; }
-function pbAiPut(t, j, ids, nt) { if (GV) return; const o = ls.get('pbAi', {}) || {}; o[t] = { at: Date.now(), j, ids, nt };
+function pbAiPut(t, v) { if (GV) return; const o = ls.get('pbAi', {}) || {}; o[t] = { ...v, at: Date.now() };
   Object.keys(o).sort((a, b) => (o[b].at || 0) - (o[a].at || 0)).slice(20).forEach(k => delete o[k]); ls.set('pbAi', o); }
 async function fullBuy(t) {
   const B = window.MD_BILL;
@@ -32536,7 +32540,7 @@ async function fullBookAi(t, content) {   // 포토북 글: 중계 /book (사진
   let idt = ''; if (o.token === 'test') { try { idt = cloudUser && cloudUser.getIdToken ? await cloudUser.getIdToken() : ''; } catch {} }   // 판 -649 시험: 중계가 개발자 계정인지 로그인 표로 확인
   const r = await fetchT(AI_URL + '/book', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ d: devId(), tok: o.token || '', pid: 'f' + hash32(String(t)), ...(idt ? { idt } : {}), content }) }, 120000);
   if (!r.ok) { let w = ''; try { w = (await r.json()).error || ''; } catch {}
-    throw new Error(r.status === 429 ? (w === 'day' ? '오늘은 AI를 쓰는 사람이 많아 내일 다시 돼요' : w === 'total' ? '이 완성판으로 AI 글을 쓸 수 있는 횟수를 다 썼어요' : '오늘 이 여행 AI 글 횟수를 다 썼어요 · 내일 다시 돼요') : r.status === 402 ? (o.token === 'test' ? '시험 열기를 중계가 아직 몰라요 · 중계를 새 판으로 올리면 돼요' : '완성판 결제를 확인하지 못했어요') : r.status === 404 ? 'AI 중계가 아직 예전 판이에요 · 새 판으로 올리면 돼요' : 'AI 중계 ' + r.status); }
+    throw new Error(r.status === 429 ? (w === 'day' ? '오늘은 AI를 쓰는 사람이 많아 내일 다시 돼요' : w === 'total' ? '이 완성판으로 AI 글을 쓸 수 있는 횟수를 다 썼어요' : '오늘 이 여행 AI 글 횟수를 다 썼어요 · 내일 다시 돼요') : r.status === 402 ? (o.token === 'test' ? 'MPD 서버가 이 계정을 확인하지 못했어요' : '완성판 결제를 확인하지 못했어요') : r.status === 404 ? 'AI 중계가 아직 예전 판이에요 · 새 판으로 올리면 돼요' : 'AI 중계 ' + r.status); }
   return r.json();
 }
 function fullSheet(t) {
