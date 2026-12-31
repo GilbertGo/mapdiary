@@ -8073,7 +8073,8 @@ async function guestPut(g, prog) {
   for (let i = 0; i < parts.length; i++) await fsPut(`rooms/${st.r}/m/${i}`, parts[i]);
   await fsPut(`rooms/${st.r}/m/h`, JSON.stringify({ n: parts.length, at: man.at }));
   for (let i = parts.length; i < (st.mn || 0); i++) try { await fsDel(`rooms/${st.r}/m/${i}`); } catch {}
-  st.mn = parts.length; st.sig = guestSig(t, phs.concat(vds)); st.at = man.at;
+  st.mn = parts.length; const left9 = phs.filter(p => !st.ph[String(p.id)] && !PHB_NO.has(String(p.id))).length; st.sig = left9 ? '' : guestSig(t, phs.concat(vds)); st.at = man.at;   // 판 -766 덜 올라간 사진이 있으면 '다 보냄'으로 적지 않음 → 이 여행을 다시 열 때(guestAuto) 이어서 올림
+  if (left9 && prog) toast(`인터넷이 약해서 사진 ${left9}장은 이 여행을 다시 열 때 이어서 보내요`, false, 6000);
   all[K] = st; ls.set('guestLinks', all);
   if (st.phOn && vds.some(p => !(st.vd && st.vd[String(p.id)]))) setTimeout(() => gvVidUp(K).catch(() => {}), 2000);   // 판 -504 동영상은 뒤에서
   if (ORIG_URL) setTimeout(() => origUp(K).catch(() => {}), 3000);   // 판 -399 원본은 뒤에서 천천히(와이파이일 때만)
@@ -10104,8 +10105,9 @@ var PHB = new Map(), PHB_RUN = new Map(), PHB_NO = new Set();   // PHB_NO: 서�
 function phBig(p, quiet) { const id = String(p.id); if (PHB_RUN.has(id)) return PHB_RUN.get(id); const J = (async () => { const r0 = await phGet(p.id); if (r0 && !r0.sm && r0.blob) return r0.blob; if (!cloudUser && ls.get('cloudOn', false)) for (let i = 0; i < 20 && !cloudUser; i++) await new Promise(z => setTimeout(z, 300)); if (!cloudUser || (p.su && p.su !== cloudUser.uid)) return null;   // 다른 계정에서 받은 작은 사진은 그 계정으로 로그인했을 때만
     let d = null; const s0 = await cGet(`ph/${p.sid || p.id}`, 90000); try { d = JSON.parse(s0); } catch {} if (!d || !/^data:image\//.test(d.blob || '')) PHB_NO.add(id); if (!d || !/^data:image\//.test(d.blob || '')) return null; const b = dataBlob(d.blob), r = await phGet(p.id);
     if (r && r.sm) { const n = Object.assign({}, r, { blob: b }); delete n.sm; delete n.sid; delete n.su; await photoPut(n); } if (!quiet) { PHB.set(id, URL.createObjectURL(b)); dispatchEvent(new CustomEvent('ph-big', { detail: id })); } return b; })().catch(() => null).finally(() => PHB_RUN.delete(id)); PHB_RUN.set(id, J); return J; }
-//   판 -766: 다섯 장이 이어서 안 오면(인터넷이 끊김) 나머지를 기다리지 않고 멈춤 → 못 받은 사진은 sm 그대로라 부르는 쪽이 알 수 있음 · on(받은 수, 모두) = 화면에 알릴 때
-async function phFull(L, quiet, on) { const N = (L || []).filter(p => p && p.sm && !p.v); let i = 0, k = 0, bad = 0; if (N.length && navigator.onLine) await Promise.all([0, 1, 2, 3, 4].map(async () => { while (i < N.length && bad < 5) { const p = N[i++], b = await phBig(p, quiet); if (b) { bad = 0; p.blob = b; delete p.sm; delete p.sid; delete p.su; } else if (!PHB_NO.has(String(p.id)) && !(p.su && cloudUser && p.su !== cloudUser.uid)) bad++; k++; if (on) try { on(k, N.length); } catch {} } })); return L; }
+//   판 -766: 못 받은 사진은 뒤로 돌려 한 번 더 받아 봄(잠깐 끊긴 것). 20초 넘게 한 장도 안 오고 다섯 장 넘게 실패하면 멈춤 → 못 받은 사진은 sm 그대로라 부르는 쪽이 알 수 있음
+//   on(끝난 수, 모두) = 화면에 알릴 때, false를 돌려주면 그만 받음
+async function phFull(L, quiet, on) { const Q = (L || []).filter(p => p && p.sm && !p.v), n = Q.length, two = new Set(); let k = 0, bad = 0, last = Date.now(), stop = false; if (n && navigator.onLine) await Promise.all([0, 1, 2, 3, 4].map(async () => { while (Q.length && !stop) { const p = Q.shift(), b = await phBig(p, quiet); let again = false; if (b) { bad = 0; last = Date.now(); p.blob = b; delete p.sm; delete p.sid; delete p.su; } else if (!PHB_NO.has(String(p.id)) && !(p.su && cloudUser && p.su !== cloudUser.uid)) { bad++; if (!two.has(p)) { two.add(p); Q.push(p); again = true; } if (bad >= 5 && Date.now() - last > 20000) stop = true; else await new Promise(z => setTimeout(z, 1500)); } if (!again) k++; if (on) try { if (on(k, n) === false) stop = true; } catch {} } })); return L; }
 function phView(L) { if (phView.off) phView.off(); if (gvVidNet()) return phFull(L); const M = new Map(L.filter(p => p.sm && !p.v).map(p => [String(p.id), p])); if (!M.size) return; let h = 0; const see = () => { const N = []; document.querySelectorAll('img[data-pid]').forEach(x => { const p = M.get(x.dataset.pid); if (!p) return; const b = x.getBoundingClientRect(); if (b.width && b.bottom > -100 && b.top < innerHeight + 200) N.push(p); }); if (N.length) phFull(N).then(() => N.forEach(p => { if (!p.sm) M.delete(String(p.id)); })); if (!M.size && phView.off) phView.off(); }, on = () => { clearTimeout(h); h = setTimeout(see, 200); };
   phView.off = () => { removeEventListener('scroll', on, true); phView.off = null; M.clear(); };
   addEventListener('scroll', on, { passive: true, capture: true }); [800, 2500].forEach(t => setTimeout(see, t)); }   // 와이파이가 아니면 화면에 보이는 것만
@@ -13277,7 +13279,7 @@ async function filmMake(S, opt, U) {
     const stars = new Set((src.t && ls.get('filmStar:' + src.t, [])) || []);
     let F = { intro: [], outro: [], route: [] };
     let phAll = null;
-    if (opt.photos && src.t) { say('사진을 고르는 중…'); const PL = await filmPhotos(src.t, (k, n) => say(`큰 사진 받는 중 ${k}/${n}`)); phAll = PL.length; F = filmPhotoPlace(PL, P, D); [...F.intro, ...F.route, ...F.outro].forEach(g => { g.star = stars.has(g.p.id) || !!g.p.star; }); }
+    if (opt.photos && src.t) { say('사진을 고르는 중…'); const PL = await filmPhotos(src.t, (k, n) => say(`큰 사진 받는 중 ${k}/${n}`)); { const w = PL.filter(p => p.sm && !p.v).length; if (w) toast(`사진 ${w}장은 큰 사진이 아직 안 와서 작은 사진으로 넣어요`, false, 6000); } phAll = PL.length; F = filmPhotoPlace(PL, P, D); [...F.intro, ...F.route, ...F.outro].forEach(g => { g.star = stars.has(g.p.id) || !!g.p.star; }); }
     else if (opt.photos && src.plan) { const PL = await planPhotos(src, say); phAll = PL.length; F = filmPhotoPlace(PL, P, D); }   // 계획: 위키미디어 공용 사진
     const credits = src.plan ? [...F.intro, ...F.route, ...F.outro].map(g => g.p.credit).filter(Boolean) : [];
     const labels = filmLabels(src, P, D, opt, st), marks = filmMarks(src, P, D, TOT), marathon = src.mode === 'run' && TOT >= 20000;
@@ -16597,7 +16599,7 @@ async function photoBook(t, plan) {
   const opened = () => { up = true; PB_OPEN = false; if (tst) tst.remove(); };
   try { await photoBookGo(t, plan, opened); }
   catch (e) { try { window.mpdErr && window.mpdErr('포토북 못 엶: ' + String(e && (e.stack || e.message) || e).slice(0, 300)); } catch {} if (!up) failSheet('포토북을 열지 못했어요', '포토북을 만들다가 앱에 문제가 생겼어요. 사진과 기록은 그대로 있어요', ['여행을 닫았다가 다시 열어 눌러 주세요']); }
-  finally { if (!up) opened(); }
+  finally { if (!up) { if (opened.close) try { opened.close(); } catch {} opened(); } }   // 그리다 멈춘 책은 치움
 }
 async function photoBookGo(t, plan, opened) {
   const src = await pbSource(t, plan); if (!src) { failSheet('포토북을 열지 못했어요', '이 여행 기록을 찾지 못했어요', ['내 MPD에서 여행을 다시 열어 주세요']); return; }
@@ -16998,18 +17000,20 @@ async function photoBookGo(t, plan, opened) {
   let pdf = null;
   // 판 -482 PDF는 필요할 때만 그려요(보내기·저장·쪽 사진). 글·제목이 바뀌면 다시
   // 판 -766 큰 사진(서버에 있는 것)은 책을 연 뒤에: 보는 쪽과 다음 두 쪽 먼저, 나머지는 와이파이에서 차례로. 받은 것은 r.blob도 바꿔 PDF·다시 그리기에 씀
-  const bigSet = r => { const p = r && r.rec; if (p && !p.sm && r._sm) { r._sm = 0; if (p.blob) { r.blob = p.blob; r._b = null; } } };
-  const bigGet = async (L, on) => { L.forEach(r => { const p = r && !r.v && r.rec; if (p && !p.sm && p.blob && r.blob !== p.blob) { r.blob = p.blob; r._b = null; } }); /* 크게 보기에서 먼저 받은 것 */ const R = L.filter(r => r && !r.v && r.rec && r.rec.sm); if (!R.length) return 0; R.forEach(r => { r._sm = 1; }); await phFull(R.map(r => r.rec), false, on); R.forEach(bigSet); return R.filter(r => r.rec.sm).length; };
+  //   쪽에 이미 그려진 작은 그림도 여기서 바꿈: 여행 화면이 먼저 받아 둔 사진은 ph-big 알림이 책이 뜨기 전에 지나감
+  const bigSet = r => { const p = r && !r.v && r.rec; if (!p || p.sm || !p.blob || r.blob === p.blob) return; r.blob = p.blob; r._b = null; const L = book.querySelectorAll(`img[data-pid="${CSS.escape(String(p.id))}"]`); if (L.length) { const u = uOf(p.blob); L.forEach(x => { x.src = u; }); } };
+  const bigGet = async (L, on) => { L = [...new Set(L)].filter(r => r && !r.v && r.rec); L.forEach(bigSet); const R = L.filter(r => r.rec.sm); if (!R.length) return 0; await phFull(R.map(r => r.rec), false, on || (() => bg.isConnected)); R.forEach(bigSet); return R.filter(r => r.rec.sm).length; };
   let bigOn = false; const bigRest = async () => { if (bigOn || GV || plan || !gvVidNet()) return; bigOn = true;
-    try { const L = [cover, ...days.flatMap(d => d.pick)]; for (let i = 0; i < L.length && book.isConnected && gvVidNet(); i += 10) { const c = L.slice(i, i + 10), n = c.filter(r => r && !r.v && r.rec && r.rec.sm).length; if (n && await bigGet(c) >= n) break; } } finally { bigOn = false; } };   // 한 묶음이 하나도 안 오면 그만(다음에 넘길 때 다시)
-  async function pdfPages() { if (!S.pages.length || S.stale) {
-      if (!GV && !plan) { busy(true); const left = await bigGet([cover, ...days.flatMap(d => d.pick)], (k, n) => { prog.textContent = `큰 사진 받는 중 ${k}/${n}`; }); if (left) toast(`사진 ${left}장은 큰 사진이 아직 안 와서 작은 사진으로 넣어요`); }
-      await build(); S.stale = false; pdf = null; } return S.pages; }
-  async function makePdf() { const L = []; for (const p of await pdfPages()) L.push({ bytes: new Uint8Array(await p.blob.arrayBuffer()), w: W, h: H }); pdf = pdfFromJpegs(L, 540, 960); return pdf; }
-  const send = async () => { const b = pdf || await makePdf(), f = new File([b], fbase() + '.pdf', { type: 'application/pdf' });
+    try { const L = [cover, ...days.flatMap(d => d.pick)]; for (let i = 0; i < L.length && book.isConnected && gvVidNet(); i += 10) { const c = L.slice(i, i + 10), miss = () => c.filter(r => r && !r.v && r.rec && r.rec.sm && !PHB_NO.has(String(r.rec.id))).length, n = miss(); if (!n) continue; await bigGet(c); if (miss() >= n) break; } } finally { bigOn = false; } };   // 한 묶음이 하나도 안 오면 그만(다음에 넘길 때 다시)
+  let pdfRun = null; const pdfPages = () => pdfRun || (pdfRun = pdfDo().finally(() => { pdfRun = null; busy(false); prog.textContent = ''; }));   // 두 번 눌러도 한 번만 그림
+  async function pdfDo() { if (!S.pages.length || S.stale) { let left = 0;
+      if (!GV && !plan) { busy(true); left = await bigGet([cover, ...days.flatMap(d => d.pick), ...evenPick(allPh.filter(r => r !== cover), 3)], (k, n) => { prog.textContent = `큰 사진 받는 중 ${k}/${n}`; return bg.isConnected; }); if (!bg.isConnected) return []; if (left) toast(`사진 ${left}장은 큰 사진이 아직 안 와서 작은 사진으로 넣어요`, false, 6000); }
+      await build(); S.stale = left > 0; pdf = null; } return S.pages; }   // 작은 사진으로 만든 PDF는 다음에 다시 그림
+  async function makePdf() { const L = []; for (const p of await pdfPages()) L.push({ bytes: new Uint8Array(await p.blob.arrayBuffer()), w: W, h: H }); if (!L.length) return null; const b = pdfFromJpegs(L, 540, 960); pdf = S.stale ? null : b; return b; }   // null = 만드는 중에 책을 닫음
+  const send = async () => { const b = pdf || await makePdf(); if (!b || !bg.isConnected) return; const f = new File([b], fbase() + '.pdf', { type: 'application/pdf' });
     try { if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: S.title }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
     const m = await fileSaveAny(b, fbase() + '.pdf', 'application/pdf'); m && toast(m + ' · 공유 창을 못 열었어요'); };
-  const save = async () => { const m = await fileSaveAny(pdf || await makePdf(), fbase() + '.pdf', 'application/pdf'); m && toast(m); };
+  const save = async () => { const b = pdf || await makePdf(); if (!b || !bg.isConnected) return; const m = await fileSaveAny(b, fbase() + '.pdf', 'application/pdf'); m && toast(m); };
   // 판 -488 📖 포토북 링크 (사용자 '뚱꼬떡이 감동할 만한 웹 포토북을 하나 만들어 봅시다' → 큐슈): 위 오른쪽 보내기 = 링크 하나.
   //   '들어와서 보기' 링크(guestLink, 잠근 사진 1280px)에 &pb=1을 붙여 받은 사람도 이 웹 포토북으로 바로 열려요. 제목·AI 글·뺀 사진·표지는 pbBook:{기록}에 남겨 같이 보내요
   //   동영상은 아직 안 실려요(올릴 창구가 있어야 함) — 받은 쪽은 사진만. 계획 포토북은 예전대로 PDF
@@ -17075,7 +17079,7 @@ async function photoBookGo(t, plan, opened) {
   const more = () => { const m = labSheet('포토북',
       row('PDF로 보내기', () => { m.remove(); send(); }),
       row('PDF로 저장', () => { m.remove(); save(); }),
-      row('쪽마다 사진으로 저장', async () => { m.remove(); const P = await pdfPages(); savePhotos(P.map(p => ({ blob: p.blob })), fbase()); }),
+      row('쪽마다 사진으로 저장', async () => { m.remove(); const P = await pdfPages(); if (P.length && bg.isConnected) savePhotos(P.map(p => ({ blob: p.blob })), fbase()); }),
       row('넣을 사진 고르기', () => { m.remove(); pickOpen(); }),
       GV ? null : row('표지 제목 고치기', () => { m.remove(); titleEdit(); }),
       trBotKey() || fullAi(t, plan) ? row(S.ai ? 'AI로 다시 쓰기' : 'AI로 글 쓰기', () => { m.remove(); aiWrite(); }) : null,
@@ -17508,7 +17512,7 @@ async function photoBookGo(t, plan, opened) {
   const ib = (lab, ic, on) => el('button', { type: 'button', 'aria-label': lab, onclick: on }, cSvg(ic, 20));
   prog.className = 'pbw-prog'; prog.removeAttribute('style');
   bg.append(book, el('div', { class: 'pbw-top' }, ib('닫기', 'x', close), el('span', { style: 'flex:1' }), ib('보내기', 'share', pbShare), ib('더보기', 'more', more)), pill, prog, wait);
-  document.body.append(bg); busy(true);   /* 판 -766 표지가 그려질 때까지 빈 검은 화면 대신 */
+  opened.close = close; document.body.append(bg); busy(true);   /* 판 -766 표지가 그려질 때까지 빈 검은 화면 대신 */
   photoBook._last = { days, S, capFor, book, pdfPages, share: pbShare, cover: () => cover };   // 시험이 들여다봄
   try { if (cover && !cover.v) { const bm = await Promise.race([bmOf(cover), new Promise(z => setTimeout(() => z(null), 2500))]);
       if (bm) { const c = document.createElement('canvas'); c.width = 24; c.height = 40; const g = c.getContext('2d'); g.drawImage(bm, 0, 0, 24, 40); const D = g.getImageData(0, 0, 24, 40).data;
