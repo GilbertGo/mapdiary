@@ -3,7 +3,7 @@ import './nomq.mjs';
 import { chromium } from 'playwright';
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'); let H = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8'), bad = 0;
-{ const k = H.lastIndexOf('</script>'); H = H.slice(0, k) + '\n;window.__X={photoBook,photoPut,phGet,photoList,phFull,filmPhotos,guestLink,ls,user:u=>{cloudUser=u}};\n' + H.slice(k); }
+{ const k = H.lastIndexOf('</script>'); H = H.slice(0, k) + '\n;window.__X={photoBook,photoPut,phGet,photoList,phFull,filmPhotos,guestLink,guestAuto,ls,user:u=>{cloudUser=u}};\n' + H.slice(k); }
 const ok = (n, c, x) => { console.log((c ? '✅ ' : '❌ ') + n + (c ? '' : ' — ' + JSON.stringify(x).slice(0, 500))); if (!c) bad++; }, sleep = ms => new Promise(r => setTimeout(r, ms));
 const S = { mode: 'slow', big: '', req: 0 };
 const sv = http.createServer((q, r) => { const p = q.url.split('?')[0];
@@ -39,6 +39,11 @@ try {
   { const g = await trip('dead', 12), P = new Set(); await g.route(/firestore\.googleapis\.com/, r => { if (/\/p\//.test(r.request().url())) P.add(r.request().url()); r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }); });
     const f = () => g.evaluate(async () => { const u = await __X.guestLink({ t: 'album_po', hide: 0, ph: 1 }, () => {}).catch(e => 'ERR ' + e); const G = __X.ls.get('guestLinks', {}).album_po || {}; return { u: String(u).slice(0, 60), sig: !!G.sig, n: Object.keys(G.ph || {}).length, say: (document.querySelector('.toast') || {}).textContent || '' }; });
     const a = await f(); ok('링크에 못 실은 사진이 있으면 알리고 다 보냄으로 안 적음', a.n === 0 && !a.sig && /12장은/.test(a.say), a); S.mode = 'fast'; const c = await f(); ok('다시 보내면 나머지가 실림', c.n === 12 && c.sig, c); await g.context().close(); }
+  { const g = await trip('dead', 8); await g.route(/firestore\.googleapis\.com/, r => r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
+    const r = await g.evaluate(async () => { const T = async f => { const t = Date.now(); await f(); return Date.now() - t; }, L = await __X.photoList('album_po'), at = () => (__X.ls.get('guestLinks', {}).album_po || {}).at; const one = await T(async () => { for (const p of L) await __X.phFull([p]); });
+      __X.user(null); const out = await T(() => __X.phFull(L)); await __X.guestLink({ t: 'album_po', hide: 0, ph: 1 }); const a = at(); await __X.guestAuto('album_po'); await new Promise(z => setTimeout(z, 6000)); const b = at();
+      __X.user({ uid: 'other', getIdToken: async () => 'tok' }); await __X.guestAuto('album_po'); await new Promise(z => setTimeout(z, 6000)); return { one, out, same: a === b && b === at() }; });
+    ok('한 장씩 불러도 장마다 쉬지 않음', r.one < 6000, r); ok('로그인이 안 돼 있으면 바로 그만', r.out < 1000, r); ok('끝내 못 받을 사진 때문에 링크를 다시 쓰지 않음', r.same, r); await g.context().close(); }
   { const g = await trip('fast', 10); const r = await g.evaluate(async () => { const I = window.IntersectionObserver; window.IntersectionObserver = function () { throw new Error('시험'); }; await __X.photoBook('album_po'); window.IntersectionObserver = I; return { book: document.querySelectorAll('.pbw-book').length, ov: document.documentElement.style.overscrollBehavior }; }); ok('그리다 멈추면 책을 치우고 까닭을 알림', !r.book && r.ov !== 'none' && /포토북을 열지 못했어요/.test(await sheet(g)), r); await g.context().close(); }
   { const g = await trip('slow', 60), r = await g.evaluate(async () => { const t = Date.now(), L = await __X.filmPhotos('album_po'), a = Date.now() - t; let n = 0; const M = await __X.filmPhotos('album_po', () => n++); return { n: L.length, a, on: n, sm: M.filter(p => p.sm).length }; }); ok('이동 영상은 고를 땐 바로, 만들 땐 큰 사진', r.n === 60 && r.a < 1500 && r.on === 60 && r.sm === 0, r); await g.context().close(); }
   { const g = await trip('fast', 6); await g.evaluate(() => localStorage.setItem('walkSummits:walk_po_a', '{"x":1}')); await g.evaluate(() => { __X.photoBook('album_po'); }); await sleep(1500); ok('못 열면 까닭을 알림', /포토북을 열지 못했어요/.test(await sheet(g)), await sheet(g));
