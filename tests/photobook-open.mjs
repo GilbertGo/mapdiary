@@ -3,7 +3,7 @@ import './nomq.mjs';
 import { chromium } from 'playwright';
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'); let H = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8'), bad = 0;
-{ const k = H.lastIndexOf('</script>'); H = H.slice(0, k) + '\n;window.__X={photoBook,photoPut,phGet,photoList,phFull,filmPhotos,guestLink,guestAuto,ls,user:u=>{cloudUser=u}};\n' + H.slice(k); }
+{ const k = H.lastIndexOf('</script>'); H = H.slice(0, k) + '\n;window.__X={photoBook,photoPut,phGet,photoList,phFull,filmPhotos,guestLink,guestAuto,ls,aiWhy,aiKeyDead,aiKeyNo,fullCfg,user:u=>{cloudUser=u}};\n' + H.slice(k); }
 const ok = (n, c, x) => { console.log((c ? '✅ ' : '❌ ') + n + (c ? '' : ' — ' + JSON.stringify(x).slice(0, 500))); if (!c) bad++; }, sleep = ms => new Promise(r => setTimeout(r, ms));
 const S = { mode: 'slow', big: '', req: 0 };
 const sv = http.createServer((q, r) => { const p = q.url.split('?')[0];
@@ -48,5 +48,28 @@ try {
   { const g = await trip('slow', 60), r = await g.evaluate(async () => { const t = Date.now(), L = await __X.filmPhotos('album_po'), a = Date.now() - t; let n = 0; const M = await __X.filmPhotos('album_po', () => n++); return { n: L.length, a, on: n, sm: M.filter(p => p.sm).length }; }); ok('이동 영상은 고를 땐 바로, 만들 땐 큰 사진', r.n === 60 && r.a < 1500 && r.on === 60 && r.sm === 0, r); await g.context().close(); }
   { const g = await trip('fast', 6); await g.evaluate(() => localStorage.setItem('walkSummits:walk_po_a', '{"x":1}')); await g.evaluate(() => { __X.photoBook('album_po'); }); await sleep(1500); ok('못 열면 까닭을 알림', /포토북을 열지 못했어요/.test(await sheet(g)), await sheet(g));
     await g.evaluate(() => { document.querySelectorAll('.sheet-bg').forEach(e => e.remove()); localStorage.removeItem('walkSummits:walk_po_a'); }); const t = await open(g); ok('그 뒤 다시 누르면 열림', t < 12000, t); await g.context().close(); }
+  // 판 -768 Claude가 열쇠를 받지 않을 때(401): 영어 오류 글 대신 쉬운 말, 잠깐 뒤 사라짐, 저절로는 다시 안 물음, 직접 누르면 할 일을 알림
+  { const g = await trip('fast', 10); let mode = '401', n = 0; await g.exposeFunction('__ai', () => { n++; return mode; });
+    await g.route(/@anthropic-ai\/sdk/, r => r.fulfill({ status: 200, contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' }, body: `export default class { constructor() { const go = async () => { const m = await window.__ai(); if (m === 'ok') return { content: [{ type: 'text', text: '{"title":"새 제목","days":[]}' }], usage: {} }; throw Object.assign(new Error(m + ' {"type":"error","error":{"type":"authentication_error","message":"invalid x-api-key"}}'), { status: +m }); }; this.messages = { create: go }; this.models = { list: go }; } }` }));
+    await g.evaluate(() => __X.ls.set('claudeKey', 'sk-ant-old'));
+    const say = () => g.evaluate(() => { const e = document.querySelector('.pbw-prog'); return e ? e.textContent : ''; }), shut = () => g.evaluate(() => { __X.photoBook._last = null; document.querySelectorAll('.sheet-bg').forEach(e => e.remove()); }), wait = f => g.waitForFunction(f, null, { timeout: 20000 }).then(() => true, () => false);
+    await open(g); const shown = await wait(() => /AI 글 대신/.test((document.querySelector('.pbw-prog') || {}).textContent || '')), a = await say();
+    ok('열쇠가 안 되면 쉬운 말로', shown && /열쇠를 받지 않아요/.test(a) && !/[{}"]|401|error/.test(a), a);
+    if (process.env.SHOT) await g.screenshot({ path: process.env.SHOT });
+    const b0 = await g.evaluate(() => { const r = document.querySelector('.pbw-prog').getBoundingClientRect(); return { h: r.height, l: r.left, r: innerWidth - r.right }; }); ok('알림이 두 줄을 안 넘고 화면 안에', b0.h < 56 && b0.l >= 0 && b0.r >= 0, b0);
+    await sleep(6500); ok('알림이 저절로 사라짐', !(await say()), await say()); ok('저절로는 할 일 창을 안 띄움', !/안 됐어요/.test(await sheet(g)), 0);
+    await shut(); const n1 = n; await open(g); await sleep(4000); ok('안 되는 열쇠로 저절로 다시 안 물음', n === n1 && !(await say()), [n1, n, await say()]);
+    const press = async () => { await g.evaluate(() => document.querySelector('.pb-bg [aria-label="더보기"]').click()); await g.evaluate(() => [...document.querySelectorAll('.sheet-bg button')].find(b => /^AI로 글 쓰기$/.test(b.textContent.trim())).click()); };
+    const press2 = async () => { await g.evaluate(() => document.querySelector('.pb-bg [aria-label="더보기"]').click()); await g.evaluate(() => [...document.querySelectorAll('.sheet-bg button')].find(b => /^AI로 다시 쓰기$/.test(b.textContent.trim())).click()); };
+    await press(); const f = await wait(() => document.querySelector('.save-fail')); ok('직접 누르면 다시 해 보고 할 일을 알림', f && n === n1 + 1 && /새 Claude 열쇠/.test(await sheet(g)), await sheet(g));
+    await g.getByRole('button', { name: '열쇠 넣기' }).click(); await g.locator('#at').fill('sk-ant-new', { timeout: 5000 }); mode = 'ok'; await g.locator('#at').press('Enter'); await sleep(1500);
+    ok('새 열쇠를 넣으면 표시가 풀림', await g.evaluate(() => !__X.aiKeyDead('sk-ant-new') && __X.ls.get('claudeKeyOk').ok === 1), await g.evaluate(() => __X.ls.get('claudeKeyOk')));
+    await shut(); await open(g); ok('새 열쇠로 저절로 AI 글', await wait(() => __X.photoBook._last && __X.photoBook._last.S.title === '새 제목'), n);
+    mode = '529'; await press2(); ok('다시 쓰기가 안 되면 쓰던 글을 그대로', await wait(() => /쓰던 글을 그대로/.test(document.querySelector('.pbw-prog').textContent)) && await g.evaluate(() => __X.photoBook._last.S.title) === '새 제목', await say());
+    await g.evaluate(() => __X.aiKeyNo('sk-ant-new')); mode = 'ok'; await press2(); ok('같은 열쇠가 다시 되면 표시가 풀림', await wait(() => !__X.aiKeyDead('sk-ant-new')), 0);
+    let relay = 0; await g.route(/run\.app\/book/, r => { relay++; r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: '{"content":[{"type":"text","text":"{\\"title\\":\\"중계 제목\\"}"}]}' }); });
+    await shut(); mode = '401'; await g.evaluate(() => { __X.fullCfg(1); __X.ls.set('fullOwn', { album_po: { at: 1, token: 'x' } }); }); await open(g); ok('완성판이면 열쇠가 안 될 때 그 자리에서 중계로', await wait(() => __X.photoBook._last && __X.photoBook._last.S.title === '중계 제목') && relay === 1, relay);
+    const w = await g.evaluate(() => [[429], [529], [400, 'credit balance is too low'], [0, 'Failed to fetch'], [0, 'Unexpected token \'가\', "{"'], [0, '오늘 이 여행 AI 글 횟수를 다 썼어요 · 내일 다시 돼요']].map(([s, m]) => __X.aiWhy(Object.assign(new Error(m || s + ' {"type":"error"}'), { status: s || undefined }), '시험')));
+    ok('다른 까닭도 영어 없이', w.every(x => !/[{}"]|error|Failed|token/.test(x)) && /한도/.test(w[0]) && /바빠요/.test(w[1]) && /금액/.test(w[2]) && /닿지/.test(w[3]) && /읽지/.test(w[4]) && /횟수/.test(w[5]), w); ok('오류 없음(AI)', !g.errs.length, g.errs); await g.context().close(); }
 } catch (e) { ok('시험이 끝까지 돌아감', false, String(e.stack)); }
 await b.close(); sv.close(); console.log(bad ? `❌ ${bad}개 실패` : '모두 통과'); process.exit(bad ? 1 : 0);
