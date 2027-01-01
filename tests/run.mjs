@@ -5816,9 +5816,9 @@ await test('하루짜리 여행·데이트·일상도 요약 한 장 · 운동�
   ok(await at('walk_d2'), '밤 12시를 넘긴 데이트도 요약으로'); await page.click('.sy-nav .t'); await sleep(600); const N = await page.evaluate(() => document.querySelector('.ts-tl').innerText); ok(/둘째 줄이에요/.test(N) && !/2일차|1일차/.test(N), '메모 전체·하루로 한 번만: ' + N.slice(0, 200));
   await page.goto(BASE + '?my=1&t=walk_d2&full=1'); await page.waitForFunction(() => document.querySelector('.vw-ttl'), null, { timeout: 9000 }); ok((await page.getAttribute('.vw-bar a.vb-ib', 'href')).includes('t=walk_d2'), '자세히에서 ‹는 요약으로');
 });
-// 판 -764: 화면을 그리는 동안(사진 읽기 등을 기다리는 사이) 휴대폰이 보내는 열림 알림(pageshow)이 오면, 예전엔 '화면이 없다'며 듣기를 그만둬서
+// 판 -771: 화면을 그리는 동안(사진 읽기 등을 기다리는 사이) 휴대폰이 보내는 열림 알림(pageshow)이 오면, 예전엔 '화면이 없다'며 듣기를 그만둬서
 //   그 뒤로 여행에 묶여도 여행 화면으로 안 바뀌었음(느린 시험 컴퓨터에서 판 749·759 등 가끔 실패)
-await test('하루 화면을 그리는 사이 열림 알림이 와도 여행에 묶이면 여행 화면으로 (판 -764)', async page => {
+await test('하루 화면을 그리는 사이 열림 알림이 와도 여행에 묶이면 여행 화면으로 (판 -771)', async page => {
   await page.goto(BASE + '?my=1'); await sleep(400);
   await page.evaluate(async () => { const s = (k, v) => localStorage.setItem(k, JSON.stringify(v)), T0 = new Date('2026-05-10T10:00:00+09:00').getTime(), c = document.createElement('canvas'); c.width = 80; c.height = 60; const g = c.getContext('2d'); g.fillStyle = '#e0a46f'; g.fillRect(0, 0, 80, 60); const th = c.toDataURL('image/jpeg'), bl = await (await fetch(th)).blob();
     for (const [t, d] of [['walk_g1', 0], ['walk_g0', -1]]) { s('track:' + t, [...Array(60)].map((_, i) => [37.3 + i * .0004, 126.6 + i * .0003, T0 + d * 864e5 + i * 6e4, 20, 1])); s('walkMode:' + t, d ? 'travel' : 'daily'); s('trackName:' + t, '시험 하루 둘'); s('walkTz:' + t, 'Asia/Seoul');

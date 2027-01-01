@@ -7000,7 +7000,8 @@ function trackModesCalc(tr, kmh) {
     i = j;
   }
   // 비행과 비행 사이에 낀 짧은 조각(15km 안, 바다 건너 곧은 줄 사이 등)도 비행으로 — 지도에 빨간 토막이 남지 않게
-  for (let i = 1; i < m.length; i++) { if (m[i] === 'f' || m[i - 1] !== 'f') continue; let j = i, d = 0; while (j < m.length && m[j] !== 'f') { d += segD(j); j++; } if (j < m.length && d < 15000) for (let k = i; k < j; k++) m[k] = 'f'; i = j; }
+  //   판 -770 (사용자 큐슈 포토북 '여행 전체 길'에서 하늘길이 부산 앞바다~쓰시마에서 끊겨 비행이 둘로 보임): 비행기 창밖 사진 두 장 사이(56km를 15분)가 100km가 안 돼 '끊긴 곳'이 됐음 → 비행 사이 1시간 안에 시속 140km 넘게 간 조각도 비행
+  for (let i = 1; i < m.length; i++) { if (m[i] === 'f' || m[i - 1] !== 'f') continue; let j = i, d = 0; while (j < m.length && m[j] !== 'f') { d += segD(j); j++; } const sec = j < m.length ? (tr[j - 1][2] - tr[i - 1][2]) / 1000 : 0; if (j < m.length && (d < 15000 || sec > 0 && sec < 3600 && d / sec > 140 / 3.6)) for (let k = i; k < j; k++) m[k] = 'f'; i = j; }
   return m.join('');
 }
 // 집 가리기: 공유할 때 출발·도착 근처(HIDE_M)를 길에서 잘라 내요. 길이 짧으면 앞뒤 1/3씩만
@@ -7055,7 +7056,9 @@ function modeRuns(R, modes) {
   // 비행은 점이 끊긴 두 공항뿐이면 둥근 곡선으로 (실제 날아간 길이 아니라 그림)
   runs.forEach(r => { if (r.k !== 'f') return; if (r.pts.length === 2) { r.pts = flyArc(r.pts[0], r.pts[1]); return; }
     const a = r.pts[0], b = r.pts[r.pts.length - 1], s = dist(a[0], a[1], b[0], b[1]); let L = 0; for (let k = 1; k < r.pts.length; k++) L += dist(r.pts[k - 1][0], r.pts[k - 1][1], r.pts[k][0], r.pts[k][1]);
-    if (s > 30000 && L > s * 1.3) r.pts = flyArc(a, b); });   // 판 -494 찻길·배로 잘못 이은 비행은 두 끝을 둥근 줄로
+    /* 판 -770 찻길처럼 구불구불한 비행도 둥근 줄로: 5km마다 고른 점으로 꺾인 각을 더해 한 바퀴 반 남짓(1.7) 넘고 1000km에 세 바퀴 넘는 꼴일 때. 실제 기록: 찻길로 잘못 이은 비행 1.9~5바퀴, 진짜 GPS 비행 0.2바퀴(점마다 더하면 GPS 잔떨림이 쌓여 진짜 길도 걸림) */
+    let turn = 0; { const V = [a]; for (const q of r.pts) { const e = V[V.length - 1]; if (dist(e[0], e[1], q[0], q[1]) >= 5000) V.push(q); } const hd = k => Math.atan2(V[k][0] - V[k - 1][0], (V[k][1] - V[k - 1][1]) * Math.cos(V[k][0] / 57.3)); for (let k = 2; k < V.length; k++) turn += Math.abs(((hd(k) - hd(k - 1) + 3 * Math.PI) % (2 * Math.PI)) - Math.PI); turn /= 2 * Math.PI; }
+    if (s > 30000 && (L > s * 1.3 || turn > 1.7 && turn > L / 1e6 * 3)) r.pts = flyArc(a, b); });   // 판 -494 찻길·배로 잘못 이은 비행은 두 끝을 둥근 줄로
   return runs;
 }
 // 경로를 줄일 때(점 개수 제한) 방식 글자도 같이 줄여요
@@ -7712,9 +7715,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 function fontCss() { const l = document.querySelector('link[href*="pretendard"]'); return !l || l.media === 'all' ? Promise.resolve() : new Promise(r => { l.addEventListener('load', r, { once: true }); l.addEventListener('error', r, { once: true }); setTimeout(r, 2500); }); }
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2027.01.01-769';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2027.01.01-771';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "다른 곳에서 하루 기록을 여행에 넣은 뒤 돌아오면 가끔 하루 화면에 그대로 남던 것을 고쳤어요 · 포토북 위에 영어 오류 글이 뜨던 것을 고쳤어요. AI가 안 되면 까닭을 짧게 알리고 내 기록으로 만들어요 · 새 판이 더 빨리 들어와요. 앱을 껐다 켜지 않아도 첫 화면으로 돌아올 때 바뀌어요 · 포토북이 큰 사진을 다 받을 때까지 안 열리던 것을 고쳤어요. 바로 열리고 사진은 보는 쪽부터 선명해져요 · 저장해 둔 화면으로 바로 열고 새 판은 뒤에서 받아요 · 다른 기기에서 바꾼 여행 이름이 예전 이름으로 돌아가던 것을 고쳤어요 · World Live Camera 큰 지도에서 도시와 장소와 주소를 찾을 수 있어요 · MPD World Live에서 기록 맞추기 알림이 단추를 가리지 않아요. 기록 화면의 알림도 쉬운 말로 바꿨어요 · World Live Camera를 로그인 없이 바로 볼 수 있어요. 별표와 떠나는 날과 위치 공유를 누를 때만 로그인해요 · 앱을 열 때 바깥 서버의 답을 기다리지 않아요 · MPD를 처음 여는 화면이 제주도 하루 여행으로 바뀌었어요. 다닌 길이 그려지고 사진이 놓이는 모습을 볼 수 있어요 · 위치 공유 지도에서 서로 시각이 다르면 이름표의 시각 옆에 그곳의 실제 날씨가 보여요 · 위치 공유 지도에서 구글 지도가 잠깐 안 와도 저절로 다시 구글 지도로 돌아와요 · World Live의 별표한 곳과 떠나는 날이 로그인한 다른 휴대폰에서도 보여요 · World Live 첫 화면이 세계지도로 바뀌었어요. 지금 낮인 곳과 밤인 곳이 보이고, 곧 갈 곳과 별표한 곳을 모아 볼 수 있어요 · 일본과 대만과 태국 등의 생중계는 앱 안에서 바로 나와요 · 그곳 사진은 사진 보기 단추로 따로 모았어요 · 좁은 휴대폰에서 지도 맨 윗줄의 앱 이름이 잘리지 않아요 · 카메라 찾기에서 볼 수 있는 모든 곳이 지도 가운데에서 가까운 순서로 나와요 · 카메라 찾기의 목록이 느린 휴대폰에서도 바로 열리고 지도의 카메라 표시를 더 알아보기 쉽게 했어요 · MPD World Live의 이름이 MPD World Live Camera로 바뀌었어요. 홈 화면 아이콘 이름은 World Live 그대로예요 · 링크를 카톡으로 보내면 나오는 그림이 첫 화면과 같아졌어요 · MPD World Live 첫 화면에 세계지도가 들어갔어요 · MPD World Live 지도에서 카메라를 누르면 현지 시간과 날씨, CCTV와 함께 그곳에서 찍은 멋진 사진을 볼 수 있어요. 내가 찍은 사진이 있으면 먼저 보여요 · MPD World Live 첫 화면이 실제 사진으로 바뀌었어요 · MPD World Live 지도의 맨 위 줄과 아래 초대 칸이 연한 라벤더 색으로 바뀌었어요 · 현지 카메라가 136곳 늘었어요. 돌로미티와 알람브라와 산토리니와 몰디브와 칸쿤 등을 지금 모습으로 볼 수 있어요 · MPD World Live 첫 화면 그림이 세계 곳곳을 비추는 CCTV 화면으로 바뀌었어요 · MPD 여행 중의 이름이 MPD World Live로 바뀌었어요. 세계 곳곳의 지금 모습과 시간과 날씨를 볼 수 있어요 · 여행 중 화면이 바이올렛 색으로 바뀌었어요. 지도 색은 그대로예요 · 여행 중 지도의 카메라 찾기에 제주와 서울, 부산, 강릉, 속초, 국립공원 등 우리나라 24곳을 넣었어요 · 여행 중 지도에 카메라 찾기 단추가 생겼어요. 지금 보는 곳에서 가까운 순서로 생중계 카메라를 볼 수 있어요 · 잘츠부르크와 빈과 할슈타트와 뮌헨과 베를린 카메라도 볼 수 있어요 · 로그아웃했다가 다시 로그인해도 다른 기기에서 고친 내용이 옛 내용으로 덮이지 않아요 · 못 올라간 사진은 올라갈 때까지 다시 올려요 · 기록을 받거나 올리는 도중에 로그아웃하면 다 받았다는 표시가 잘못 남던 것을 고쳤어요 · 여행 중 첫 지도에서 아래 판이 한 줄로 접혀 지도가 넓게 보여요. 그 줄을 누르거나 위로 밀면 여행 목록과 초대가 펼쳐져요 · 카메라가 있는 도시가 크게 늘었어요. 생중계가 없는 큰 도시는 몇 분 전 사진을 볼 수 있어요 · 지도에서 도시를 크게 키우면 가까운 생중계 카메라가 보여요. 누르면 지금 그곳 모습을 볼 수 있어요 · 지도의 현지 시간과 내 위치 시간 옆에 지금 날씨와 기온도 보여요. 기온은 섭씨와 화씨가 같이 나와요 · 사진을 다시 받는 일이 앱을 켜자마자 시작되고 보고 있는 여행 사진부터 와요 · 받는 동안에는 사진을 직접 넣게 하지 않아요 · 같은 사진이 두 장이 되면 한 장으로 정리해요 · 지도에서 보는 곳의 시간과 내 위치 시간이 이제 사라지지 않고 늘 보여요. 어느 도시나 나라의 시간인지도 같이 나와요 · 여행 중 첫 지도를 두 번 눌러 키워도 보던 자리가 그대로 있어요 · 로그인해서 기록을 받는 도중 창을 닫거나 로그아웃해도 받은 데까지 남고 다음에 이어서 받아요 · 기록을 받는 중에 로그아웃을 누르면 몇 개 남았는지 알려 줘요 · 로그인이 안 됐을 때 인터넷 탓이 아닌데 인터넷을 확인하라고 하던 것을 고쳤어요 · 홈 화면에 아이콘 추가 안내가 브라우저마다 다른 메뉴 이름에도 맞아요 · 아이폰 안내에 빠졌던 추가 누르기를 넣었어요 · 카카오톡으로 보내는 여행 중 카드 그림도 집에서 어디야? 하고 묻는 부모가 있는 새 그림이에요 · 홈 화면에 아이콘을 추가할 때 설치와 바로가기가 어떻게 다른지 알려 줘요 · MPD World Live 첫 화면 그림에 집에서 어디야? 하고 묻는 부모도 나와요 · MPD World Live 지도에서 서로 시각이 다르면 얼굴 옆에 그곳 시각이 보여요 · MPD World Live 첫 지도에 같이 간 사람은 멤버 초대이고 집에 있는 가족은 가족과 위치 공유라고 보여요 · 멤버 초대나 가족과 위치 공유를 누르면 바로 카카오톡에서 보낼 사람을 골라요 · MPD 앱에서 연 여행 중 지도에서도 홈 화면에 아이콘을 추가할 수 있어요 · 사진을 다시 받을 때 대표 사진부터 보이고 몇 장 남았는지 알려 줘요 · 저절로 백업이 끝까지 돼요 · 휴대폰 안에 기록을 한 벌 더 두고 없어진 기록은 백업에서 저절로 찾아와요 · 기록을 잠깐 못 읽어도 빈 화면 대신 알려 주고 모아 둔 기록에서 저절로 다시 받아요 · MPD World Live에는 카카오 이름이 나와요 · MPD World Live 첫 지도 아래에 내가 만든 여행과 공유받은 여행이 한 줄씩 보여요 · MPD World Live 지도 맨 위에 지금 로그인된 카카오 닉네임이 보여요 · MPD World Live 지도를 원래 구글 지도 색으로 되돌렸어요 · 외국에서 가까운 일행에게 길찾기를 누르면 구글 지도에 걷는 길이 먼저 나와요";
+const UI_NOTES = "다른 곳에서 하루 기록을 여행에 넣은 뒤 돌아오면 가끔 하루 화면에 그대로 남던 것을 고쳤어요 · 비행기에서 창밖 사진을 찍은 여행도 하늘길이 끊기지 않고 한 줄로 이어져요 · 포토북에 AI가 써 준 글을 저장해 둬서 다시 열 때 바로 나와요. 직접 고친 제목은 AI가 바꾸지 않아요 · 포토북 위에 영어 오류 글이 뜨던 것을 고쳤어요. AI가 안 되면 까닭을 짧게 알리고 내 기록으로 만들어요 · 새 판이 더 빨리 들어와요. 앱을 껐다 켜지 않아도 첫 화면으로 돌아올 때 바뀌어요 · 포토북이 큰 사진을 다 받을 때까지 안 열리던 것을 고쳤어요. 바로 열리고 사진은 보는 쪽부터 선명해져요 · 저장해 둔 화면으로 바로 열고 새 판은 뒤에서 받아요 · 다른 기기에서 바꾼 여행 이름이 예전 이름으로 돌아가던 것을 고쳤어요 · World Live Camera 큰 지도에서 도시와 장소와 주소를 찾을 수 있어요 · MPD World Live에서 기록 맞추기 알림이 단추를 가리지 않아요. 기록 화면의 알림도 쉬운 말로 바꿨어요 · World Live Camera를 로그인 없이 바로 볼 수 있어요. 별표와 떠나는 날과 위치 공유를 누를 때만 로그인해요 · 앱을 열 때 바깥 서버의 답을 기다리지 않아요 · MPD를 처음 여는 화면이 제주도 하루 여행으로 바뀌었어요. 다닌 길이 그려지고 사진이 놓이는 모습을 볼 수 있어요 · 위치 공유 지도에서 서로 시각이 다르면 이름표의 시각 옆에 그곳의 실제 날씨가 보여요 · 위치 공유 지도에서 구글 지도가 잠깐 안 와도 저절로 다시 구글 지도로 돌아와요 · World Live의 별표한 곳과 떠나는 날이 로그인한 다른 휴대폰에서도 보여요 · World Live 첫 화면이 세계지도로 바뀌었어요. 지금 낮인 곳과 밤인 곳이 보이고, 곧 갈 곳과 별표한 곳을 모아 볼 수 있어요 · 일본과 대만과 태국 등의 생중계는 앱 안에서 바로 나와요 · 그곳 사진은 사진 보기 단추로 따로 모았어요 · 좁은 휴대폰에서 지도 맨 윗줄의 앱 이름이 잘리지 않아요 · 카메라 찾기에서 볼 수 있는 모든 곳이 지도 가운데에서 가까운 순서로 나와요 · 카메라 찾기의 목록이 느린 휴대폰에서도 바로 열리고 지도의 카메라 표시를 더 알아보기 쉽게 했어요 · MPD World Live의 이름이 MPD World Live Camera로 바뀌었어요. 홈 화면 아이콘 이름은 World Live 그대로예요 · 링크를 카톡으로 보내면 나오는 그림이 첫 화면과 같아졌어요 · MPD World Live 첫 화면에 세계지도가 들어갔어요 · MPD World Live 지도에서 카메라를 누르면 현지 시간과 날씨, CCTV와 함께 그곳에서 찍은 멋진 사진을 볼 수 있어요. 내가 찍은 사진이 있으면 먼저 보여요 · MPD World Live 첫 화면이 실제 사진으로 바뀌었어요 · MPD World Live 지도의 맨 위 줄과 아래 초대 칸이 연한 라벤더 색으로 바뀌었어요 · 현지 카메라가 136곳 늘었어요. 돌로미티와 알람브라와 산토리니와 몰디브와 칸쿤 등을 지금 모습으로 볼 수 있어요 · MPD World Live 첫 화면 그림이 세계 곳곳을 비추는 CCTV 화면으로 바뀌었어요 · MPD 여행 중의 이름이 MPD World Live로 바뀌었어요. 세계 곳곳의 지금 모습과 시간과 날씨를 볼 수 있어요 · 여행 중 화면이 바이올렛 색으로 바뀌었어요. 지도 색은 그대로예요 · 여행 중 지도의 카메라 찾기에 제주와 서울, 부산, 강릉, 속초, 국립공원 등 우리나라 24곳을 넣었어요 · 여행 중 지도에 카메라 찾기 단추가 생겼어요. 지금 보는 곳에서 가까운 순서로 생중계 카메라를 볼 수 있어요 · 잘츠부르크와 빈과 할슈타트와 뮌헨과 베를린 카메라도 볼 수 있어요 · 로그아웃했다가 다시 로그인해도 다른 기기에서 고친 내용이 옛 내용으로 덮이지 않아요 · 못 올라간 사진은 올라갈 때까지 다시 올려요 · 기록을 받거나 올리는 도중에 로그아웃하면 다 받았다는 표시가 잘못 남던 것을 고쳤어요 · 여행 중 첫 지도에서 아래 판이 한 줄로 접혀 지도가 넓게 보여요. 그 줄을 누르거나 위로 밀면 여행 목록과 초대가 펼쳐져요 · 카메라가 있는 도시가 크게 늘었어요. 생중계가 없는 큰 도시는 몇 분 전 사진을 볼 수 있어요 · 지도에서 도시를 크게 키우면 가까운 생중계 카메라가 보여요. 누르면 지금 그곳 모습을 볼 수 있어요 · 지도의 현지 시간과 내 위치 시간 옆에 지금 날씨와 기온도 보여요. 기온은 섭씨와 화씨가 같이 나와요 · 사진을 다시 받는 일이 앱을 켜자마자 시작되고 보고 있는 여행 사진부터 와요 · 받는 동안에는 사진을 직접 넣게 하지 않아요 · 같은 사진이 두 장이 되면 한 장으로 정리해요 · 지도에서 보는 곳의 시간과 내 위치 시간이 이제 사라지지 않고 늘 보여요. 어느 도시나 나라의 시간인지도 같이 나와요 · 여행 중 첫 지도를 두 번 눌러 키워도 보던 자리가 그대로 있어요 · 로그인해서 기록을 받는 도중 창을 닫거나 로그아웃해도 받은 데까지 남고 다음에 이어서 받아요 · 기록을 받는 중에 로그아웃을 누르면 몇 개 남았는지 알려 줘요 · 로그인이 안 됐을 때 인터넷 탓이 아닌데 인터넷을 확인하라고 하던 것을 고쳤어요 · 홈 화면에 아이콘 추가 안내가 브라우저마다 다른 메뉴 이름에도 맞아요 · 아이폰 안내에 빠졌던 추가 누르기를 넣었어요 · 카카오톡으로 보내는 여행 중 카드 그림도 집에서 어디야? 하고 묻는 부모가 있는 새 그림이에요 · 홈 화면에 아이콘을 추가할 때 설치와 바로가기가 어떻게 다른지 알려 줘요 · MPD World Live 첫 화면 그림에 집에서 어디야? 하고 묻는 부모도 나와요 · MPD World Live 지도에서 서로 시각이 다르면 얼굴 옆에 그곳 시각이 보여요 · MPD World Live 첫 지도에 같이 간 사람은 멤버 초대이고 집에 있는 가족은 가족과 위치 공유라고 보여요 · 멤버 초대나 가족과 위치 공유를 누르면 바로 카카오톡에서 보낼 사람을 골라요 · MPD 앱에서 연 여행 중 지도에서도 홈 화면에 아이콘을 추가할 수 있어요 · 사진을 다시 받을 때 대표 사진부터 보이고 몇 장 남았는지 알려 줘요 · 저절로 백업이 끝까지 돼요 · 휴대폰 안에 기록을 한 벌 더 두고 없어진 기록은 백업에서 저절로 찾아와요 · 기록을 잠깐 못 읽어도 빈 화면 대신 알려 주고 모아 둔 기록에서 저절로 다시 받아요 · MPD World Live에는 카카오 이름이 나와요 · MPD World Live 첫 지도 아래에 내가 만든 여행과 공유받은 여행이 한 줄씩 보여요 · MPD World Live 지도 맨 위에 지금 로그인된 카카오 닉네임이 보여요 · MPD World Live 지도를 원래 구글 지도 색으로 되돌렸어요 · 외국에서 가까운 일행에게 길찾기를 누르면 구글 지도에 걷는 길이 먼저 나와요";
 // 판 -531: 쓰는 사람에게 띄울 큰 변화 한 줄(새 기능·화면이 크게 바뀜일 때만). 비우면 새 판 창을 안 띄움 — 작은 고침·개발 이야기는 여기 쓰지 말 것
 const UI_BIG = '';
 window.MPD_VER = UI_VER;
@@ -16623,6 +16626,7 @@ async function photoBookGo(t, plan, opened) {
   try { await Promise.race([Promise.all(allPh.map(r => r.rec ? phFeat(r.rec) : null)), new Promise(z => setTimeout(z, 4000))]); } catch {}
   const fOf = r => r && r.rec ? PHR.get(r.rec.id) : null, fSc = f => f ? 0.6 * Math.min(f.sk / 0.12, 1) + 0.4 * f.q : 0;
   const twin = (a, b) => { const fa = fOf(a), fb = fOf(b); return !!(fa && fb && a !== b && phSim(fa, fb) >= 0.8); };
+  const RAW = plan ? [] : allPh.map(r => String(r.rec ? r.rec.id : r.id));   // 판 -769 닮은 사진을 빼기 전 사진 전부(저장한 AI 글이 이 여행 것인지 견줌)
   days.forEach(d => { const K = []; for (const r of d.ph) { const j = K.findIndex(k => Math.abs(k.ts - r.ts) < 10 * 6e4 && twin(k, r));
       if (j < 0) K.push(r); else if (K[j] !== cover && !K[j].m && (r === cover || r.m || fSc(fOf(r)) > fSc(fOf(K[j])))) K[j] = r; }
     d.twin = d.ph.length - K.length; d.ph = K; });
@@ -16825,7 +16829,7 @@ async function photoBookGo(t, plan, opened) {
   const titleEdit = () => { const ar = areaName(tripC()), sug = ar && !S.title.includes(ar) ? [`${ar} 여행`] : [];
     const isAlb = !plan && String(t).startsWith('album_') && albumGet(t), cb = !plan ? el('input', { type: 'checkbox' }) : null; if (cb) cb.checked = true;
     edSheet('표지 제목', S.title, sug, cb ? el('label', { style: 'display:flex;gap:8px;align-items:center;font-size:14px' }, cb, isAlb ? '여행 이름도 이걸로 바꾸기' : '기록 이름도 이걸로 바꾸기') : null, v => {
-      const nv = v == null ? String(src.title || S.title) : v.slice(0, 40); if (!pbPut({ title: nv })) return;
+      const nv = v == null ? String(src.title || S.title) : v.slice(0, 40); if (!pbPut({ title: nv, th: 1 })) return;
       if (v != null && cb && cb.checked) { if (isAlb) { const a = albumGet(t); if (a && !albumSave({ ...a, name: nv })) return; } else if (!ls.set('trackName:' + t, nv)) return; }
       S.title = nv; S.stale = true; webBuild(); toast(v == null ? '처음 제목으로 했어요' : '제목을 바꿨어요'); }); };
   S.side = 't';   // 표지 글자리: 사진 위쪽이 더 고르면(하늘·벽) 위, 아니면 아래(얼굴을 덮지 않게) — 사진을 보고 열기 바로 전에 정해요
@@ -16962,8 +16966,28 @@ async function photoBookGo(t, plan, opened) {
       sFoot(g, no); await push(c); }
     prog.textContent = ''; busy(false);
   }
+  const idOf = r => String(r.rec ? r.rec.id : r.id), aiNt = () => hash32(JSON.stringify(days.map(d => [d.date, d.note || '']).concat(allPh.filter(r => r.m).map(r => [idOf(r), r.m]))));
+  const AID = new Set();   // AI가 뺀 사진(아이디) — 다시 써도 이어 가고, 사람이 다시 넣으면 빠짐
+  async function aiAgain() {   // 판 -769 저장해 둔 AI 글이 이 책과 맞으면 그대로 씀(열쇠·인터넷 없이도)
+    if (plan || GV) return false; const o = pbAiGet(t, RAW, aiNt()); if (!o) return false;
+    try { await aiPut(o); } catch { return false; }
+    if (!book.isConnected) return true; S.stale = true; webBuild(); return true;
+  }
+  async function aiPut(o) {   // AI 글과 고른 사진(아이디)을 책에 넣음 → 새로 뺀 사진 수
+    const j = o.j, M = new Map(allPh.map(r => [idOf(r), r])), B0 = plan ? {} : ls.get('pbBook:' + t, null) || {}, hand = B0.th || (B0.title && !B0.dt);   /* 내가 고친 제목은 AI가 안 덮음 */
+    if (j.title && !hand) S.title = String(j.title).trim().slice(0, 40); if (Array.isArray(j.days)) j.days.forEach((s, i) => { if (!days[i] || !s) return; if (typeof s === 'string') days[i].text = s.trim().slice(0, 200); else { if (s.text) days[i].text = String(s.text).trim().slice(0, 200); if (s.title) days[i].title = String(s.title).trim().slice(0, 24); } });
+    if (j.story) S.story = String(j.story).trim().slice(0, 240); if (j.end) S.end = String(j.end).trim().slice(0, 160); S.ai = true;
+    days.forEach((d, i) => { const s = Array.isArray(j.days) ? j.days[i] : null; d.aiX = true; d.aiT = !!(s && typeof s === 'object' && s.title); });   // 판 -494 AI가 제목을 준 날만 제목을 굳혀요
+    const drop = o.drop.map(x => M.get(x)).filter(r => r && r !== cover && !r.m && !(r.rec && r.rec.star) && !XS.has(String(r.id)));   // 내가 고른 대표·메모·별표 사진은 빼지 않아요
+    const cv = M.get(o.cv);
+    let chg = false; if (src.coverId == null && cv && cv !== cover && !drop.includes(cv) && !XS.has(String(cv.id))) { cover = cv; chg = true; }
+    if (Array.isArray(o.mc)) o.mc.forEach((L, i) => { if (days[i] && Array.isArray(L)) days[i].mosAI = L.map(x => M.get(x)).filter(r => r && !drop.includes(r) && !XS.has(String(r.id))).slice(0, 4); });   // 판 -494 날 첫 쪽 사진 모음
+    drop.forEach(r => { XS.add(String(r.id)); AID.add(idOf(r)); });
+    if (drop.length || chg) { prep(); await fillNames(false); } mkMos();
+    return drop.length;
+  }
   async function aiWrite(auto, names) {   // auto: 열 때 저절로 · names: 새로 찾은 곳 이름이 있음(AI가 안 돼도 이름은 책에 넣음)
-    const k0 = trBotKey(), key = aiKeyDead(k0) && (auto || fullAi(t, plan)) ? '' : k0; if (!key && !fullAi(t, plan)) return; prog.textContent = '✨ AI가 사진을 보고 날마다 글을 쓰는 중…'; busy(true);   // 판 -646 열쇠가 없어도 완성판이면 MPD 중계로
+    const k0 = trBotKey(), rl = aiRelay(t, plan), dev = rl && fullTester(), key = aiKeyDead(k0) && (auto || rl) ? '' : k0; if (!key && !rl) return;   // dev: 중계 먼저, 안 되면 살아 있는 열쇠로 prog.textContent = '✨ AI가 사진을 보고 날마다 글을 쓰는 중…'; busy(true);   // 판 -646 열쇠가 없어도 완성판이면 MPD 중계로
     try {
       const content = []; let nImg = 0;
       // 판 -479 (큐슈 포토북: 사진 한 장만 보고 '다섯 사람이 나란히 걸었어요'를 지어냄) · 판 -484 (태안 포토북에 카드 번호가 보이는 영수증·와이파이 안내·달력·인터넷 그림이 들어감):
@@ -16978,23 +17002,19 @@ async function photoBookGo(t, plan, opened) {
       const facts = days.map((d, i) => `${i + 1}일째 ${dLab(d.date)}: 다닌 곳(시간 차례) ${[...new Set([...d.names, ...named(d)])].slice(0, 10).join(', ') || '(없음)'}${d.foot ? ` · ${d.did} ${(d.walk / 1000).toFixed(1)}km` : ''}${d.note ? ` · 내 메모: ${d.note.slice(0, 200)}` : ''}${d.pick.some(r => r.m) ? ` · 사진 메모: ${d.pick.map(r => r.m).filter(Boolean).slice(0, 4).join(' / ')}` : ''}`).join('\n');
       content.push({ type: 'text', text: `위는 내가 찍은 사진이고, 아래는 앱이 내 기록에서 모은 사실이에요.\n여행 이름: ${S.title}\n${facts}\n\n포토북에 넣을 글을 한국어로 써 주세요.\n- title: 포토북 표지 제목(16자 안팎, 감성적으로)\n- story: 표지에 넣을 여행 전체 이야기 2~3문장\n- days: 날마다 {title: 그날 제목 14자 안팎, text: 2~3문장 일기처럼 따뜻하게, 날짜·요일로 시작하지 말 것}, 위 날 수만큼\n- end: 마지막 쪽 마무리 한두 문장${wLine}\n- drop: 포토북에서 뺄 사진 번호 목록. 기록·메모용으로 찍은 사진(영수증·계산서·카드 전표·서류·휴대폰이나 컴퓨터 화면·와이파이 안내·안내문이나 표지판 글만 있는 사진·달력·메뉴판만 있는 사진)과 내가 찍지 않은 사진(인터넷에서 받은 그림·광고·AI 그림). 사람이 나오거나 그곳 풍경·음식이 주인공이면 빼지 말 것. 확실한 것만, 없으면 []\n- cover: 표지로 가장 좋은 사진 번호 하나(여럿이 함께 나온 밝은 사진이나 그 여행을 가장 잘 보여 주는 풍경)\n- dayCover: 날마다 그날 첫 쪽에 모아 넣을 사진 번호 3~4개 목록(위 날 수만큼). 그날 간 곳이 서로 다르게: 그날 대표 관광지 풍경을 맨 앞에, 함께 간 사람들이 여럿 나온 단체 사진이 있으면 꼭 하나, 나머지는 다른 곳 풍경. 음식·가게 안·버스·표지판은 다른 사진이 없을 때만\n지킬 것: 사진에 보이는 것과 위 사실만. 장소·사람 이름·숫자를 지어내지 말 것. 거리(km)는 위에 있을 때만 쓰고, 없으면 '걸었다'처럼 이동 방법도 짐작하지 말 것. 사람 수·동작·날씨는 사진에서 분명히 보일 때만. 장소 이름은 위 '다닌 곳'에 있는 것만.\n답은 JSON 하나: {"title":"","story":"","days":[{"title":"","text":""}],"end":"","drop":[],"cover":0,"dayCover":[[]]${needW.length ? ',"what":{"W1":""}' : ''}}` });
       toast(`✨ AI를 써요 · 포토북 글 · 사진 ${nImg}장을 보내요`, true);
-      const res = key ? await (async () => { const { default: Anthropic } = await import(TALK_SDK); return new Anthropic({ apiKey: key, dangerouslyAllowBrowser: true }).messages.create({ model: FA_MODEL, max_tokens: 2200, messages: [{ role: 'user', content }] }); })().then(q => { aiKeyUp(key); return q; }, e => { if (e && e.status === 401 && fullAi(t, plan)) { aiKeyNo(key); return fullBookAi(t, content); } throw e; })
-        : await fullBookAi(t, content);   // 판 -646 · 판 -768 완성판이면 열쇠가 안 될 때 그 자리에서 중계로
+      const mine = async () => { const { default: Anthropic } = await import(TALK_SDK); const q = await new Anthropic({ apiKey: key, dangerouslyAllowBrowser: true }).messages.create({ model: FA_MODEL, max_tokens: 2200, messages: [{ role: 'user', content }] }); aiKeyUp(key); return q; }, relay = () => fullBookAi(t, content);   // 판 -646
+      const res = dev ? await relay().catch(async e => { if (!key) throw e; try { return await mine(); } catch (e2) { if (e2 && e2.status === 401) aiKeyNo(key); throw e; } })
+        : key ? await mine().catch(e => { if (e && e.status === 401 && rl) { aiKeyNo(key); return relay(); } throw e; }) : await relay();   // 판 -768 완성판이면 열쇠가 안 될 때 그 자리에서 중계로
       const u = res.usage || {}, log = ls.get('labAiLog', []); log.unshift({ at: Date.now(), kind: '포토북 글', inT: u.input_tokens || 0, outT: u.output_tokens || 0 }); ls.set('labAiLog', log.slice(0, 100));
       toast(`✨ AI 사용 끝 · 포토북 글 · 입력 ${u.input_tokens || '?'} · 출력 ${u.output_tokens || '?'}`, true);
       const tb = (res.content || []).filter(q => q.type === 'text').map(q => q.text).join(''), j = JSON.parse((/\{[\s\S]*\}/.exec(tb) || ['{}'])[0]);
-      if (j.title) S.title = String(j.title).trim().slice(0, 40); if (Array.isArray(j.days)) j.days.forEach((s, i) => { if (!days[i] || !s) return; if (typeof s === 'string') days[i].text = s.trim().slice(0, 200); else { if (s.text) days[i].text = String(s.text).trim().slice(0, 200); if (s.title) days[i].title = String(s.title).trim().slice(0, 24); } });
-      if (j.story) S.story = String(j.story).trim().slice(0, 240); if (j.end) S.end = String(j.end).trim().slice(0, 160); S.ai = true;
-      days.forEach((d, i) => { const s = Array.isArray(j.days) ? j.days[i] : null; d.aiX = true; d.aiT = !!(s && typeof s === 'object' && s.title); });   // 판 -494 AI가 제목을 준 날만 제목을 굳혀요
-      const drop = (Array.isArray(j.drop) ? j.drop : []).map(v => cand[+v - 1]).filter(r => r && r !== cover && !r.m && !(r.rec && r.rec.star));   // 내가 고른 대표·메모·별표 사진은 빼지 않아요
-      const cv = cand[+j.cover - 1];
-      let chg = false; if (src.coverId == null && cv && cv !== cover && !drop.includes(cv)) { cover = cv; chg = true; }
+      if (!j.title && !Array.isArray(j.days)) throw new Error('AI 답이 비어 있어요');
+      const id = v => { const r = cand[+v - 1]; return r ? idOf(r) : ''; }, o = { j: { title: j.title, story: j.story, end: j.end, days: j.days }, cv: id(j.cover), drop: (Array.isArray(j.drop) ? j.drop : []).map(id).filter(Boolean), mc: Array.isArray(j.dayCover) ? j.dayCover.map(L => Array.isArray(L) ? L.map(id).filter(Boolean) : null) : null, ids: RAW, nt: aiNt() };
       if (PB_GUESS && j.what && typeof j.what === 'object') needW.forEach(([g], i) => { const w = String(j.what['W' + (i + 1)] || '').replace(/[^가-힣\s]/g, '').trim().slice(0, 8); if (!w) return;
         const base = g.n && ADM.test(g.n) ? g.n.replace(/(.{2,})(특별시|광역시|특별자치도|시|군)$/, '$1') : ''; const n = (base ? `${base} ${w}` : w).slice(0, 24);
         g.n = n; g.src = 'ai'; NM.set(`${g.la.toFixed(4)}_${g.ln.toFixed(4)}`, { n, adm: false, src: 'ai' }); });
-      if (Array.isArray(j.dayCover)) j.dayCover.forEach((L, i) => { if (days[i] && Array.isArray(L)) days[i].mosAI = L.map(v => cand[+v - 1]).filter(r => r && !drop.includes(r)).slice(0, 4); });   // 판 -494 날 첫 쪽 사진 모음
-      if (drop.length || chg) { drop.forEach(r => XS.add(String(r.id))); prep(); await fillNames(false); } mkMos();
-      if (drop.length) toast(`기록용으로 보이는 사진 ${drop.length}장(영수증·안내문 등)은 포토북에서 뺐어요 · 사진은 그대로 있어요`);
+      const nDrop = await aiPut(o); if (!plan) pbAiPut(t, { ...o, drop: [...AID] });
+      if (nDrop) toast(`기록용으로 보이는 사진 ${nDrop}장(영수증·안내문 등)은 포토북에서 뺐어요 · 사진은 그대로 있어요`);
       S.stale = true; busy(false); prog.textContent = ''; webBuild();
     } catch (e) { busy(false); const say = (S.ai ? 'AI가 다시 못 써서 쓰던 글을 그대로 뒀어요 · ' : 'AI 글 대신 내 기록으로 만들었어요 · ') + aiWhy(e, '포토북 글', key); if (!book.isConnected) return; prog.textContent = say; setTimeout(() => { if (prog.textContent === say) prog.textContent = ''; }, 6000);   /* 판 -768 제목과 사진을 계속 가리지 않게 */
       if (names) { S.stale = true; webBuild(); } if (!auto && e && e.status === 401) aiKeyFail('AI 글을 못 받았어요'); }
@@ -17056,7 +17076,7 @@ async function photoBookGo(t, plan, opened) {
     const vT = setInterval(() => { if (!sh.isConnected) return clearInterval(vT); vPaint(); }, 3000); vPaint();
     const kPrep = async () => { if (!kb || !cover) return; try { await bigGet([cover]); const bm = await bmOf(cover); if (!bm) return; const s = Math.min(1, 1280 / Math.max(bm.width, bm.height)), c = document.createElement('canvas'); c.width = Math.round(bm.width * s); c.height = Math.round(bm.height * s); c.getContext('2d').drawImage(bm, 0, 0, c.width, c.height);
       const jb = await new Promise(z => c.toBlob(z, 'image/jpeg', .88)); const up = await Kakao.Share.uploadImage({ file: [new File([jb], 'book.jpg', { type: 'image/jpeg' })] }); kimg = up && up.infos && up.infos.original || null; } catch {} };
-    const B = { title: S.title, story: S.story || '', end: S.end || '', dt: days.map(d => d.aiX || d.aiT ? [d.aiT ? d.title || '' : '', d.text || '', d.aiT ? 1 : 0] : null), mc: days.map(d => (d.mosAI || []).map(r => String(r.rec ? r.rec.id : r.id))), nm: Object.fromEntries([...NM].filter(([, v]) => v && v.n).slice(0, 300).map(([k, v]) => [k, [v.n, v.src || '']])), /* 판 -494 찾아 둔 곳 이름도 같이(받은 사람이 몇 분씩 다시 찾지 않게) */  nv: 3, cv: cover && cover.rec ? String(cover.rec.id) : '', fx: S.fx, cty: ctyUsed() };
+    const B0 = ls.get('pbBook:' + t, null) || {}, B = { ...(B0.th || (B0.title && !B0.dt) ? { th: 1 } : {}), title: S.title, story: S.story || '', end: S.end || '', dt: days.map(d => d.aiX || d.aiT ? [d.aiT ? d.title || '' : '', d.text || '', d.aiT ? 1 : 0] : null), mc: days.map(d => (d.mosAI || []).map(r => String(r.rec ? r.rec.id : r.id))), nm: Object.fromEntries([...NM].filter(([, v]) => v && v.n).slice(0, 300).map(([k, v]) => [k, [v.n, v.src || '']])), /* 판 -494 찾아 둔 곳 이름도 같이(받은 사람이 몇 분씩 다시 찾지 않게) */  nv: 3, cv: cover && cover.rec ? String(cover.rec.id) : '', fx: S.fx, cty: ctyUsed() };
     if (!ls.set('pbBook:' + t, B)) { sh.remove(); return; }
     const old = (ls.get('guestLinks', {}) || {})[t];
     let why = '';
@@ -17077,7 +17097,7 @@ async function photoBookGo(t, plan, opened) {
     const cnt = el('button', { class: 'btn primary full', type: 'button', style: 'margin-top:12px', text: `${L.length - on.size}장 넣기` });
     const m = labSheet('넣을 사진 고르기', el('div', { class: 'sub', style: 'font-size:13px;margin-bottom:10px', text: '누르면 이 포토북에서 빼요(사진은 그대로 있어요)' }),
       el('div', { style: 'display:grid;grid-template-columns:repeat(4,1fr);gap:6px;max-height:60vh;overflow:auto' }, ...L.map(cell)), cnt);
-    cnt.onclick = async () => { if (!ls.set(hideKey, [...on])) return; XS.clear(); on.forEach(k => XS.add(k)); m.remove(); prep(); await fillNames(false); S.stale = true; webBuild(); };
+    cnt.onclick = async () => { if (!ls.set(hideKey, [...on])) return; [...AID].forEach(x => { const r = allPh.find(q => idOf(q) === x); if (r && !on.has(String(r.id))) AID.delete(x); }); { const A = !plan && !GV && (ls.get('pbAi', {}) || {}); if (A && A[t]) { A[t].drop = (A[t].drop || []).filter(x => AID.has(x)); ls.set('pbAi', A); } }   /* 판 -769 사람이 다시 넣은 사진은 AI가 또 안 뺌 */ XS.clear(); on.forEach(k => XS.add(k)); m.remove(); prep(); await fillNames(false); S.stale = true; webBuild(); };
   }
   const more = () => { const m = labSheet('포토북',
       row('PDF로 보내기', () => { m.remove(); send(); }),
@@ -17085,7 +17105,7 @@ async function photoBookGo(t, plan, opened) {
       row('쪽마다 사진으로 저장', async () => { m.remove(); const P = await pdfPages(); if (P.length && bg.isConnected) savePhotos(P.map(p => ({ blob: p.blob })), fbase()); }),
       row('넣을 사진 고르기', () => { m.remove(); pickOpen(); }),
       GV ? null : row('표지 제목 고치기', () => { m.remove(); titleEdit(); }),
-      trBotKey() || fullAi(t, plan) ? row(S.ai ? 'AI로 다시 쓰기' : 'AI로 글 쓰기', () => { m.remove(); aiWrite(); }) : null,
+      trBotKey() || aiRelay(t, plan) ? row(S.ai ? 'AI로 다시 쓰기' : 'AI로 글 쓰기', () => { m.remove(); aiWrite(); }) : null,
       el('div', { class: 'sub', style: 'font-size:12.5px;padding:10px 4px 0;line-height:1.5', text: 'PDF에선 동영상이 첫 장면 사진(▶)으로 들어가요 · 종이 포토북: 저장한 PDF나 쪽 사진을 인쇄 업체(스냅스·포토몬 등) 앱에 올려 주문하세요' })); };
   // ---------- 판 -482 🎞 웹 포토북 (사용자 '포토북에 동영상도 저장되면 좋겠다' → 웹 포토북 시안 → '해') ----------
   //   (판 -498부터 아래로 내려 보기) 휴대폰 한 화면 = 한 쪽. 표지 → 날마다 첫 쪽(큰 사진·제목·움직이는 지도·글) → 사진·동영상 쪽(동영상은 그 칸에서 소리 없이 재생, 누르면 소리) → 다녀온 길
@@ -17523,7 +17543,7 @@ async function photoBookGo(t, plan, opened) {
         if (vr(0, 13) > vr(27, 40) * 1.6) S.side = 'b'; } } } catch {}
   await fillNames(false); webBuild(); busy(false); opened();   // 판 -482: 웹 포토북을 바로(PDF는 보내기·저장 때). 기억해 둔 이름으로 먼저, 모르는 곳은 인터넷으로 찾아 다시
   const more2 = await fillNames(true);
-  if ((trBotKey() && !aiKeyDead(trBotKey())) || fullAi(t, plan)) aiWrite(true, more2); else if (more2) { S.stale = true; webBuild(); }
+  if (await aiAgain()) {} else if ((trBotKey() && !aiKeyDead(trBotKey())) || aiRelay(t, plan)) aiWrite(true, more2); else if (more2) { S.stale = true; webBuild(); }
   fillCities().then(n => { if (n && book.isConnected) { S.stale = true; webBuild(); } }).catch(() => {});   // 판 -525 모르는 도시는 뒤에서 찾아 다시 그려요
 }
 function postPtNear(r, la, ln) { let b = null, bd = 1e9; for (const q of r.pts || []) { const d = dist(la, ln, q.lat, q.lng); if (d <= q.r && d - (q.pk ? 40 : 0) < bd) { bd = d - (q.pk ? 40 : 0); b = q; } } return b; }
@@ -29792,7 +29812,7 @@ async function viewTripStory(x) {
   //   → 보던 기록이 그새 여행에 묶였으면 그 여행 화면으로 바꿔 열어요(다시 보일 때·사진이 바뀔 때·'+'를 누를 때)
   const alb0 = one && !GV ? ls.get('walkAlbum:' + aid, null) : null;
   const toAlb = () => { if (!one || GV) return false; const al = ls.get('walkAlbum:' + aid, null); if (!al || al === alb0 || !albumGet(al)) return false; location.replace('./?my=1&t=' + encodeURIComponent(al)); return true; };
-  let tsBuilt = false;   // 판 -764 화면을 다 그리기 전에 온 열림 알림(pageshow)엔 듣기를 그만두지 않음(예전엔 그때 그만둬서 여행에 묶여도 안 바뀌었음)
+  let tsBuilt = false;   // 판 -771 화면을 다 그리기 전에 온 열림 알림(pageshow)엔 듣기를 그만두지 않음(예전엔 그때 그만둬서 여행에 묶여도 안 바뀌었음)
   if (one && !GV) { const chk = e => { if (!document.querySelector('.ts-page')) { if (!tsBuilt) return; document.removeEventListener('visibilitychange', chk); return removeEventListener('pageshow', chk); } if (e.type === 'pageshow' || document.visibilityState === 'visible') toAlb(); };
     addEventListener('pageshow', chk); document.addEventListener('visibilitychange', chk); }
   document.documentElement.classList.add('n-page', 'vw-lt', 'ts-on');
@@ -32503,6 +32523,13 @@ function fullOwn(t) { const o = ls.get('fullOwn', {}) || {}; return !!(t && o[t]
 function fullTester() { if (GV) return false; try { const c = ls.get('cloudRt', null) || {}, e = String((cloudUser && cloudUser.email) || c.email || '').trim().toLowerCase(); return !!e && e === DEV_MAIL; } catch { return false; } }
 function fullVis() { return FULL_ON || fullTester(); }
 function fullAi(t, plan) { return fullVis() && !plan && !GV && !!AI_URL && fullOwn(t); }
+// 판 -769 (사용자 '네'): 개발자 계정의 포토북 AI 글은 여행마다 '시험으로 열기'를 안 눌러도 MPD 중계로(휴대폰 열쇠보다 먼저). 다른 사람은 그대로
+function aiRelay(t, plan) { return fullAi(t, plan) || (fullTester() && !plan && !GV && !!AI_URL); }
+// 판 -769 받은 포토북 AI 글을 휴대폰에 저장(ls pbAi {여행: {at, j 글, ids 여행 사진 전부, drop 뺀 사진, cv 표지, mc 날 첫 쪽 사진, nt 메모}} · 사진은 모두 아이디로, 최근 20개) → 다시 열 때 또 묻지 않음. 사진이 열에 하나 넘게 바뀌거나 메모가 바뀌면 새로 물음
+function pbAiGet(t, ids, nt) { if (GV) return null; const o = (ls.get('pbAi', {}) || {})[t]; if (!o || !o.j || !Array.isArray(o.ids) || o.nt !== nt) return null;
+  const A = new Set(o.ids), n = ids.filter(x => A.has(x)).length; return n && n >= Math.max(ids.length, o.ids.length) * .9 ? o : null; }
+function pbAiPut(t, v) { if (GV) return; const o = ls.get('pbAi', {}) || {}; o[t] = { ...v, at: Date.now() };
+  Object.keys(o).sort((a, b) => (o[b].at || 0) - (o[a].at || 0)).slice(20).forEach(k => delete o[k]); ls.set('pbAi', o); }
 async function fullBuy(t) {
   const B = window.MD_BILL;
   if (!B || typeof B.buy !== 'function') { failSheet('아직 살 수 없어요', '결제가 아직 준비 중이에요', ['지금 쓰는 기능은 그대로 쓸 수 있어요']); return false; }
@@ -32513,11 +32540,11 @@ async function fullBuy(t) {
   toastLater('여행 완성판을 열었어요 · AI가 포토북 글을 써요'); return true;
 }
 async function fullBookAi(t, content) {   // 포토북 글: 중계 /book (사진은 작은 그림 그대로) — 답은 Claude 메시지 모양
-  const o = (ls.get('fullOwn', {}) || {})[t] || {};
+  const o = (ls.get('fullOwn', {}) || {})[t] || (fullTester() ? { token: 'test' } : {});
   let idt = ''; if (o.token === 'test') { try { idt = cloudUser && cloudUser.getIdToken ? await cloudUser.getIdToken() : ''; } catch {} }   // 판 -649 시험: 중계가 개발자 계정인지 로그인 표로 확인
   const r = await fetchT(AI_URL + '/book', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ d: devId(), tok: o.token || '', pid: 'f' + hash32(String(t)), ...(idt ? { idt } : {}), content }) }, 120000);
   if (!r.ok) { let w = ''; try { w = (await r.json()).error || ''; } catch {}
-    throw new Error(r.status === 429 ? (w === 'day' ? '오늘은 AI를 쓰는 사람이 많아 내일 다시 돼요' : w === 'total' ? '이 완성판으로 AI 글을 쓸 수 있는 횟수를 다 썼어요' : '오늘 이 여행 AI 글 횟수를 다 썼어요 · 내일 다시 돼요') : r.status === 402 ? (o.token === 'test' ? '시험 열기를 중계가 아직 몰라요 · 중계를 새 판으로 올리면 돼요' : '완성판 결제를 확인하지 못했어요') : r.status === 404 ? 'AI 중계가 아직 예전 판이에요 · 새 판으로 올리면 돼요' : 'AI 중계 ' + r.status); }
+    throw new Error(r.status === 429 ? (w === 'day' ? '오늘은 AI를 쓰는 사람이 많아 내일 다시 돼요' : w === 'total' ? '이 완성판으로 AI 글을 쓸 수 있는 횟수를 다 썼어요' : '오늘 이 여행 AI 글 횟수를 다 썼어요 · 내일 다시 돼요') : r.status === 402 ? (o.token === 'test' ? 'MPD 서버가 이 계정을 확인하지 못했어요' : '완성판 결제를 확인하지 못했어요') : r.status === 404 ? 'AI 중계가 아직 예전 판이에요 · 새 판으로 올리면 돼요' : 'AI 중계 ' + r.status); }
   return r.json();
 }
 function fullSheet(t) {
