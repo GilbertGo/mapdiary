@@ -6936,15 +6936,21 @@ function noRoadRuns(tr) {
   }
   return out;
 }
-// 판 -772 사진으로 만든 빠른 길이 비행이 아니라 기차인가: 앞뒤로 빠르게(시속 100km) 이어진 곳까지 합쳐 곧은 거리 200km 안(실제 기록: 188km를 90분),
-//   또는 고속철이 다니는 같은 땅(우리나라 뭍 · 일본 혼슈와 규슈) 안에서 곧은 빠르기가 시속 200km 아래(서울~부산 KTX 141, 도쿄~오사카 158 · 김포~김해 비행 278). 제주를 오가면 늘 비행
+// 판 -772 사진으로 만든 빠른 길(점 a~b)이 비행이 아니라 기차·차인가: 앞뒤로 빠르게(시속 100km) 이어진 곳까지 합쳐서 봄
+//   100km 밖으로 나간 적이 없으면 비행 아님(제자리로 돌아온 드라이브). 고속철이 다니는 같은 땅(우리나라 뭍 · 일본 혼슈와 규슈) 안에서만 기차를 따짐: 200km 안(실제 기록: 188km를 90분)이거나
+//   곧은 빠르기가 우리나라 시속 180km·일본 200km 아래(서울~부산 KTX 141, 도쿄~오사카 158 · 김포~김해 비행 278). 바다를 건너거나 제주를 오가면 비행
 function flyRail(tr, a, b) {
-  const go = k => { const d = dist(tr[k - 1][0], tr[k - 1][1], tr[k][0], tr[k][1]), t = (tr[k][2] - tr[k - 1][2]) / 1000; return t > 0 && d / t > 100 / 3.6 || t >= 0 && t < 60 && d < 2000; };   // 창밖 사진을 잇달아 찍은 짧은 조각은 건너뜀
-  while (a > 0 && go(a)) a--; while (b + 1 < tr.length && go(b + 1)) b++;
-  const p = tr[a], q = tr[b], jeju = z => z[0] > 33.1 && z[0] < 33.65 && z[1] > 126.1 && z[1] < 127, land = z => z[0] > 34.2 && z[0] < 38.7 && z[1] > 126 && z[1] < 129.65 && !(z[0] < 34.9 && z[1] > 129.15) ? 'K' : z[0] > 30.9 && z[0] < 41.6 && z[1] > 129.55 && z[1] < 142.2 ? 'J' : '';
-  if (jeju(p) !== jeju(q)) return false;
+  const D = k => dist(tr[k - 1][0], tr[k - 1][1], tr[k][0], tr[k][1]), T = k => (tr[k][2] - tr[k - 1][2]) / 1000, fast = k => T(k) > 0 && D(k) / T(k) > 100 / 3.6;
+  // 창밖 사진을 잇달아 찍은 짧은 조각은 1분·2km까지만, 바로 뒤가 다시 빠를 때만 건너뜀(내려서 다닌 길까지 삼키지 않게)
+  const next = (k, st) => { let t = 0, d = 0; while (k >= 1 && k < tr.length) { if (fast(k)) return k; t += Math.max(0, T(k)); d += D(k); if (t > 60 || d > 2000) return 0; k += st; } return 0; };
+  for (let k; a > 0 && (k = next(a, -1));) a = k - 1;
+  for (let k; b + 1 < tr.length && (k = next(b + 1, 1));) b = k;
+  const p = tr[a], q = tr[b]; let far = p, r = 0; for (let k = a + 1; k <= b; k++) { const d = dist(p[0], p[1], tr[k][0], tr[k][1]); if (d > r) { r = d; far = tr[k]; } }
+  if (r < 100000) return true;
+  const land = z => z[0] > 34.2 && z[0] < 38.7 && z[1] > 126 && z[1] < 129.65 && !(z[0] < 34.9 && z[1] > 129.15) ? 'K' : z[0] > 30.9 && z[0] < 41.6 && z[1] > 129.55 && z[1] < 142.2 ? 'J' : '', L = land(p);
+  if (!L || land(q) !== L || land(far) !== L) return false;
   const s = dist(p[0], p[1], q[0], q[1]), t = (q[2] - p[2]) / 1000;
-  return s <= 200000 || !!land(p) && land(p) === land(q) && t > 0 && s / t < 200 / 3.6;
+  return r <= 200000 || t > 0 && (s < r / 2 ? 2 * r : s) / t < (L === 'K' ? 180 : 200) / 3.6;
 }
 function trackModesCalc(tr, kmh) {
   const lim = kmh ? kmh / 3.6 : CAR_MS;
