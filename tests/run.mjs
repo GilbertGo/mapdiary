@@ -949,7 +949,7 @@ await test('날짜 잃은 사진 · 저장한 날로 여행·앨범을 안 만�
   const r = await page.evaluate(async () => { const D = 864e5, now = Date.now(), saved = Date.parse('2020-12-24T11:35:16Z');
     // 사진첩: 카메라 사진(제 날짜) 40장 + '2018까미노' 폴더에 한꺼번에 저장된 사진 30장(찍은 시각이 지워져 2020-12-24 저장한 때)
     const ts = [], bk = [], lt = [], geo = [];
-    for (let i = 0; i < 40; i++) { const t = now - 100 * D - i * 60 * D; ts.push(t); bk.push(0); lt.push(0); geo.push([t, 37.5, 127.0]); }
+    for (let i = 0; i < 40; i++) { let t = now - 100 * D - i * 60 * D; if (Math.abs(t - saved) < 3 * D) t -= 5 * D; ts.push(t);   /* 60일마다 하루는 카메라 사진이 저장한 날(2020-12-24)에 겹쳐 그날 사진이 생겼어요 → 그 둘레는 비켜 둠 */ bk.push(0); lt.push(0); geo.push([t, 37.5, 127.0]); }
     for (let i = 0; i < 30; i++) { ts.push(saved + i * 1000); bk.push(1); lt.push(1); }
     localStorage.removeItem('tripScan'); localStorage.removeItem('lostSeen');
     window.mdNativePhotos = { scan: async (f, t) => { const I = ts.map((x, i) => i).filter(i => ts[i] >= f && ts[i] <= t); return { perm: true, ts: I.map(i => ts[i]), bk: I.map(i => bk[i]), bn: ['Camera', '2018까미노'], lt: I.map(i => lt[i]), geo: geo.filter(g => g[0] >= f && g[0] <= t) }; }, between: async () => [], range: async () => ({ items: [] }) };
@@ -8546,7 +8546,7 @@ await test('그날 이야기 만들기 · 받은 먼 곳 사진은 같은 날 �
     const L = []; for (let i = 0; i < 8; i++) L.push({ name: 'a' + i + '.jpg', ts: T + i * 9 * M, lat: 37.5, lng: 126.9, f: b }); for (let i = 0; i < 4; i++) L.push({ name: 'k' + i + '.jpg', ts: T + (75 + i * 3) * M, lat: 33.25, lng: 126.43, f: b });
     const go = () => __T.ptMake(L.map(x => ({ ...x })), '8월 2일 서울', ['2026-08-02', '2026-08-02'], () => {}, null, { solo: 1, daily: 1 }); const q = await go(); await go();
     const o = []; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith('track:')) o.push([JSON.parse(localStorage.getItem('trackName:' + k.slice(6))), (await __T.photoList(k.slice(6))).length]); } return { al: !!q.al, err: q.err, o: o.sort((x, y) => y[1] - x[1]) }; });
-  ok(r.al && !r.err && r.o.length === 2 && r.o[0][0] === '8월 2일 서울' && r.o[0][1] === 8 && r.o[1][1] === 4 && /^8월 2일/.test(r.o[1][0]), '내 사진 8장과 받은 4장이 따로, 이어 만들어도 둘뿐: ' + JSON.stringify(r));
+  ok(r.al && !r.err && r.o.length === 2 && r.o[0][0] === '8월 2일 서울' && r.o[0][1] === 8 && r.o[1][1] === 4 && /^(2026년 )?8월 2일/.test(r.o[1][0])   /* 올해가 아니면 이름 앞에 해가 붙어요(dayLabel) */, '내 사진 8장과 받은 4장이 따로, 이어 만들어도 둘뿐: ' + JSON.stringify(r));
 });
 
 // ─── 판 -677 (사용자 전체 탭 캡처 '제주여행도 당일이 아닌데'): 저장 칸이 가득 찼을 때 만든 여행은 사진만 남고 길이 없는 날이 있어 3박 4일이 하루로 보였음 ───
