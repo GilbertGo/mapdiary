@@ -5816,6 +5816,23 @@ await test('하루짜리 여행·데이트·일상도 요약 한 장 · 운동�
   ok(await at('walk_d2'), '밤 12시를 넘긴 데이트도 요약으로'); await page.click('.sy-nav .t'); await sleep(600); const N = await page.evaluate(() => document.querySelector('.ts-tl').innerText); ok(/둘째 줄이에요/.test(N) && !/2일차|1일차/.test(N), '메모 전체·하루로 한 번만: ' + N.slice(0, 200));
   await page.goto(BASE + '?my=1&t=walk_d2&full=1'); await page.waitForFunction(() => document.querySelector('.vw-ttl'), null, { timeout: 9000 }); ok((await page.getAttribute('.vw-bar a.vb-ib', 'href')).includes('t=walk_d2'), '자세히에서 ‹는 요약으로');
 });
+// 판 -774: 화면을 그리는 동안(사진 읽기 등을 기다리는 사이) 휴대폰이 보내는 열림 알림(pageshow)이 오면, 예전엔 '화면이 없다'며 듣기를 그만둬서
+//   그 뒤로 여행에 묶여도 여행 화면으로 안 바뀌었음(느린 시험 컴퓨터에서 판 749·759 등 가끔 실패)
+await test('하루 화면을 그리는 사이 열림 알림이 와도 여행에 묶이면 여행 화면으로 (판 -774)', async page => {
+  await page.goto(BASE + '?my=1'); await sleep(400);
+  await page.evaluate(async () => { const s = (k, v) => localStorage.setItem(k, JSON.stringify(v)), T0 = new Date('2026-05-10T10:00:00+09:00').getTime(), c = document.createElement('canvas'); c.width = 80; c.height = 60; const g = c.getContext('2d'); g.fillStyle = '#e0a46f'; g.fillRect(0, 0, 80, 60); const th = c.toDataURL('image/jpeg'), bl = await (await fetch(th)).blob();
+    for (const [t, d] of [['walk_g1', 0], ['walk_g0', -1]]) { s('track:' + t, [...Array(60)].map((_, i) => [37.3 + i * .0004, 126.6 + i * .0003, T0 + d * 864e5 + i * 6e4, 20, 1])); s('walkMode:' + t, d ? 'travel' : 'daily'); s('trackName:' + t, '시험 하루 둘'); s('walkTz:' + t, 'Asia/Seoul');
+      for (const k of [10, 30, 50]) await __T.photoPut({ id: t + k, t, ts: T0 + d * 864e5 + k * 6e4, lat: 37.3 + k * .0004, lng: 126.6 + k * .0003, blob: bl, thumb: th }); } });   // 사진 있는 하루라야 이 결과 화면으로 열려요(점검자)
+  await page.addInitScript(() => { const iv = setInterval(() => { if (document.documentElement.classList.contains('ts-on') && !document.querySelector('.ts-page')) { clearInterval(iv); window.__early = 1; dispatchEvent(new PageTransitionEvent('pageshow', { persisted: false })); } }, 0); setTimeout(() => clearInterval(iv), 15000); });
+  await page.goto(BASE + '?my=1&t=walk_g1'); await page.waitForFunction(() => document.querySelector('.ts-page'), null, { timeout: 15000 }); await sleep(500);
+  const early = await page.evaluate(() => !!window.__early);
+  ok(early, '시험 전제: 화면을 그리는 사이(ts-on은 켜졌고 .ts-page는 아직 없을 때) 열림 알림을 보냈어야 해요');   /* 점검: 못 보낸 실행이 그냥 통과하지 않게 */
+  await page.evaluate(() => { const s = (k, v) => localStorage.setItem(k, JSON.stringify(v)); s('walkAlbum:walk_g1', 'album_g'); s('walkAlbum:walk_g0', 'album_g'); s('albums', [...JSON.parse(localStorage.getItem('albums') || '[]'), { id: 'album_g', name: '시험 하루 둘', mode: 'travel', days: ['walk_g0', 'walk_g1'], at: Date.now(), last: Date.now() }]);
+    dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })); });
+  const moved = await page.waitForFunction(() => /t=album_g/.test(location.search), null, { timeout: 8000 }).then(() => true, () => false);
+  ok(moved, '그리는 사이 알림이 왔어도 여행 화면으로 바뀌어야 해요 (그리는 사이 알림 보냄: ' + early + ')');
+});
+
 await test('하루 기록이 그새 여행에 묶였으면 뒤로 와도 여행 화면으로 (판 -687)', async page => {
   await page.goto(BASE + '?my=1'); await sleep(400);
   await page.evaluate(async () => { const s = (k, v) => localStorage.setItem(k, JSON.stringify(v)), T0 = new Date('2026-05-10T10:00:00+09:00').getTime(), c = document.createElement('canvas'); c.width = 80; c.height = 60; const g = c.getContext('2d'); g.fillStyle = '#6fa8ea'; g.fillRect(0, 0, 80, 60); const th = c.toDataURL('image/jpeg'), b = await (await fetch(th)).blob();
@@ -8546,7 +8563,7 @@ await test('그날 이야기 만들기 · 받은 먼 곳 사진은 같은 날 �
     const L = []; for (let i = 0; i < 8; i++) L.push({ name: 'a' + i + '.jpg', ts: T + i * 9 * M, lat: 37.5, lng: 126.9, f: b }); for (let i = 0; i < 4; i++) L.push({ name: 'k' + i + '.jpg', ts: T + (75 + i * 3) * M, lat: 33.25, lng: 126.43, f: b });
     const go = () => __T.ptMake(L.map(x => ({ ...x })), '8월 2일 서울', ['2026-08-02', '2026-08-02'], () => {}, null, { solo: 1, daily: 1 }); const q = await go(); await go();
     const o = []; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith('track:')) o.push([JSON.parse(localStorage.getItem('trackName:' + k.slice(6))), (await __T.photoList(k.slice(6))).length]); } return { al: !!q.al, err: q.err, o: o.sort((x, y) => y[1] - x[1]) }; });
-  ok(r.al && !r.err && r.o.length === 2 && r.o[0][0] === '8월 2일 서울' && r.o[0][1] === 8 && r.o[1][1] === 4 && /^8월 2일/.test(r.o[1][0]), '내 사진 8장과 받은 4장이 따로, 이어 만들어도 둘뿐: ' + JSON.stringify(r));
+  ok(r.al && !r.err && r.o.length === 2 && r.o[0][0] === '8월 2일 서울' && r.o[0][1] === 8 && r.o[1][1] === 4 && /^(2026년 )?8월 2일/.test(r.o[1][0])   /* 올해가 아니면 이름 앞에 해가 붙어요(dayLabel) */, '내 사진 8장과 받은 4장이 따로, 이어 만들어도 둘뿐: ' + JSON.stringify(r));
 });
 
 // ─── 판 -677 (사용자 전체 탭 캡처 '제주여행도 당일이 아닌데'): 저장 칸이 가득 찼을 때 만든 여행은 사진만 남고 길이 없는 날이 있어 3박 4일이 하루로 보였음 ───
