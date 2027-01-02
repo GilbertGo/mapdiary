@@ -949,7 +949,7 @@ await test('날짜 잃은 사진 · 저장한 날로 여행·앨범을 안 만�
   const r = await page.evaluate(async () => { const D = 864e5, now = Date.now(), saved = Date.parse('2020-12-24T11:35:16Z');
     // 사진첩: 카메라 사진(제 날짜) 40장 + '2018까미노' 폴더에 한꺼번에 저장된 사진 30장(찍은 시각이 지워져 2020-12-24 저장한 때)
     const ts = [], bk = [], lt = [], geo = [];
-    for (let i = 0; i < 40; i++) { const t = now - 100 * D - i * 60 * D; ts.push(t); bk.push(0); lt.push(0); geo.push([t, 37.5, 127.0]); }
+    for (let i = 0; i < 40; i++) { let t = now - 100 * D - i * 60 * D; if (Math.abs(t - saved) < 3 * D) t -= 5 * D; ts.push(t);   /* 60일마다 하루는 카메라 사진이 저장한 날(2020-12-24)에 겹쳐 그날 사진이 생겼어요 → 그 둘레는 비켜 둠 */ bk.push(0); lt.push(0); geo.push([t, 37.5, 127.0]); }
     for (let i = 0; i < 30; i++) { ts.push(saved + i * 1000); bk.push(1); lt.push(1); }
     localStorage.removeItem('tripScan'); localStorage.removeItem('lostSeen');
     window.mdNativePhotos = { scan: async (f, t) => { const I = ts.map((x, i) => i).filter(i => ts[i] >= f && ts[i] <= t); return { perm: true, ts: I.map(i => ts[i]), bk: I.map(i => bk[i]), bn: ['Camera', '2018까미노'], lt: I.map(i => lt[i]), geo: geo.filter(g => g[0] >= f && g[0] <= t) }; }, between: async () => [], range: async () => ({ items: [] }) };
