@@ -7067,13 +7067,27 @@ function modeRuns(R, modes) {
     if (last && last.k === k) last.pts.push(R[i]); else runs.push({ k, car: k === 'c', pts: [R[i - 1], R[i]] });
   }
   // 비행은 점이 끊긴 두 공항뿐이면 둥근 곡선으로 (실제 날아간 길이 아니라 그림)
-  runs.forEach(r => { if (r.k !== 'f') return; if (r.pts.length === 2) { r.pts = flyArc(r.pts[0], r.pts[1]); return; }
-    const a = r.pts[0], b = r.pts[r.pts.length - 1], s = dist(a[0], a[1], b[0], b[1]); let L = 0; for (let k = 1; k < r.pts.length; k++) L += dist(r.pts[k - 1][0], r.pts[k - 1][1], r.pts[k][0], r.pts[k][1]);
-    /* 판 -770 찻길처럼 구불구불한 비행도 둥근 줄로: 5km마다 고른 점으로 꺾인 각을 더해 한 바퀴 반 남짓(1.7) 넘고 1000km에 세 바퀴 넘는 꼴일 때. 실제 기록: 찻길로 잘못 이은 비행 1.9~5바퀴, 진짜 GPS 비행 0.2바퀴(점마다 더하면 GPS 잔떨림이 쌓여 진짜 길도 걸림) */
-    let turn = 0; { const V = [a]; for (const q of r.pts) { const e = V[V.length - 1]; if (dist(e[0], e[1], q[0], q[1]) >= 5000) V.push(q); } const hd = k => Math.atan2(V[k][0] - V[k - 1][0], (V[k][1] - V[k - 1][1]) * Math.cos(V[k][0] / 57.3)); for (let k = 2; k < V.length; k++) turn += Math.abs(((hd(k) - hd(k - 1) + 3 * Math.PI) % (2 * Math.PI)) - Math.PI); turn /= 2 * Math.PI; }
-    if (s > 30000 && (L > s * 1.3 || turn > 1.7 && turn > L / 1e6 * 3)) r.pts = flyArc(a, b); });   // 판 -494 찻길·배로 잘못 이은 비행은 두 끝을 둥근 줄로
+  runs.forEach(r => { if (r.k === 'f' && (r.pts.length === 2 || flyRoad(r.pts))) r.pts = flyArc(r.pts[0], r.pts[r.pts.length - 1]); });   // 판 -494 찻길·배로 잘못 이은 비행은 두 끝을 둥근 줄로
   return runs;
 }
+// 비행으로 본 길이 찻길·배로 잘못 이은 모양인가 (진짜 GPS로 남은 하늘 위 길이면 false). P: [[lat, lng, …], …]
+function flyRoad(P) {
+    const a = P[0], b = P[P.length - 1], s = dist(a[0], a[1], b[0], b[1]); let L = 0; for (let k = 1; k < P.length; k++) L += dist(P[k - 1][0], P[k - 1][1], P[k][0], P[k][1]);
+    /* 판 -770 찻길처럼 구불구불한 비행도 둥근 줄로: 5km마다 고른 점으로 꺾인 각을 더해 한 바퀴 반 남짓(1.7) 넘고 1000km에 세 바퀴 넘는 꼴일 때. 실제 기록: 찻길로 잘못 이은 비행 1.9~5바퀴, 진짜 GPS 비행 0.2바퀴(점마다 더하면 GPS 잔떨림이 쌓여 진짜 길도 걸림) */
+    let turn = 0; { const V = [a]; for (const q of P) { const e = V[V.length - 1]; if (dist(e[0], e[1], q[0], q[1]) >= 5000) V.push(q); } const hd = k => Math.atan2(V[k][0] - V[k - 1][0], (V[k][1] - V[k - 1][1]) * Math.cos(V[k][0] / 57.3)); for (let k = 2; k < V.length; k++) turn += Math.abs(((hd(k) - hd(k - 1) + 3 * Math.PI) % (2 * Math.PI)) - Math.PI); turn /= 2 * Math.PI; }
+    return s > 30000 && (L > s * 1.3 || turn > 1.7 && turn > L / 1e6 * 3);
+}
+// 판 -772 (사용자 큐슈 요약 지도 '비행기 이동인데. 자동차로 된거같네'): 비행 구간(trackModes 'f')의 가운데 점을 빼고 뜬 곳·내린 곳만 남김 → 부르는 쪽이 하늘길로 이음
+//   all이면 50km 넘는 비행 모두, 아니면 찻길로 잘못 이은 것만(진짜 GPS 길은 그대로). 보여 줄 때만 쓰고 기록은 안 바꿈. 길을 그리는 화면을 새로 만들면 빠르기로 따로 재지 말고 trackModes를 쓸 것
+function flyCut(tr, modes, all) {
+  if (!modes || modes.length !== tr.length || !modes.includes('f')) return tr;
+  const no = new Set();
+  for (let i = 1; i < tr.length; i++) { if (modes[i] !== 'f') continue; let j = i; while (j + 1 < tr.length && modes[j + 1] === 'f') j++;
+    const a = tr[i - 1], b = tr[j]; if (j > i && dist(a[0], a[1], b[0], b[1]) > 50000 && (all || flyRoad(tr.slice(i - 1, j + 1)))) for (let k = i; k < j; k++) no.add(k); i = j; }
+  return no.size ? tr.filter((_, k) => !no.has(k)) : tr;
+}
+// 기록 하나의 길에서 비행을 뺌(작은 길 그림·공유 그림용). all = 비행은 모두
+function flyCutT(t, tr, all) { try { return tr && tr.length > 1 ? flyCut(tr, trackModes(tr, modeOfT(t).car), all) : tr || []; } catch { return tr || []; } }
 // 경로를 줄일 때(점 개수 제한) 방식 글자도 같이 줄여요
 function thinRoute(R, modes, max) {
   if (R.length <= max) return { R, modes };
@@ -7728,9 +7742,9 @@ const IN_NATIVE = !!window.MD_NATIVE;
 function fontCss() { const l = document.querySelector('link[href*="pretendard"]'); return !l || l.media === 'all' ? Promise.resolve() : new Promise(r => { l.addEventListener('load', r, { once: true }); l.addEventListener('error', r, { once: true }); setTimeout(r, 2500); }); }
 const AUTO_OK = IN_NATIVE && !!window.MD_APP && !window.MD_APP.mode;
 const AUTO_STAY_M = 150, AUTO_STAY_MS = 10 * 60000, AUTO_MIN_M = 500, AUTO_MIN_MS = 3 * 60000, AUTO_MAX_MS = 12 * 3600e3;
-const UI_VER = '2027.01.01-771';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
+const UI_VER = '2027.01.02-772';   // 화면 판: 첫 화면 맨 아래에 보여요. index.html을 고칠 때마다 바꿔요
 // 새로워진 점: 화면이 새 판으로 바뀌면 '화면이 새로 바뀌었어요' 창에 보여요. UI_VER를 바꿀 때 같이 고쳐요(· 로 나눠 줄마다)
-const UI_NOTES = "포토북에서 공항에서 찍은 사진은 모르는 마을 이름 대신 간사이공항처럼 공항 이름으로 나와요 · 비행기에서 창밖 사진을 찍은 여행도 하늘길이 끊기지 않고 한 줄로 이어져요 · 포토북에 AI가 써 준 글을 저장해 둬서 다시 열 때 바로 나와요. 직접 고친 제목은 AI가 바꾸지 않아요 · 포토북 위에 영어 오류 글이 뜨던 것을 고쳤어요. AI가 안 되면 까닭을 짧게 알리고 내 기록으로 만들어요 · 새 판이 더 빨리 들어와요. 앱을 껐다 켜지 않아도 첫 화면으로 돌아올 때 바뀌어요 · 포토북이 큰 사진을 다 받을 때까지 안 열리던 것을 고쳤어요. 바로 열리고 사진은 보는 쪽부터 선명해져요 · 저장해 둔 화면으로 바로 열고 새 판은 뒤에서 받아요 · 다른 기기에서 바꾼 여행 이름이 예전 이름으로 돌아가던 것을 고쳤어요 · World Live Camera 큰 지도에서 도시와 장소와 주소를 찾을 수 있어요 · MPD World Live에서 기록 맞추기 알림이 단추를 가리지 않아요. 기록 화면의 알림도 쉬운 말로 바꿨어요 · World Live Camera를 로그인 없이 바로 볼 수 있어요. 별표와 떠나는 날과 위치 공유를 누를 때만 로그인해요 · 앱을 열 때 바깥 서버의 답을 기다리지 않아요 · MPD를 처음 여는 화면이 제주도 하루 여행으로 바뀌었어요. 다닌 길이 그려지고 사진이 놓이는 모습을 볼 수 있어요 · 위치 공유 지도에서 서로 시각이 다르면 이름표의 시각 옆에 그곳의 실제 날씨가 보여요 · 위치 공유 지도에서 구글 지도가 잠깐 안 와도 저절로 다시 구글 지도로 돌아와요 · World Live의 별표한 곳과 떠나는 날이 로그인한 다른 휴대폰에서도 보여요 · World Live 첫 화면이 세계지도로 바뀌었어요. 지금 낮인 곳과 밤인 곳이 보이고, 곧 갈 곳과 별표한 곳을 모아 볼 수 있어요 · 일본과 대만과 태국 등의 생중계는 앱 안에서 바로 나와요 · 그곳 사진은 사진 보기 단추로 따로 모았어요 · 좁은 휴대폰에서 지도 맨 윗줄의 앱 이름이 잘리지 않아요 · 카메라 찾기에서 볼 수 있는 모든 곳이 지도 가운데에서 가까운 순서로 나와요 · 카메라 찾기의 목록이 느린 휴대폰에서도 바로 열리고 지도의 카메라 표시를 더 알아보기 쉽게 했어요 · MPD World Live의 이름이 MPD World Live Camera로 바뀌었어요. 홈 화면 아이콘 이름은 World Live 그대로예요 · 링크를 카톡으로 보내면 나오는 그림이 첫 화면과 같아졌어요 · MPD World Live 첫 화면에 세계지도가 들어갔어요 · MPD World Live 지도에서 카메라를 누르면 현지 시간과 날씨, CCTV와 함께 그곳에서 찍은 멋진 사진을 볼 수 있어요. 내가 찍은 사진이 있으면 먼저 보여요 · MPD World Live 첫 화면이 실제 사진으로 바뀌었어요 · MPD World Live 지도의 맨 위 줄과 아래 초대 칸이 연한 라벤더 색으로 바뀌었어요 · 현지 카메라가 136곳 늘었어요. 돌로미티와 알람브라와 산토리니와 몰디브와 칸쿤 등을 지금 모습으로 볼 수 있어요 · MPD World Live 첫 화면 그림이 세계 곳곳을 비추는 CCTV 화면으로 바뀌었어요 · MPD 여행 중의 이름이 MPD World Live로 바뀌었어요. 세계 곳곳의 지금 모습과 시간과 날씨를 볼 수 있어요 · 여행 중 화면이 바이올렛 색으로 바뀌었어요. 지도 색은 그대로예요 · 여행 중 지도의 카메라 찾기에 제주와 서울, 부산, 강릉, 속초, 국립공원 등 우리나라 24곳을 넣었어요 · 여행 중 지도에 카메라 찾기 단추가 생겼어요. 지금 보는 곳에서 가까운 순서로 생중계 카메라를 볼 수 있어요 · 잘츠부르크와 빈과 할슈타트와 뮌헨과 베를린 카메라도 볼 수 있어요 · 로그아웃했다가 다시 로그인해도 다른 기기에서 고친 내용이 옛 내용으로 덮이지 않아요 · 못 올라간 사진은 올라갈 때까지 다시 올려요 · 기록을 받거나 올리는 도중에 로그아웃하면 다 받았다는 표시가 잘못 남던 것을 고쳤어요 · 여행 중 첫 지도에서 아래 판이 한 줄로 접혀 지도가 넓게 보여요. 그 줄을 누르거나 위로 밀면 여행 목록과 초대가 펼쳐져요 · 카메라가 있는 도시가 크게 늘었어요. 생중계가 없는 큰 도시는 몇 분 전 사진을 볼 수 있어요 · 지도에서 도시를 크게 키우면 가까운 생중계 카메라가 보여요. 누르면 지금 그곳 모습을 볼 수 있어요 · 지도의 현지 시간과 내 위치 시간 옆에 지금 날씨와 기온도 보여요. 기온은 섭씨와 화씨가 같이 나와요 · 사진을 다시 받는 일이 앱을 켜자마자 시작되고 보고 있는 여행 사진부터 와요 · 받는 동안에는 사진을 직접 넣게 하지 않아요 · 같은 사진이 두 장이 되면 한 장으로 정리해요 · 지도에서 보는 곳의 시간과 내 위치 시간이 이제 사라지지 않고 늘 보여요. 어느 도시나 나라의 시간인지도 같이 나와요 · 여행 중 첫 지도를 두 번 눌러 키워도 보던 자리가 그대로 있어요 · 로그인해서 기록을 받는 도중 창을 닫거나 로그아웃해도 받은 데까지 남고 다음에 이어서 받아요 · 기록을 받는 중에 로그아웃을 누르면 몇 개 남았는지 알려 줘요 · 로그인이 안 됐을 때 인터넷 탓이 아닌데 인터넷을 확인하라고 하던 것을 고쳤어요 · 홈 화면에 아이콘 추가 안내가 브라우저마다 다른 메뉴 이름에도 맞아요 · 아이폰 안내에 빠졌던 추가 누르기를 넣었어요 · 카카오톡으로 보내는 여행 중 카드 그림도 집에서 어디야? 하고 묻는 부모가 있는 새 그림이에요 · 홈 화면에 아이콘을 추가할 때 설치와 바로가기가 어떻게 다른지 알려 줘요 · MPD World Live 첫 화면 그림에 집에서 어디야? 하고 묻는 부모도 나와요 · MPD World Live 지도에서 서로 시각이 다르면 얼굴 옆에 그곳 시각이 보여요 · MPD World Live 첫 지도에 같이 간 사람은 멤버 초대이고 집에 있는 가족은 가족과 위치 공유라고 보여요 · 멤버 초대나 가족과 위치 공유를 누르면 바로 카카오톡에서 보낼 사람을 골라요 · MPD 앱에서 연 여행 중 지도에서도 홈 화면에 아이콘을 추가할 수 있어요 · 사진을 다시 받을 때 대표 사진부터 보이고 몇 장 남았는지 알려 줘요 · 저절로 백업이 끝까지 돼요 · 휴대폰 안에 기록을 한 벌 더 두고 없어진 기록은 백업에서 저절로 찾아와요 · 기록을 잠깐 못 읽어도 빈 화면 대신 알려 주고 모아 둔 기록에서 저절로 다시 받아요 · MPD World Live에는 카카오 이름이 나와요 · MPD World Live 첫 지도 아래에 내가 만든 여행과 공유받은 여행이 한 줄씩 보여요 · MPD World Live 지도 맨 위에 지금 로그인된 카카오 닉네임이 보여요 · MPD World Live 지도를 원래 구글 지도 색으로 되돌렸어요 · 외국에서 가까운 일행에게 길찾기를 누르면 구글 지도에 걷는 길이 먼저 나와요";
+const UI_NOTES = "비행기로 간 길이 여행 첫 화면과 이동 영상에서 찻길처럼 나오던 것을 고쳤어요 · 포토북에서 공항에서 찍은 사진은 모르는 마을 이름 대신 간사이공항처럼 공항 이름으로 나와요 · 비행기에서 창밖 사진을 찍은 여행도 하늘길이 끊기지 않고 한 줄로 이어져요 · 포토북에 AI가 써 준 글을 저장해 둬서 다시 열 때 바로 나와요. 직접 고친 제목은 AI가 바꾸지 않아요 · 포토북 위에 영어 오류 글이 뜨던 것을 고쳤어요. AI가 안 되면 까닭을 짧게 알리고 내 기록으로 만들어요 · 새 판이 더 빨리 들어와요. 앱을 껐다 켜지 않아도 첫 화면으로 돌아올 때 바뀌어요 · 포토북이 큰 사진을 다 받을 때까지 안 열리던 것을 고쳤어요. 바로 열리고 사진은 보는 쪽부터 선명해져요 · 저장해 둔 화면으로 바로 열고 새 판은 뒤에서 받아요 · 다른 기기에서 바꾼 여행 이름이 예전 이름으로 돌아가던 것을 고쳤어요 · World Live Camera 큰 지도에서 도시와 장소와 주소를 찾을 수 있어요 · MPD World Live에서 기록 맞추기 알림이 단추를 가리지 않아요. 기록 화면의 알림도 쉬운 말로 바꿨어요 · World Live Camera를 로그인 없이 바로 볼 수 있어요. 별표와 떠나는 날과 위치 공유를 누를 때만 로그인해요 · 앱을 열 때 바깥 서버의 답을 기다리지 않아요 · MPD를 처음 여는 화면이 제주도 하루 여행으로 바뀌었어요. 다닌 길이 그려지고 사진이 놓이는 모습을 볼 수 있어요 · 위치 공유 지도에서 서로 시각이 다르면 이름표의 시각 옆에 그곳의 실제 날씨가 보여요 · 위치 공유 지도에서 구글 지도가 잠깐 안 와도 저절로 다시 구글 지도로 돌아와요 · World Live의 별표한 곳과 떠나는 날이 로그인한 다른 휴대폰에서도 보여요 · World Live 첫 화면이 세계지도로 바뀌었어요. 지금 낮인 곳과 밤인 곳이 보이고, 곧 갈 곳과 별표한 곳을 모아 볼 수 있어요 · 일본과 대만과 태국 등의 생중계는 앱 안에서 바로 나와요 · 그곳 사진은 사진 보기 단추로 따로 모았어요 · 좁은 휴대폰에서 지도 맨 윗줄의 앱 이름이 잘리지 않아요 · 카메라 찾기에서 볼 수 있는 모든 곳이 지도 가운데에서 가까운 순서로 나와요 · 카메라 찾기의 목록이 느린 휴대폰에서도 바로 열리고 지도의 카메라 표시를 더 알아보기 쉽게 했어요 · MPD World Live의 이름이 MPD World Live Camera로 바뀌었어요. 홈 화면 아이콘 이름은 World Live 그대로예요 · 링크를 카톡으로 보내면 나오는 그림이 첫 화면과 같아졌어요 · MPD World Live 첫 화면에 세계지도가 들어갔어요 · MPD World Live 지도에서 카메라를 누르면 현지 시간과 날씨, CCTV와 함께 그곳에서 찍은 멋진 사진을 볼 수 있어요. 내가 찍은 사진이 있으면 먼저 보여요 · MPD World Live 첫 화면이 실제 사진으로 바뀌었어요 · MPD World Live 지도의 맨 위 줄과 아래 초대 칸이 연한 라벤더 색으로 바뀌었어요 · 현지 카메라가 136곳 늘었어요. 돌로미티와 알람브라와 산토리니와 몰디브와 칸쿤 등을 지금 모습으로 볼 수 있어요 · MPD World Live 첫 화면 그림이 세계 곳곳을 비추는 CCTV 화면으로 바뀌었어요 · MPD 여행 중의 이름이 MPD World Live로 바뀌었어요. 세계 곳곳의 지금 모습과 시간과 날씨를 볼 수 있어요 · 여행 중 화면이 바이올렛 색으로 바뀌었어요. 지도 색은 그대로예요 · 여행 중 지도의 카메라 찾기에 제주와 서울, 부산, 강릉, 속초, 국립공원 등 우리나라 24곳을 넣었어요 · 여행 중 지도에 카메라 찾기 단추가 생겼어요. 지금 보는 곳에서 가까운 순서로 생중계 카메라를 볼 수 있어요 · 잘츠부르크와 빈과 할슈타트와 뮌헨과 베를린 카메라도 볼 수 있어요 · 로그아웃했다가 다시 로그인해도 다른 기기에서 고친 내용이 옛 내용으로 덮이지 않아요 · 못 올라간 사진은 올라갈 때까지 다시 올려요 · 기록을 받거나 올리는 도중에 로그아웃하면 다 받았다는 표시가 잘못 남던 것을 고쳤어요 · 여행 중 첫 지도에서 아래 판이 한 줄로 접혀 지도가 넓게 보여요. 그 줄을 누르거나 위로 밀면 여행 목록과 초대가 펼쳐져요 · 카메라가 있는 도시가 크게 늘었어요. 생중계가 없는 큰 도시는 몇 분 전 사진을 볼 수 있어요 · 지도에서 도시를 크게 키우면 가까운 생중계 카메라가 보여요. 누르면 지금 그곳 모습을 볼 수 있어요 · 지도의 현지 시간과 내 위치 시간 옆에 지금 날씨와 기온도 보여요. 기온은 섭씨와 화씨가 같이 나와요 · 사진을 다시 받는 일이 앱을 켜자마자 시작되고 보고 있는 여행 사진부터 와요 · 받는 동안에는 사진을 직접 넣게 하지 않아요 · 같은 사진이 두 장이 되면 한 장으로 정리해요 · 지도에서 보는 곳의 시간과 내 위치 시간이 이제 사라지지 않고 늘 보여요. 어느 도시나 나라의 시간인지도 같이 나와요 · 여행 중 첫 지도를 두 번 눌러 키워도 보던 자리가 그대로 있어요 · 로그인해서 기록을 받는 도중 창을 닫거나 로그아웃해도 받은 데까지 남고 다음에 이어서 받아요 · 기록을 받는 중에 로그아웃을 누르면 몇 개 남았는지 알려 줘요 · 로그인이 안 됐을 때 인터넷 탓이 아닌데 인터넷을 확인하라고 하던 것을 고쳤어요 · 홈 화면에 아이콘 추가 안내가 브라우저마다 다른 메뉴 이름에도 맞아요 · 아이폰 안내에 빠졌던 추가 누르기를 넣었어요 · 카카오톡으로 보내는 여행 중 카드 그림도 집에서 어디야? 하고 묻는 부모가 있는 새 그림이에요 · 홈 화면에 아이콘을 추가할 때 설치와 바로가기가 어떻게 다른지 알려 줘요 · MPD World Live 첫 화면 그림에 집에서 어디야? 하고 묻는 부모도 나와요 · MPD World Live 지도에서 서로 시각이 다르면 얼굴 옆에 그곳 시각이 보여요 · MPD World Live 첫 지도에 같이 간 사람은 멤버 초대이고 집에 있는 가족은 가족과 위치 공유라고 보여요 · 멤버 초대나 가족과 위치 공유를 누르면 바로 카카오톡에서 보낼 사람을 골라요 · MPD 앱에서 연 여행 중 지도에서도 홈 화면에 아이콘을 추가할 수 있어요 · 사진을 다시 받을 때 대표 사진부터 보이고 몇 장 남았는지 알려 줘요 · 저절로 백업이 끝까지 돼요 · 휴대폰 안에 기록을 한 벌 더 두고 없어진 기록은 백업에서 저절로 찾아와요 · 기록을 잠깐 못 읽어도 빈 화면 대신 알려 주고 모아 둔 기록에서 저절로 다시 받아요 · MPD World Live에는 카카오 이름이 나와요 · MPD World Live 첫 지도 아래에 내가 만든 여행과 공유받은 여행이 한 줄씩 보여요 · MPD World Live 지도 맨 위에 지금 로그인된 카카오 닉네임이 보여요 · MPD World Live 지도를 원래 구글 지도 색으로 되돌렸어요 · 외국에서 가까운 일행에게 길찾기를 누르면 구글 지도에 걷는 길이 먼저 나와요";
 // 판 -531: 쓰는 사람에게 띄울 큰 변화 한 줄(새 기능·화면이 크게 바뀜일 때만). 비우면 새 판 창을 안 띄움 — 작은 고침·개발 이야기는 여기 쓰지 말 것
 const UI_BIG = '';
 window.MPD_VER = UI_VER;
@@ -11595,7 +11609,7 @@ async function famTripRead(aid, tr) { const L = await Promise.all(Array.from({ l
 async function famTripWipe(aid, tr) { if (!tr || !tr.v) return true; return afetchRaw(Array.from({ length: Math.min(40, +tr.n || 1) }, (_, i) => wDel(`albums/${aid}/i/${tr.v}_${i}`))).then(() => true, e => !!(e && e.status === 403)); }
 const famTripHas = t => { const A = String(t).startsWith('album_') ? albumGet(t) : null; return !isGone(t) && !isOld(t) && (A ? A.days || [] : [t]).some(d => (trackLoad(d) || []).length > 1); };
 function famTripShape(kv, ids, N) {   // 카드에 그릴 길 모양: 점 60개까지
-  const S = ids.map(d => { try { return JSON.parse(kv['track:' + d] || '[]'); } catch { return []; } }).filter(x => x.length > 1), n = S.reduce((a, x) => a + x.length, 0); if (!n) return '';
+  const S = ids.flatMap(d => { let T = []; try { T = flyCutT(d, JSON.parse(kv['track:' + d] || '[]'), 1); } catch {} const o = [[]]; T.forEach((q, i) => { if (i && dist(T[i - 1][0], T[i - 1][1], q[0], q[1]) > 5e4) o.push([]); o[o.length - 1].push(q); }); return o; }).filter(x => x.length > 1), n = S.reduce((a, x) => a + x.length, 0); if (!n) return '';
   const all = S.flat(), md = i => all.map(q => q[i]).sort((a, b) => a - b)[all.length >> 1], ml = md(0), mn = md(1), near = S.map(x => x.filter(q => dist(ml, mn, q[0], q[1]) < 3e5)).filter(x => x.length > 1), m = near.reduce((a, x) => a + x.length, 0), step = Math.max(1, m / (N || 60));
   return near.map(x => { const o = []; for (let i = 0; i < x.length; i += step) o.push(x[Math.floor(i)]); o.push(x[x.length - 1]); return o.map(q => (+q[0]).toFixed(4) + ',' + (+q[1]).toFixed(4)).join(' '); }).join('|').replace(/^([\s\S]{1,3600})(?=[ |])[\s\S]*$/, (m, a) => m.length > 3600 ? a : m); }
 function famTripLine(rt) { const S = String(rt || '').split('|').map(x => x.split(' ').map(q => q.split(',').map(Number)).filter(q => q.length === 2 && q.every(Number.isFinite))).filter(x => x.length > 1); if (!S.length) return null;
@@ -11966,7 +11980,8 @@ function filmPath(rows, hide, carMs, fastMs, plain) {
   // 판 -359 (사용자 홍콩·마카오 영상: 바다 위를 🚶로 건넘): 예전엔 영상만 빠르기로 차를 갈라서, 사진으로 만든 찻길(흔들림 0)이나 배를 사진 사이 시간이 길면 걷기로 그렸어요
   //   → 기록 지도와 같은 걷기/차/비행 나누기(trackModes)를 같이 써요. plain: 계획 미리 보기(점이 짐작이라 안 씀)
   let M = null; if (!plain) try { M = trackModes(rows, (carMs || 6) * 3.6); } catch {}
-  let P = rows.map((q, i) => [q, i]).filter(([q]) => q && Number.isFinite(q[0]) && Number.isFinite(q[1]) && !(q[0] === 0 && q[1] === 0)).map(([q, i]) => ({ lat: q[0], lng: q[1], ts: q[2], alt: Number.isFinite(q[3]) ? q[3] : null, sh: q[4], m: M ? M[i] : null }));
+  const keep = M && new Set(flyCut(rows, M));   // 판 -772 찻길로 잘못 이은 비행은 영상도 두 공항 사이 하늘길로(예전엔 비행기가 찻길을 따라 날았음)
+  let P = rows.map((q, i) => [q, i]).filter(([q]) => !keep || keep.has(q)).filter(([q]) => q && Number.isFinite(q[0]) && Number.isFinite(q[1]) && !(q[0] === 0 && q[1] === 0)).map(([q, i]) => ({ lat: q[0], lng: q[1], ts: q[2], alt: Number.isFinite(q[3]) ? q[3] : null, sh: q[4], m: M ? M[i] : null }));
   // 5m 안 겹친 점은 하나로(카메라 방향이 흔들리지 않게)
   const Q = []; for (const p of P) { const l = Q[Q.length - 1]; if (!l || dist(l.lat, l.lng, p.lat, p.lng) >= 5) Q.push(p); }
   if (Q.length < 2) return null;
@@ -19202,7 +19217,7 @@ function todayWire(o) {
 // 가족에게 보내기: 오늘 길 + 고른 사진. 사진은 곳마다 한 장·★을 미리 골라 둠(그대로 보내도 되고 누르면 바뀜). 링크는 한 번 보내면 계속 같은 링크, 길은 저절로 이어짐 · 새로 찍은 사진은 사람이 고를 때만
 // 카톡 카드 그림: 고른 사진 + 다닌 길(앱 광고 그림 대신)
 async function famSendPic(id, L) {
-  const c = document.createElement('canvas'), x = c.getContext('2d'), S = trackLoad(id).map(q => [q[0], q[1]]); c.width = 1080; c.height = 1080; x.fillStyle = '#EEF1F4'; x.fillRect(0, 0, 1080, 1080);
+  const c = document.createElement('canvas'), x = c.getContext('2d'), S = flyCutT(id, trackLoad(id)).map(q => [q[0], q[1]]); c.width = 1080; c.height = 1080; x.fillStyle = '#EEF1F4'; x.fillRect(0, 0, 1080, 1080);
   const ims = (await Promise.all(L.slice(0, 2).map(async p => ({ p, im: await famPicOf(phSrc(p)) })))).filter(q => q.im), H = ims.length ? 620 : 1080, W = (1080 - (ims.length - 1) * 8) / (ims.length || 1);
   for (const [i, q] of ims.entries()) { const im = q.im, B = W / H, X = i * (W + 8), f = await phFeat(q.p).catch(() => null), pos = f && f.ar ? sumCrop(f, B).pos / 100 : .35; if (im.width / im.height < B) { const h = im.width / B; x.drawImage(im, 0, (im.height - h) * pos, im.width, h, X, 0, W, H); } else { const w = im.height * B; x.drawImage(im, (im.width - w) * pos, 0, w, im.height, X, 0, W, H); } }
   if (S.length > 1) await famRoute(x, 0, ims.length ? H + 8 : 0, 1080, 1080 - (ims.length ? H + 8 : 0), [S], ims.filter(q => q.p.lat != null).map(q => ({ la: q.p.lat, ln: q.p.lng, im: q.im })), 2.4);
@@ -28313,7 +28328,7 @@ function glRoute(x) {
 function glRouteMake(x) {
   let days = [x.t]; try { if (x.album) days = (albumGet(x.t) || {}).days || []; } catch {}
   const segs = []; let all = 0;
-  for (const t of days) { const tr = trackLoad(t) || []; let cur = [];
+  for (const t of days) { const tr = flyCutT(t, trackLoad(t), 1); let cur = [];   /* 판 -772 찻길로 잘못 이은 비행도 빼요 */
     for (let i = 0; i < tr.length; i++) { const p = tr[i]; if (!Number.isFinite(+p[0]) || !Number.isFinite(+p[1])) continue;
       const q = cur[cur.length - 1]; if (q && dist(q[0], q[1], +p[0], +p[1]) > 5e4) { if (cur.length > 1) segs.push(cur); cur = []; }
       cur.push([+p[0], +p[1]]); all++; }
@@ -30111,7 +30126,7 @@ async function viewTripStory(x) {
     if (cv) phFeat(cv).then(f => { const i = syUp.querySelector('img'); if (!f || !i || i.dataset.pid !== cv.id || !syUp.clientHeight) return; const c = sumCrop(f, syUp.clientWidth / syUp.clientHeight); i.style.objectPosition = `${c.pos}% ${f.ar < 1.1 ? Math.min(c.pos, 45) : c.pos}%`; const v = syUp.querySelector('video'); if (v) v.style.objectPosition = i.style.objectPosition; }).catch(() => {});
     syNav.replaceChildren(...[el('button', { type: 'button', class: 't', onclick: () => phEnter() }, smIco('ph'), el('span', { text: phs.length ? '사진 보기' : '날마다 보기' })), D.length ? el('button', { type: 'button', class: 't', onclick: () => rtGo(null) }, smIco('rt'), el('span', { text: '경로 보기' })) : null].filter(Boolean));   // 판 -635 사용자 '영상을 빼고 · 사진보기 경로보기 두 버튼을 이쁘게': 같은 크기 두 알약(그림 + 글), 영상은 ⋯ 만들기 '이동 영상'
     syNo.replaceChildren(...(phs.length ? [] : [el('div', { text: D.length ? `아직 이 ${W}에 사진이 없어요` : `이 ${W}에는 길 기록과 사진이 없어요` }), GV ? null : el('button', { type: 'button', text: '사진 넣기', onclick: () => toAlb() || phAddOpen((a.days || []).length ? a.days : [aid]) })].filter(Boolean)));
-    const tr = (one ? ids.slice(0, 1) : ids).flatMap(id => TR[id] || []), path = sumPath(tr), loc = phs.filter(p => Number.isFinite(p.lat) && Number.isFinite(p.lng) && !p.gs).map(p => { const r = path.P.length ? Math.round((path.P[0][0] - p.lng) / 360) * 360 : 0; return [p.lng + (Math.abs(p.lng + r - path.P[0]?.[0]) < 180 ? r : 0), p.lat]; }), HB = sumHome(path.P, loc);
+    const tr = (one ? ids.slice(0, 1) : ids).flatMap(id => flyCutT(id, TR[id], 1)), path = sumPath(tr), loc = phs.filter(p => Number.isFinite(p.lat) && Number.isFinite(p.lng) && !p.gs).map(p => { const r = path.P.length ? Math.round((path.P[0][0] - p.lng) / 360) * 360 : 0; return [p.lng + (Math.abs(p.lng + r - path.P[0]?.[0]) < 180 ? r : 0), p.lat]; }), HB = sumHome(path.P, loc);
     if (!HB) { if (syM) { syM.stop(); syM = null; } syBox.replaceChildren(); return; }
     const toS = L => L.map(q => { const f = PHR.get(q.p.id), ar = f && f.ar ? f.ar : 1; return { id: q.id, n: q.n, x: q.x, y: q.y, t: q.t, ar, pos: f ? Math.round(ar < .82 ? (sumCrop(f, .82).pos + 100) / 3 : sumCrop(f, Math.min(1.6, ar)).pos) : null, src: sySrc(q.p), vid: isVid(q.p), p: q.p, on: () => showPhoto(phs.find(p => p.id === q.id) || q.p, phs, GV ? undefined : aid, mvOpt) }; });
     const sig0 = JSON.stringify([path.P.length, path.P[0], path.P[path.P.length - 1], HB]), job = syPick(cv, HB).then(async L => { await Promise.all(L.map(q => phFeat(q.p).catch(() => null))); return L; }).catch(e => { try { window.mpdErr && window.mpdErr('여행 요약 사진: ' + (e && e.message), e && e.stack); } catch {} return []; });
@@ -32126,8 +32141,8 @@ async function cPhotos(r) {
 }
 // 실제 GPS 길만: 기록이 끊긴 구간('g')은 잇지 않아요
 function cSegs(r) {
-  const m = trackModes(r.tr, r.M.car), segs = []; let cur = [];
-  r.tr.forEach((q, i) => { if (i && m[i] === 'g') { if (cur.length > 1) segs.push(cur); cur = []; } cur.push([q[0], q[1]]); });
+  const m = trackModes(r.tr, r.M.car), segs = [], keep = new Set(flyCut(r.tr, m)); let cur = [], off = false;   // 판 -772 찻길로 잘못 이은 비행은 GPS 길이 아님
+  r.tr.forEach((q, i) => { if (!keep.has(q)) { off = true; return; } if (off || i && m[i] === 'g') { off = false; if (cur.length > 1) segs.push(cur); cur = []; } cur.push([q[0], q[1]]); });
   if (cur.length > 1) segs.push(cur);
   return segs.map(s => s.length > 400 ? s.filter((_, i) => i % Math.ceil(s.length / 400) === 0 || i === s.length - 1) : s);
 }

@@ -1,0 +1,39 @@
+// 판 -772 사진으로 만든 길이 비행을 찻길 + 배로 이어 놓은 여행: 여행 첫 화면(요약 지도)과 이동 영상도 두 공항 사이 하늘길로. 돌리기: node flight-line.mjs (SHOT=파일 이면 화면도 찍음)
+import './nomq.mjs';
+import { chromium } from 'playwright';
+import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
+const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'); let H = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8'), bad = 0;
+{ const k = H.lastIndexOf('</script>'); H = H.slice(0, k) + '\n;window.__X={sumPath,filmPath,trackModes,modeRuns,photoPut,glRoute,cSegs,famTripShape,flyCut:typeof flyCut==="function"?flyCut:(t=>t),sp0:sumPath};sumPath=function(t){return window.__P=window.__X.sp0(t)};\n' + H.slice(k); }
+const ok = (n, c, x) => { console.log((c ? '✅ ' : '❌ ') + n + (c ? '' : ' — ' + JSON.stringify(x).slice(0, 400))); if (!c) bad++; };
+const sv = http.createServer((q, r) => { const p = q.url.split('?')[0]; if (p === '/') { r.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); return r.end(H); }
+  const f = path.join(ROOT, p); if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); return r.end(); } r.writeHead(200); r.end(fs.readFileSync(f)); });
+await new Promise(r => sv.listen(0, '127.0.0.1', r)); const BASE = `http://127.0.0.1:${sv.address().port}/`;
+const b = await chromium.launch({ ...(process.env.CHROME ? { executablePath: process.env.CHROME } : {}), args: ['--no-sandbox', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1', '--no-proxy-server'] });
+try {
+  const c = await b.newContext({ viewport: { width: 390, height: 844 }, locale: 'ko-KR', timezoneId: 'Asia/Seoul', serviceWorkers: 'block' }), g = await c.newPage(), errs = []; g.on('pageerror', e => errs.push(e.message));
+  await g.goto(BASE + '?my=1'); await g.waitForFunction(() => window.__X, null, { timeout: 60000 });
+  await g.evaluate(async () => { const M = 6e4, set = (k, v) => localStorage.setItem(k, JSON.stringify(v)), D = ['walk_fl_a', 'walk_fl_b'], day = d => new Date(`2025-02-0${d + 3}T09:16:00+09:00`).getTime();
+    const mk = t0 => { const T = []; const leg = (a, b, n, m0, m1, wig, sh) => { for (let i = 0; i <= n; i++) { const k = n ? i / n : 0; T.push([a[0] + (b[0] - a[0]) * k + (wig ? Math.sin(i / 7) * .09 : 0), a[1] + (b[1] - a[1]) * k, t0 + (m0 + (m1 - m0) * k) * M, null, sh]); } }; return { T, leg }; };
+    // 첫날: 인천 → (찻길) 부산 → (바닷길 둘) 후쿠오카 → 차로 구마모토
+    const A = mk(day(0)); A.leg([37.46, 126.44], [35.1, 129.1], 400, 0, 177, 1, 0); A.leg([34.7, 129.5], [34.7, 129.5], 0, 192, 192, 0, 0); A.leg([33.58, 130.45], [33.58, 130.45], 0, 229, 229, 0, 0); A.leg([33.58, 130.45], [32.8, 130.7], 200, 300, 400, 0, 0);
+    const B = mk(day(1)); B.leg([32.8, 130.7], [33.28, 131.5], 200, 0, 150, 0, 0);   // 둘째 날: 차로만
+    [A.T, B.T].forEach((T, i) => { set('track:' + D[i], T); set('walkMode:' + D[i], 'trip'); set('walkAlbum:' + D[i], 'album_fl'); }); set('albums', [{ id: 'album_fl', name: '시험 여행', mode: 'trip', days: D, at: Date.now() }]); window.__D = [A.T, B.T];
+    for (let i = 0; i < 12; i++) { const k = document.createElement('canvas'); k.width = 320; k.height = 240; const x = k.getContext('2d'); for (let j = 0; j < 30; j++) { x.fillStyle = `hsl(${(i * 47 + j * 31) % 360},60%,50%)`; x.fillRect((i * 97 + j * 53) % 320, (i * 61 + j * 89) % 240, 90, 60); } const bl = await new Promise(z => k.toBlob(z, 'image/jpeg', .7)), T = i < 6 ? A.T : B.T, q = T[T.length - 200 + (i % 6) * 38]; await __X.photoPut({ id: 'fl' + i, t: D[i < 6 ? 0 : 1], ts: q[2], lat: q[0], lng: q[1], blob: bl, thumb: k.toDataURL('image/jpeg', .6) }); } });
+  const r = await g.evaluate(() => { const [A, B] = __D;
+    const F = __X.filmPath(A, false, 6, 3.5), fl = F.P.filter(p => p.fly), car = __X.filmPath(B, false, 6, 3.5);
+    // 진짜 GPS로 남은 비행은 영상에서 그대로
+    const G = []; for (let i = 0; i <= 300; i++) G.push([37.4 - i * .012 + Math.sin(i / 40) * .05, 126.4 + i * .012, 1e12 + i * 12e3, 9000]); const gm = __X.trackModes(G, 15);
+    // KTX(시속 290km)와 고속도로 GPS는 비행이 아님
+    const K = []; for (let i = 0; i <= 120; i++) K.push([37.5 - i * .02, 127 + i * .012 + Math.sin(i / 6) * .03, 1e12 + i * 32e3, 50]); const H2 = []; for (let i = 0; i <= 200; i++) H2.push([37.5 - i * .01, 127 + Math.sin(i / 9) * .05, 1e12 + i * 42e3, 50]);
+    const cut = T => __X.flyCut(T, __X.trackModes(T, 15), 1).length === T.length;
+    return { film: fl.length, land: F.P.filter(p => !p.fly && p.lat > 33.8 && p.lat < 37.3).length, carFly: car.P.some(p => p.fly), gps: __X.flyCut(G, gm).length, gf: gm.includes('f'), ktx: cut(K), road: cut(H2) }; });
+  ok('이동 영상: 찻길 모양을 따라 날지 않음', r.film > 20 && r.film < 120 && r.land === 0, r); ok('차로만 간 날은 비행 없음', !r.carFly, r); ok('GPS로 남은 비행은 영상에서 그대로', r.gf && r.gps === 301, r); ok('KTX와 고속도로는 비행이 아님', r.ktx && r.road, r);
+  const m = await g.evaluate(() => { const A = __D[0], up = L => L.filter(q => q[0] > 33.8 && q[0] < 37.3).length; const sv = __X.glRoute({ t: 'album_fl', album: 1 }), d = sv ? sv.querySelector('path').getAttribute('d') : ''; const kv = { 'track:walk_fl_a': JSON.stringify(A), 'track:walk_fl_b': JSON.stringify(__D[1]) }, rt = __X.famTripShape(kv, ['walk_fl_a', 'walk_fl_b']);
+    return { card: (d.match(/M/g) || []).length, one: __X.cSegs({ tr: A, M: { car: 15 } }).map(s => [s.length, up(s)]), fam: rt.split('|').map(x => up(x.split(' ').map(q => q.split(',').map(Number)))) }; });
+  ok('내 MPD 카드 길에 한국 찻길이 없음', m.card === 2, m); ok('기록 카드 길에도 없음', m.one.length && m.one.every(x => !x[1]), m); ok('가족 앨범 카드 길에도 없음', m.fam.length && m.fam.every(x => !x), m);
+  await g.goto(BASE + '?my=1&t=album_fl'); await g.waitForFunction(() => window.__P && document.querySelector('.sy-c'), null, { timeout: 20000 }).catch(() => {}); await g.waitForTimeout(5000);
+  const s = await g.evaluate(() => { const P = window.__P, sky = P.P.filter(p => p[3]), gnd = P.P.filter(p => !p[3]); return { air: P.air, sky: sky.length, a: sky[0] && sky[0][3].a.slice(0, 2), b: sky[0] && sky[0][3].b.slice(0, 2), mid: gnd.filter(p => p[1] > 33.8 && p[1] < 37.3).length, gnd: gnd.length }; });
+  ok('여행 첫 화면: 하늘길 하나', s.air === 1, s); ok('땅 위에 한국 찻길이 없음', s.mid === 0, s); ok('인천에서 떠서 후쿠오카에 내림', s.a && Math.abs(s.a[1] - 37.46) < .1 && Math.abs(s.b[1] - 33.58) < .1, s); ok('일본에서 다닌 찻길은 그대로', s.gnd > 60, s); ok('오류 없음', !errs.length, errs);
+  if (process.env.SHOT) await g.screenshot({ path: process.env.SHOT });
+} catch (e) { ok('시험이 끝까지 돌아감', false, String(e.stack)); }
+await b.close(); sv.close(); console.log(bad ? `❌ ${bad}개 실패` : '모두 통과'); process.exit(bad ? 1 : 0);
