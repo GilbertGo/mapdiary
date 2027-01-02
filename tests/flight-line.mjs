@@ -26,9 +26,13 @@ try {
     // KTX(시속 290km)와 고속도로 GPS는 비행이 아님
     const K = []; for (let i = 0; i <= 120; i++) K.push([37.5 - i * .02, 127 + i * .012 + Math.sin(i / 6) * .03, 1e12 + i * 32e3, 50]); const H2 = []; for (let i = 0; i <= 200; i++) H2.push([37.5 - i * .01, 127 + Math.sin(i / 9) * .05, 1e12 + i * 42e3, 50]);
     const K3 = []; for (let i = 0; i <= 583; i++) K3.push([35.5 + i / 583 * 1.0 + Math.sin(i / 20) * .04, 129.1 - i / 583 * 1.7, 1e12 + i / 583 * 90 * 6e4, null, 0]);   // 사진 두 장 사이를 찻길로 이은 KTX
+    // 여수 → 제주(180km)는 비행 · 비행이 창밖 사진으로 토막 나도(마지막 토막 160km) 끝까지 비행
+    const J = []; for (let i = 0; i <= 300; i++) J.push([34.84 - i / 300 * 1.33 + Math.sin(i / 20) * .05, 127.61 - i / 300 * 1.12, 1e12 + i / 300 * 60 * 6e4, null, 0]);
+    const W = []; for (let i = 0; i <= 300; i++) W.push([37.46 - i / 300 * 2.36 + Math.sin(i / 9) * .06, 126.44 + i / 300 * 2.66, 1e12 + i / 300 * 117 * 6e4, null, 0]); W.push([34.7, 129.5, 1e12 + 132 * 6e4, null, 0]); W.push([33.75, 130.3, 1e12 + 168 * 6e4, null, 0]); for (let i = 1; i <= 62; i++) W.push([33.75 - i / 62 * .17 + Math.sin(i / 5) * .01, 130.3 + i / 62 * .15, 1e12 + (168 + i / 62 * 8) * 6e4, null, 0]);
+    const all = T => !/[^f]/.test(__X.trackModes(T, 15).slice(1));
     const cut = T => __X.flyCut(T, __X.trackModes(T, 15), 1).length === T.length;
-    return { film: fl.length, land: F.P.filter(p => !p.fly && p.lat > 33.8 && p.lat < 37.3).length, carFly: car.P.some(p => p.fly), gps: __X.flyCut(G, gm).length, gf: gm.includes('f'), ktx: cut(K) && !__X.trackModes(K3, 15).includes('f'), road: cut(H2) }; });
-  ok('이동 영상: 찻길 모양을 따라 날지 않음', r.film > 20 && r.film < 120 && r.land === 0, r); ok('차로만 간 날은 비행 없음', !r.carFly, r); ok('GPS로 남은 비행은 영상에서 그대로', r.gf && r.gps === 301, r); ok('KTX와 고속도로는 비행이 아님', r.ktx && r.road, r);
+    return { jeju: all(J), split: all(W), film: fl.length, land: F.P.filter(p => !p.fly && p.lat > 33.8 && p.lat < 37.3).length, carFly: car.P.some(p => p.fly), gps: __X.flyCut(G, gm).length, gf: gm.includes('f'), ktx: cut(K) && !__X.trackModes(K3, 15).includes('f'), road: cut(H2) }; });
+  ok('이동 영상: 찻길 모양을 따라 날지 않음', r.film > 20 && r.film < 120 && r.land === 0, r); ok('차로만 간 날은 비행 없음', !r.carFly, r); ok('GPS로 남은 비행은 영상에서 그대로', r.gf && r.gps === 301, r); ok('여수에서 제주는 비행', r.jeju, r); ok('토막 난 비행도 끝까지 비행', r.split, r); ok('KTX와 고속도로는 비행이 아님', r.ktx && r.road, r);
   const m = await g.evaluate(() => { const A = __D[0], up = L => L.filter(q => q[0] > 33.8 && q[0] < 37.3).length; const sv = __X.glRoute({ t: 'album_fl', album: 1 }), d = sv ? sv.querySelector('path').getAttribute('d') : ''; const kv = { 'track:walk_fl_a': JSON.stringify(A), 'track:walk_fl_b': JSON.stringify(__D[1]) }, rt = __X.famTripShape(kv, ['walk_fl_a', 'walk_fl_b']);
     return { card: (d.match(/M/g) || []).length, one: __X.cSegs({ tr: A, M: { car: 15 } }).map(s => [s.length, up(s)]), fam: rt.split('|').map(x => up(x.split(' ').map(q => q.split(',').map(Number)))) }; });
   ok('내 MPD 카드 길에 한국 찻길이 없음', m.card === 2, m); ok('기록 카드 길에도 없음', m.one.length && m.one.every(x => !x[1]), m); ok('가족 앨범 카드 길에도 없음', m.fam.length && m.fam.every(x => !x), m);
