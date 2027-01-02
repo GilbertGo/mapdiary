@@ -6936,6 +6936,16 @@ function noRoadRuns(tr) {
   }
   return out;
 }
+// 판 -772 사진으로 만든 빠른 길이 비행이 아니라 기차인가: 앞뒤로 빠르게(시속 100km) 이어진 곳까지 합쳐 곧은 거리 200km 안(실제 기록: 188km를 90분),
+//   또는 고속철이 다니는 같은 땅(우리나라 뭍 · 일본 혼슈와 규슈) 안에서 곧은 빠르기가 시속 200km 아래(서울~부산 KTX 141, 도쿄~오사카 158 · 김포~김해 비행 278). 제주를 오가면 늘 비행
+function flyRail(tr, a, b) {
+  const go = k => { const d = dist(tr[k - 1][0], tr[k - 1][1], tr[k][0], tr[k][1]), t = (tr[k][2] - tr[k - 1][2]) / 1000; return t > 0 && d / t > 100 / 3.6 || t >= 0 && t < 60 && d < 2000; };   // 창밖 사진을 잇달아 찍은 짧은 조각은 건너뜀
+  while (a > 0 && go(a)) a--; while (b + 1 < tr.length && go(b + 1)) b++;
+  const p = tr[a], q = tr[b], jeju = z => z[0] > 33.1 && z[0] < 33.65 && z[1] > 126.1 && z[1] < 127, land = z => z[0] > 34.2 && z[0] < 38.7 && z[1] > 126 && z[1] < 129.65 && !(z[0] < 34.9 && z[1] > 129.15) ? 'K' : z[0] > 30.9 && z[0] < 41.6 && z[1] > 129.55 && z[1] < 142.2 ? 'J' : '';
+  if (jeju(p) !== jeju(q)) return false;
+  const s = dist(p[0], p[1], q[0], q[1]), t = (q[2] - p[2]) / 1000;
+  return s <= 200000 || !!land(p) && land(p) === land(q) && t > 0 && s / t < 200 / 3.6;
+}
 function trackModesCalc(tr, kmh) {
   const lim = kmh ? kmh / 3.6 : CAR_MS;
   const segD = k => dist(tr[k - 1][0], tr[k - 1][1], tr[k][0], tr[k][1]);
@@ -6991,7 +7001,7 @@ function trackModesCalc(tr, kmh) {
   // ④ 판 -355·-357: 사진으로 만든 여행은 길을 못 찾은 사진 사이(바다 위·비행)를 곧은 줄로 이어요(흔들림 값 없음). 그 곧은 줄을
   //   80km·시속 150km 넘으면 비행(사용자 '비행기와 차가 같이?'), 3km·시속 5km 넘으면 탈것(배·차, 사용자 '바다위를 걸어가네. 배타고 간건데')
   for (const r of noRoadRuns(tr)) {
-    const v = r.sec > 0 ? r.d / r.sec : 0, k = r.d > 80000 && v > 150 / 3.6 ? 'f' : r.d >= 3000 && v >= 5 / 3.6 ? 'c' : null;
+    const v = r.sec > 0 ? r.d / r.sec : 0, k = r.d > 80000 && v > 150 / 3.6 && !flyRail(tr, r.i0, r.i1) ? 'f' : r.d >= 3000 && v >= 5 / 3.6 ? 'c' : null;
     if (k) for (let q = r.i0 + 1; q <= r.i1; q++) if (m[q] === 'w' || m[q] === 'c') m[q] = k;
   }
   // ⑤ 판 -442 (사용자 '차로 이동했는데. 걸어간 것으로 나오네'): 사진으로 만든 여행의 걷는 길(고도 없음·흔들림 1, 사진 사이 시각을 나눠 넣은 점)이
@@ -7009,10 +7019,7 @@ function trackModesCalc(tr, kmh) {
     const pt = k => tr[k][3] == null && tr[k][4] === 0 && tr[k].length === 5 && m[k] !== 'g';
     if (!pt(i)) continue; let j = i; while (j + 1 < tr.length && pt(j + 1)) j++;
     let d = 0; for (let k = i; k <= j; k++) d += segD(k); const sec = (tr[j][2] - tr[i - 1][2]) / 1000;
-    if (d > 150000 && sec > 0 && d / sec > 140 / 3.6) {   // 판 -772 앞뒤로 빠르게(시속 140km) 이어진 곳까지 합쳐 곧은 거리 200km 안이면 KTX로 봄(실제 기록: 188km를 90분). 제주는 180km라도 비행
-      let a = i - 1, b = j; while (a > 0 && segV(a) > 140 / 3.6) a--; while (b + 1 < tr.length && segV(b + 1) > 140 / 3.6) b++;
-      const jeju = q => q[0] > 33.1 && q[0] < 33.65 && q[1] > 126.1 && q[1] < 127;
-      if (dist(tr[a][0], tr[a][1], tr[b][0], tr[b][1]) > 200000 || jeju(tr[a]) !== jeju(tr[b])) for (let k = i; k <= j; k++) m[k] = 'f'; }
+    if (d > 150000 && sec > 0 && d / sec > 140 / 3.6 && !flyRail(tr, i - 1, j)) for (let k = i; k <= j; k++) m[k] = 'f';
     i = j;
   }
   // 비행과 비행 사이에 낀 짧은 조각(15km 안, 바다 건너 곧은 줄 사이 등)도 비행으로 — 지도에 빨간 토막이 남지 않게
@@ -7085,8 +7092,11 @@ function flyRoad(P) {
 function flyCut(tr, modes, all) {
   if (!modes || modes.length !== tr.length || !modes.includes('f')) return tr;
   const no = new Set();
+  const cut = (u, v) => { const a = tr[u], b = tr[v]; if (v - u > 1 && dist(a[0], a[1], b[0], b[1]) > 50000 && (all || flyRoad(tr.slice(u, v + 1)))) for (let k = u + 1; k < v; k++) no.add(k); };
   for (let i = 1; i < tr.length; i++) { if (modes[i] !== 'f') continue; let j = i; while (j + 1 < tr.length && modes[j + 1] === 'f') j++;
-    const a = tr[i - 1], b = tr[j]; if (j > i && dist(a[0], a[1], b[0], b[1]) > 50000 && (all || flyRoad(tr.slice(i - 1, j + 1)))) for (let k = i; k < j; k++) no.add(k); i = j; }
+    // 갈아타거나 잠깐 들른 곳(비행과 비행 사이 15km 안은 trackModes가 'f'로 이음): 시속 60km 아래로 10분 넘게 있었으면 비행을 거기서 나누고 그곳 길은 남김
+    let u = i - 1; for (let k = i; k <= j; k++) { const slow = z => { const t = tr[z][2] - tr[z - 1][2]; return !(t > 0) || dist(tr[z - 1][0], tr[z - 1][1], tr[z][0], tr[z][1]) / (t / 1000) < 60 / 3.6; }; if (!slow(k)) continue; let e = k; while (e < j && slow(e + 1)) e++; if (tr[e][2] - tr[k - 1][2] >= 6e5) { cut(u, k - 1); u = e; } k = e; }
+    cut(u, j); i = j; }
   return no.size ? tr.filter((_, k) => !no.has(k)) : tr;
 }
 // 기록 하나의 길에서 비행을 뺌(작은 길 그림·공유 그림용). all = 비행은 모두
