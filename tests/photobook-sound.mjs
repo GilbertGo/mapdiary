@@ -36,6 +36,12 @@ for (const [nm, pol] of [['앱', 'no-user-gesture-required'], ['누르기 전 �
       await g.evaluate(() => document.getElementById('cv').remove()); await g.waitForTimeout(700); s = await st(); ok(nm + ': 창을 닫으면 소리와 함께 이어짐', !s[0].p && !s[0].m, s);
       await g.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); document.dispatchEvent(new Event('visibilitychange')); }); s = await st(); ok(nm + ': 앱을 나가면 멈춤', s[0].p, s);
       await g.evaluate(() => { delete document.hidden; document.dispatchEvent(new Event('visibilitychange')); }); await g.waitForTimeout(500); s = await st(); ok(nm + ': 돌아오면 이어짐', !s[0].p && !s[0].m, s);
+      // 진짜 ⋯ 메뉴와 사진 크게 보기가 포토북 앞에 보이고, 그동안 멈춤
+      const top = () => g.evaluate(() => { const L = [...document.querySelectorAll('.sheet-bg')].pop(), t = document.elementFromPoint(195, 800); return !L.classList.contains('pb-bg') && L.contains(t); });
+      await g.locator('.pbw-top [aria-label="더보기"]').click(); await g.waitForTimeout(500); s = await st(); ok(nm + ': ⋯ 메뉴가 앞에 보이고 동영상은 멈춤', await top() && s[0].p, s);
+      await g.mouse.click(195, 30); await g.waitForTimeout(600); s = await st(); ok(nm + ': 메뉴를 닫으면 이어짐', !s[0].p && !s[0].m, s);
+      await g.evaluate(() => { const k = document.querySelector('.pbw-book'), m = [...k.querySelectorAll('.pbw-m')].find(x => !x.querySelector('video')); k.scrollLeft = m.closest('.pbw-pg').offsetLeft; m.id = 'ph1'; }); await g.waitForTimeout(700); await g.locator('#ph1').click(); await g.waitForTimeout(700);
+      ok(nm + ': 사진 크게 보기가 앞에 보임', await top(), 0); await g.evaluate(() => { [...document.querySelectorAll('.sheet-bg')].pop().remove(); }); await g.waitForTimeout(300);
       await goV(1); s = await st(); ok(nm + ': 다음 동영상도 소리 · 앞 동영상은 멈춤', s[0].p && !s[1].p && !s[1].m, s);
       await g.locator('.pbw-snd').nth(1).click(); s = await st(); ok(nm + ': 누르면 소리 꺼짐', !s[1].p && s[1].m && s[1].i === '🔇', s);
       await goV(0); s = await st(); ok(nm + ': 끄면 다른 동영상도 소리 없이 재생', !s[0].p && s[0].m, s);
